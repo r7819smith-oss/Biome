@@ -1,0 +1,232 @@
+"""Touch-friendly controls, drawn directly with QPainter (no decorative animation)."""
+
+import math
+
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+from . import theme
+
+
+def _font(px: float, bold: bool = False) -> QFont:
+    f = QFont()
+    f.setPixelSize(max(8, int(px)))
+    f.setBold(bold)
+    return f
+
+
+class ParamSlider(QWidget):
+    """A wide bar for one parameter. Drag left or right (mouse or finger) to change it.
+
+    Pressing does not jump to the touched point: the value moves only by the distance
+    dragged, so a touch can never cause a sudden change. While it is being dragged, the
+    slider ignores updates from the control thread, then follows them again.
+    """
+
+    moved = Signal(str, float)          # parameter id, new position 0-1
+
+    def __init__(self, pid: str, name: str, parent=None):
+        super().__init__(parent)
+        self.pid, self.name = pid, name
+        self.position, self.text = 0.0, ""
+        self.dragging = False
+        self._grab_x = 0.0
+        self._grab_pos = 0.0
+        self.scale = 1.0
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setAttribute(Qt.WA_AcceptTouchEvents, False)   # Qt turns touches into mouse events
+        self.set_scale(1.0)
+
+    def set_scale(self, scale: float) -> None:
+        self.scale = scale
+        self.setFixedHeight(int(theme.MIN_TOUCH * scale))
+        self.update()
+
+    def show_value(self, position: float, text: str) -> None:
+        if self.dragging:
+            return
+        if abs(position - self.position) > 1e-4 or text != self.text:
+            self.position, self.text = position, text
+            self.update()
+
+    def mousePressEvent(self, e):
+        self.dragging = True
+        self._grab_x, self._grab_pos = e.position().x(), self.position
+        self.update()
+
+    def mouseMoveEvent(self, e):
+        if not self.dragging:
+            return
+        width = max(1.0, self.width() * 0.9)
+        new = max(0.0, min(1.0, self._grab_pos + (e.position().x() - self._grab_x) / width))
+        if new != self.position:
+            self.position = new
+            self.moved.emit(self.pid, new)
+            self.update()
+
+    def mouseReleaseEvent(self, e):
+        self.dragging = False
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        radius = 6 * self.scale
+        p.setPen(QColor(theme.BORDER if not self.dragging else theme.ACCENT))
+        p.setBrush(QColor(theme.TRACK))
+        p.drawRoundedRect(r, radius, radius)
+        fill = QRectF(r.x(), r.y(), r.width() * self.position, r.height())
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(theme.ACCENT_DIM if not self.dragging else theme.ACCENT))
+        p.drawRoundedRect(fill, radius, radius)
+        p.setPen(QColor(theme.TEXT))
+        p.setFont(_font(theme.BASE_FONT * self.scale))
+        pad = 10 * self.scale
+        text_rect = r.adjusted(pad, 0, -pad, 0)
+        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, self.name)
+        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignRight, self.text)
+        p.end()
+
+
+class LevelMeter(QWidget):
+    """Vertical peak meter, -60 to 0 dBFS, with the label underneath."""
+
+    def __init__(self, label: str, parent=None):
+        super().__init__(parent)
+        self.label, self.level, self.scale = label, 0.0, 1.0
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Expanding)
+        self.set_scale(1.0)
+
+    def set_scale(self, scale: float) -> None:
+        self.scale = scale
+        self.setFixedWidth(int(32 * scale))
+        self.setMinimumHeight(int(80 * scale))
+        self.update()
+
+    def set_level(self, level: float) -> None:
+        if abs(level - self.level) > 1e-4:
+            self.level = level
+            self.update()
+
+    @staticmethod
+    def fraction(level: float) -> float:
+        if level <= 1e-6:
+            return 0.0
+        return max(0.0, min(1.0, (20 * math.log10(level) + 60) / 60))
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        label_h = theme.BASE_FONT * 1.4 * self.scale
+        r = QRectF(self.rect()).adjusted(2, 2, -2, -label_h)
+        p.setPen(QColor(theme.BORDER))
+        p.setBrush(QColor(theme.TRACK))
+        p.drawRect(r)
+        frac = self.fraction(self.level)
+        h = r.height() * frac
+        colour = theme.OK if self.level < 0.5 else (theme.WARN if self.level < 0.89 else theme.BAD)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(colour))
+        p.drawRect(QRectF(r.x() + 1, r.bottom() - h, r.width() - 2, h))
+        p.setPen(QColor(theme.TEXT_DIM))
+        p.setFont(_font(theme.BASE_FONT * 0.75 * self.scale))
+        p.drawText(QRectF(0, r.bottom(), self.width(), label_h), Qt.AlignCenter, self.label)
+        p.end()
+
+
+class StatusLight(QWidget):
+    """A coloured dot and a short text, e.g. 'Audio 48 kHz' or 'Launch Control XL 3'."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(parent)
+        self.text, self.colour, self.scale = text, theme.TEXT_DIM, 1.0
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+        self.set_scale(1.0)
+
+    def set_scale(self, scale: float) -> None:
+        self.scale = scale
+        self.setFixedHeight(int(theme.BASE_FONT * 2 * scale))
+        text_width = QFontMetrics(_font(theme.BASE_FONT * scale)).horizontalAdvance(self.text)
+        self.setFixedWidth(int(text_width + theme.BASE_FONT * 1.6 * scale))
+        self.update()
+
+    def set_state(self, text: str, colour: str) -> None:
+        if text != self.text or colour != self.colour:
+            self.text, self.colour = text, colour
+            self.set_scale(self.scale)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        d = theme.BASE_FONT * 0.7 * self.scale
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(self.colour))
+        p.drawEllipse(QRectF(2, (self.height() - d) / 2, d, d))
+        p.setPen(QColor(theme.TEXT))
+        p.setFont(_font(theme.BASE_FONT * self.scale))
+        p.drawText(QRectF(d + 8 * self.scale, 0, self.width(), self.height()),
+                   Qt.AlignVCenter | Qt.AlignLeft, self.text)
+        p.end()
+
+
+class TouchButton(QWidget):
+    """A large button. `checkable` buttons stay on until pressed again.
+
+    `hold` buttons are on only while pressed (used for the test note)."""
+
+    clicked = Signal()
+    toggled = Signal(bool)
+
+    def __init__(self, text: str, on_colour: str = theme.ACCENT, checkable: bool = False,
+                 hold: bool = False, on_text: str | None = None, parent=None):
+        super().__init__(parent)
+        self.text, self.on_text, self.on_colour = text, on_text or text, on_colour
+        self.checkable, self.hold = checkable, hold
+        self.checked, self.pressed, self.scale = False, False, 1.0
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.set_scale(1.0)
+
+    def set_scale(self, scale: float, height_factor: float = 1.0) -> None:
+        self.scale = scale
+        self.setFixedHeight(int(theme.MIN_TOUCH * scale * height_factor))
+        self.update()
+
+    def set_checked(self, checked: bool) -> None:
+        if checked != self.checked:
+            self.checked = checked
+            self.update()
+
+    def mousePressEvent(self, e):
+        self.pressed = True
+        if self.hold:
+            self.set_checked(True)
+            self.toggled.emit(True)
+        self.update()
+
+    def mouseReleaseEvent(self, e):
+        inside = self.rect().contains(e.position().toPoint())
+        self.pressed = False
+        if self.hold:
+            self.set_checked(False)
+            self.toggled.emit(False)
+        elif inside:
+            if self.checkable:
+                self.set_checked(not self.checked)
+                self.toggled.emit(self.checked)
+            self.clicked.emit()
+        self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        radius = 6 * self.scale
+        on = self.checked
+        p.setPen(QColor(self.on_colour if on or self.pressed else theme.BORDER))
+        p.setBrush(QColor(self.on_colour if on else theme.PANEL))
+        p.drawRoundedRect(r, radius, radius)
+        p.setPen(QColor("#ffffff" if on else theme.TEXT))
+        p.setFont(_font(theme.BASE_FONT * 1.1 * self.scale, bold=on))
+        p.drawText(r, Qt.AlignCenter, self.on_text if on else self.text)
+        p.end()

@@ -45,7 +45,7 @@ def check() -> int:
         ok = False
         print("  python-osc: MISSING (run ./setup_mac.sh)")
 
-    for module, label in (("mido", "mido"), ("rtmidi", "python-rtmidi")):
+    for module, label in (("mido", "mido"), ("rtmidi", "python-rtmidi"), ("PySide6", "PySide6 (window)")):
         try:
             __import__(module)
             print(f"  {label}: OK")
@@ -67,8 +67,9 @@ def check() -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="biome", description="BIOME instrument")
-    parser.add_argument("command", nargs="?", choices=["audio", "midi", "play"],
-                        help="audio: audio engine check; midi: MIDI monitor; play: play the test voice from the controllers")
+    parser.add_argument("command", nargs="?", choices=["gui", "audio", "midi", "play"],
+                        help="gui (default): BIOME's window; audio: audio engine check; midi: MIDI monitor; "
+                             "play: play the test voice from the controllers without the window")
     parser.add_argument("--check", action="store_true", help="check this computer's setup")
     parser.add_argument("--device", help="audio device name for this run (default: the system default devices)")
     parser.add_argument("--save-device", metavar="NAME",
@@ -80,6 +81,7 @@ def main() -> int:
     parser.add_argument("--quiet-pressure", action="store_true", help="midi: hide pad pressure")
     parser.add_argument("--show-clock", action="store_true",
                         help="midi: also show MIDI clock, transport and active sensing")
+    parser.add_argument("--fullscreen", action="store_true", help="gui: start fullscreen")
     parser.add_argument("--version", action="version", version=f"BIOME {__version__}")
     args = parser.parse_args()
     if args.save_device:
@@ -90,29 +92,26 @@ def main() -> int:
         return 0
     if args.check:
         return check()
-    if args.command in ("audio", "play"):
-        if args.command == "audio":
-            from .audio_check import run
-        else:
-            from .play import run
+    if args.command in (None, "gui", "audio", "play"):
         try:
             config = load_config()
         except (OSError, ValueError) as exc:
             print(exc)
             return 1
+        if args.command == "audio":
+            from .audio_check import run
+        elif args.command == "play":
+            from .play import run
+        else:
+            from .gui import run as run_gui
+            return run_gui(config, args.device, fullscreen=True if args.fullscreen else None)
         return run(config, args.device)
     if args.command == "midi":
         from .midi_monitor import run as run_midi
         return run_midi(show_all=args.all, show_raw=not args.no_raw,
                         quiet_pressure=args.quiet_pressure, debug=args.debug,
                         show_clock=args.show_clock)
-    print(f"BIOME {__version__}: there is no instrument to play yet.")
-    print("Try:  ./run_mac.sh play    (play the test voice from the controllers)")
-    print("      ./run_mac.sh audio   (audio engine check)")
-    print("      ./run_mac.sh midi    (MIDI monitor)")
-    print("      ./run_mac.sh --check (setup check)")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

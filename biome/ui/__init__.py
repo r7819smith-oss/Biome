@@ -1,1 +1,1 @@
-"""PySide6 interface. Reads state snapshots only; never drives audio directly. From milestone 0E."""
+"""PySide6 window (milestone 0E). Reads control-thread snapshots only (AD-3)."""

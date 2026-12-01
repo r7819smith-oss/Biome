@@ -1,0 +1,52 @@
+"""Start BIOME with its window (milestone 0E): `./run_mac.sh` or `./run_mac.sh gui`.
+
+The Qt main thread runs the window. A separate control thread (biome/core/control.py)
+runs the audio engine and controllers. Closing the window, Ctrl-C in Terminal or a
+quit request all release the voices, fade out, stop the audio server and return the
+controllers to their normal modes.
+"""
+
+import signal
+import sys
+
+
+def run(config: dict, device: str | None = None, fullscreen: bool | None = None) -> int:
+    try:
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QApplication
+    except ImportError:
+        print("The window needs PySide6, which is not installed. Run ./update_mac.sh "
+              "(or ./setup_mac.sh) and try again.")
+        return 1
+    from .core.control import ControlThread
+    from .ui.window import MainWindow
+
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setApplicationName("BIOME")
+    control = ControlThread(config, device, log=lambda text: print(text, flush=True))
+    control.start()
+    window = MainWindow(control, max_fps=config["ui"]["max_fps"])
+    if fullscreen if fullscreen is not None else config["ui"]["fullscreen"]:
+        window.showFullScreen()
+    else:
+        window.show()
+
+    # Ctrl-C in Terminal: Qt's event loop does not see Python signals by itself, so a
+    # short timer lets Python run its handler, which asks Qt to quit.
+    def ask_quit(*_):
+        app.quit()
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, ask_quit)
+    tick = QTimer()
+    tick.timeout.connect(lambda: None)
+    tick.start(200)
+
+    print("BIOME window open. Close it (or press Ctrl-C here) to quit.", flush=True)
+    try:
+        app.exec()
+    finally:
+        window.timer.stop()
+        print("Releasing voices, fading out and stopping...", flush=True)
+        control.stop()
+        print("Stopped. Controllers are back in their normal modes.", flush=True)
+    return 0
