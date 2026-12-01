@@ -60,10 +60,13 @@ def _describe(e: ControlEvent) -> str:
     return f"{e.control} {e.kind}"
 
 
-def run(show_all: bool = False, show_raw: bool = True, quiet_pressure: bool = False) -> int:
+def run(show_all: bool = False, show_raw: bool = True, quiet_pressure: bool = False,
+        debug: bool = False) -> int:
     signal.signal(signal.SIGTERM, _interrupt)
     signal.signal(signal.SIGHUP, _interrupt)
-    manager = MidiManager(open_unknown=show_all)
+    manager = MidiManager(open_unknown=show_all, open_everything=debug)
+    if debug:
+        print("Debug: listening on every MIDI input, including each controller's other ports.")
     inputs, outputs = manager.ports()
     if manager.error:
         print(manager.error)

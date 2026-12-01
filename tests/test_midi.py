@@ -186,6 +186,14 @@ class RoysSetupTests(unittest.TestCase):
         self.manager.poll(force=True)
         self.assertNotIn("Launchpad Pro", self.manager.error or "")
 
+    def test_debug_opens_every_input(self):
+        manager = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                              profiles=load_profiles(), open_everything=True)
+        manager.poll(force=True)
+        self.assertEqual(sorted(manager.connections), sorted(ROY_INPUTS))
+        self.assertEqual(manager.connections["Launchpad Pro MK3 LPProMK3 MIDI"].driver.name,
+                         "Launchpad Pro MK3")
+
     def test_lcxl3_daw_mode_echo_is_confirmation(self):
         self.manager.drain()
         self.backend.opened_in["LCXL3 2 DAW Out"].callback(

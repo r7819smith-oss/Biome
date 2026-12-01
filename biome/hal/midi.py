@@ -74,10 +74,11 @@ def _output_for(input_name: str, output_names: list[str], profile: dict) -> str 
 
 class MidiManager:
     def __init__(self, backend=None, profiles=None, open_unknown: bool = False,
-                 poll_interval: float = 1.0):
+                 poll_interval: float = 1.0, open_everything: bool = False):
         self.backend = backend
         self.profiles = profiles if profiles is not None else load_profiles()
-        self.open_unknown = open_unknown
+        self.open_unknown = open_unknown or open_everything
+        self.open_everything = open_everything   # also the unused ports of known controllers
         self.poll_interval = poll_interval
         self.events: queue.Queue[ControlEvent] = queue.Queue()
         self.connections: dict[str, Connection] = {}   # keyed by input port name
@@ -134,7 +135,8 @@ class MidiManager:
             if profile is not None:
                 if self._connect(name, make_driver(profile), _output_for(name, outputs, profile)):
                     claimed_profiles.add(id(profile))
-            elif self.open_unknown and not any(same_device(p, name) for p in self.profiles):
+            elif self.open_unknown and (self.open_everything
+                                        or not any(same_device(p, name) for p in self.profiles)):
                 self._connect(name, GenericDriver({"name": name}), None)
 
     # Connections -----------------------------------------------------------

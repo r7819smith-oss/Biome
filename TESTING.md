@@ -108,7 +108,8 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
 11. Optional: `./run_mac.sh midi --all` also shows any other MIDI device you play.
 12. Regression: `./run_mac.sh audio` still plays the test tone (0B).
 
-`--quiet-pressure` hides pressure lines; `--no-raw` hides the bytes.
+`--quiet-pressure` hides pressure lines; `--no-raw` hides the bytes; `--debug` listens on
+every port of every device, to find where a controller's messages arrive.
 
 ## Physical controller tests (from 0C)
 
