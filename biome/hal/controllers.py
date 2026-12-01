@@ -87,36 +87,24 @@ class GenericDriver(Driver):
     """Any other MIDI input, shown raw in the monitor."""
 
 
-# Launchpad X ---------------------------------------------------------------
+# Launchpads ----------------------------------------------------------------
 
-LPX_HEADER = (0x00, 0x20, 0x29, 0x02, 0x0C)
 AFTERTOUCH_TYPES = {"polyphonic": 0, "channel": 1, "off": 2}
 AFTERTOUCH_THRESHOLDS = {"low": 0, "medium": 1, "high": 2}
 
 
-class LaunchpadX(Driver):
-    def __init__(self, profile):
-        super().__init__(profile)
-        self.confirmed = False
+class Launchpad(Driver):
+    """Shared Programmer-mode handling: 8x8 pads on notes 11-88, named CC buttons."""
 
-    def query_messages(self):
-        # Programmer / Live mode readback: 0Eh with no data (manual p.8).
-        return [sysex(*LPX_HEADER, 0x0E)]
+    HEADER: tuple = ()
 
     def init_messages(self):
-        at = self.profile.get("aftertouch", {})
-        return [
-            # Programmer / Live mode switch, <mode> 1 = Programmer (manual p.7-8).
-            sysex(*LPX_HEADER, 0x0E, 0x01),
-            # Aftertouch configuration, 0Bh <type> <threshold> (manual p.26).
-            sysex(*LPX_HEADER, 0x0B,
-                  AFTERTOUCH_TYPES[at.get("type", "polyphonic")],
-                  AFTERTOUCH_THRESHOLDS[at.get("threshold", "medium")]),
-        ]
+        # Programmer / Live mode switch, 0Eh <mode>, 1 = Programmer.
+        return [sysex(*self.HEADER, 0x0E, 0x01)]
 
     def exit_messages(self):
-        # Back to Live mode so the Launchpad behaves normally after BIOME (manual p.8).
-        return [sysex(*LPX_HEADER, 0x0E, 0x00)]
+        # Back to Live mode so the Launchpad behaves normally after BIOME.
+        return [sysex(*self.HEADER, 0x0E, 0x00)]
 
     def _pad(self, note: int):
         """Programmer-mode note to (x, y), y counted from the top; None if not a grid pad."""
@@ -125,6 +113,9 @@ class LaunchpadX(Driver):
         if 0 <= row < 8 and 0 <= col < 8:
             return col, 7 - row
         return None
+
+    def parse_reply(self, data: tuple) -> list[ControlEvent]:
+        return []
 
     def parse(self, msg):
         pad_ch = self.profile["pads"]["channel"] - 1
@@ -149,12 +140,63 @@ class LaunchpadX(Driver):
                 return [self.event(kind, name, 1 if msg.value > 0 else 0, msg=msg)]
         if msg.type == "sysex":
             data = tuple(msg.data)
-            # Readback reply: header, 0Eh, <mode> (manual p.8). 1 = Programmer mode.
-            if data[:6] == (*LPX_HEADER, 0x0E) and len(data) == 7:
-                self.confirmed = data[6] == 1
-                return [self.event("mode", "programmer_mode", data[6], msg=msg)]
-            return []   # other replies to set-up messages
+            if data[:len(self.HEADER)] == self.HEADER:
+                return self.parse_reply(data[len(self.HEADER):])
+            return []
         return super().parse(msg)
+
+
+class LaunchpadX(Launchpad):
+    """Launchpad X Programmer's Reference Manual."""
+
+    HEADER = (0x00, 0x20, 0x29, 0x02, 0x0C)   # p.6
+
+    def __init__(self, profile):
+        super().__init__(profile)
+        self.confirmed = False
+
+    def init_messages(self):
+        at = self.profile.get("aftertouch", {})
+        return super().init_messages() + [   # mode switch: p.7-8
+            # Aftertouch configuration, 0Bh <type> <threshold> (p.26).
+            sysex(*self.HEADER, 0x0B,
+                  AFTERTOUCH_TYPES[at.get("type", "polyphonic")],
+                  AFTERTOUCH_THRESHOLDS[at.get("threshold", "medium")]),
+        ]
+
+    def query_messages(self):
+        # Programmer / Live mode readback: 0Eh with no data (p.8).
+        return [sysex(*self.HEADER, 0x0E)]
+
+    def parse_reply(self, data):
+        # Readback reply: 0Eh <mode>, 1 = Programmer mode (p.8).
+        if len(data) == 2 and data[0] == 0x0E:
+            self.confirmed = data[1] == 1
+            return [self.event("mode", "programmer_mode", data[1])]
+        return []
+
+
+class LaunchpadProMK3(Launchpad):
+    """Launchpad Pro [MK3] Programmer's Reference Guide (Novation, LPP3_prog_ref_guide_200415).
+
+    The guide has no SysEx for aftertouch, so pressure type (polyphonic or channel) is
+    set on the device itself (Setup > Aftertouch page). It has no Programmer-mode
+    readback either; BIOME asks for the current layout instead (00h, p.7), and treats
+    a reply naming layout 11h as confirmation. Not receiving one is not an error.
+    """
+
+    HEADER = (0x00, 0x20, 0x29, 0x02, 0x0E)   # p.6; mode switch 0Eh <mode>: p.19
+
+    def query_messages(self):
+        return [sysex(*self.HEADER, 0x00)]    # layout readback (p.7)
+
+    def parse_reply(self, data):
+        # Layout message: 00h <layout> <page> 00h; layout 11h = Programmer mode (p.7).
+        if len(data) >= 2 and data[0] == 0x00:
+            is_programmer = data[1] == 0x11
+            self.confirmed = is_programmer
+            return [self.event("mode", "programmer_mode", 1 if is_programmer else 0)]
+        return []
 
 
 # Launch Control XL 3 -------------------------------------------------------
@@ -162,6 +204,10 @@ class LaunchpadX(Driver):
 class LaunchControlXL3(Driver):
     # Relative mode feature controls on channel 7: CC 69, 72, 73 for rows 1-3 (guide p.10, p.17).
     RELATIVE_ROW_CCS = (69, 72, 73)
+
+    def __init__(self, profile):
+        super().__init__(profile)
+        self.confirmed = False   # the device echoes the DAW mode message back
 
     def init_messages(self):
         # Enable DAW mode: note on, channel 16, note 12, velocity 127 (guide p.8).
@@ -177,6 +223,10 @@ class LaunchControlXL3(Driver):
 
     def parse(self, msg):
         p = self.profile
+        if msg.type == "note_on" and msg.channel == 15 and msg.note == 12:
+            # The device echoes the DAW mode message (seen on Roy's unit, 2026-12-01).
+            self.confirmed = msg.velocity > 0
+            return [self.event("mode", "daw_mode", 1 if msg.velocity > 0 else 0, msg=msg)]
         if msg.type != "control_change":
             return [] if msg.type == "sysex" else super().parse(msg)
         ch, cc, value = msg.channel + 1, msg.control, msg.value
@@ -210,7 +260,8 @@ class LaunchControlXL3(Driver):
         return super().parse(msg)
 
 
-DRIVERS = {"launchpad_x": LaunchpadX, "launch_control_xl3": LaunchControlXL3}
+DRIVERS = {"launchpad_x": LaunchpadX, "launchpad_pro_mk3": LaunchpadProMK3,
+           "launch_control_xl3": LaunchControlXL3}
 
 
 def make_driver(profile: dict) -> Driver:

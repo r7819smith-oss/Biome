@@ -143,6 +143,58 @@ class LaunchControlXL3Tests(unittest.TestCase):
         self.assertEqual((m.kind, m.value), ("mode", 2))
 
 
+ROY_INPUTS = ["Launchpad Pro MK3 LPProMK3 MIDI", "Launchpad Pro MK3 LPProMK3 DIN",
+              "Launchpad Pro MK3 LPProMK3 DAW", "IAC Driver Bus 1", "IAC Driver Bus 2",
+              "LCXL3 2 MIDI Out", "LCXL3 2 DAW Out"]
+ROY_OUTPUTS = ["Launchpad Pro MK3 LPProMK3 MIDI", "Launchpad Pro MK3 LPProMK3 DIN",
+               "Launchpad Pro MK3 LPProMK3 DAW", "IAC Driver Bus 1", "IAC Driver Bus 2",
+               "LCXL3 2 MIDI In", "LCXL3 2 DAW In", "LCXL3 2 To DIN Out", "LCXL3 2 To DIN Out 2"]
+LPP = PROFILES["launchpad_pro_mk3"]
+
+
+class RoysSetupTests(unittest.TestCase):
+    """Port names as printed on Roy's Mac on 2026-12-01."""
+
+    def setUp(self):
+        self.backend = FakeBackend(ROY_INPUTS, ROY_OUTPUTS)
+        self.manager = MidiManager(backend=self.backend, profiles=load_profiles())
+        self.manager.poll(force=True)
+
+    def test_connects_launchpad_pro_and_lcxl3_on_the_right_ports(self):
+        self.assertEqual(sorted(self.manager.connections),
+                         ["LCXL3 2 DAW Out", "Launchpad Pro MK3 LPProMK3 MIDI"])
+        lpp_out = self.backend.opened_out["Launchpad Pro MK3 LPProMK3 MIDI"].sent
+        self.assertEqual(lpp_out[0].bytes(), [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x0E, 0x01, 0xF7])
+        self.assertEqual(lpp_out[1].bytes(), [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x00, 0xF7])
+        self.assertIn("LCXL3 2 DAW In", self.backend.opened_out)
+
+    def test_pro_pads_and_layout_reply(self):
+        self.manager.drain()
+        cb = self.backend.opened_in["Launchpad Pro MK3 LPProMK3 MIDI"].callback
+        cb(mido.Message("note_on", note=81, velocity=50))
+        cb(mido.Message("sysex", data=[0x00, 0x20, 0x29, 0x02, 0x0E, 0x00, 0x11, 0x00, 0x00]))
+        cb(cc(1, 95, 127))
+        pad, mode, unknown = self.manager.drain()
+        self.assertEqual((pad.device, pad.x, pad.y), ("Launchpad Pro MK3", 0, 0))
+        self.assertEqual((mode.control, mode.value), ("programmer_mode", 1))
+        self.assertEqual(unknown.kind, "unmapped", "unnamed buttons are shown for identification")
+
+    def test_pro_is_never_nagged_without_a_reply(self):
+        conn = self.manager.connections["Launchpad Pro MK3 LPProMK3 MIDI"]
+        conn.connected_at -= 10
+        self.manager.poll(force=True)
+        self.manager.poll(force=True)
+        self.assertNotIn("Launchpad Pro", self.manager.error or "")
+
+    def test_lcxl3_daw_mode_echo_is_confirmation(self):
+        self.manager.drain()
+        self.backend.opened_in["LCXL3 2 DAW Out"].callback(
+            mido.Message("note_on", channel=15, note=12, velocity=127))
+        [e] = self.manager.drain()
+        self.assertEqual((e.control, e.value), ("daw_mode", 1))
+        self.assertTrue(self.manager.connections["LCXL3 2 DAW Out"].driver.confirmed)
+
+
 class MidiManagerTests(unittest.TestCase):
     def setUp(self):
         self.backend = FakeBackend(MAC_INPUTS, MAC_OUTPUTS)

@@ -2,6 +2,7 @@
   "_source": "Launchpad X Programmer's Reference Manual: 'MIDI on Launchpad X' (p.5) and 'Programmer mode layout' (p.10).",
   "name": "Launchpad X",
   "driver": "launchpad_x",
+  "optional": true,
   "port_match": {
     "device": ["Launchpad X", "LPX"],
     "port": ["LPX MIDI"]

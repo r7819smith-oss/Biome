@@ -49,8 +49,10 @@ def _describe(e: ControlEvent) -> str:
     if e.control.startswith("button_"):
         return f"{e.control[7:]} button {e.x + 1} {e.kind}"
     if e.control == "programmer_mode":
-        return ("Programmer mode confirmed by the Launchpad" if e.value == 1
-                else f"Launchpad reports mode {e.value:g}, not Programmer mode")
+        return ("Programmer mode confirmed" if e.value == 1
+                else "reports it is NOT in Programmer mode")
+    if e.control == "daw_mode":
+        return "DAW mode confirmed" if e.value == 1 else "left DAW mode"
     if e.kind == "mode":
         return f"surface mode changed to {e.value:g}"
     if e.kind == "pressure":
@@ -69,7 +71,7 @@ def run(show_all: bool = False, show_raw: bool = True, quiet_pressure: bool = Fa
     print("MIDI inputs:  " + (", ".join(inputs) or "(none)"))
     print("MIDI outputs: " + (", ".join(outputs) or "(none)"))
     for profile in manager.profiles:
-        if not any(matches(profile, name) for name in inputs):
+        if not profile.get("optional") and not any(matches(profile, name) for name in inputs):
             wanted = " or ".join(f"'{p}'" for p in profile["port_match"]["port"])
             print(f"Not found yet: {profile['name']} (looking for an input whose name contains "
                   f"{wanted}; see config/controllers/{profile['_file']})")

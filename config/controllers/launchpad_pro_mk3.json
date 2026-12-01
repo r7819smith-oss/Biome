@@ -1,0 +1,19 @@
+{
+  "_source": "Launchpad Pro [MK3] Programmer's Reference Guide (Novation, LPP3_prog_ref_guide_200415): interfaces p.6, SysEx header p.6, Programmer mode p.19, pad notes p.12.",
+  "name": "Launchpad Pro MK3",
+  "driver": "launchpad_pro_mk3",
+  "port_match": {
+    "device": ["Launchpad Pro MK3", "LPProMK3"],
+    "port": ["LPProMK3 MIDI"]
+  },
+  "pads": {
+    "_note": "Programmer mode: lower-left pad = note 11, upper-left = 81, lower-right = 18 (guide p.12). BIOME reports x 0-7 left to right and y 0-7 top to bottom.",
+    "channel": 1,
+    "first_row_note": 11
+  },
+  "buttons": {
+    "_note": "The surrounding buttons' numbers are only in a diagram in the guide. Fill these in from the MIDI monitor ('unrecognised' lines). Format: \"CC number\": \"name\".",
+    "channel": 1,
+    "cc": {}
+  }
+}
