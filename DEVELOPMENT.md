@@ -49,6 +49,7 @@ Completed: 0A (repository and architecture), 0B (audio engine), 0C (MIDI input),
 | Real audio server killed during a run: BIOME restarts it and plays again | Tested (cloud), Linux with JACK dummy driver |
 | Second copy refused while one runs; `play` and window shut down cleanly on SIGTERM, no scsynth left | Tested (cloud) |
 | Soak test, 10 minutes of fast simulated playing with the window running, real audio server: no internal or server errors, no late messages, slowest control-loop pass 10.9 ms, memory steady at about 60 MB, no synths left over afterwards (after fixing the two faults it found) | Tested (cloud), JACK dummy driver, not real-time hardware |
+| Soak test, 60 minutes (seed 7) with the window running, real audio server: passed. No internal or server errors, no late messages, memory steady at 59.3–59.6 MB, no synths left over. Typical DSP load 3–6% and control-loop pass under 2 ms; two isolated spikes (a 50% DSP reading with no notes playing at 42.5 min, and a slowest loop pass of 87 ms) are most likely the shared cloud machine, not BIOME, but this is not proven | Tested (cloud), JACK dummy driver, not real-time hardware |
 | Whole suite: 105 tests pass, including 5 against a real audio server | Tested (cloud) |
 | Everything on the Mac with both controllers | **Needs Roy's test** (TESTING.md, "Stage 0 release candidate checklist") |
 
