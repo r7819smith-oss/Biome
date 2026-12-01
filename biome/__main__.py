@@ -1,7 +1,8 @@
 """BIOME entry point.
 
-Milestone 0A has no instrument yet. `python -m biome --check` reports whether this
-computer is ready for milestone 0B.
+  python -m biome --check            check this computer's setup
+  python -m biome audio [--device X]  interactive audio engine check (milestone 0B)
+  python -m biome --save-device X     remember an audio device
 """
 
 import argparse
@@ -36,19 +37,53 @@ def check() -> int:
         for path in config["engine"]["scsynth_paths"]:
             print(f"    looked in {path}")
 
-    print("Ready for milestone 0B." if ok else "Not ready yet: see the items above.")
+    try:
+        import pythonosc  # noqa: F401
+        print("  python-osc: OK")
+    except ImportError:
+        ok = False
+        print("  python-osc: MISSING (run ./setup_mac.sh)")
+
+    from .engine.engine import SYNTHDEF_DIR
+    missing = [p.name for p in SYNTHDEF_DIR.glob("*.scd") if not p.with_suffix(".scsyndef").exists()]
+    if missing:
+        ok = False
+        print(f"  Sound definitions: missing compiled files for {', '.join(missing)}")
+    else:
+        print("  Sound definitions: OK")
+
+    print("Ready for the audio check." if ok else "Not ready yet: see the items above.")
     return 0 if ok else 1
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="biome", description="BIOME instrument")
+    parser.add_argument("command", nargs="?", choices=["audio"], help="audio: audio engine check")
     parser.add_argument("--check", action="store_true", help="check this computer's setup")
+    parser.add_argument("--device", help="audio device name for this run (default: the system default devices)")
+    parser.add_argument("--save-device", metavar="NAME",
+                        help="remember an audio device for future runs ('default' to forget it)")
     parser.add_argument("--version", action="version", version=f"BIOME {__version__}")
     args = parser.parse_args()
+    if args.save_device:
+        from .config import save_user_settings
+        device = None if args.save_device.lower() == "default" else args.save_device
+        path = save_user_settings({"audio": {"device": device}})
+        print(f"Saved audio device {device or '(system default)'} in {path}")
+        return 0
     if args.check:
         return check()
-    print(f"BIOME {__version__}: milestone 0A foundation. There is no instrument to run yet.")
-    print("Run with --check to verify your setup for milestone 0B.")
+    if args.command == "audio":
+        from .audio_check import run
+        try:
+            config = load_config()
+        except (OSError, ValueError) as exc:
+            print(exc)
+            return 1
+        return run(config, args.device)
+    print(f"BIOME {__version__}: there is no instrument to play yet.")
+    print("Try:  ./run_mac.sh audio   (audio engine check)")
+    print("      ./run_mac.sh --check (setup check)")
     return 0
 
 

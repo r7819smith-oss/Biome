@@ -25,7 +25,7 @@ class RepositoryConfigTests(unittest.TestCase):
 
     def test_each_platform_loads_with_safe_audio_defaults(self):
         for platform_name in PLATFORM_FILES:
-            config = load_config(platform_name)
+            config = load_config(platform_name, use_user_settings=False)
             self.assertEqual(config["platform"], platform_name)
             self.assertEqual(config["audio"]["sample_rate"], 48000)
             self.assertLessEqual(config["audio"]["initial_master_db"], -12.0)
@@ -59,6 +59,28 @@ class FindScsynthTests(unittest.TestCase):
             self.assertEqual(find_scsynth(config), real)
             config["engine"]["scsynth_paths"] = [str(Path(tmp) / "missing")]
             self.assertIsNone(find_scsynth(config))
+
+
+class UserSettingsTests(unittest.TestCase):
+    def test_saved_device_is_applied_and_can_be_cleared(self):
+        from biome.config import save_user_settings
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp) / "BIOME" / "settings.json"
+            with mock.patch.dict(os.environ, {"BIOME_SETTINGS": str(settings)}):
+                save_user_settings({"audio": {"device": "USB Audio CODEC"}}, "macos")
+                config = load_config("macos")
+                self.assertEqual(config["audio"]["device"], "USB Audio CODEC")
+                self.assertEqual(config["audio"]["sample_rate"], 48000, "other values kept")
+                save_user_settings({"audio": {"device": None}}, "macos")
+                self.assertIsNone(load_config("macos")["audio"]["device"])
+
+    def test_damaged_settings_file_gives_clear_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp) / "settings.json"
+            settings.write_text("{not json")
+            with mock.patch.dict(os.environ, {"BIOME_SETTINGS": str(settings)}):
+                with self.assertRaisesRegex(ValueError, "damaged"):
+                    load_config("macos")
 
 
 if __name__ == "__main__":

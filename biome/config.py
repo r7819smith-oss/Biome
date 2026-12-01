@@ -1,5 +1,8 @@
 """Load BIOME configuration: config/defaults.json overlaid by a platform file.
 
+User settings (for example the chosen audio device) live outside the repository, so
+updates never overwrite them. They are overlaid last.
+
 The platform is detected automatically (macOS or Raspberry Pi / Linux) and can be
 forced with the BIOME_PLATFORM environment variable ("macos" or "raspberry_pi").
 """
@@ -55,14 +58,43 @@ def _read(path: Path) -> dict:
     return data
 
 
-def load_config(platform_name: str | None = None, config_dir: Path = CONFIG_DIR) -> dict:
+def user_settings_path(platform_name: str) -> Path:
+    override = os.environ.get("BIOME_SETTINGS")
+    if override:
+        return Path(override).expanduser()
+    if platform_name == "macos":
+        return Path.home() / "Library" / "Application Support" / "BIOME" / "settings.json"
+    return Path.home() / ".local" / "share" / "biome" / "settings.json"
+
+
+def load_config(platform_name: str | None = None, config_dir: Path = CONFIG_DIR,
+                use_user_settings: bool = True) -> dict:
     platform_name = platform_name or detect_platform()
     config = _read(config_dir / "defaults.json")
     overlay_path = config_dir / PLATFORM_FILES[platform_name]
     if overlay_path.exists():
         config = merge(config, _read(overlay_path))
+    if use_user_settings:
+        settings = user_settings_path(platform_name)
+        if settings.exists():
+            try:
+                config = merge(config, _read(settings))
+            except (ValueError, json.JSONDecodeError) as exc:
+                raise ValueError(f"Your settings file {settings} is damaged ({exc}). "
+                                 "Rename or delete it to return to the defaults.") from exc
     config["platform"] = platform_name
     return config
+
+
+def save_user_settings(updates: dict, platform_name: str | None = None) -> Path:
+    """Merge updates into the user settings file, writing it safely. Returns its path."""
+    path = user_settings_path(platform_name or detect_platform())
+    current = _read(path) if path.exists() else {}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(merge(current, updates), indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return path
 
 
 def find_scsynth(config: dict) -> Path | None:
