@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.0.5 (milestone 0C fix, 2026-12-01)
+
+- Launchpad X: BIOME asks the Launchpad to confirm Programmer mode, resends the set-up
+  once if it does not, and warns with the output port name if it still does not.
+- The MIDI monitor shows which input and output port each controller uses, and names any
+  controller it could not find.
+
 ## 0.0.4 (milestone 0C, 2026-12-01)
 
 - MIDI input foundation (`biome/hal/`): port discovery, hot-plug, normalised controller

@@ -84,7 +84,8 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
 1. Connect both controllers by USB. Run `./run_mac.sh midi`. It lists the MIDI ports and
    prints `*** Launchpad X CONNECTED` and `*** Launch Control XL 3 CONNECTED`.
    If a controller is not found, copy the port list it printed.
-2. Launchpad X: it switches to Programmer mode (the grid goes dark). Press the bottom-left
+2. Launchpad X: it switches to Programmer mode (the grid goes dark) and the monitor prints
+   `Programmer mode confirmed by the Launchpad`. If it does not, copy every line. Press the bottom-left
    pad (`pad x=0 y=7`), then top-right (`x=7 y=0`). Hit softly and hard: velocity changes.
    Hold a pad and press harder: `pressure` lines appear. Release: `release`.
 3. Press each round button on the top row and right column: each shows a name

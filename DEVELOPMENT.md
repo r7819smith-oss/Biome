@@ -41,6 +41,9 @@ None. Spec revisions R1–R7 were agreed on 2026-12-01.
 
 ## Known issues and limitations
 
+- Roy's first 0C run (2026-12-01): the Launchpad X did not enter Programmer mode. 0.0.5
+  adds a mode readback, one automatic resend, a warning naming the output port used,
+  and "not found" hints. Cause still to be identified from Roy's monitor output.
 - Port names were inferred from the manuals and common macOS naming; Roy's port list
   will confirm them. If they differ, only the JSON files need changing.
 - Detecting newly plugged controllers on macOS relies on CoreMIDI refreshing its port
