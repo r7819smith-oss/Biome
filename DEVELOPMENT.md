@@ -2,14 +2,12 @@
 
 ## Current milestone
 
-**0C: MIDI input.** Complete. Both controllers tested on Roy's Mac on 2026-12-01; hot-plug,
-exit to normal modes and the audio regression check remain for Roy (TESTING.md steps
-8-10 and 12). Awaiting Roy's approval.
+**0C: MIDI input.** Complete and approved by Roy on 2026-12-01. All Mac tests passed.
 Next recommended milestone: **0D: Controller feedback and control path** (not yet
 authorised).
 
-Completed: 0A (repository and architecture) and 0B (audio engine, tested on Roy's Mac on
-2026-12-01). All work so far is in PR #1.
+Completed: 0A (repository and architecture), 0B (audio engine, tested on Roy's Mac on
+2026-12-01) and 0C (MIDI input). All work so far is in PR #1.
 
 ## Completed in 0C
 
@@ -39,7 +37,7 @@ Completed: 0A (repository and architecture) and 0B (audio engine, tested on Roy'
 | Launchpad Pro MK3 polyphonic (per-pad) pressure, after switching the device to Polyphonic | **Tested (Mac)**, Roy, 2026-12-01 |
 | MIDI clock from the Pro hidden by default | **Tested (Mac)**, Roy, 2026-12-01 (0.0.8) |
 | Hot-plug: both controllers disconnect and reconnect in their BIOME modes (0.0.10) | **Tested (Mac)**, Roy, 2026-12-01 |
-| Ctrl-C exit to normal modes, `audio` regression | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
+| Ctrl-C exit to normal modes, `audio` regression | **Tested (Mac)**, Roy, 2026-12-01 | (TESTING.md, "MIDI input test on the Mac") |
 
 0B on the Mac: tone, smooth changes, no clicks, mute, quit cleanup and unknown device
 fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
