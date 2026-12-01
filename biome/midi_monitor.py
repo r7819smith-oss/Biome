@@ -61,13 +61,15 @@ def _describe(e: ControlEvent) -> str:
 
 
 def run(show_all: bool = False, show_raw: bool = True, quiet_pressure: bool = False,
-        debug: bool = False) -> int:
+        debug: bool = False, show_clock: bool = False) -> int:
     signal.signal(signal.SIGTERM, _interrupt)
     signal.signal(signal.SIGHUP, _interrupt)
     manager = MidiManager(open_unknown=show_all, open_everything=debug,
-                          log=lambda text: print(text, flush=True))
+                          log=lambda text: print(text, flush=True), show_realtime=show_clock)
     if debug:
         print("Debug: listening on every MIDI input, including each controller's other ports.")
+    if not show_clock:
+        print("MIDI clock and active sensing are hidden (show them with --show-clock).")
     inputs, outputs = manager.ports()
     if manager.error:
         print(manager.error)

@@ -109,7 +109,8 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
 12. Regression: `./run_mac.sh audio` still plays the test tone (0B).
 
 `--quiet-pressure` hides pressure lines; `--no-raw` hides the bytes; `--debug` listens on
-every port of every device, to find where a controller's messages arrive.
+every port of every device, to find where a controller's messages arrive. MIDI clock,
+transport and active sensing are hidden; `--show-clock` shows them.
 
 ## Physical controller tests (from 0C)
 

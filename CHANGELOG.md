@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.0.8 (milestone 0C fix, 2026-12-01)
+
+- The Launchpad Pro MK3 sends MIDI clock all the time, which flooded the monitor with
+  "unrecognised: clock" lines. BIOME now ignores MIDI clock, transport (start, stop,
+  continue) and active sensing. `./run_mac.sh midi --show-clock` shows them.
+- Confirmed on Roy's Mac with 0.0.7: the Pro MK3 connects in Programmer mode, and pads,
+  velocity, release and channel pressure all report.
+
 ## 0.0.7 (milestone 0C fix, 2026-12-01)
 
 - On Roy's Mac the 0.0.6 monitor stopped after sending the Launchpad Pro set-up and

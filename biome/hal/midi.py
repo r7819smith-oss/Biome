@@ -72,11 +72,18 @@ def _output_for(input_name: str, output_names: list[str], profile: dict) -> str 
     return candidates[0] if len(candidates) == 1 else None
 
 
+# MIDI system realtime message types (mido names): clock, transport and active sensing.
+REALTIME_TYPES = frozenset({"clock", "start", "continue", "stop", "active_sensing", "reset"})
+
+
 class MidiManager:
     def __init__(self, backend=None, profiles=None, open_unknown: bool = False,
                  poll_interval: float = 1.0, open_everything: bool = False,
-                 log=None):
+                 log=None, show_realtime: bool = False):
         self.backend = backend
+        # MIDI clock, active sensing and transport messages are dropped unless asked for:
+        # the Launchpad Pro MK3 sends clock continuously, which would flood every consumer.
+        self.show_realtime = show_realtime
         self.profiles = profiles if profiles is not None else load_profiles()
         self.open_unknown = open_unknown or open_everything
         self.open_everything = open_everything   # also the unused ports of known controllers
@@ -153,6 +160,8 @@ class MidiManager:
 
     def _connect(self, input_name: str, driver: Driver, output_name: str | None):
         def on_message(msg, driver=driver):
+            if msg.type in REALTIME_TYPES and not self.show_realtime:
+                return
             try:
                 for event in driver.parse(msg):
                     self.events.put(event)

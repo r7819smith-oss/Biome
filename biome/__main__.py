@@ -78,6 +78,8 @@ def main() -> int:
                         help="midi: listen on every port, to find where messages arrive")
     parser.add_argument("--no-raw", action="store_true", help="midi: hide raw MIDI bytes")
     parser.add_argument("--quiet-pressure", action="store_true", help="midi: hide pad pressure")
+    parser.add_argument("--show-clock", action="store_true",
+                        help="midi: also show MIDI clock, transport and active sensing")
     parser.add_argument("--version", action="version", version=f"BIOME {__version__}")
     args = parser.parse_args()
     if args.save_device:
@@ -99,7 +101,8 @@ def main() -> int:
     if args.command == "midi":
         from .midi_monitor import run as run_midi
         return run_midi(show_all=args.all, show_raw=not args.no_raw,
-                        quiet_pressure=args.quiet_pressure, debug=args.debug)
+                        quiet_pressure=args.quiet_pressure, debug=args.debug,
+                        show_clock=args.show_clock)
     print(f"BIOME {__version__}: there is no instrument to play yet.")
     print("Try:  ./run_mac.sh audio   (audio engine check)")
     print("      ./run_mac.sh midi    (MIDI monitor)")

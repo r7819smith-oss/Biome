@@ -237,6 +237,23 @@ class MidiManagerTests(unittest.TestCase):
         [e] = self.manager.drain()
         self.assertEqual((e.device, e.control, e.kind, e.x, e.y), ("Launchpad X", "pad", "press", 4, 4))
 
+    def test_clock_and_active_sensing_are_hidden_by_default(self):
+        self.manager.poll(force=True)
+        self.manager.drain()
+        callback = self.backend.opened_in["Launchpad X LPX MIDI Out"].callback
+        for kind in ("clock", "active_sensing", "start", "stop", "continue"):
+            callback(mido.Message(kind))
+        callback(mido.Message("note_on", note=45, velocity=100))
+        self.assertEqual([e.control for e in self.manager.drain()], ["pad"])
+
+    def test_clock_shown_when_asked(self):
+        manager = MidiManager(backend=self.backend, profiles=load_profiles(), show_realtime=True)
+        manager.poll(force=True)
+        manager.drain()
+        self.backend.opened_in["Launchpad X LPX MIDI Out"].callback(mido.Message("clock"))
+        [e] = manager.drain()
+        self.assertEqual(e.kind, "unmapped")
+
     def test_unplug_and_replug(self):
         self.manager.poll(force=True)
         self.manager.drain()
