@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**0B: Audio engine.** Implemented, awaiting Roy's test on the Mac and approval.
+**0B: Audio engine.** Implemented and tested on Roy's Mac, awaiting Roy's approval.
 Next recommended milestone: **0C: MIDI input** (not yet authorised).
 
 0A (repository and architecture) was completed on 2026-12-01; its PR is #1.
@@ -32,7 +32,8 @@ Next recommended milestone: **0C: MIDI input** (not yet authorised).
 | Audio server failing to start gives a clear message and exits cleanly | Tested (cloud), JACK not running |
 | First Mac run (Roy, 2026-12-01) | **Failed**: `scsynth` could not set 48 kHz on the UMC22. Fixed in 0.0.3 (AD-13) |
 | Sound through the UMC22 after the fix (Roy, 2026-12-01) | **Tested (Mac)**: tone heard, with `amp 0.5`, `vol 0` and monitors raised |
-| Smoothness and clicks, dropouts, mute, input meter, quit cleanup | **Awaiting Roy's report** (TESTING.md, "Audio engine test on the Mac") |
+| Smooth changes, no clicks or crackles, mute, quit cleanup, TESTING.md steps 1–12 | **Tested (Mac)**, Roy, 2026-12-01 |
+| Unknown device name (step 13) | **Tested (Mac)**: SuperCollider falls back to the system default devices and runs at 48 kHz; no crash | (TESTING.md, "Audio engine test on the Mac") |
 | `setup_mac.sh`, `run_mac.sh` on macOS | **Needs Roy's test on the Mac** |
 
 ## Outstanding decisions for Roy
@@ -41,6 +42,9 @@ Next recommended milestone: **0C: MIDI input** (not yet authorised).
 
 ## Known issues and limitations
 
+- With an unknown `--device` name, SuperCollider silently uses the system default
+  devices, but BIOME's start-up line still names the requested device. Improve the
+  message in a later milestone.
 - On macOS, BIOME relies on the interface already being set to 48 kHz in Audio MIDI
   Setup (AD-13). It warns if not.
 - Nothing has been heard yet: the cloud has no sound card.
