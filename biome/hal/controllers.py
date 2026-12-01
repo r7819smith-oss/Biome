@@ -56,6 +56,11 @@ def describe_message(msg: mido.Message) -> str:
     return ", ".join(parts)
 
 
+def _seven_bit(value) -> int:
+    """SysEx data bytes are 7-bit: clamp a colour level to 0-127."""
+    return max(0, min(127, int(round(value))))
+
+
 class Driver:
     """Base driver: no set-up, every message reported as unmapped."""
 
@@ -77,6 +82,16 @@ class Driver:
 
     def parse(self, msg: mido.Message) -> list[ControlEvent]:
         return [self.event("unmapped", describe_message(msg), msg=msg)]
+
+    # LED output (milestone 0D) ------------------------------------------------
+
+    def led_index(self, control: str, x=None, y=None) -> int | None:
+        """The device's LED number for a control, or None if it has no LED BIOME can set."""
+        return None
+
+    def led_messages(self, colours: dict) -> list[mido.Message]:
+        """Messages setting LEDs: {led index: (red, green, blue)}, each 0-127."""
+        return []
 
     def event(self, kind, control, value=0, x=None, y=None, msg=None) -> ControlEvent:
         raw = tuple(msg.bytes()) if msg is not None else ()
@@ -116,6 +131,30 @@ class Launchpad(Driver):
 
     def parse_reply(self, data: tuple) -> list[ControlEvent]:
         return []
+
+    # LEDs: LED indices are the Programmer-mode note and CC numbers (Pro MK3 guide p.13,
+    # Launchpad X manual "LED lighting SysEx"). Lighting SysEx: <header> 03h, then one
+    # colourspec per LED: lighting type 03h (RGB), LED index, red, green, blue (0-127).
+    # The Pro MK3 accepts up to 106 colourspecs per message (p.14).
+    LEDS_PER_MESSAGE = 64
+
+    def led_index(self, control, x=None, y=None):
+        if control == "pad" and x is not None and y is not None:
+            return self.profile["pads"]["first_row_note"] + (7 - y) * 10 + x
+        for number, name in self.profile["buttons"]["cc"].items():
+            if name == control:
+                return int(number)
+        return None
+
+    def led_messages(self, colours):
+        items = sorted(colours.items())
+        msgs = []
+        for start in range(0, len(items), self.LEDS_PER_MESSAGE):
+            data = []
+            for index, (r, g, b) in items[start:start + self.LEDS_PER_MESSAGE]:
+                data += [0x03, index, _seven_bit(r), _seven_bit(g), _seven_bit(b)]
+            msgs.append(sysex(*self.HEADER, 0x03, *data))
+        return msgs
 
     def parse(self, msg):
         pad_ch = self.profile["pads"]["channel"] - 1
@@ -218,6 +257,27 @@ class LaunchControlXL3(Driver):
     def exit_messages(self):
         # Disable DAW mode, returning to standalone mode (guide p.8-9).
         return [mido.Message("note_on", channel=15, note=12, velocity=0)]
+
+    # LEDs: the control's absolute-mode CC number is its LED index ("Colouring the
+    # surface", p.11; encoders use their absolute index in relative mode too, p.12).
+    # RGB SysEx (p.12): F0 00 20 29 02 15 01 53 <index> <R> <G> <B> F7, one per LED.
+    RGB_HEADER = (0x00, 0x20, 0x29, 0x02, 0x15, 0x01, 0x53)
+
+    def led_index(self, control, x=None, y=None):
+        p = self.profile
+        if control == "encoder" and x is not None and y is not None and y < len(p["encoders"]["rows"]):
+            return p["encoders"]["rows"][y]["first_cc"] + x
+        for row in p["button_rows"]["rows"]:
+            if control == f"button_{row['name']}" and x is not None:
+                return row["first_cc"] + x
+        for number, name in p["buttons"]["cc"].items():
+            if name == control:
+                return int(number)
+        return None
+
+    def led_messages(self, colours):
+        return [sysex(*self.RGB_HEADER, index, _seven_bit(r), _seven_bit(g), _seven_bit(b))
+                for index, (r, g, b) in sorted(colours.items())]
 
     def parse(self, msg):
         p = self.profile

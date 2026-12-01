@@ -266,6 +266,27 @@ class MidiManager:
         conn.close()
         self.events.put(ControlEvent(conn.driver.name, "disconnected", "device", raw=(reason,)))
 
+    # Output (milestone 0D) ------------------------------------------------
+
+    def driver(self, device: str) -> Driver | None:
+        """The driver of a connected controller, by its name, e.g. "Launchpad Pro MK3"."""
+        for conn in self.connections.values():
+            if conn.driver.name == device:
+                return conn.driver
+        return None
+
+    def send(self, device: str, messages) -> bool:
+        """Send messages to a connected controller. Returns False if it is not connected.
+        A failing send (device just unplugged) is ignored; the next poll notices."""
+        for conn in self.connections.values():
+            if conn.driver.name == device and conn.outport is not None:
+                try:
+                    conn.send_all(messages)
+                    return True
+                except Exception:
+                    return False
+        return False
+
     def close(self) -> None:
         """Return controllers to their normal modes and close every port."""
         for name in list(self.connections):
