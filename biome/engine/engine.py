@@ -145,6 +145,35 @@ class AudioEngine:
             self.client.send("/n_set", self.voice_node, name, value)
         return value
 
+    # Played notes (milestone 0D) -------------------------------------------
+    # Each pad press starts its own biome_test_voice synth. Every note message is a
+    # timestamped bundle with the same latency (AD-4), so scsynth applies them in order
+    # even when a pressure change follows the start within the latency window.
+
+    NOTE_RANGES = dict(TEST_VOICE_RANGES, attack=(0.005, 4.0), release=(0.05, 8.0))
+
+    def _note_args(self, params: dict) -> list:
+        args = []
+        for name, value in params.items():
+            low, high = self.NOTE_RANGES[name]
+            args += [name, clamp(float(value), low, high)]
+        return args
+
+    def note_on(self, params: dict) -> int:
+        node = next(self._node_ids)
+        self.client.send_bundle(self.latency, [
+            ("/s_new", "biome_test_voice", node, 0, SOURCES_GROUP, "out", self.mix_bus,
+             *self._note_args(params))])
+        return node
+
+    def note_set(self, node: int, params: dict) -> None:
+        self.client.send_bundle(self.latency, [("/n_set", node, *self._note_args(params))])
+
+    def note_off(self, node: int, release: float) -> None:
+        # The release time is set just before the gate closes; the synth then frees itself.
+        self.client.send_bundle(self.latency, [
+            ("/n_set", node, *self._note_args({"release": release}), "gate", 0)])
+
     # Replies from scsynth --------------------------------------------------
 
     def _on_input_level(self, _address: str, params: list) -> None:
