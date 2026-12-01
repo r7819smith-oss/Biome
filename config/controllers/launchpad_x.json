@@ -1,0 +1,29 @@
+{
+  "_source": "Launchpad X Programmer's Reference Manual: 'MIDI on Launchpad X' (p.5) and 'Programmer mode layout' (p.10).",
+  "name": "Launchpad X",
+  "driver": "launchpad_x",
+  "port_match": {
+    "device": ["Launchpad X", "LPX"],
+    "port": ["LPX MIDI"]
+  },
+  "aftertouch": {
+    "_note": "type: polyphonic | channel | off. threshold: low | medium | high. Same as the AFT setup page.",
+    "type": "polyphonic",
+    "threshold": "medium"
+  },
+  "pads": {
+    "_note": "Programmer mode: note = row_from_bottom * 10 + column, rows and columns 1-8 (notes 11-88). BIOME reports x 0-7 left to right and y 0-7 top to bottom.",
+    "channel": 1,
+    "first_row_note": 11
+  },
+  "buttons": {
+    "_note": "Control Change numbers sent on channel 1. 127 = pressed, 0 = released.",
+    "channel": 1,
+    "cc": {
+      "91": "up", "92": "down", "93": "left", "94": "right",
+      "95": "session", "96": "note", "97": "custom", "98": "capture_midi",
+      "89": "scene_1", "79": "scene_2", "69": "scene_3", "59": "scene_4",
+      "49": "scene_5", "39": "scene_6", "29": "scene_7", "19": "scene_8"
+    }
+  }
+}

@@ -1,0 +1,191 @@
+"""MIDI port discovery, controller connection and hot-plug (ARCHITECTURE.md AD-6).
+
+Ports are found by name fragments from config/controllers/*.json, because names differ
+between macOS and Linux. python-rtmidi gives no connection events, so `poll()` compares
+the port list about once a second. Incoming messages arrive on rtmidi's own threads; they
+are translated and put on a queue for the control thread, never handled in place.
+A missing or failing MIDI system never stops BIOME: it reports the problem and carries on.
+"""
+
+import queue
+import time
+
+from .controllers import Driver, GenericDriver, load_profiles, make_driver, matches, same_device
+from .events import ControlEvent
+
+
+class MidoBackend:
+    """Thin wrapper over mido + python-rtmidi, so tests can swap in a fake."""
+
+    def __init__(self):
+        import mido
+        self._mido = mido
+
+    def input_names(self) -> list[str]:
+        return self._mido.get_input_names()
+
+    def output_names(self) -> list[str]:
+        return self._mido.get_output_names()
+
+    def open_input(self, name, callback):
+        return self._mido.open_input(name, callback=callback)
+
+    def open_output(self, name):
+        return self._mido.open_output(name)
+
+
+class Connection:
+    def __init__(self, driver: Driver, input_name: str, inport, output_name=None, outport=None):
+        self.driver = driver
+        self.input_name = input_name
+        self.inport = inport
+        self.output_name = output_name
+        self.outport = outport
+
+    def send_all(self, messages) -> None:
+        if self.outport is None:
+            return
+        for msg in messages:
+            self.outport.send(msg)
+
+    def close(self) -> None:
+        for port in (self.inport, self.outport):
+            if port is not None:
+                try:
+                    port.close()
+                except Exception:
+                    pass
+
+
+def _output_for(input_name: str, output_names: list[str], profile: dict) -> str | None:
+    """The output port of the same interface: identical name, else 'In'/'Out' swapped."""
+    candidates = [n for n in output_names if matches(profile, n)]
+    if input_name in candidates:
+        return input_name
+    for old, new in (("Out", "In"), ("out", "in"), ("Output", "Input")):
+        swapped = input_name.replace(old, new)
+        if swapped in candidates:
+            return swapped
+    return candidates[0] if len(candidates) == 1 else None
+
+
+class MidiManager:
+    def __init__(self, backend=None, profiles=None, open_unknown: bool = False,
+                 poll_interval: float = 1.0):
+        self.backend = backend
+        self.profiles = profiles if profiles is not None else load_profiles()
+        self.open_unknown = open_unknown
+        self.poll_interval = poll_interval
+        self.events: queue.Queue[ControlEvent] = queue.Queue()
+        self.connections: dict[str, Connection] = {}   # keyed by input port name
+        self.error: str | None = None
+        self._last_poll = 0.0
+
+    # Discovery -------------------------------------------------------------
+
+    def _ensure_backend(self) -> bool:
+        if self.backend is not None:
+            return True
+        try:
+            self.backend = MidoBackend()
+            self.backend.input_names()
+            return True
+        except Exception as exc:
+            self.backend = None
+            self._report_error(f"MIDI is unavailable on this computer ({exc}).")
+            return False
+
+    def _report_error(self, text: str) -> None:
+        if text != self.error:
+            self.error = text
+            self.events.put(ControlEvent("MIDI", "unmapped", "error", raw=(text,)))
+
+    def ports(self) -> tuple[list[str], list[str]]:
+        if not self._ensure_backend():
+            return [], []
+        try:
+            return self.backend.input_names(), self.backend.output_names()
+        except Exception as exc:
+            self._report_error(f"Could not list MIDI ports ({exc}).")
+            return [], []
+
+    def poll(self, force: bool = False) -> None:
+        """Connect new controllers and drop vanished ones. Call from the control thread."""
+        now = time.monotonic()
+        if not force and now - self._last_poll < self.poll_interval:
+            return
+        self._last_poll = now
+        inputs, outputs = self.ports()
+
+        for name in list(self.connections):
+            if name not in inputs:
+                self._disconnect(name, reason="unplugged")
+
+        claimed_profiles = {id(c.driver.profile) for c in self.connections.values()}
+        for name in inputs:
+            if name in self.connections:
+                continue
+            profile = next((p for p in self.profiles
+                            if id(p) not in claimed_profiles and matches(p, name)), None)
+            if profile is not None:
+                if self._connect(name, make_driver(profile), _output_for(name, outputs, profile)):
+                    claimed_profiles.add(id(profile))
+            elif self.open_unknown and not any(same_device(p, name) for p in self.profiles):
+                self._connect(name, GenericDriver({"name": name}), None)
+
+    # Connections -----------------------------------------------------------
+
+    def _connect(self, input_name: str, driver: Driver, output_name: str | None) -> bool:
+        def on_message(msg, driver=driver):
+            try:
+                for event in driver.parse(msg):
+                    self.events.put(event)
+            except Exception as exc:  # never let a bad message kill rtmidi's thread
+                self.events.put(driver.event("unmapped", f"parse error: {exc}", msg=msg))
+
+        try:
+            inport = self.backend.open_input(input_name, on_message)
+        except Exception as exc:
+            self._report_error(f"Could not open {input_name} ({exc}).")
+            return False
+        outport = None
+        if output_name:
+            try:
+                outport = self.backend.open_output(output_name)
+            except Exception as exc:
+                self._report_error(f"Could not open {output_name} ({exc}); no set-up sent.")
+        conn = Connection(driver, input_name, inport, output_name, outport)
+        try:
+            conn.send_all(driver.init_messages())
+        except Exception as exc:
+            self._report_error(f"Could not set up {driver.name} ({exc}).")
+        self.connections[input_name] = conn
+        detail = input_name if outport else f"{input_name} (input only)"
+        self.events.put(ControlEvent(driver.name, "connected", "device", raw=(detail,)))
+        return True
+
+    def _disconnect(self, input_name: str, reason: str) -> None:
+        conn = self.connections.pop(input_name)
+        if reason == "shutdown":
+            try:
+                conn.send_all(conn.driver.exit_messages())
+            except Exception:
+                pass   # device already gone
+        conn.close()
+        self.events.put(ControlEvent(conn.driver.name, "disconnected", "device", raw=(reason,)))
+
+    def close(self) -> None:
+        """Return controllers to their normal modes and close every port."""
+        for name in list(self.connections):
+            self._disconnect(name, reason="shutdown")
+
+    # Reading ---------------------------------------------------------------
+
+    def drain(self, limit: int = 1000) -> list[ControlEvent]:
+        out = []
+        while len(out) < limit:
+            try:
+                out.append(self.events.get_nowait())
+            except queue.Empty:
+                break
+        return out
