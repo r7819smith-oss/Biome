@@ -48,7 +48,10 @@ not in the project files)
   (hold Setup; track select 3 opens the AFT page; Novation online user guide, "Using the Launchpad Pro MK3's Setup page").
 - Layout readback (00h) reports layout 11h in Programmer mode; BIOME uses it as a
   confirmation when it arrives.
-- RGB LED SysEx: command 03h, same colourspec structure as the Launchpad X.
+- RGB LED SysEx: F0 00 20 29 02 0E 03 <colourspec>... F7; colourspec = type (00 static
+  palette, 01 flashing, 02 pulsing, 03 RGB), LED index, data (RGB: three bytes 0-127).
+  Up to 106 colourspecs per message (p.13-14). LED indices are the Programmer-mode
+  numbers. Flashing and pulsing follow MIDI clock (p.11). BIOME uses RGB (0D).
 
 **Launch Control XL 3** (Programmer's Reference Guide)
 - USB interfaces: `MIDI`, `DAW`, and two `To DIN` outputs. BIOME uses `DAW` in DAW mode.
@@ -61,7 +64,11 @@ not in the project files)
   37–44 and 45–52 (channel 1); page up/down 106/107; track 103/102; record 118; play 116;
   solo/arm 65; mute/select 66; button 104; shift 63 (channel 7). To be confirmed on the
   real device with the MIDI monitor (0C test).
-- Optional hardware fader pickup (feature CC 70) and touch events (CC 71).
+- Optional hardware fader pickup (feature CC 70) and touch events (CC 71). BIOME uses
+  its own soft takeover instead (ARCHITECTURE.md AD-14).
+- LEDs (p.11-12): a control's DAW-mode CC number is its LED index (encoders use their
+  absolute numbers even in relative mode). RGB SysEx: F0 00 20 29 02 15 01 53 <index>
+  <R> <G> <B> F7. The value range is not stated; BIOME sends 0-127.
 - Tested by Roy on 2026-12-01 with the MIDI monitor: every encoder, fader and button
   reports correctly, so the CC numbers above (including track 103/102) are confirmed.
   The Mode button sends nothing, as expected: the guide's DAW-mode picture marks it

@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.0.11 (milestone 0D, 2026-12-01)
+
+- `./run_mac.sh play`: the controllers play the Stage 0 test voice.
+- Launchpad pads start one voice each: pitch from the pad position (rows in fourths),
+  level from velocity, filter from pressure; release fades out; at most 8 voices.
+- Launch Control XL 3: top-row encoders change filter cutoff, width, movement rate and
+  depth, attack, release, pressure amount and transpose; fader 1 voice level, fader 8
+  master volume, both with soft takeover; buttons for mute and all notes off.
+- RGB LED feedback on both controllers, sent as changes only, at most 30 times a second.
+- Mapping file `config/controllers/mappings/stage0.json`.
+- Unplugging a controller during play releases its notes; replugging restores its LEDs.
+- Parameter registry (`biome/core/parameters.py`).
+
 ## 0.0.10 (milestone 0C fix, 2026-12-01)
 
 - macOS: unplugging and replugging a controller while BIOME ran went unnoticed (Roy's

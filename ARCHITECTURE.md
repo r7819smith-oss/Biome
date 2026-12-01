@@ -1,8 +1,9 @@
 # ARCHITECTURE.md: BIOME technical architecture
 
-Current state: **milestone 0C**. The audio engine (`biome/engine/`, `sc/synthdefs/`)
-and MIDI input (`biome/hal/`) exist, each with a command-line check. They are not yet
-connected to each other. No GUI code exists yet. This
+Current state: **milestone 0D**. The audio engine (`biome/engine/`, `sc/synthdefs/`),
+MIDI input and LED output (`biome/hal/`) and the first application framework
+(`biome/core/`) exist. `./run_mac.sh play` connects them: the controllers play and
+shape the Stage 0 test voice. No GUI code exists yet. This
 file describes the architecture that milestones 0B–0F build, and why.
 
 For musical intent see DESIGN_SPEC.md. For milestone status see DEVELOPMENT.md.
@@ -79,7 +80,23 @@ advertising).
 Pads report x 0–7 (left to right) and y 0–7 (top to bottom). Encoders report strip
 x 0–7 and row y 0–2 (top, middle, bottom); in relative mode `turn` gives signed steps.
 Musical meaning (which parameter a control changes) is not part of this layer; it
-arrives with the mapping system in 0D.
+lives in the mapping file read by `biome/core/` (0D).
+
+### Control path as built in 0D
+
+| File | Role |
+|------|------|
+| `biome/core/parameters.py` | `Parameter` (range, default, lin/exp curve, unit, step, normalised position) and `ParameterRegistry`; the Stage 0 parameter set |
+| `biome/core/session.py` | `PlaySession`: turns controller events into notes and parameter changes, soft takeover, LED state; owned by the control thread |
+| `biome/play.py` | `./run_mac.sh play`: starts engine and MIDI, runs the control loop (poll, drain, handle, tick) on the main thread |
+| `config/controllers/mappings/stage0.json` | Pad layout, voice limit, colours, encoder, fader and button assignments |
+| Drivers (`led_index`, `led_messages`) | LED numbers and the documented RGB SysEx for each controller |
+| `biome/engine/engine.py` (`note_on`, `note_set`, `note_off`) | One `biome_test_voice` synth per pad, each message a timestamped bundle |
+
+The control loop runs on the thread that first used MIDI, because on macOS CoreMIDI
+delivers port changes to that thread's run loop (0.0.10 fix). LED updates are diffed
+against what each controller was last sent and flushed at most `led_max_rate_hz`
+(30) times a second; a reconnected controller receives its full state again.
 
 ## 3. Architectural decisions
 
@@ -183,6 +200,20 @@ macOS BIOME now starts `scsynth` with `-S 0`, uses whatever rate the interface i
 reports it, and asks for 48 kHz in Audio MIDI Setup if it differs. The Pi still requests
 48 kHz. Naming the device with `-H` does not help, because both halves share one name.
 
+### AD-14 Software soft takeover for faders. Adopted 2026-12-01.
+Faders control a parameter only after they reach (or pass) its current value, within
+a small tolerance. This is done in BIOME rather than with the Launch Control XL 3's own
+"fader pickup" feature (feature CC 70), because BIOME knows each parameter's value,
+including after a preset or instrument change, and the same code serves any controller.
+Encoders need no takeover: they run in relative mode (R3).
+
+### AD-15 LEDs by RGB SysEx, change-only, rate-limited. Adopted 2026-12-01.
+Launchpads use the lighting SysEx (03h) with RGB colourspecs (Pro MK3 guide p.13-14,
+up to 106 per message; BIOME sends at most 64). The Launch Control XL 3 uses its RGB
+SysEx (guide p.12), one message per LED. Only changed LEDs are sent, at most 30 times
+a second. RGB is used instead of palette numbers because the palettes are given only
+as images in the guides.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).
@@ -230,10 +261,11 @@ Stage 8, with mitigations recorded in HARDWARE.md.
 | Requirement | Mechanism | Milestone |
 |-------------|-----------|-----------|
 | Master volume, conservative start | Lagged gain in safety synth, -18 dB default, range -60 to 0 dB, 1 s fade-in | 0B (done) |
-| Emergency mute | 10 ms ramp to zero in `scsynth`; GUI and controller buttons later | 0B (done), 0D, 0E |
+| Emergency mute | 10 ms ramp to zero in `scsynth`; controller buttons (0D); GUI later | 0B (done), 0D (done), 0E |
 | Output limiting, DC filtering | `Sanitize`, `LeakDC`, `Limiter`, final clip at -1 dBFS | 0B (done) |
 | Graceful server start and stop | Process supervision, `/status` checks, stale server cleanup, fade-out on quit, Ctrl-C and window close handled | 0B (done); crash recovery 0F |
 | Missing audio device | Clear error with `scsynth`'s own messages, no crash | 0B (done) |
 | Missing or unplugged controllers | Polling discovery, audio unaffected | 0C |
-| Bounded voices and feedback | Per-instrument limits in Python; bounded gains in SynthDefs | Stage 1+ |
+| Bounded voices and feedback | Play session limit of 8 voices (oldest released); per-instrument limits later; bounded gains in SynthDefs | 0D (test voice), Stage 1+ |
+| No stuck notes | Unplugged Launchpad releases its voices; Ctrl-C releases all before fading out | 0D |
 | No audio work on GUI thread | AD-3 | 0E |

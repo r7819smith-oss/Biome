@@ -2,14 +2,44 @@
 
 ## Current milestone
 
-**0C: MIDI input.** Complete and approved by Roy on 2026-12-01. All Mac tests passed.
-Next recommended milestone: **0D: Controller feedback and control path** (not yet
-authorised).
+**0D: Controller feedback and control path.** Implemented 2026-12-01, awaiting Roy's
+controller test (TESTING.md, "Controllers play the test voice") and approval.
+Next recommended milestone: **0E: Graphical interface** (not yet authorised).
 
-Completed: 0A (repository and architecture), 0B (audio engine, tested on Roy's Mac on
-2026-12-01) and 0C (MIDI input). All work so far is in PR #1.
+Completed: 0A (repository and architecture), 0B (audio engine), 0C (MIDI input), all
+tested on Roy's Mac on 2026-12-01. All work so far is in PR #1.
 
-## Completed in 0C
+## Completed in 0D
+
+- `./run_mac.sh play` (`biome/play.py`): starts the audio server and both controllers
+  and runs the control loop on one thread (AD-3).
+- Parameter registry (`biome/core/parameters.py`, AD-5): range, default, linear or
+  exponential curve, unit, step; controllers work in normalised positions.
+- Play session (`biome/core/session.py`): each pad press starts its own test voice
+  (pitch from the pad position, level from velocity, filter from pressure, polyphonic or
+  channel); release fades it; at most 8 voices, oldest released first.
+- Launch Control XL 3: relative encoders change eight parameters in steps (no jumps);
+  faders use software soft takeover (AD-14); mute and all-off buttons.
+- RGB LED feedback: Launchpad pads (layout, root notes, held pads) and buttons; Launch
+  Control encoder and button LEDs. Only changes are sent, at most 30 times a second.
+- Mapping file `config/controllers/mappings/stage0.json`: every control assignment,
+  pad layout, colours and voice limit.
+- Safe disconnects: an unplugged Launchpad releases its sounding notes; a replugged
+  controller gets its LEDs back; faders must be picked up again. Audio is unaffected.
+- Engine: per-note start, change and release as timestamped bundles (AD-4).
+- The `audio` check and `midi` monitor are unchanged.
+
+## Test status for 0D
+
+| Feature | Status |
+|---------|--------|
+| 24 new unit tests: parameter scaling, soft takeover, LED bytes against the guides, mapping file consistency, pad pitches, velocity, voice limit, pressure (poly and channel), encoders, master fader takeover, mute and all-off buttons, unplug releases notes, LED change-only sending, LED rate limit, LED refresh on reconnect | Tested (cloud), with simulated controllers |
+| Real `scsynth` (Linux, JACK dummy driver): eight loud played notes at 0 dB master stay under the -1 dBFS ceiling and free themselves after release; simulated controller events play and stop a note through the session | Tested (cloud) |
+| `./run_mac.sh play` starts, runs without MIDI and shuts down cleanly (no scsynth left) | Tested (cloud) |
+| All 0A-0C tests still pass (81 tests in total) | Tested (cloud) |
+| Sound from pads, LEDs, encoders, faders, buttons, unplugging during play | **Needs Roy's test** (TESTING.md, "Controllers play the test voice") |
+
+## Completed in 0C (approved 2026-12-01)
 
 - Port discovery and hot-plug polling with name fragments from config
   (`biome/hal/midi.py`).
@@ -64,14 +94,23 @@ None. Spec revisions R1–R8 agreed on 2026-12-01.
 - The Launchpad's aftertouch setting may persist after BIOME exits (it is the same as
   the device's AFT setup page).
 - Pressure messages are frequent; the monitor shows all of them unless
-  `--quiet-pressure` is used. Rate handling belongs to 0D.
+  `--quiet-pressure` is used. In play mode BIOME sends at most one filter
+  update per voice per control-loop pass, however many pressure messages arrive.
 - With an unknown `--device` name, SuperCollider silently uses the system default
   devices, but BIOME's start-up line still names the requested device.
 - On macOS, BIOME relies on the interface being set to 48 kHz in Audio MIDI Setup
   (AD-13).
 - If BIOME is killed forcibly, `scsynth` keeps running until the next BIOME start shuts
   it down. Automatic crash recovery belongs to 0F.
-- Pad-to-sound timing will include the fixed 30 ms event latency (AD-4), judged in 0D.
+- Pad-to-sound timing includes the fixed 30 ms event latency (AD-4). Roy's playing in
+  0D will show whether it feels acceptable; it is configurable (`event_latency_s`).
+- The pad layout (rows in fourths from C2) and all colours are a provisional test
+  mapping, not a musical design decision. They live in the mapping file.
+- Pressure changes the filter with the SynthDef's 0.3 s smoothing, so it responds gently
+  rather than instantly.
+- LED pulsing is not used yet; static RGB colours only.
+- The Launch Control XL 3 guide does not state the RGB SysEx value range; BIOME sends
+  0-127 (the limit for SysEx data bytes). To be confirmed by Roy's test.
 - `python-rtmidi` has had no release since 2023-11 and has no wheels for Python 3.13+.
 - Raspberry Pi facts are desk-checked only.
 
@@ -102,7 +141,7 @@ rather than replacing it. Each ends with Roy's hands-on test and approval.
 - **Roy tests:** every control appears in the monitor; unplug and replug; start without
   controllers; controllers behave normally after quitting.
 
-### 0D: Controller feedback and control path
+### 0D: Controller feedback and control path (implemented)
 - Minimal parameter registry (range, curve, smoothing) and JSON mapping for the test voice.
 - Pad toggles the voice; encoders change pitch, filter, amplitude, modulation; faders use
   soft takeover.

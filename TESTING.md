@@ -114,6 +114,62 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
 every port of every device, to find where a controller's messages arrive. MIDI clock,
 transport and active sensing are hidden; `--show-clock` shows them.
 
+## Controllers play the test voice (0D)
+
+Use headphones or speakers at a low level: up to eight voices can sound at once.
+In Terminal:
+
+```
+cd ~/Biome
+./update_mac.sh
+./run_mac.sh play
+```
+
+BIOME starts the audio server, connects both controllers and prints the list of
+controls. Leave it running for all the steps below. Write down anything that does
+not match, with any text the terminal printed.
+
+**Launchpad Pro MK3**
+1. The grid lights dim blue, with brighter blue on every C (the root notes). The
+   bottom two buttons of the right-hand column light dim red (mute) and orange (all off).
+2. Press the bottom-left pad: a low note sounds and the pad lights white. Release it:
+   the note fades out over about 1.5 seconds and the pad goes back to its colour.
+3. Each pad to the right is a semitone higher; each row up is five semitones (a fourth)
+   higher. The top-right pad is the highest note.
+4. Hit softly and hard: soft notes are quieter.
+5. Hold a pad and press harder: the sound gets brighter (the filter opens). With
+   Polyphonic aftertouch on, each pad is brightened on its own.
+6. Hold more than eight pads: the first one you pressed fades out, so no more than
+   eight sound at once.
+7. Hold a few pads and press the orange button (right column, second from bottom):
+   all notes fade out.
+
+**Launch Control XL 3**
+8. The eight top-row encoders light up: 1-2 blue, 3-4 purple, 5-6 green, 7 orange, 8 white. The
+   two right-most buttons of the lower button row light dim red and orange.
+9. Hold a pad and turn the top-row encoders, one at a time. The terminal prints each
+   new value. Changes are smooth, with no clicks or jumps:
+   1 filter cutoff, 2 filter width (resonance), 3 movement rate, 4 movement depth,
+   5 attack (next notes), 6 release (on letting go), 7 how much pressure opens the
+   filter, 8 transpose in semitones (next notes).
+10. Fader 8 is master volume, fader 1 is voice level. Soft takeover: if a fader is not
+    at the current value, moving it does nothing at first, and the terminal says
+    where to move it. Move it past that point and it takes over without a jump.
+11. Mute: press the lower-row button 8 (or the red Launchpad button). Sound stops
+    within a moment and the button lights bright red. Press again to unmute.
+
+**Connections and safety**
+12. While a pad is held, unplug the Launchpad: the note fades out; nothing sticks.
+    Plug it back in: the grid lights again and playing works.
+13. Unplug and replug the Launch Control: the encoder lights return; the faders must
+    be picked up again (step 10).
+14. Ctrl-C: sound fades out, both controllers return to their normal modes, and
+    `pgrep -l scsynth` prints nothing.
+15. Regression: `./run_mac.sh audio` and `./run_mac.sh midi` still work as before.
+
+Every control assignment is in `config/controllers/mappings/stage0.json`; change that
+file, not code, to move a control.
+
 ## Physical controller tests (from 0C)
 
 - Each pad, button, encoder and fader produces the expected event in the monitor.
