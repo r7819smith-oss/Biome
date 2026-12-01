@@ -52,7 +52,7 @@ class AudioEngine:
         self.master_node: int | None = None
         self.meter_node: int | None = None
         self.voice_node: int | None = None
-        self.voice_params = {"freq": 110.0, "cutoff": 1200.0, "rq": 0.5, "amp": 0.15,
+        self.voice_params = {"freq": 110.0, "cutoff": 1200.0, "rq": 0.5, "amp": 0.2,
                              "mod_rate": 0.1, "mod_depth": 0.5}
         self.master_db = config["audio"]["initial_master_db"]
         self.muted = False
