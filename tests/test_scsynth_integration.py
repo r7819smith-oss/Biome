@@ -89,5 +89,39 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertEqual(self.engine.failures, [])
 
 
+@unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run against a real scsynth")
+class ControlThreadRecoveryTests(unittest.TestCase):
+    """0F: the real audio server is killed while BIOME runs; BIOME restarts it."""
+
+    def test_killed_server_is_restarted_and_plays_again(self):
+        from biome.core.control import ControlThread
+        from biome.hal.controllers import load_profiles
+        from biome.hal.midi import MidiManager
+        from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+        config = load_config()
+        c = ControlThread(config, midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                                   profiles=load_profiles()))
+        c.start()
+        try:
+            def wait(pred, timeout=15.0):
+                end = time.monotonic() + timeout
+                while time.monotonic() < end:
+                    if pred():
+                        return True
+                    time.sleep(0.05)
+                return False
+            self.assertTrue(wait(lambda: c.snapshot().audio == "running"))
+            first = c.engine
+            first.server.process.kill()                     # simulate a crash
+            self.assertTrue(wait(lambda: c.engine is not None and c.engine is not first
+                                 and c.snapshot().audio == "running"))
+            c.command("screen_note", True)
+            self.assertTrue(wait(lambda: max(c.snapshot().output_levels) > 0.005), "no sound after restart")
+            self.assertTrue(wait(lambda: c.snapshot().dsp_avg > 0 or c.engine.status_time > 0, 4))
+        finally:
+            c.stop()
+        self.assertFalse(c.alive)
+
+
 if __name__ == "__main__":
     unittest.main()
