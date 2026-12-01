@@ -96,7 +96,8 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
    (bigger numbers when turning fast), with the right row and strip.
 5. Move each fader end to end: `fader N at 0` to `127`.
 6. Press each button in the two rows below the faders, and the side buttons (page,
-   track, record, play, shift, solo/arm, mute/select).
+   track, record, play, shift, solo/arm, mute/select). The Mode button prints nothing;
+   that is expected (the device handles it itself).
 7. Write down anything shown as `unrecognised`, especially the track buttons, with the
    bytes in brackets.
 8. Unplug the Launch Control XL 3: `DISCONNECTED (unplugged)` appears within about a

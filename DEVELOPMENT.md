@@ -30,7 +30,8 @@ Completed: 0A (repository and architecture) and 0B (audio engine, tested on Roy'
 | 18 MIDI unit tests: set-up and exit bytes against the manuals, pad grid corners, velocity, release, pressure, buttons, relative and absolute encoders, faders, shift, mode report, port pairing (macOS and Linux names), connect, unplug, replug, shutdown, no controllers, unknown devices, faulty message, MIDI unavailable | Tested (cloud), with a simulated MIDI system |
 | All 0A/0B tests (25, one needs a real scsynth) still pass | Tested (cloud) |
 | MIDI unavailable gives a clear message (no ALSA in the cloud) | Tested (cloud) |
-| Real controllers, real port names, CoreMIDI hot-plug, LCXL 3 CC numbers | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
+| Launch Control XL 3: detection, DAW mode, every encoder, fader and button (Mode sends nothing, as documented) | **Tested (Mac)**, Roy, 2026-12-01 |
+| Launchpad Pro MK3 with 0.0.6, button names, hot-plug, exit to normal modes | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
 
 0B on the Mac: tone, smooth changes, no clicks, mute, quit cleanup and unknown device
 fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
@@ -48,8 +49,6 @@ fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
   will confirm them. If they differ, only the JSON files need changing.
 - Detecting newly plugged controllers on macOS relies on CoreMIDI refreshing its port
   list inside a running program. If replugging is not noticed, a fix is needed in 0D.
-- The Launch Control XL 3 track-button numbers (103/102) come from a picture in its
-  guide and may be swapped.
 - The Launchpad's aftertouch setting may persist after BIOME exits (it is the same as
   the device's AFT setup page).
 - Pressure messages are frequent; the monitor shows all of them unless

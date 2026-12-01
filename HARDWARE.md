@@ -56,6 +56,10 @@ not in the project files)
   solo/arm 65; mute/select 66; button 104; shift 63 (channel 7). To be confirmed on the
   real device with the MIDI monitor (0C test).
 - Optional hardware fader pickup (feature CC 70) and touch events (CC 71).
+- Tested by Roy on 2026-12-01 with the MIDI monitor: every encoder, fader and button
+  reports correctly, so the CC numbers above (including track 103/102) are confirmed.
+  The Mode button sends nothing, as expected: the guide's DAW-mode picture marks it
+  "n/a", because the device handles it itself.
 - On Roy's Mac its ports are `LCXL3 2 DAW Out/In` (device ID 2). It echoes the DAW mode
   message (9F 0C 7F) back, which BIOME treats as confirmation.
 
