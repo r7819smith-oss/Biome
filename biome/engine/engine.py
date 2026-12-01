@@ -66,6 +66,7 @@ class AudioEngine:
         self.dsp_peak = 0.0
         self.synth_count = 0
         self.status_time = 0.0       # time.monotonic() of the last reply
+        self._note_starts: dict[int, float] = {}   # node -> scheduled start (time.time())
         audio = config["audio"]
         # First private audio bus comes after the hardware output and input buses.
         self.mix_bus = audio["output_channels"] + audio["input_channels"]
@@ -167,8 +168,17 @@ class AudioEngine:
             args += [name, clamp(float(value), low, high)]
         return args
 
+    # A gate that closes in the same control block as the synth starts is never seen by
+    # its envelope, so the synth would never end (found by the 0F soak test with very
+    # fast taps). A release is therefore scheduled at least MIN_NOTE_S after its start.
+    MIN_NOTE_S = 0.01
+
     def note_on(self, params: dict) -> int:
         node = next(self._node_ids)
+        self._note_starts[node] = time.time() + self.latency
+        if len(self._note_starts) > 256:          # forget the oldest entries
+            for old in list(self._note_starts)[:128]:
+                del self._note_starts[old]
         self.client.send_bundle(self.latency, [
             ("/s_new", "biome_test_voice", node, 0, SOURCES_GROUP, "out", self.mix_bus,
              *self._note_args(params))])
@@ -179,7 +189,9 @@ class AudioEngine:
 
     def note_off(self, node: int, release: float) -> None:
         # The release time is set just before the gate closes; the synth then frees itself.
-        self.client.send_bundle(self.latency, [
+        start = self._note_starts.pop(node, 0.0)
+        delay = max(self.latency, start + self.MIN_NOTE_S - time.time())
+        self.client.send_bundle(delay, [
             ("/n_set", node, *self._note_args({"release": release}), "gate", 0)])
 
     def note_kill(self, node: int, fade_s: float = 0.25) -> None:

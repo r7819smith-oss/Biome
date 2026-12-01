@@ -271,15 +271,24 @@ class PlaySession:
         self._pressure_dirty.discard(key)
         release = self.params.value("voice.release")
         self.engine.note_off(voice.node, release)
-        self.releasing.append((self.clock() + release + 0.5, voice.node))
+        # Expected end: the release starts after the event latency (AD-4) and lasts `release`.
+        self.releasing.append((self.clock() + self.KILL_LATENCY + release, voice.node))
+
+    KILL_LATENCY = 0.03     # matches the engine's event latency
+    KILL_MARGIN = 0.5       # a note ending sooner than this is left to end by itself
 
     def _limit_tails(self, allowed: int) -> None:
-        """Fade out the oldest releasing notes quickly so at most `allowed` remain."""
+        """Fade out the oldest releasing notes quickly so at most `allowed` remain.
+
+        Only notes with clearly more than KILL_MARGIN left are ended early; a note that is
+        about to end anyway is simply forgotten, so BIOME never addresses a synth that has
+        already freed itself."""
         now = self.clock()
         self.releasing = [(end, node) for end, node in self.releasing if end > now]
         while len(self.releasing) > max(0, allowed):
-            _end, node = self.releasing.pop(0)
-            self.engine.note_kill(node)
+            end, node = self.releasing.pop(0)
+            if end - now > self.KILL_MARGIN:
+                self.engine.note_kill(node)
 
     def _on_disconnect(self, device: str) -> None:
         released = [k for k in self.voices if k[0] == device]

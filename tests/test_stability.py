@@ -175,6 +175,27 @@ class MonitoringTests(unittest.TestCase):
         self.assertEqual((engine.synth_count, engine.dsp_avg, engine.dsp_peak), (3, 2.5, 7.25))
 
 
+class NoteTimingTests(unittest.TestCase):
+    def test_release_never_lands_in_the_start_block(self):
+        """0F soak finding: a gate closed in the synth's first control block is never seen."""
+        class Client:
+            def __init__(self):
+                self.bundles = []
+
+            def send_bundle(self, delay, messages):
+                self.bundles.append((time.time() + delay, messages))
+
+        engine = AudioEngine.__new__(AudioEngine)
+        engine.client, engine.latency, engine.mix_bus = Client(), 0.03, 4
+        engine._note_starts = {}
+        import itertools
+        engine._node_ids = itertools.count(2000)
+        node = engine.note_on({"freq": 100})
+        engine.note_off(node, 1.0)
+        (start, _), (stop, _) = engine.client.bundles
+        self.assertGreaterEqual(stop - start, AudioEngine.MIN_NOTE_S - 1e-3)
+
+
 class InstanceLockTests(unittest.TestCase):
     def test_second_copy_is_refused_until_the_first_ends(self):
         with tempfile.TemporaryDirectory() as d:
