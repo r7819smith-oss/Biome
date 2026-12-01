@@ -48,6 +48,46 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4), "mute failed")
         self.assertEqual(self.engine.failures, [])
 
+    def test_eight_played_notes_stay_below_ceiling_and_free_themselves(self):
+        """0D: the play session's worst case, 8 loud pads with full pressure, at 0 dB master."""
+        ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
+        self.engine.set_master_db(0)
+        nodes = [self.engine.note_on({"freq": 65.4 * 2 ** (i * 5 / 12), "amp": 0.5,
+                                      "cutoff": 12000, "attack": 0.005}) for i in range(8)]
+        for node in nodes:
+            self.engine.note_set(node, {"cutoff": 12000, "rq": 0.05})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.1), "no output")
+        time.sleep(0.5)
+        self.assertLessEqual(max(self.engine.output_levels), ceiling + 1e-3)
+        for node in nodes:
+            self.engine.note_off(node, 0.05)
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4), "notes did not end")
+        reply = self.engine.client.request("/g_queryTree", (100, 0), "/g_queryTree.reply", 2.0)
+        self.assertIsNotNone(reply)
+        self.assertEqual(reply[2], 0, "released voices freed themselves")
+        self.assertEqual(self.engine.failures, [])
+
+    def test_simulated_controllers_play_through_the_session(self):
+        """0D: simulated Launchpad and Launch Control events drive the real server."""
+        from biome.core.parameters import stage0_parameters
+        from biome.core.session import PlaySession, load_mapping
+        from biome.hal.controllers import load_profiles
+        from biome.hal.events import ControlEvent
+        from biome.hal.midi import MidiManager
+        from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        session = PlaySession(self.engine, midi, stage0_parameters(-18), load_mapping())
+        for e in midi.drain():
+            session.handle(e)
+        session.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 120, 0, 7))
+        session.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 10, 0, 0))
+        session.tick()
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.01), "pad made no sound")
+        session.handle(ControlEvent("Launchpad Pro MK3", "release", "pad", 0, 0, 7))
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=6), "did not stop")
+        self.assertEqual(self.engine.failures, [])
+
 
 if __name__ == "__main__":
     unittest.main()
