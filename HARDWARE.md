@@ -41,6 +41,9 @@ not in the project files)
   Top row 91-98, top-left corner 90, right column 89-19 and left column 80-10 (top to
   bottom), track select row under the grid 101-108, outer bottom row 1-8 (left to right).
 - Sends MIDI clock continuously; BIOME ignores it by default.
+- AFT page (Roy's device, 2026-12-01): the pressure-mode row reads red = off, then
+  channel, then polyphonic; the lit one is selected. Polyphonic tested by Roy: per-pad
+  pressure (A0) arrives correctly.
 - No aftertouch SysEx in the guide: choose polyphonic aftertouch on the device
   (hold Setup; track select 3 opens the AFT page; Novation online user guide, "Using the Launchpad Pro MK3's Setup page").
 - Layout readback (00h) reports layout 11h in Programmer mode; BIOME uses it as a

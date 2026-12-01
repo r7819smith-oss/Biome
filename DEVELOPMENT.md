@@ -36,6 +36,7 @@ Completed: 0A (repository and architecture) and 0B (audio engine, tested on Roy'
 | Launch Control XL 3: detection, DAW mode, every encoder, fader and button (Mode sends nothing, as documented) | **Tested (Mac)**, Roy, 2026-12-01 |
 | Launchpad Pro MK3: detection, Programmer mode, pads, velocity, release, channel pressure | **Tested (Mac)**, Roy, 2026-12-01 (0.0.7) |
 | Launchpad Pro MK3: every pad corner to corner, all 41 surrounding buttons (CC numbers now in the config) | **Tested (Mac)**, Roy, 2026-12-01 (0.0.8) |
+| Launchpad Pro MK3 polyphonic (per-pad) pressure, after switching the device to Polyphonic | **Tested (Mac)**, Roy, 2026-12-01 |
 | MIDI clock from the Pro hidden by default | **Tested (Mac)**, Roy, 2026-12-01 (0.0.8) |
 | Hot-plug, exit to normal modes, `audio` regression with 0.0.9 | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
 
