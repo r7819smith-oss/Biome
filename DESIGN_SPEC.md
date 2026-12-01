@@ -13,12 +13,12 @@ Status values: **Proposed** (recommended, awaiting Roy), **Agreed** (Roy approve
 | ID | Date | Status | Section | Revision |
 |----|------|--------|---------|----------|
 | R1 | 2026-12-01 | Agreed | 4 | Python controls `scsynth` directly over OSC; `sclang` is used only to compile SynthDefs ahead of time. See ARCHITECTURE.md AD-1. |
-| R2 | 2026-12-01 | Proposed | 4 | Repository uses a `biome/` Python package with a trimmed module list; shared-framework modules (event bus, modulation, transport, sample library, recording) are created only when an instrument first needs them. |
-| R3 | 2026-12-01 | Proposed | 6.3, 7 | Launch Control XL Mk3 encoders run in relative mode (documented DAW-mode feature), so encoders never jump; soft takeover is needed only for faders. |
-| R4 | 2026-12-01 | Proposed | 6.2 | "Pulsing" LEDs are driven by BIOME's own brightness updates, because the Launchpad X hardware pulse is locked to MIDI clock (two-beat period). |
-| R5 | 2026-12-01 | Proposed | 7 | Each instrument starts with roughly eight core parameters. The 24-encoder tables are treated as a map of possibilities, filled in only when playing shows a parameter is needed. |
-| R6 | 2026-12-01 | Proposed | 7.1 | MYCELIUM's minimum viable version uses synthesised species only (for example drones, filtered noise, resonant plucks); sample-based species wait for the shared sample library. |
-| R7 | 2026-12-01 | Proposed | 3 | Provisional Pi target is the Debian 13 (Trixie) based Raspberry Pi OS, because current PySide6 ARM64 wheels need glibc 2.39. Confirm at Stage 8. |
+| R2 | 2026-12-01 | Agreed | 4 | Repository uses a `biome/` Python package with a trimmed module list; shared-framework modules (event bus, modulation, transport, sample library, recording) are created only when an instrument first needs them. |
+| R3 | 2026-12-01 | Agreed | 6.3, 7 | Launch Control XL Mk3 encoders run in relative mode (documented DAW-mode feature), so encoders never jump; soft takeover is needed only for faders. |
+| R4 | 2026-12-01 | Agreed | 6.2 | "Pulsing" LEDs are driven by BIOME's own brightness updates, because the Launchpad X hardware pulse is locked to MIDI clock (two-beat period). |
+| R5 | 2026-12-01 | Agreed | 7 | Each instrument starts with roughly eight core parameters. The 24-encoder tables are treated as a map of possibilities, filled in only when playing shows a parameter is needed. |
+| R6 | 2026-12-01 | Agreed | 7.1 | MYCELIUM's minimum viable version uses synthesised species only (for example drones, filtered noise, resonant plucks); sample-based species wait for the shared sample library. |
+| R7 | 2026-12-01 | Agreed | 3 | Provisional Pi target is the Debian 13 (Trixie) based Raspberry Pi OS, because current PySide6 ARM64 wheels need glibc 2.39. Confirm at Stage 8. |
 
 ---
 
