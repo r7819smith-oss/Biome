@@ -154,8 +154,7 @@ def main() -> int:
     time.sleep(0.3)
     control.command("mute", False)
     control.command("all_off")
-    release = control.params.value("voice.release")
-    time.sleep(release + 2.5)        # let every release finish, then ask for a fresh count
+    time.sleep(8 + 2.5)              # the longest possible release (8 s), then a fresh count
     engine = control.engine
     synths = engine.synth_count if engine else -1
     failures = list(engine.failures) if engine else ["no engine"]
