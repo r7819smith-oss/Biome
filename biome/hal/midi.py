@@ -8,10 +8,34 @@ A missing or failing MIDI system never stops BIOME: it reports the problem and c
 """
 
 import queue
+import sys
 import time
 
 from .controllers import Driver, GenericDriver, load_profiles, make_driver, matches, same_device
 from .events import ControlEvent
+
+
+def _corefoundation_pump():
+    """macOS only: a function that lets CoreMIDI deliver its pending notifications.
+
+    CoreMIDI updates a program's list of MIDI ports only when that program runs the
+    CoreFoundation run loop of the thread that first used MIDI. A Python program never
+    does this by itself, so plugged and unplugged controllers went unnoticed. Running the
+    loop once without waiting (CFRunLoopRunInMode with a 0 s timeout, Apple
+    CoreFoundation API) before each port listing fixes that. Returns None elsewhere.
+    """
+    if sys.platform != "darwin":
+        return None
+    try:
+        import ctypes
+        cf = ctypes.cdll.LoadLibrary(
+            "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+        mode = ctypes.c_void_p.in_dll(cf, "kCFRunLoopDefaultMode")
+        cf.CFRunLoopRunInMode.restype = ctypes.c_int32
+        cf.CFRunLoopRunInMode.argtypes = [ctypes.c_void_p, ctypes.c_double, ctypes.c_bool]
+        return lambda: cf.CFRunLoopRunInMode(mode, 0.0, True)
+    except Exception:
+        return None
 
 
 class MidoBackend:
@@ -20,8 +44,17 @@ class MidoBackend:
     def __init__(self):
         import mido
         self._mido = mido
+        self._pump = _corefoundation_pump()
+
+    def refresh(self) -> None:
+        if self._pump is not None:
+            try:
+                self._pump()
+            except Exception:
+                self._pump = None
 
     def input_names(self) -> list[str]:
+        self.refresh()
         return self._mido.get_input_names()
 
     def output_names(self) -> list[str]:
@@ -94,6 +127,7 @@ class MidiManager:
         self.connections: dict[str, Connection] = {}   # keyed by input port name
         self.error: str | None = None
         self._last_poll = 0.0
+        self._last_inputs: set[str] | None = None
 
     # Discovery -------------------------------------------------------------
 
@@ -131,6 +165,12 @@ class MidiManager:
         self._last_poll = now
         self._check_setup()
         inputs, outputs = self.ports()
+        if self._last_inputs is not None and set(inputs) != self._last_inputs:
+            added = sorted(set(inputs) - self._last_inputs)
+            removed = sorted(self._last_inputs - set(inputs))
+            self.log("  MIDI ports changed:" + "".join(f" +'{n}'" for n in added)
+                     + "".join(f" -'{n}'" for n in removed))
+        self._last_inputs = set(inputs)
 
         for name in list(self.connections):
             if name not in inputs:

@@ -285,6 +285,14 @@ class MidiManagerTests(unittest.TestCase):
         self.manager.poll(force=True)
         self.assertEqual(self.kinds(), [("Launch Control XL 3", "connected")])
 
+    def test_port_changes_are_logged(self):
+        lines = []
+        manager = MidiManager(backend=self.backend, profiles=load_profiles(), log=lines.append)
+        manager.poll(force=True)
+        self.backend.inputs.remove("LCXL3 1 DAW Out")
+        manager.poll(force=True)
+        self.assertIn("  MIDI ports changed: -'LCXL3 1 DAW Out'", lines)
+
     def test_close_restores_standalone_modes(self):
         self.manager.poll(force=True)
         self.manager.close()

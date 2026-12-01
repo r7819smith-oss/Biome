@@ -57,8 +57,10 @@ None. Spec revisions R1–R8 agreed on 2026-12-01.
   later decision.
 - Port names were inferred from the manuals and common macOS naming; Roy's port list
   will confirm them. If they differ, only the JSON files need changing.
-- Detecting newly plugged controllers on macOS relies on CoreMIDI refreshing its port
-  list inside a running program. If replugging is not noticed, a fix is needed in 0D.
+- Hot-plug on macOS: with 0.0.9 Roy's replugged controllers were not noticed, because
+  CoreMIDI only refreshes a program's port list while the program runs its CoreFoundation
+  run loop. 0.0.10 runs that loop briefly before each port check (on the thread that
+  first used MIDI, which must stay the control thread). Awaiting Roy's retest.
 - The Launchpad's aftertouch setting may persist after BIOME exits (it is the same as
   the device's AFT setup page).
 - Pressure messages are frequent; the monitor shows all of them unless

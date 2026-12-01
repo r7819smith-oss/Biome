@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.0.10 (milestone 0C fix, 2026-12-01)
+
+- macOS: unplugging and replugging a controller while BIOME ran went unnoticed (Roy's
+  test). CoreMIDI only updates a program's port list when the program lets it deliver
+  its notifications; BIOME now does this before each port check. The monitor also prints
+  a line whenever the MIDI port list changes.
+
 ## 0.0.9 (milestone 0C, 2026-12-01)
 
 - Launchpad Pro MK3: all 41 buttons around the grid are now recognised, using the numbers
