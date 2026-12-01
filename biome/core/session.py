@@ -157,12 +157,42 @@ class PlaySession:
 
     def _action(self, action: str) -> None:
         if action == "mute":
-            self.engine.set_mute(not self.engine.muted)
-            self.log("MUTED" if self.engine.muted else "Unmuted")
+            self.toggle_mute()
         elif action == "all_off":
-            for key in list(self.voices):
-                self._release(key)
-            self.log("All voices released")
+            self.all_off()
+
+    # Requests from the screen (via the control thread) --------------------------
+
+    SCREEN_KEY = ("Screen", 3, 4)     # a held "pad" for the window's test-note button
+
+    def set_mute(self, muted: bool) -> None:
+        if muted != self.engine.muted:
+            self.engine.set_mute(muted)
+            self.log("MUTED" if muted else "Unmuted")
+
+    def toggle_mute(self) -> None:
+        self.set_mute(not self.engine.muted)
+
+    def all_off(self) -> None:
+        for key in list(self.voices):
+            self._release(key)
+        self.log("All voices released")
+
+    def set_from_screen(self, pid: str, value: float) -> None:
+        """A parameter set on the screen. Faders on that parameter must pick it up again."""
+        self._set(pid, value)
+        self.takeover.release_parameter(pid)
+
+    @property
+    def screen_note_on(self) -> bool:
+        return self.SCREEN_KEY in self.voices
+
+    def screen_note(self, on: bool) -> None:
+        """Hold or release one test note from the window, for playing without a Launchpad."""
+        if on and not self.screen_note_on:
+            self._start_voice(self.SCREEN_KEY, 100)
+        elif not on and self.screen_note_on:
+            self._release(self.SCREEN_KEY)
 
     # Parameters ---------------------------------------------------------------
 
@@ -201,20 +231,7 @@ class PlaySession:
     def _on_pad(self, e: ControlEvent) -> None:
         key = (e.device, e.x, e.y)
         if e.kind == "press":
-            if key in self.voices:
-                self._release(key)
-            while len(self.voices) >= self.max_voices:
-                oldest = min(self.voices, key=lambda k: self.voices[k].started)
-                self._release(oldest)
-            note = self.pad_note(e.x, e.y) + int(self.params.value("voice.transpose"))
-            voice = Voice(0, e.device, e.x, e.y, note, int(e.value), started=self.clock())
-            v = self.params.value
-            voice.node = self.engine.note_on({
-                "freq": note_to_hz(note), "amp": self._amp(voice.velocity),
-                "cutoff": self._cutoff(voice), "rq": v("voice.rq"),
-                "mod_rate": v("voice.mod_rate"), "mod_depth": v("voice.mod_depth"),
-                "attack": v("voice.attack")})
-            self.voices[key] = voice
+            self._start_voice(key, int(e.value))
         elif e.kind == "release":
             if key in self.voices:
                 self._release(key)
@@ -226,6 +243,23 @@ class PlaySession:
             for k in targets:
                 self.voices[k].pressure = float(e.value)
                 self._pressure_dirty.add(k)
+
+    def _start_voice(self, key: tuple, velocity: int) -> None:
+        device, x, y = key
+        if key in self.voices:
+            self._release(key)
+        while len(self.voices) >= self.max_voices:
+            oldest = min(self.voices, key=lambda k: self.voices[k].started)
+            self._release(oldest)
+        note = self.pad_note(x, y) + int(self.params.value("voice.transpose"))
+        voice = Voice(0, device, x, y, note, velocity, started=self.clock())
+        v = self.params.value
+        voice.node = self.engine.note_on({
+            "freq": note_to_hz(note), "amp": self._amp(voice.velocity),
+            "cutoff": self._cutoff(voice), "rq": v("voice.rq"),
+            "mod_rate": v("voice.mod_rate"), "mod_depth": v("voice.mod_depth"),
+            "attack": v("voice.attack")})
+        self.voices[key] = voice
 
     def _release(self, key: tuple) -> None:
         voice = self.voices.pop(key)
