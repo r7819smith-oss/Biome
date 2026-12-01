@@ -12,6 +12,7 @@ outputs, so every sound passes the safety chain (ARCHITECTURE.md AD-2).
 import itertools
 import math
 import threading
+import time
 from pathlib import Path
 
 from .server import ScsynthServer
@@ -59,6 +60,12 @@ class AudioEngine:
         self.input_levels = [0.0, 0.0]
         self.output_levels = [0.0, 0.0]
         self.failures: list[str] = []
+        # Resource monitoring (0F), from scsynth's /status.reply:
+        # 1, UGens, synths, groups, SynthDefs, average CPU %, peak CPU %, rates.
+        self.dsp_avg = 0.0
+        self.dsp_peak = 0.0
+        self.synth_count = 0
+        self.status_time = 0.0       # time.monotonic() of the last reply
         audio = config["audio"]
         # First private audio bus comes after the hardware output and input buses.
         self.mix_bus = audio["output_channels"] + audio["input_channels"]
@@ -71,6 +78,7 @@ class AudioEngine:
         self.client.add_handler("/biome/input", self._on_input_level)
         self.client.add_handler("/biome/output", self._on_output_level)
         self.client.add_handler("/fail", self._on_fail)
+        self.client.add_handler("/status.reply", self._on_status)
         if self.client.request("/notify", (1,), "/done", 2.0,
                                match=lambda p: p and p[0] == "/notify") is None:
             raise RuntimeError("The audio server did not accept BIOME as a client.")
@@ -182,6 +190,20 @@ class AudioEngine:
 
     def _on_output_level(self, _address: str, params: list) -> None:
         self.output_levels = [float(v) for v in params[2:4]]
+
+    def request_status(self) -> None:
+        """Ask scsynth for its load; the reply arrives later (no waiting)."""
+        if self.client:
+            try:
+                self.client.send("/status")
+            except OSError:
+                pass
+
+    def _on_status(self, _address: str, params: list) -> None:
+        if len(params) >= 7:
+            self.synth_count = int(params[2])
+            self.dsp_avg, self.dsp_peak = float(params[5]), float(params[6])
+            self.status_time = time.monotonic()
 
     def _on_fail(self, _address: str, params: list) -> None:
         self.failures.append(" ".join(str(p) for p in params))

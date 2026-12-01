@@ -86,6 +86,9 @@ class ScsynthServer:
         self.output = collections.deque(maxlen=200)   # recent scsynth log lines
         self._reader: threading.Thread | None = None
         self.sample_rate: float | None = None
+        # scsynth prints "late <seconds>" when a timestamped bundle arrives after its
+        # time: a sign the computer or the event latency (AD-4) cannot keep up.
+        self.late_messages = 0
 
     # Lifecycle -------------------------------------------------------------
 
@@ -168,6 +171,8 @@ class ScsynthServer:
             line = line.rstrip()
             if line:
                 self.output.append(line)
+                if line.startswith("late "):
+                    self.late_messages += 1
 
     def _close_client(self) -> None:
         if self.client:
