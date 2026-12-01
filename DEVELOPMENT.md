@@ -30,8 +30,9 @@ Next recommended milestone: **0C: MIDI input** (not yet authorised).
 | Limiter: a +18 dB noise source with DC offset produced a peak of 0.890 against a 0.891 ceiling | Tested (cloud) |
 | Mute: output fell to about -200 dB | Tested (cloud) |
 | Audio server failing to start gives a clear message and exits cleanly | Tested (cloud), JACK not running |
-| First Mac run (Roy, 2026-12-01) | **Failed**: `scsynth` could not set 48 kHz on the UMC22. Fixed in 0.0.3 (AD-13); awaiting retest |
-| Sound, smoothness, clicks, dropouts, UMC22 device, input meter, macOS permissions | **Needs Roy's test on the Mac** (TESTING.md, "Audio engine test on the Mac") |
+| First Mac run (Roy, 2026-12-01) | **Failed**: `scsynth` could not set 48 kHz on the UMC22. Fixed in 0.0.3 (AD-13) |
+| Sound through the UMC22 after the fix (Roy, 2026-12-01) | **Tested (Mac)**: tone heard, with `amp 0.5`, `vol 0` and monitors raised |
+| Smoothness and clicks, dropouts, mute, input meter, quit cleanup | **Awaiting Roy's report** (TESTING.md, "Audio engine test on the Mac") |
 | `setup_mac.sh`, `run_mac.sh` on macOS | **Needs Roy's test on the Mac** |
 
 ## Outstanding decisions for Roy

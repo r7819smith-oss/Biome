@@ -54,7 +54,9 @@ MIDI Setup, set both "USB Audio CODEC" entries to 48,000 Hz.
 2. `./run_mac.sh audio` starts and prints the sample rate (should be 48000 Hz) and
    "Audio running". If it fails, copy the text.
 3. `log` lists the device in use. Note its name.
-4. `on`: a low drone fades in over about 2 seconds, in both left and right.
+4. `on`: a low drone fades in over about 2 seconds, in both left and right. The tone is
+   deliberately quiet at first (master -18 dB, output peaks around -30 dBFS). If you hear
+   nothing, raise your monitors or headphones gradually, or try `amp 0.5` and `vol 0`.
 5. Try `freq 220`, `freq 55`, `cutoff 400`, `cutoff 4000`, `rq 0.1`, `amp 0.3`,
    `mod 0.05 2`, `mod 3 0.5`. Each change should glide, with no clicks or jumps.
 6. `vol -30`, then `vol -6`: smooth level changes. `vol 10` must stop at 0 dB.
