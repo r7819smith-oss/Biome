@@ -6,7 +6,7 @@
 |------|------|--------|
 | MacBook Pro 14-inch (2021), Apple M1 Pro, 16 GB, macOS Tahoe 26.7.1 | Development and testing | 0B audio check awaiting Roy's test |
 | Behringer UMC22 USB audio interface (2 in, 2 out) | Audio input and output on the Mac | 0B audio check awaiting Roy's test |
-| Novation Launchpad Pro MK3 | Spatial pad interface (Roy's actual Launchpad, see DESIGN_SPEC.md R8) | Detected on Roy's Mac (ports `Launchpad Pro MK3 LPProMK3 MIDI/DIN/DAW`); Programmer mode awaiting retest |
+| Novation Launchpad Pro MK3 | Spatial pad interface (Roy's actual Launchpad; DESIGN_SPEC.md R8, agreed) | Detected on Roy's Mac (ports `Launchpad Pro MK3 LPProMK3 MIDI/DIN/DAW`); Programmer mode awaiting retest |
 | Novation Launchpad X | Optional alternative; Roy does not own one | Supported in code, untested |
 | Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | 0C MIDI monitor awaiting Roy's test |
 | Other external audio interfaces and instruments | Sound sources | Not yet tested with BIOME |

@@ -38,7 +38,7 @@ fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
 
 ## Outstanding decisions for Roy
 
-1. Approve R8: Launchpad Pro MK3 as the primary Launchpad (DESIGN_SPEC.md).
+None. Spec revisions R1–R8 agreed on 2026-12-01.
 
 ## Known issues and limitations
 
