@@ -57,6 +57,8 @@ def _describe(e: ControlEvent) -> str:
         return f"surface mode changed to {e.value:g}"
     if e.kind == "pressure":
         return f"channel pressure {e.value:g}"
+    if e.kind in ("press", "release"):
+        return f"button {e.control.replace('_', ' ')} {e.kind}"
     return f"{e.control} {e.kind}"
 
 

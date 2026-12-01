@@ -4,11 +4,11 @@
 
 | Item | Role | Status |
 |------|------|--------|
-| MacBook Pro 14-inch (2021), Apple M1 Pro, 16 GB, macOS Tahoe 26.7.1 | Development and testing | 0B audio check awaiting Roy's test |
-| Behringer UMC22 USB audio interface (2 in, 2 out) | Audio input and output on the Mac | 0B audio check awaiting Roy's test |
-| Novation Launchpad Pro MK3 | Spatial pad interface (Roy's actual Launchpad; DESIGN_SPEC.md R8, agreed) | Detected on Roy's Mac (ports `Launchpad Pro MK3 LPProMK3 MIDI/DIN/DAW`); Programmer mode awaiting retest |
+| MacBook Pro 14-inch (2021), Apple M1 Pro, 16 GB, macOS Tahoe 26.7.1 | Development and testing | 0B audio check tested by Roy, 2026-12-01 |
+| Behringer UMC22 USB audio interface (2 in, 2 out) | Audio input and output on the Mac | 0B audio check tested by Roy, 2026-12-01 |
+| Novation Launchpad Pro MK3 | Spatial pad interface (Roy's actual Launchpad; DESIGN_SPEC.md R8, agreed) | Tested on Roy's Mac 2026-12-01: Programmer mode, all pads, velocity, channel pressure, all surrounding buttons |
 | Novation Launchpad X | Optional alternative; Roy does not own one | Supported in code, untested |
-| Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | 0C MIDI monitor awaiting Roy's test |
+| Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | Tested on Roy's Mac 2026-12-01: all controls |
 | Other external audio interfaces and instruments | Sound sources | Not yet tested with BIOME |
 
 ## Proposed final hardware (not purchased)
@@ -19,8 +19,9 @@ portable power.
 
 ## Confirmed compatibility
 
-Nothing is confirmed by physical testing yet. The facts below come from the supplied
-manuals and package metadata only.
+The facts below come from the manuals and package metadata, except where a line says it
+was tested by Roy. Roy's tests so far: the 0B audio check on the Mac and UMC22, and both
+controllers with the 0C MIDI monitor (2026-12-01).
 
 **Launchpad X** (Programmer's Reference Manual)
 - Two USB MIDI interfaces: `LPX DAW` and `LPX MIDI`. BIOME uses `LPX MIDI` in
@@ -36,8 +37,10 @@ not in the project files)
 - Three USB interfaces: `LPProMK3 MIDI` (Programmer mode), `LPProMK3 DIN`, `LPProMK3 DAW`.
 - SysEx header F0 00 20 29 02 0E. Programmer mode: command 0Eh with 01 (Live: 00).
 - Pads in Programmer mode: notes 11–88, same as the Launchpad X.
-- Surrounding button numbers are only in a diagram; they will be filled in from the
-  MIDI monitor.
+- Surrounding buttons (confirmed on Roy's device, 2026-12-01): CC on channel 1, 127/0.
+  Top row 91-98, top-left corner 90, right column 89-19 and left column 80-10 (top to
+  bottom), row under the grid 101-108, outer bottom row 1-8 (left to right).
+- Sends MIDI clock continuously; BIOME ignores it by default.
 - No aftertouch SysEx in the guide: choose polyphonic aftertouch on the device
   (Setup, then the Aftertouch page).
 - Layout readback (00h) reports layout 11h in Programmer mode; BIOME uses it as a

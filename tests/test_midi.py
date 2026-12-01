@@ -174,10 +174,28 @@ class RoysSetupTests(unittest.TestCase):
         cb(mido.Message("note_on", note=81, velocity=50))
         cb(mido.Message("sysex", data=[0x00, 0x20, 0x29, 0x02, 0x0E, 0x00, 0x11, 0x00, 0x00]))
         cb(cc(1, 95, 127))
-        pad, mode, unknown = self.manager.drain()
+        pad, mode, button = self.manager.drain()
         self.assertEqual((pad.device, pad.x, pad.y), ("Launchpad Pro MK3", 0, 0))
         self.assertEqual((mode.control, mode.value), ("programmer_mode", 1))
-        self.assertEqual(unknown.kind, "unmapped", "unnamed buttons are shown for identification")
+        self.assertEqual((button.kind, button.control), ("press", "top_5"))
+
+    def test_pro_surrounding_buttons_from_roys_run(self):
+        """All 41 numbers Roy's Pro MK3 sent, walking round the grid on 2026-12-01."""
+        self.manager.drain()
+        cb = self.backend.opened_in["Launchpad Pro MK3 LPProMK3 MIDI"].callback
+        numbers = ([90] + list(range(91, 99)) + list(range(89, 18, -10)) + list(range(1, 9))
+                   + list(range(10, 81, 10)) + list(range(101, 109)))
+        for n in numbers:
+            cb(cc(1, n, 127))
+            cb(cc(1, n, 0))
+        events = self.manager.drain()
+        self.assertEqual(len(events), 82)
+        self.assertEqual([e.kind for e in events if e.kind == "unmapped"], [])
+        names = [e.control for e in events[::2]]
+        self.assertEqual(len(set(names)), 41)
+        self.assertEqual(names[:2], ["corner_top_left", "top_1"])
+        self.assertIn("below_grid_8", names)
+        self.assertEqual(events[1].kind, "release")
 
     def test_pro_is_never_nagged_without_a_reply(self):
         conn = self.manager.connections["Launchpad Pro MK3 LPProMK3 MIDI"]

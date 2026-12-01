@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.0.9 (milestone 0C, 2026-12-01)
+
+- Launchpad Pro MK3: all 41 buttons around the grid are now recognised, using the numbers
+  from Roy's monitor run. They are named by position (`top 1-8`, `right 1-8`, `left 1-8`,
+  `below grid 1-8`, `bottom 1-8`, `corner top left`).
+- Milestone 0C documentation finalised.
+
 ## 0.0.8 (milestone 0C fix, 2026-12-01)
 
 - The Launchpad Pro MK3 sends MIDI clock all the time, which flooded the monitor with

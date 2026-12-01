@@ -3,8 +3,13 @@
   "name": "Launchpad Pro MK3",
   "driver": "launchpad_pro_mk3",
   "port_match": {
-    "device": ["Launchpad Pro MK3", "LPProMK3"],
-    "port": ["LPProMK3 MIDI"]
+    "device": [
+      "Launchpad Pro MK3",
+      "LPProMK3"
+    ],
+    "port": [
+      "LPProMK3 MIDI"
+    ]
   },
   "pads": {
     "_note": "Programmer mode: lower-left pad = note 11, upper-left = 81, lower-right = 18 (guide p.12). BIOME reports x 0-7 left to right and y 0-7 top to bottom.",
@@ -12,8 +17,50 @@
     "first_row_note": 11
   },
   "buttons": {
-    "_note": "The surrounding buttons' numbers are only in a diagram in the guide. Fill these in from the MIDI monitor ('unrecognised' lines). Format: \"CC number\": \"name\".",
+    "_note": "Numbers confirmed on Roy's Pro MK3 with the MIDI monitor (2026-12-01): CC on channel 1, 127 = pressed, 0 = released. Names are positions, not the printed labels: top_1-8 left to right (91-98), corner_top_left 90, right_1-8 and left_1-8 top to bottom (89-19, 80-10), below_grid_1-8 the row directly under the grid (101-108) and bottom_1-8 the outer bottom row (1-8), both left to right.",
     "channel": 1,
-    "cc": {}
+    "cc": {
+      "90": "corner_top_left",
+      "91": "top_1",
+      "92": "top_2",
+      "93": "top_3",
+      "94": "top_4",
+      "95": "top_5",
+      "96": "top_6",
+      "97": "top_7",
+      "98": "top_8",
+      "89": "right_1",
+      "80": "left_1",
+      "101": "below_grid_1",
+      "1": "bottom_1",
+      "79": "right_2",
+      "70": "left_2",
+      "102": "below_grid_2",
+      "2": "bottom_2",
+      "69": "right_3",
+      "60": "left_3",
+      "103": "below_grid_3",
+      "3": "bottom_3",
+      "59": "right_4",
+      "50": "left_4",
+      "104": "below_grid_4",
+      "4": "bottom_4",
+      "49": "right_5",
+      "40": "left_5",
+      "105": "below_grid_5",
+      "5": "bottom_5",
+      "39": "right_6",
+      "30": "left_6",
+      "106": "below_grid_6",
+      "6": "bottom_6",
+      "29": "right_7",
+      "20": "left_7",
+      "107": "below_grid_7",
+      "7": "bottom_7",
+      "19": "right_8",
+      "10": "left_8",
+      "108": "below_grid_8",
+      "8": "bottom_8"
+    }
   }
 }

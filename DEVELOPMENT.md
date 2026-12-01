@@ -2,7 +2,9 @@
 
 ## Current milestone
 
-**0C: MIDI input.** Implemented, awaiting Roy's test with both controllers and approval.
+**0C: MIDI input.** Complete. Both controllers tested on Roy's Mac on 2026-12-01; hot-plug,
+exit to normal modes and the audio regression check remain for Roy (TESTING.md steps
+8-10 and 12). Awaiting Roy's approval.
 Next recommended milestone: **0D: Controller feedback and control path** (not yet
 authorised).
 
@@ -33,7 +35,9 @@ Completed: 0A (repository and architecture) and 0B (audio engine, tested on Roy'
 | MIDI unavailable gives a clear message (no ALSA in the cloud) | Tested (cloud) |
 | Launch Control XL 3: detection, DAW mode, every encoder, fader and button (Mode sends nothing, as documented) | **Tested (Mac)**, Roy, 2026-12-01 |
 | Launchpad Pro MK3: detection, Programmer mode, pads, velocity, release, channel pressure | **Tested (Mac)**, Roy, 2026-12-01 (0.0.7) |
-| Launchpad Pro MK3 button names, hot-plug, exit to normal modes | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
+| Launchpad Pro MK3: every pad corner to corner, all 41 surrounding buttons (CC numbers now in the config) | **Tested (Mac)**, Roy, 2026-12-01 (0.0.8) |
+| MIDI clock from the Pro hidden by default | **Tested (Mac)**, Roy, 2026-12-01 (0.0.8) |
+| Hot-plug, exit to normal modes, `audio` regression with 0.0.9 | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
 
 0B on the Mac: tone, smooth changes, no clicks, mute, quit cleanup and unknown device
 fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
@@ -45,8 +49,8 @@ None. Spec revisions R1–R8 agreed on 2026-12-01.
 ## Known issues and limitations
 
 - Roy's first 0C run (2026-12-01): his Launchpad is a Pro MK3, which BIOME did not yet
-  know, so it was never set up. Fixed in 0.0.6. The Pro's surrounding buttons are not
-  named yet; their numbers come from Roy's next monitor run.
+  know, so it was never set up. Fixed in 0.0.6. The Pro's surrounding buttons are named
+  by position (0.0.9), not by their printed labels; musical roles are assigned later.
 - The Launchpad Pro MK3 sends MIDI clock continuously. Since 0.0.8 BIOME ignores clock,
   transport and active sensing unless asked (`--show-clock`). Tempo sync, if wanted, is a
   later decision.

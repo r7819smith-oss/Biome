@@ -89,9 +89,11 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
    aftertouch on the Launchpad (hold Setup, open the Aftertouch page). Press the bottom-left
    pad (`pad x=0 y=7`), then top-right (`x=7 y=0`). Hit softly and hard: velocity changes.
    Hold a pad and press harder: `pressure` lines appear. Release: `release`.
-3. Press every button around the grid (top, bottom rows, left and right columns). On the
-   Pro MK3 these show as `unrecognised` with their CC number: please paste these lines,
-   with the label printed on each button, so they can be named in the config file.
+3. Press every button around the grid. Each prints its position, for example
+   `button top 1 press` and `button top 1 release`: `top 1-8`, `corner top left`,
+   `right 1-8` and `left 1-8` (counted from the top), `below grid 1-8` (the row
+   under the grid) and `bottom 1-8` (the outer row), counted from the left. Nothing
+   should show as `unrecognised`.
 4. Launch Control XL 3: the monitor prints `DAW mode confirmed`. Turn each encoder both ways. Lines say `turned +1` or `-1`
    (bigger numbers when turning fast), with the right row and strip.
 5. Move each fader end to end: `fader N at 0` to `127`.
