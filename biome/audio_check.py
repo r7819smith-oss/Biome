@@ -100,6 +100,12 @@ def run(config: dict, device: str | None = None) -> int:
         print(f"Audio did not start.\n{exc}")
         server.stop()
         return 1
+    target, rate = config["audio"]["sample_rate"], server.sample_rate
+    if rate:
+        print(f"Sample rate: {rate:.0f} Hz")
+        if abs(rate - target) > 50:
+            print(f"  Note: BIOME is designed for {target} Hz. The test tone works at this rate, but "
+                  f"please set your interface to {target} Hz in Audio MIDI Setup.")
     print(f"Audio running at master volume {engine.master_db:g} dB. Start with low monitor volume.")
     print(HELP)
     try:

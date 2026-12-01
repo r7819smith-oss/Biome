@@ -10,7 +10,7 @@ from biome.config import load_config
 from biome.engine.engine import (MASTER_DB_RANGE, OUTPUT_GROUP, SOURCES_GROUP, SYNTHDEF_DIR,
                                  AudioEngine, clamp, db_to_amp)
 from biome.engine.osc import OscClient, build_bundle, build_message
-from biome.engine.server import build_command
+from biome.engine.server import actual_sample_rate, build_command, diagnose
 
 
 def parse(dgram):
@@ -21,17 +21,35 @@ class BuildCommandTests(unittest.TestCase):
     def setUp(self):
         self.config = load_config("macos", use_user_settings=False)
 
-    def test_uses_dedicated_localhost_port_and_48k(self):
+    def test_uses_dedicated_localhost_port(self):
         cmd = build_command(Path("/x/scsynth"), self.config)
         self.assertEqual(cmd[0], "/x/scsynth")
         self.assertEqual(cmd[cmd.index("-u") + 1], "57510")
         self.assertEqual(cmd[cmd.index("-B") + 1], "127.0.0.1")
-        self.assertEqual(cmd[cmd.index("-S") + 1], "48000")
         self.assertNotIn("-H", cmd)
+
+    def test_macos_uses_device_sample_rate_and_pi_requests_48k(self):
+        mac = build_command(Path("scsynth"), self.config)
+        self.assertEqual(mac[mac.index("-S") + 1], "0")
+        pi = build_command(Path("scsynth"), load_config("raspberry_pi", use_user_settings=False))
+        self.assertEqual(pi[pi.index("-S") + 1], "48000")
 
     def test_device_argument_overrides_config(self):
         cmd = build_command(Path("scsynth"), self.config, device="USB Audio CODEC")
         self.assertEqual(cmd[cmd.index("-H") + 1], "USB Audio CODEC")
+
+
+class ServerDiagnosticsTests(unittest.TestCase):
+    def test_sample_rate_failure_gives_audio_midi_setup_advice(self):
+        log = ["Requested sample rate 48000.000000 was not available - attempting to use "
+               "sample rate of 16000.000000", "could not initialize audio."]
+        self.assertIn("Audio MIDI Setup", diagnose(log))
+        self.assertIsNone(diagnose(["SuperCollider 3 server ready."]))
+
+    def test_actual_sample_rate_prefers_measured_then_nominal(self):
+        self.assertEqual(actual_sample_rate([1, 0, 0, 2, 3, 0.1, 0.2, 48000.0, 47999.5]), 47999.5)
+        self.assertEqual(actual_sample_rate([1, 0, 0, 2, 3, 0.1, 0.2, 44100.0, 0.0]), 44100.0)
+        self.assertIsNone(actual_sample_rate([1]))
 
 
 class OscEncodingTests(unittest.TestCase):

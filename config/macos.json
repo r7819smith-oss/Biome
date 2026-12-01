@@ -1,4 +1,8 @@
 {
+  "_note": "macOS: use the interface's own sample rate (set 48 kHz in Audio MIDI Setup). See biome/engine/server.py.",
+  "audio": {
+    "force_sample_rate": false
+  },
   "engine": {
     "scsynth_paths": [
       "/Applications/SuperCollider.app/Contents/Resources/scsynth",
