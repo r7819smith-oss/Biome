@@ -9,6 +9,7 @@ their normal modes and quits.
 import signal
 import time
 
+from .hal.controllers import matches
 from .hal.events import ControlEvent
 from .hal.midi import MidiManager
 
@@ -47,6 +48,9 @@ def _describe(e: ControlEvent) -> str:
         return f"fader {e.x + 1} at {e.value:g}"
     if e.control.startswith("button_"):
         return f"{e.control[7:]} button {e.x + 1} {e.kind}"
+    if e.control == "programmer_mode":
+        return ("Programmer mode confirmed by the Launchpad" if e.value == 1
+                else f"Launchpad reports mode {e.value:g}, not Programmer mode")
     if e.kind == "mode":
         return f"surface mode changed to {e.value:g}"
     if e.kind == "pressure":
@@ -64,6 +68,11 @@ def run(show_all: bool = False, show_raw: bool = True, quiet_pressure: bool = Fa
         return 1
     print("MIDI inputs:  " + (", ".join(inputs) or "(none)"))
     print("MIDI outputs: " + (", ".join(outputs) or "(none)"))
+    for profile in manager.profiles:
+        if not any(matches(profile, name) for name in inputs):
+            wanted = " or ".join(f"'{p}'" for p in profile["port_match"]["port"])
+            print(f"Not found yet: {profile['name']} (looking for an input whose name contains "
+                  f"{wanted}; see config/controllers/{profile['_file']})")
     print("Touch any control. Plug or unplug controllers at any time. Ctrl-C to quit.\n")
     try:
         while True:

@@ -62,8 +62,14 @@ class Driver:
     def __init__(self, profile: dict):
         self.profile = profile
         self.name = profile.get("name", "MIDI device")
+        # True once the device has confirmed its set-up; None if it cannot confirm.
+        self.confirmed: bool | None = None
 
     def init_messages(self) -> list[mido.Message]:
+        return []
+
+    def query_messages(self) -> list[mido.Message]:
+        """Messages asking the device to confirm its set-up (sent after init)."""
         return []
 
     def exit_messages(self) -> list[mido.Message]:
@@ -89,6 +95,14 @@ AFTERTOUCH_THRESHOLDS = {"low": 0, "medium": 1, "high": 2}
 
 
 class LaunchpadX(Driver):
+    def __init__(self, profile):
+        super().__init__(profile)
+        self.confirmed = False
+
+    def query_messages(self):
+        # Programmer / Live mode readback: 0Eh with no data (manual p.8).
+        return [sysex(*LPX_HEADER, 0x0E)]
+
     def init_messages(self):
         at = self.profile.get("aftertouch", {})
         return [
@@ -134,7 +148,12 @@ class LaunchpadX(Driver):
                 kind = "press" if msg.value > 0 else "release"
                 return [self.event(kind, name, 1 if msg.value > 0 else 0, msg=msg)]
         if msg.type == "sysex":
-            return []   # replies to set-up messages
+            data = tuple(msg.data)
+            # Readback reply: header, 0Eh, <mode> (manual p.8). 1 = Programmer mode.
+            if data[:6] == (*LPX_HEADER, 0x0E) and len(data) == 7:
+                self.confirmed = data[6] == 1
+                return [self.event("mode", "programmer_mode", data[6], msg=msg)]
+            return []   # other replies to set-up messages
         return super().parse(msg)
 
 

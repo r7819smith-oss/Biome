@@ -99,6 +99,14 @@ class LaunchpadXTests(unittest.TestCase):
         [scene] = self.d.parse(cc(1, 19, 0))
         self.assertEqual((scene.control, scene.kind), ("scene_8", "release"))
 
+    def test_programmer_mode_readback(self):
+        self.assertEqual(self.d.query_messages()[0].bytes(),
+                         [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0C, 0x0E, 0xF7])
+        self.assertFalse(self.d.confirmed)
+        [e] = self.d.parse(mido.Message("sysex", data=[0x00, 0x20, 0x29, 0x02, 0x0C, 0x0E, 0x01]))
+        self.assertEqual((e.control, e.value), ("programmer_mode", 1))
+        self.assertTrue(self.d.confirmed)
+
     def test_unknown_message_is_reported_not_dropped(self):
         [e] = self.d.parse(cc(5, 1, 1))
         self.assertEqual(e.kind, "unmapped")
@@ -198,6 +206,29 @@ class MidiManagerTests(unittest.TestCase):
         self.backend.opened_in["Launchpad X LPX MIDI Out"].callback(mido.Message("note_on"))
         [e] = self.manager.drain()
         self.assertEqual(e.kind, "unmapped")
+
+    def test_unconfirmed_set_up_is_resent_once_then_reported(self):
+        self.manager.poll(force=True)
+        conn = self.manager.connections["Launchpad X LPX MIDI Out"]
+        out = self.backend.opened_out["Launchpad X LPX MIDI In"]
+        self.assertEqual(len(out.sent), 3)                      # mode, aftertouch, readback
+        conn.connected_at -= 2
+        self.manager.poll(force=True)
+        self.assertEqual(len(out.sent), 6)                      # sent again once
+        conn.connected_at -= 2
+        self.manager.poll(force=True)
+        self.assertEqual(len(out.sent), 6)
+        self.assertIn("has not confirmed", self.manager.error)
+        self.assertIn("Launchpad X LPX MIDI In", self.manager.error)
+
+    def test_confirmed_set_up_is_not_resent(self):
+        self.manager.poll(force=True)
+        conn = self.manager.connections["Launchpad X LPX MIDI Out"]
+        self.backend.opened_in["Launchpad X LPX MIDI Out"].callback(
+            mido.Message("sysex", data=[0x00, 0x20, 0x29, 0x02, 0x0C, 0x0E, 0x01]))
+        conn.connected_at -= 5
+        self.manager.poll(force=True)
+        self.assertEqual(len(self.backend.opened_out["Launchpad X LPX MIDI In"].sent), 3)
 
     def test_midi_system_unavailable_is_reported(self):
         class Broken(FakeBackend):

@@ -36,6 +36,9 @@ class MidoBackend:
 
 class Connection:
     def __init__(self, driver: Driver, input_name: str, inport, output_name=None, outport=None):
+        self.connected_at = time.monotonic()
+        self.setup_attempts = 1
+        self.warned = False
         self.driver = driver
         self.input_name = input_name
         self.inport = inport
@@ -115,6 +118,7 @@ class MidiManager:
         if not force and now - self._last_poll < self.poll_interval:
             return
         self._last_poll = now
+        self._check_setup()
         inputs, outputs = self.ports()
 
         for name in list(self.connections):
@@ -155,14 +159,33 @@ class MidiManager:
             except Exception as exc:
                 self._report_error(f"Could not open {output_name} ({exc}); no set-up sent.")
         conn = Connection(driver, input_name, inport, output_name, outport)
-        try:
-            conn.send_all(driver.init_messages())
-        except Exception as exc:
-            self._report_error(f"Could not set up {driver.name} ({exc}).")
         self.connections[input_name] = conn
-        detail = input_name if outport else f"{input_name} (input only)"
+        detail = f"in: {input_name}, out: {output_name if outport else 'NONE, so no set-up was sent'}"
         self.events.put(ControlEvent(driver.name, "connected", "device", raw=(detail,)))
+        self._send_setup(conn)
         return True
+
+    def _send_setup(self, conn: Connection) -> None:
+        try:
+            conn.send_all(conn.driver.init_messages() + conn.driver.query_messages())
+        except Exception as exc:
+            self._report_error(f"Could not set up {conn.driver.name} ({exc}).")
+
+    def _check_setup(self) -> None:
+        """Resend set-up once if a device has not confirmed it; warn if it still has not."""
+        now = time.monotonic()
+        for conn in self.connections.values():
+            if conn.driver.confirmed is not False or conn.outport is None:
+                continue
+            age = now - conn.connected_at
+            if conn.setup_attempts == 1 and age > 1.5:
+                conn.setup_attempts = 2
+                self._send_setup(conn)
+            elif conn.setup_attempts == 2 and age > 3.5 and not conn.warned:
+                conn.warned = True
+                self._report_error(
+                    f"{conn.driver.name} has not confirmed its set-up. Set-up was sent to "
+                    f"'{conn.output_name}'. Check that this is the right port.")
 
     def _disconnect(self, input_name: str, reason: str) -> None:
         conn = self.connections.pop(input_name)
