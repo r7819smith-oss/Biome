@@ -2,8 +2,8 @@
 
 ## Current milestone
 
-**0D: Controller feedback and control path.** Implemented 2026-12-01, awaiting Roy's
-controller test (TESTING.md, "Controllers play the test voice") and approval.
+**0D: Controller feedback and control path.** Implemented 2026-12-01 and tested by Roy on his Mac the
+same day. Awaiting Roy's approval.
 Next recommended milestone: **0E: Graphical interface** (not yet authorised).
 
 Completed: 0A (repository and architecture), 0B (audio engine), 0C (MIDI input), all
@@ -37,7 +37,7 @@ tested on Roy's Mac on 2026-12-01. All work so far is in PR #1.
 | Real `scsynth` (Linux, JACK dummy driver): eight loud played notes at 0 dB master stay under the -1 dBFS ceiling and free themselves after release; simulated controller events play and stop a note through the session | Tested (cloud) |
 | `./run_mac.sh play` starts, runs without MIDI and shuts down cleanly (no scsynth left) | Tested (cloud) |
 | All 0A-0C tests still pass (81 tests in total) | Tested (cloud) |
-| Sound from pads, LEDs, encoders, faders, buttons, unplugging during play | **Needs Roy's test** (TESTING.md, "Controllers play the test voice") |
+| Sound from pads, LEDs, encoders, faders, buttons, unplugging during play | **Tested (Mac)**, Roy, 2026-12-01 ("all of this works well") |
 
 ## Completed in 0C (approved 2026-12-01)
 
