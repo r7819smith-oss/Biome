@@ -64,7 +64,8 @@ def run(show_all: bool = False, show_raw: bool = True, quiet_pressure: bool = Fa
         debug: bool = False) -> int:
     signal.signal(signal.SIGTERM, _interrupt)
     signal.signal(signal.SIGHUP, _interrupt)
-    manager = MidiManager(open_unknown=show_all, open_everything=debug)
+    manager = MidiManager(open_unknown=show_all, open_everything=debug,
+                          log=lambda text: print(text, flush=True))
     if debug:
         print("Debug: listening on every MIDI input, including each controller's other ports.")
     inputs, outputs = manager.ports()
@@ -78,6 +79,12 @@ def run(show_all: bool = False, show_raw: bool = True, quiet_pressure: bool = Fa
             wanted = " or ".join(f"'{p}'" for p in profile["port_match"]["port"])
             print(f"Not found yet: {profile['name']} (looking for an input whose name contains "
                   f"{wanted}; see config/controllers/{profile['_file']})")
+    print("Connecting...", flush=True)
+    manager.poll(force=True)
+    for event in manager.drain():
+        print(format_event(event, show_raw), flush=True)
+    if not manager.connections:
+        print("No controllers connected yet.")
     print("Touch any control. Plug or unplug controllers at any time. Ctrl-C to quit.\n")
     try:
         while True:

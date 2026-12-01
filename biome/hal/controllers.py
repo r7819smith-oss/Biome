@@ -181,14 +181,12 @@ class LaunchpadProMK3(Launchpad):
 
     The guide has no SysEx for aftertouch, so pressure type (polyphonic or channel) is
     set on the device itself (Setup > Aftertouch page). It has no Programmer-mode
-    readback either; BIOME asks for the current layout instead (00h, p.7), and treats
-    a reply naming layout 11h as confirmation. Not receiving one is not an error.
+    readback, so BIOME does not ask for one; if the device sends a layout message
+    (00h, p.7) naming layout 11h, that is shown as confirmation.
     """
 
     HEADER = (0x00, 0x20, 0x29, 0x02, 0x0E)   # p.6; mode switch 0Eh <mode>: p.19
 
-    def query_messages(self):
-        return [sysex(*self.HEADER, 0x00)]    # layout readback (p.7)
 
     def parse_reply(self, data):
         # Layout message: 00h <layout> <page> 00h; layout 11h = Programmer mode (p.7).

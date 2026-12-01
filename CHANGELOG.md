@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.0.7 (milestone 0C fix, 2026-12-01)
+
+- On Roy's Mac the 0.0.6 monitor stopped after sending the Launchpad Pro set-up and
+  printed nothing more. BIOME now opens every port before sending any set-up, sends the
+  Pro only its Programmer-mode message (no layout query), and prints each connection
+  step as it happens, so a stuck step is visible.
+- `./run_mac.sh midi --debug` listens on every port of every device.
+
 ## 0.0.6 (milestone 0C fix, 2026-12-01)
 
 - Launchpad Pro MK3 support (Roy's Launchpad): detection, Programmer mode, pads,

@@ -164,8 +164,8 @@ class RoysSetupTests(unittest.TestCase):
         self.assertEqual(sorted(self.manager.connections),
                          ["LCXL3 2 DAW Out", "Launchpad Pro MK3 LPProMK3 MIDI"])
         lpp_out = self.backend.opened_out["Launchpad Pro MK3 LPProMK3 MIDI"].sent
-        self.assertEqual(lpp_out[0].bytes(), [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x0E, 0x01, 0xF7])
-        self.assertEqual(lpp_out[1].bytes(), [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x00, 0xF7])
+        self.assertEqual([m.bytes() for m in lpp_out],
+                         [[0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x0E, 0x01, 0xF7]])
         self.assertIn("LCXL3 2 DAW In", self.backend.opened_out)
 
     def test_pro_pads_and_layout_reply(self):
@@ -201,6 +201,17 @@ class RoysSetupTests(unittest.TestCase):
         [e] = self.manager.drain()
         self.assertEqual((e.control, e.value), ("daw_mode", 1))
         self.assertTrue(self.manager.connections["LCXL3 2 DAW Out"].driver.confirmed)
+
+
+class OrderingTests(unittest.TestCase):
+    def test_all_ports_open_before_any_set_up_is_sent(self):
+        steps = []
+        manager = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                              profiles=load_profiles(), log=steps.append)
+        manager.poll(force=True)
+        first_send = next(i for i, s in enumerate(steps) if "sending" in s)
+        last_open = max(i for i, s in enumerate(steps) if "opening" in s)
+        self.assertLess(last_open, first_send)
 
 
 class MidiManagerTests(unittest.TestCase):

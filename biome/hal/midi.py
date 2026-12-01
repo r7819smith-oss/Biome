@@ -74,11 +74,14 @@ def _output_for(input_name: str, output_names: list[str], profile: dict) -> str 
 
 class MidiManager:
     def __init__(self, backend=None, profiles=None, open_unknown: bool = False,
-                 poll_interval: float = 1.0, open_everything: bool = False):
+                 poll_interval: float = 1.0, open_everything: bool = False,
+                 log=None):
         self.backend = backend
         self.profiles = profiles if profiles is not None else load_profiles()
         self.open_unknown = open_unknown or open_everything
         self.open_everything = open_everything   # also the unused ports of known controllers
+        # Step-by-step progress, printed straight away (so a stuck step is visible).
+        self.log = log or (lambda text: None)
         self.poll_interval = poll_interval
         self.events: queue.Queue[ControlEvent] = queue.Queue()
         self.connections: dict[str, Connection] = {}   # keyed by input port name
@@ -126,22 +129,29 @@ class MidiManager:
             if name not in inputs:
                 self._disconnect(name, reason="unplugged")
 
+        # Open every new port first and send set-up messages afterwards, so no
+        # controller is replying while other ports are still being opened.
         claimed_profiles = {id(c.driver.profile) for c in self.connections.values()}
+        new_connections = []
         for name in inputs:
             if name in self.connections:
                 continue
             profile = next((p for p in self.profiles
                             if id(p) not in claimed_profiles and matches(p, name)), None)
             if profile is not None:
-                if self._connect(name, make_driver(profile), _output_for(name, outputs, profile)):
+                conn = self._connect(name, make_driver(profile), _output_for(name, outputs, profile))
+                if conn:
                     claimed_profiles.add(id(profile))
+                    new_connections.append(conn)
             elif self.open_unknown and (self.open_everything
                                         or not any(same_device(p, name) for p in self.profiles)):
                 self._connect(name, GenericDriver({"name": name}), None)
+        for conn in new_connections:
+            self._send_setup(conn)
 
     # Connections -----------------------------------------------------------
 
-    def _connect(self, input_name: str, driver: Driver, output_name: str | None) -> bool:
+    def _connect(self, input_name: str, driver: Driver, output_name: str | None):
         def on_message(msg, driver=driver):
             try:
                 for event in driver.parse(msg):
@@ -149,27 +159,35 @@ class MidiManager:
             except Exception as exc:  # never let a bad message kill rtmidi's thread
                 self.events.put(driver.event("unmapped", f"parse error: {exc}", msg=msg))
 
-        try:
-            inport = self.backend.open_input(input_name, on_message)
-        except Exception as exc:
-            self._report_error(f"Could not open {input_name} ({exc}).")
-            return False
         outport = None
         if output_name:
+            self.log(f"  {driver.name}: opening output '{output_name}'")
             try:
                 outport = self.backend.open_output(output_name)
             except Exception as exc:
                 self._report_error(f"Could not open {output_name} ({exc}); no set-up sent.")
+        self.log(f"  {driver.name}: opening input '{input_name}'")
+        try:
+            inport = self.backend.open_input(input_name, on_message)
+        except Exception as exc:
+            self._report_error(f"Could not open {input_name} ({exc}).")
+            if outport is not None:
+                outport.close()
+            return None
         conn = Connection(driver, input_name, inport, output_name, outport)
         self.connections[input_name] = conn
         detail = f"in: {input_name}, out: {output_name if outport else 'NONE, so no set-up was sent'}"
         self.events.put(ControlEvent(driver.name, "connected", "device", raw=(detail,)))
-        self._send_setup(conn)
-        return True
+        return conn
 
     def _send_setup(self, conn: Connection) -> None:
+        messages = conn.driver.init_messages() + conn.driver.query_messages()
+        if not messages or conn.outport is None:
+            return
+        self.log(f"  {conn.driver.name}: sending {len(messages)} set-up message(s)")
         try:
-            conn.send_all(conn.driver.init_messages() + conn.driver.query_messages())
+            conn.send_all(messages)
+            self.log(f"  {conn.driver.name}: set-up sent")
         except Exception as exc:
             self._report_error(f"Could not set up {conn.driver.name} ({exc}).")
 
