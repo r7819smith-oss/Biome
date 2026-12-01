@@ -95,6 +95,10 @@ class PlaySession:
         pads = mapping["pads"]
         self.pad_devices = set(pads["devices"])
         self.max_voices = int(pads["max_voices"])
+        # Held voices are limited by max_voices; releasing tails (up to 8 s each) are
+        # limited too, so fast playing cannot pile up synths (0F soak test finding).
+        self.max_sounding = int(pads.get("max_sounding", 3 * self.max_voices))
+        self.releasing: list[tuple[float, int]] = []    # (expected end time, node), oldest first
         self.takeover = SoftTakeover(mapping["faders"].get("pickup_tolerance", 0.03))
         self.encoder_map = {(a["device"], a["row"] - 1, a["strip"] - 1): a
                             for a in mapping["encoders"]["assign"]}
@@ -251,6 +255,7 @@ class PlaySession:
         while len(self.voices) >= self.max_voices:
             oldest = min(self.voices, key=lambda k: self.voices[k].started)
             self._release(oldest)
+        self._limit_tails(self.max_sounding - len(self.voices) - 1)
         note = self.pad_note(x, y) + int(self.params.value("voice.transpose"))
         voice = Voice(0, device, x, y, note, velocity, started=self.clock())
         v = self.params.value
@@ -264,7 +269,17 @@ class PlaySession:
     def _release(self, key: tuple) -> None:
         voice = self.voices.pop(key)
         self._pressure_dirty.discard(key)
-        self.engine.note_off(voice.node, self.params.value("voice.release"))
+        release = self.params.value("voice.release")
+        self.engine.note_off(voice.node, release)
+        self.releasing.append((self.clock() + release + 0.5, voice.node))
+
+    def _limit_tails(self, allowed: int) -> None:
+        """Fade out the oldest releasing notes quickly so at most `allowed` remain."""
+        now = self.clock()
+        self.releasing = [(end, node) for end, node in self.releasing if end > now]
+        while len(self.releasing) > max(0, allowed):
+            _end, node = self.releasing.pop(0)
+            self.engine.note_kill(node)
 
     def _on_disconnect(self, device: str) -> None:
         released = [k for k in self.voices if k[0] == device]

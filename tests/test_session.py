@@ -35,6 +35,9 @@ class FakeEngine:
     def note_off(self, node, release):
         self.calls.append(("off", node, release))
 
+    def note_kill(self, node):
+        self.calls.append(("kill", node))
+
     def set_mute(self, muted):
         self.muted = muted
 
@@ -183,6 +186,23 @@ class PlaySessionTests(unittest.TestCase):
         self.assertEqual(len(self.s.voices), 8)
         first_node = self.engine.of("on")[0][1]
         self.assertEqual(self.engine.of("off")[0][1], first_node, "oldest voice released")
+
+    def test_release_tails_are_bounded_too(self):
+        for i in range(40):                       # fast playing, long release tails
+            self.now += 0.01
+            self.press(i % 8, i // 8 % 8)
+            self.s.handle(ev(LPP, "release", "pad", 0, i % 8, i // 8 % 8))
+        sounding = len(self.s.voices) + len(self.s.releasing)
+        self.assertLessEqual(sounding, self.s.max_sounding)
+        self.assertEqual(len(self.engine.of("kill")), 40 - self.s.max_sounding)
+
+    def test_finished_tails_are_not_killed(self):
+        self.press(0, 0)
+        self.s.handle(ev(LPP, "release", "pad", 0, 0, 0))
+        self.now += 10                            # its release has long finished
+        for x in range(8):
+            self.press(x, 1)
+        self.assertEqual(self.engine.of("kill"), [])
 
     def test_polyphonic_pressure_opens_one_filter_per_tick(self):
         self.press(2, 2)

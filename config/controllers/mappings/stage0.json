@@ -7,6 +7,8 @@
     "column_step": 1,
     "row_step": 5,
     "max_voices": 8,
+    "max_sounding": 24,
+    "_max_sounding": "Held notes plus notes still fading out. Beyond this the oldest fading note is ended quickly (0.25 s fade).",
     "velocity_floor": 0.3,
     "colours": {
       "_note": "RGB, 0-127 each.",

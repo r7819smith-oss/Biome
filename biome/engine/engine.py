@@ -182,6 +182,12 @@ class AudioEngine:
         self.client.send_bundle(self.latency, [
             ("/n_set", node, *self._note_args({"release": release}), "gate", 0)])
 
+    def note_kill(self, node: int, fade_s: float = 0.25) -> None:
+        """End a releasing note early without a click: its level control is smoothed
+        (0.2 s lag in the SynthDef), so set it to zero, then free the synth."""
+        self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
+        self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
+
     # Replies from scsynth --------------------------------------------------
 
     def _on_input_level(self, _address: str, params: list) -> None:

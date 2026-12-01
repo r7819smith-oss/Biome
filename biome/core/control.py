@@ -165,6 +165,7 @@ class ControlThread:
             return
         session.engine = engine
         session.voices.clear()            # old notes died with the old server
+        session.releasing.clear()
         session._pressure_dirty.clear()
         engine.set_master_db(self.params.value("master.volume"))
         if muted:
@@ -334,6 +335,9 @@ class _SilentEngine:
         pass
 
     def note_off(self, node, release):
+        pass
+
+    def note_kill(self, node):
         pass
 
     def set_mute(self, muted):
