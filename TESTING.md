@@ -47,10 +47,12 @@ Each milestone in DEVELOPMENT.md lists its own short manual checks. General rule
 ## Audio engine test on the Mac (0B)
 
 Before starting, connect the UMC22, set both input and output to it in System Settings >
-Sound, and turn the UMC22's output knob and your headphones or monitors low.
+Sound, and turn the UMC22's output knob and your headphones or monitors low. In Audio
+MIDI Setup, set both "USB Audio CODEC" entries to 48,000 Hz.
 
 1. `./run_mac.sh --check` reports every line as OK.
-2. `./run_mac.sh audio` starts and prints "Audio running". If it fails, copy the text.
+2. `./run_mac.sh audio` starts and prints the sample rate (should be 48000 Hz) and
+   "Audio running". If it fails, copy the text.
 3. `log` lists the device in use. Note its name.
 4. `on`: a low drone fades in over about 2 seconds, in both left and right.
 5. Try `freq 220`, `freq 55`, `cutoff 400`, `cutoff 4000`, `rq 0.1`, `amp 0.3`,

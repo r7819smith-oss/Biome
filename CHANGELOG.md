@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.0.3 (milestone 0B fix, 2026-12-01)
+
+- macOS: start `scsynth` at the interface's own sample rate instead of forcing 48 kHz,
+  which failed with the UMC22 (AD-13). The sample rate in use is reported, with advice if
+  it is not 48 kHz.
+- Clearer start-up failure messages with advice for sample-rate and device problems.
+- Test voice is about 10 dB louder by default (still under the -18 dB master and limiter).
+
 ## 0.0.2 (milestone 0B, 2026-12-01)
 
 - Audio engine: BIOME starts its own `scsynth` (localhost, port 57510), waits until it

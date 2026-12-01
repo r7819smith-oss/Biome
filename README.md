@@ -56,7 +56,10 @@ both to your interface there, which is the simplest option. Otherwise:
 ./run_mac.sh --save-device default          # go back to the System Settings choice
 ```
 
-Type `log` in the audio check to see the device names SuperCollider found. Saved settings
+Some interfaces, including the Behringer UMC22, appear as two devices with the same name
+(one input, one output). For those, choose the interface in System Settings > Sound
+rather than with `--device`. Type `log` in the audio check to see the device names
+SuperCollider found. Saved settings
 are kept in `~/Library/Application Support/BIOME/settings.json`, outside the BIOME folder,
 so updates never change them.
 
@@ -83,6 +86,7 @@ BIOME files it stops without touching them.
 | "Python 3.12 was not found" | Install Python 3.12 from python.org, then rerun `./setup_mac.sh` |
 | "scsynth NOT FOUND" | Make sure `SuperCollider.app` is in `/Applications` |
 | macOS says scsynth "cannot be opened" | Open SuperCollider.app once from Finder, then try again |
+| "could not run at the requested sample rate" | Open **Audio MIDI Setup** (in Applications > Utilities), select the interface in the list (with the UMC22, select both "USB Audio CODEC" entries in turn), set **Format** to 48,000 Hz, and try again |
 | "Audio did not start" | Read the scsynth messages it prints. Check the interface is connected and set to 48 kHz in **Audio MIDI Setup**, and close other apps using it exclusively |
 | No sound | Type `status` and `levels`. If output shows a level, check the interface's output knob and System Settings > Sound |
 | Input level stays at -inf | Allow microphone access for Terminal in **System Settings > Privacy & Security > Microphone**, then restart the check |

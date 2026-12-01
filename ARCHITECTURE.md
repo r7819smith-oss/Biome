@@ -151,6 +151,14 @@ with the first instrument that uses input, with its own level control defaulting
 (no sound card). This proves the control path and the safety chain's numbers, not sound
 quality or real-time stability on the Mac.
 
+### AD-13 macOS uses the interface's own sample rate. Adopted 2026-12-01.
+On Roy's Mac, `scsynth -S 48000` failed with the UMC22: macOS lists it as two devices
+(input and output, both named "USB Audio CODEC"), and SuperCollider's sample-rate
+negotiation for separate input and output devices picked an invalid rate (16 kHz). On
+macOS BIOME now starts `scsynth` with `-S 0`, uses whatever rate the interface is set to,
+reports it, and asks for 48 kHz in Audio MIDI Setup if it differs. The Pi still requests
+48 kHz. Naming the device with `-H` does not help, because both halves share one name.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

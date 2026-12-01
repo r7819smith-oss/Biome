@@ -30,6 +30,7 @@ Next recommended milestone: **0C: MIDI input** (not yet authorised).
 | Limiter: a +18 dB noise source with DC offset produced a peak of 0.890 against a 0.891 ceiling | Tested (cloud) |
 | Mute: output fell to about -200 dB | Tested (cloud) |
 | Audio server failing to start gives a clear message and exits cleanly | Tested (cloud), JACK not running |
+| First Mac run (Roy, 2026-12-01) | **Failed**: `scsynth` could not set 48 kHz on the UMC22. Fixed in 0.0.3 (AD-13); awaiting retest |
 | Sound, smoothness, clicks, dropouts, UMC22 device, input meter, macOS permissions | **Needs Roy's test on the Mac** (TESTING.md, "Audio engine test on the Mac") |
 | `setup_mac.sh`, `run_mac.sh` on macOS | **Needs Roy's test on the Mac** |
 
@@ -39,6 +40,8 @@ Next recommended milestone: **0C: MIDI input** (not yet authorised).
 
 ## Known issues and limitations
 
+- On macOS, BIOME relies on the interface already being set to 48 kHz in Audio MIDI
+  Setup (AD-13). It warns if not.
 - Nothing has been heard yet: the cloud has no sound card.
 - The Mac's SuperCollider may be 3.14 while SynthDefs were compiled with 3.13. The file
   format is shared, so this should work; Roy's test confirms it.
