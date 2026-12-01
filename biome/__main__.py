@@ -3,6 +3,7 @@
   python -m biome --check            check this computer's setup
   python -m biome audio [--device X]  interactive audio engine check (milestone 0B)
   python -m biome --save-device X     remember an audio device
+  python -m biome midi [--all]        MIDI monitor (milestone 0C)
 """
 
 import argparse
@@ -44,6 +45,14 @@ def check() -> int:
         ok = False
         print("  python-osc: MISSING (run ./setup_mac.sh)")
 
+    for module, label in (("mido", "mido"), ("rtmidi", "python-rtmidi")):
+        try:
+            __import__(module)
+            print(f"  {label}: OK")
+        except ImportError:
+            ok = False
+            print(f"  {label}: MISSING (run ./setup_mac.sh)")
+
     from .engine.engine import SYNTHDEF_DIR
     missing = [p.name for p in SYNTHDEF_DIR.glob("*.scd") if not p.with_suffix(".scsyndef").exists()]
     if missing:
@@ -52,17 +61,21 @@ def check() -> int:
     else:
         print("  Sound definitions: OK")
 
-    print("Ready for the audio check." if ok else "Not ready yet: see the items above.")
+    print("Ready for the audio and MIDI checks." if ok else "Not ready yet: see the items above.")
     return 0 if ok else 1
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="biome", description="BIOME instrument")
-    parser.add_argument("command", nargs="?", choices=["audio"], help="audio: audio engine check")
+    parser.add_argument("command", nargs="?", choices=["audio", "midi"],
+                        help="audio: audio engine check; midi: MIDI monitor")
     parser.add_argument("--check", action="store_true", help="check this computer's setup")
     parser.add_argument("--device", help="audio device name for this run (default: the system default devices)")
     parser.add_argument("--save-device", metavar="NAME",
                         help="remember an audio device for future runs ('default' to forget it)")
+    parser.add_argument("--all", action="store_true", help="midi: also show other MIDI devices")
+    parser.add_argument("--no-raw", action="store_true", help="midi: hide raw MIDI bytes")
+    parser.add_argument("--quiet-pressure", action="store_true", help="midi: hide pad pressure")
     parser.add_argument("--version", action="version", version=f"BIOME {__version__}")
     args = parser.parse_args()
     if args.save_device:
@@ -81,8 +94,13 @@ def main() -> int:
             print(exc)
             return 1
         return run(config, args.device)
+    if args.command == "midi":
+        from .midi_monitor import run as run_midi
+        return run_midi(show_all=args.all, show_raw=not args.no_raw,
+                        quiet_pressure=args.quiet_pressure)
     print(f"BIOME {__version__}: there is no instrument to play yet.")
     print("Try:  ./run_mac.sh audio   (audio engine check)")
+    print("      ./run_mac.sh midi    (MIDI monitor)")
     print("      ./run_mac.sh --check (setup check)")
     return 0
 
