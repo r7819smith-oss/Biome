@@ -2,33 +2,52 @@
 
 ## Current milestone
 
-**0A: Repository and architecture.** Complete, awaiting Roy's approval.
-Next recommended milestone: **0B: Audio engine** (not yet authorised).
+**0B: Audio engine.** Implemented, awaiting Roy's test on the Mac and approval.
+Next recommended milestone: **0C: MIDI input** (not yet authorised).
 
-## Completed in 0A
+0A (repository and architecture) was completed on 2026-12-01; its PR is #1.
 
-- Reviewed the permanent instructions and master specification.
-- Architecture evaluated and documented (ARCHITECTURE.md), including stack feasibility
-  and macOS and Raspberry Pi risks.
-- AD-1 agreed with Roy: Python drives `scsynth` directly; `sclang` only compiles
-  SynthDefs.
-- Spec revisions R2–R7 proposed (DESIGN_SPEC.md revision log).
-- Repository structure, configuration files, Mac scripts and environment check created.
+## Completed in 0B
 
-Tested (cloud): 7 configuration unit tests pass; `python -m biome` and `--check` run;
-script syntax checked; `update_mac.sh` refuses to run with local changes.
-Not tested: the Mac scripts on a real Mac.
+- `scsynth` start-up and shutdown with stale-server cleanup and clear error messages
+  (`biome/engine/server.py`).
+- Python to SuperCollider OSC client with replies and timestamped bundles
+  (`biome/engine/osc.py`).
+- Audio engine: node tree, master volume, emergency mute, test voice, level meters
+  (`biome/engine/engine.py`).
+- SynthDefs: safety master, test voice, input meter (`sc/synthdefs/`), compiled with
+  `sclang` 3.13 and committed.
+- Audio device choice: system default, `--device`, or saved with `--save-device`.
+- Interactive audio check: `./run_mac.sh audio` (`biome/audio_check.py`).
+
+## Test status for 0B
+
+| Feature | Status |
+|---------|--------|
+| Unit tests (22: config, settings, command line, OSC encoding, engine messages, clamping) | Tested (cloud) |
+| Server start, `/status`, SynthDef loading, voice, parameter changes, mute, quit, no leftover process | Tested (cloud), real `scsynth` 3.13 on Linux with JACK's dummy driver |
+| Stale server on BIOME's port is shut down before start | Tested (cloud) |
+| Limiter: a +18 dB noise source with DC offset produced a peak of 0.890 against a 0.891 ceiling | Tested (cloud) |
+| Mute: output fell to about -200 dB | Tested (cloud) |
+| Audio server failing to start gives a clear message and exits cleanly | Tested (cloud), JACK not running |
+| Sound, smoothness, clicks, dropouts, UMC22 device, input meter, macOS permissions | **Needs Roy's test on the Mac** (TESTING.md, "Audio engine test on the Mac") |
+| `setup_mac.sh`, `run_mac.sh` on macOS | **Needs Roy's test on the Mac** |
 
 ## Outstanding decisions for Roy
 
 1. Approve or amend proposed spec revisions R2–R7 (DESIGN_SPEC.md).
-2. Confirm your Mac's macOS version and chip, and which audio interface you'll use for
-   0B. The macOS version decides the PySide6 release used in 0E.
 
 ## Known issues and limitations
 
+- Nothing has been heard yet: the cloud has no sound card.
+- The Mac's SuperCollider may be 3.14 while SynthDefs were compiled with 3.13. The file
+  format is shared, so this should work; Roy's test confirms it.
+- If BIOME is killed forcibly (not Ctrl-C or closing the window), `scsynth` keeps running
+  until the next BIOME start shuts it down. Automatic crash recovery belongs to 0F.
+- Pad-to-sound timing will include the fixed 30 ms event latency (AD-4). To be judged by
+  playing in 0D.
 - `python-rtmidi` has had no release since 2023-11 and has no wheels for Python 3.13+.
-  BIOME pins Python 3.12. Watch for a new release or consider alternatives at 0C.
+  Watch this at 0C.
 - The Launch Control XL 3 CC table is an image in its manual. Numbers will be confirmed
   from real messages in 0C.
 - Raspberry Pi facts are desk-checked only.
@@ -38,7 +57,7 @@ Not tested: the Mac scripts on a real Mac.
 Each milestone builds code in its permanent package location, so Stage 1 extends it
 rather than replacing it. Each ends with Roy's hands-on test and approval.
 
-### 0B: Audio engine
+### 0B: Audio engine (implemented)
 - Locate and launch `scsynth` with configured port, 48 kHz, buffer size, device and
   channels; wait for it to answer `/status`; shut it down cleanly; remove a stale BIOME
   server left by a crash. Clear messages for a missing app or audio device.

@@ -7,8 +7,8 @@ five sound environments: MYCELIUM, SEDIMENT, ORBITAL, PRISM and RESONANCE.
 BIOME is developed on macOS and will later run on a Raspberry Pi 5 with a Pisound and a
 touchscreen. The Novation Launchpad X and Launch Control XL 3 are optional controllers.
 
-**Status:** milestone 0A (repository and architecture). There is no instrument to play
-yet. See [DEVELOPMENT.md](DEVELOPMENT.md).
+**Status:** milestone 0B (audio engine). There is no instrument yet, only an audio
+engine check with a test tone. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Install on a Mac
 
@@ -19,7 +19,8 @@ You need:
    and later) will not work yet, because one MIDI library has no build for them.
 2. **SuperCollider** (current stable release) from
    [supercollider.github.io](https://supercollider.github.io/downloads). Drag it into
-   `Applications`.
+   `Applications`, then **open it once** by double-clicking, so macOS approves it, and
+   quit it again. BIOME starts SuperCollider's audio server by itself.
 3. **Git.** Type `git --version` in Terminal. If macOS offers to install the command line
    developer tools, accept.
 
@@ -37,9 +38,34 @@ nothing system-wide and is safe to run again.
 ## Launch
 
 ```
-./run_mac.sh            # start BIOME
-./run_mac.sh --check    # check that Python and SuperCollider are found
+./run_mac.sh --check    # check that Python, SuperCollider and the sound files are found
+./run_mac.sh audio      # audio engine check: a test tone you control by typing commands
 ```
+
+In the audio check, type `help` for the commands and `quit` to stop. `Ctrl-C` also
+stops safely. BIOME always fades out and shuts its audio server down when it exits.
+
+### Choosing the audio device
+
+By default BIOME uses the input and output chosen in **System Settings > Sound**. Set
+both to your interface there, which is the simplest option. Otherwise:
+
+```
+./run_mac.sh audio --device "Device Name"   # use a device for this run only
+./run_mac.sh --save-device "Device Name"    # remember it for future runs
+./run_mac.sh --save-device default          # go back to the System Settings choice
+```
+
+Type `log` in the audio check to see the device names SuperCollider found. Saved settings
+are kept in `~/Library/Application Support/BIOME/settings.json`, outside the BIOME folder,
+so updates never change them.
+
+### Audio safety
+
+Every sound passes a protection stage before the outputs. It removes DC offset, applies
+master volume, fades in at start, and limits output to -1 dBFS. The master volume starts
+at -18 dB. `mute` silences the output within about 10 ms. BIOME does not pass the audio
+input to the outputs, so a microphone cannot cause feedback.
 
 ## Update
 
@@ -56,6 +82,12 @@ BIOME files it stops without touching them.
 |---------|-----------|
 | "Python 3.12 was not found" | Install Python 3.12 from python.org, then rerun `./setup_mac.sh` |
 | "scsynth NOT FOUND" | Make sure `SuperCollider.app` is in `/Applications` |
+| macOS says scsynth "cannot be opened" | Open SuperCollider.app once from Finder, then try again |
+| "Audio did not start" | Read the scsynth messages it prints. Check the interface is connected and set to 48 kHz in **Audio MIDI Setup**, and close other apps using it exclusively |
+| No sound | Type `status` and `levels`. If output shows a level, check the interface's output knob and System Settings > Sound |
+| Input level stays at -inf | Allow microphone access for Terminal in **System Settings > Privacy & Security > Microphone**, then restart the check |
+| A device name is not found | Type `log` to see the names SuperCollider uses, and copy one exactly |
+| "settings file is damaged" | Delete `~/Library/Application Support/BIOME/settings.json` |
 | "The existing .venv is not Python 3.12" | Delete the `.venv` folder and rerun `./setup_mac.sh` |
 | "permission denied" running a script | Run `chmod +x *.sh` in the BIOME folder |
 | Update refuses because of local changes | Run `git status` to see them, and ask before discarding anything |

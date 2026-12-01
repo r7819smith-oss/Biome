@@ -1,8 +1,8 @@
 # ARCHITECTURE.md: BIOME technical architecture
 
-Current state: **milestone 0A**. The repository holds documentation, configuration
-files and an empty package layout. No audio, MIDI or GUI code exists yet. This file
-describes the architecture that milestones 0B–0F will build, and why.
+Current state: **milestone 0B**. The audio engine control path exists (`biome/engine/`,
+`sc/synthdefs/`) with a command-line audio check. No MIDI or GUI code exists yet. This
+file describes the architecture that milestones 0B–0F build, and why.
 
 For musical intent see DESIGN_SPEC.md. For milestone status see DEVELOPMENT.md.
 
@@ -45,6 +45,25 @@ Audio is generated only inside `scsynth`. Python never processes audio samples.
 | `config/` | Platform configuration | `defaults.json` plus a per-platform overlay | 0A |
 
 Modules are added when a milestone needs them, not in advance.
+
+### Engine as built in 0B
+
+| File | Role |
+|------|------|
+| `biome/engine/server.py` | Builds the `scsynth` command line, starts it, waits for `/status`, quits a stale BIOME server, stops it (quit, then terminate, then kill), keeps its recent log |
+| `biome/engine/osc.py` | One UDP socket for sending and receiving; receive thread; `request()` waits for a matching reply; timestamped bundles |
+| `biome/engine/engine.py` | Registers for replies (`/notify`), loads SynthDefs (`/d_loadDir`), builds the node tree, master volume, mute, test voice, level meters |
+| `biome/audio_check.py` | Interactive command-line test (`./run_mac.sh audio`) |
+| `sc/synthdefs/biome_master.scd` | Safety chain: `Sanitize` → `LeakDC` → lagged gain → 10 ms mute ramp → 1 s fade-in → `Limiter` at -1 dBFS → hard clip at the same ceiling; output peak meter |
+| `sc/synthdefs/biome_test_voice.scd` | Two slightly detuned saws plus a sub sine, through a resonant low-pass with slow sine modulation; every control clamped and smoothed; ASR envelope |
+| `sc/synthdefs/biome_input_meter.scd` | Peak meter on inputs 1–2; measures only, never routes input to outputs |
+| `scripts/build_synthdefs.sh` | Developer tool that compiles `.scd` to `.scsyndef` with `sclang` |
+
+Node tree: group 100 (sources) at the head of the root; group 200 (output) after it,
+holding the input meter and then `biome_master`. Sources write to a private stereo bus
+(the first bus after the hardware outputs and inputs). `scsynth` runs with `-B 127.0.0.1`
+on UDP port 57510, `-D 0` (BIOME loads its own SynthDefs) and `-R 0` (no network
+advertising).
 
 ## 3. Architectural decisions
 
@@ -106,7 +125,7 @@ release appears.
 
 | Need | Package | Added in | Notes |
 |------|---------|----------|-------|
-| OSC | `python-osc` | 0B | Pure Python |
+| OSC | `python-osc` 1.10.3 | 0B (installed) | Pure Python; used only for message encoding and parsing |
 | MIDI messages | `mido` | 0C | Pure Python |
 | MIDI ports | `python-rtmidi` | 0C | CoreMIDI on Mac, ALSA on Linux |
 | GUI | `PySide6-Essentials` | 0E | Smaller than full `PySide6`; Qt Widgets and QPainter suffice |
@@ -120,6 +139,17 @@ to Python as a few numbers per frame.
 (selected automatically, or by the `BIOME_PLATFORM` environment variable). User presets,
 settings and recordings will live outside the repository (`~/Library/Application
 Support/BIOME` on Mac, `~/.local/share/biome` on Linux), so updates never touch them.
+
+### AD-11 No input monitoring yet. Adopted.
+In 0B the audio input is metered but never sent to the outputs. Dry monitoring arrives
+with the first instrument that uses input, with its own level control defaulting to off.
+*Why:* a microphone near speakers could otherwise feed back on first launch.
+
+### AD-12 Real-server tests in the cloud. Adopted.
+`tests/test_scsynth_integration.py` runs against a real `scsynth` when
+`BIOME_SCSYNTH_TESTS=1`. In the cloud container it runs on Linux with JACK's dummy driver
+(no sound card). This proves the control path and the safety chain's numbers, not sound
+quality or real-time stability on the Mac.
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
@@ -167,11 +197,11 @@ Stage 8, with mitigations recorded in HARDWARE.md.
 
 | Requirement | Mechanism | Milestone |
 |-------------|-----------|-----------|
-| Master volume, conservative start | Lagged gain in safety synth, low default | 0B |
-| Emergency mute | Gain to zero in `scsynth`; GUI button, controller button | 0B, 0D, 0E |
-| Output limiting, DC filtering | `LeakDC`, `Limiter`, final clip | 0B |
-| Graceful server start and stop | Process supervision, `/status` checks, stale server cleanup | 0B, 0F |
-| Missing audio device | Clear error, no crash | 0B |
+| Master volume, conservative start | Lagged gain in safety synth, -18 dB default, range -60 to 0 dB, 1 s fade-in | 0B (done) |
+| Emergency mute | 10 ms ramp to zero in `scsynth`; GUI and controller buttons later | 0B (done), 0D, 0E |
+| Output limiting, DC filtering | `Sanitize`, `LeakDC`, `Limiter`, final clip at -1 dBFS | 0B (done) |
+| Graceful server start and stop | Process supervision, `/status` checks, stale server cleanup, fade-out on quit, Ctrl-C and window close handled | 0B (done); crash recovery 0F |
+| Missing audio device | Clear error with `scsynth`'s own messages, no crash | 0B (done) |
 | Missing or unplugged controllers | Polling discovery, audio unaffected | 0C |
 | Bounded voices and feedback | Per-instrument limits in Python; bounded gains in SynthDefs | Stage 1+ |
 | No audio work on GUI thread | AD-3 | 0E |

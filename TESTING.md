@@ -27,6 +27,15 @@ Run from the repository root:
 Tests cover framework logic that does not need hardware: configuration loading,
 parameter ranges and scaling, mappings, OSC message formation, preset parsing.
 
+Tests against a real `scsynth` (skipped by default):
+
+```
+BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests
+```
+
+On a Mac this plays a test tone at the current device, so turn monitoring down first.
+On Linux it needs a JACK server (in the cloud: `jackd -d dummy -r 48000 -p 256`).
+
 ## Technical tests on the Mac (per milestone)
 
 Each milestone in DEVELOPMENT.md lists its own short manual checks. General rules:
@@ -34,6 +43,34 @@ Each milestone in DEVELOPMENT.md lists its own short manual checks. General rule
 - Check that quitting BIOME leaves no `scsynth` process running
   (`pgrep -l scsynth` prints nothing).
 - Report what you heard, any clicks or dropouts, and any error text in the terminal.
+
+## Audio engine test on the Mac (0B)
+
+Before starting, connect the UMC22, set both input and output to it in System Settings >
+Sound, and turn the UMC22's output knob and your headphones or monitors low.
+
+1. `./run_mac.sh --check` reports every line as OK.
+2. `./run_mac.sh audio` starts and prints "Audio running". If it fails, copy the text.
+3. `log` lists the device in use. Note its name.
+4. `on`: a low drone fades in over about 2 seconds, in both left and right.
+5. Try `freq 220`, `freq 55`, `cutoff 400`, `cutoff 4000`, `rq 0.1`, `amp 0.3`,
+   `mod 0.05 2`, `mod 3 0.5`. Each change should glide, with no clicks or jumps.
+6. `vol -30`, then `vol -6`: smooth level changes. `vol 10` must stop at 0 dB.
+7. `mute`: silence almost instantly, without a loud click. `unmute`: sound returns.
+8. `levels` while speaking into a microphone or playing into input 2: the input bars move.
+   (macOS may first ask to let Terminal use the microphone.)
+9. `off`: the drone fades out over about 3 seconds.
+10. Loudness check: `amp 0.5`, `rq 0.05`, `cutoff 200`, `vol 0`. It may be loud, so turn
+    the monitors down first. `levels` should never show the output above -1.0 dB.
+11. `quit`: fades out. Then `pgrep -l scsynth` in Terminal prints nothing.
+12. Start again, then close the Terminal window while sound plays. Open a new Terminal
+    and check `pgrep -l scsynth` prints nothing. If it shows a process, report it. The
+    next start will clean it up anyway.
+13. Run `./run_mac.sh audio --device "No Such Device"`. Report what happens: either a
+    clear "Audio did not start" message, or SuperCollider falling back to another device
+    (the `log` command shows which). It must not crash or hang.
+
+Also listen for any crackles or dropouts over a few minutes of sound.
 
 ## Physical controller tests (from 0C)
 

@@ -4,10 +4,11 @@
 
 | Item | Role | Status |
 |------|------|--------|
-| Apple Mac (model and macOS version to be confirmed) | Development and testing | Not yet tested with BIOME |
+| MacBook Pro 14-inch (2021), Apple M1 Pro, 16 GB, macOS Tahoe 26.7.1 | Development and testing | 0B audio check awaiting Roy's test |
+| Behringer UMC22 USB audio interface (2 in, 2 out) | Audio input and output on the Mac | 0B audio check awaiting Roy's test |
 | Novation Launchpad X | Spatial pad interface | Not yet tested with BIOME |
 | Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | Not yet tested with BIOME |
-| External audio interfaces and instruments | Audio input and output | Not yet tested with BIOME |
+| Other external audio interfaces and instruments | Sound sources | Not yet tested with BIOME |
 
 ## Proposed final hardware (not purchased)
 
@@ -42,6 +43,14 @@ manuals and package metadata only.
 - Raspberry Pi 5 supported. The Active Cooler fits between Pisound and Pi 5 from Pisound
   hardware v1.2.
 - Vendor offers Patchbox OS (Raspberry Pi OS Lite with audio tools) as an alternative.
+
+**Mac and UMC22** (not yet physically confirmed)
+- macOS Tahoe satisfies the current PySide6 requirement (macOS 14 or later).
+- The UMC22 is a class-compliant USB interface and supports 48 kHz. Its macOS device name
+  may be generic (often "USB Audio CODEC"); the `log` command in the audio check shows the
+  real name.
+- Its two inputs are a microphone input and an instrument input, so BIOME's stereo input
+  is two mono sources for now.
 
 ## Outstanding hardware decisions
 
