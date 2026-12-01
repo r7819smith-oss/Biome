@@ -8,9 +8,9 @@ BIOME is developed on macOS and will later run on a Raspberry Pi 5 with a Pisoun
 touchscreen. A Novation Launchpad (Pro MK3, or X) and the Launch Control XL 3 are optional
 controllers.
 
-**Status:** milestone 0D (controllers play the test voice). There is no instrument yet:
-the Launchpad plays a simple test tone, the Launch Control shapes it, and there is an
-audio engine check and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
+**Status:** milestone 0E (first window). There is no instrument yet: BIOME opens a
+window with controls for a simple test tone, which the Launchpad plays and the Launch
+Control shapes. There is also an audio engine check and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Install on a Mac
 
@@ -40,11 +40,16 @@ nothing system-wide and is safe to run again.
 ## Launch
 
 ```
+./run_mac.sh            # open BIOME's window (add --fullscreen for full screen)
 ./run_mac.sh --check    # check that Python, SuperCollider and the sound files are found
 ./run_mac.sh audio      # audio engine check: a test tone you control by typing commands
 ./run_mac.sh midi       # MIDI monitor: shows every pad, encoder, fader and button you touch
-./run_mac.sh play       # play the test voice from the Launchpad and Launch Control
+./run_mac.sh play       # the same sound and controllers, without the window
 ```
+
+In the window, drag a bar left or right to change it (mouse or finger). Hold the play
+button for a note, or play the Launchpad. `M` toggles mute, `F` toggles full screen,
+`Esc` leaves full screen. Closing the window stops everything safely.
 
 In `play`, the terminal lists which control does what. Assignments are in
 `config/controllers/mappings/stage0.json`. Ctrl-C stops.
@@ -101,7 +106,8 @@ BIOME files it stops without touching them.
 | Input level stays at -inf | Allow microphone access for Terminal in **System Settings > Privacy & Security > Microphone**, then restart the check |
 | A device name is not found | Type `log` to see the names SuperCollider uses, and copy one exactly |
 | MIDI monitor shows no controller | Check the USB cables, then compare the port list it prints with the names in `config/controllers/*.json` |
-| "python-rtmidi: MISSING" | Run `./setup_mac.sh` again |
+| "python-rtmidi: MISSING" or "PySide6 (window): MISSING" | Run `./setup_mac.sh` again |
+| The window says "Audio off" | Read the reason beside it and in Terminal; the controllers and window still work, without sound |
 | A fader does nothing in `play` | Soft takeover: move it past the current value (the terminal says where) |
 | A controller stays in an odd mode after a crash | Run `./run_mac.sh midi` and quit with Ctrl-C, or unplug and replug the controller |
 | "settings file is damaged" | Delete `~/Library/Application Support/BIOME/settings.json` |

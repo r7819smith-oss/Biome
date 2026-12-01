@@ -114,6 +114,44 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
 every port of every device, to find where a controller's messages arrive. MIDI clock,
 transport and active sensing are hidden; `--show-clock` shows them.
 
+## Window test on the Mac (0E)
+
+Keep the speaker or headphone level low. In Terminal:
+
+```
+cd ~/Biome
+./update_mac.sh
+./run_mac.sh
+```
+
+`update_mac.sh` installs the window library (PySide6, about 100 MB) the first time.
+Write down anything that does not match, with any text Terminal printed.
+
+1. A dark window titled BIOME opens. At the top: "Audio 48 kHz" with a green dot, then
+   "Launch Control" and "Launchpad" with green dots if they are plugged in (grey if not),
+   and a MUTE button on the right.
+2. Hold "Hold to play": a note sounds while you hold it and fades when you let go. The
+   "Out" meters move; "1 voice sounding" appears.
+3. Drag any bar left or right while the note sounds: the value changes smoothly and the
+   sound follows without clicks. Pressing a bar without dragging changes nothing.
+4. Play the Launchpad and turn the Launch Control encoders: the bars on screen follow
+   the encoders, and the voice count follows the pads.
+5. Move fader 8 (master volume): the "Master volume" bar follows once the fader has
+   picked up. Then drag the bar on screen: the fader has to be picked up again, so the
+   volume never jumps.
+6. Press MUTE (or the M key, or a controller mute button): it turns red, says MUTED, and
+   sound stops. Press it again to unmute. Screen and controller mute stay in step.
+7. Speak or play into the UMC22 input: the "In" meters move (if they stay empty, allow
+   microphone access for Terminal in System Settings > Privacy & Security > Microphone).
+8. Resize the window, smaller and larger: everything scales with it and stays readable.
+   Press F for full screen and Esc to leave it. Dragging or resizing the window while a
+   note plays must not cause clicks or dropouts.
+9. Unplug and replug a controller: its status dot turns grey, then green again.
+10. Close the window: Terminal prints "Stopped", the controllers return to their normal
+    modes, and `pgrep -l scsynth` prints nothing. Ctrl-C in Terminal does the same.
+11. If you have a touchscreen (or later on the 7-inch screen): steps 2, 3 and 6 by finger.
+12. Regression: `./run_mac.sh play`, `./run_mac.sh audio` and `./run_mac.sh midi` still work.
+
 ## Controllers play the test voice (0D)
 
 Use headphones or speakers at a low level: up to eight voices can sound at once.

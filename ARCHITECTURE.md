@@ -1,9 +1,9 @@
 # ARCHITECTURE.md: BIOME technical architecture
 
-Current state: **milestone 0D**. The audio engine (`biome/engine/`, `sc/synthdefs/`),
-MIDI input and LED output (`biome/hal/`) and the first application framework
-(`biome/core/`) exist. `./run_mac.sh play` connects them: the controllers play and
-shape the Stage 0 test voice. No GUI code exists yet. This
+Current state: **milestone 0E**. The audio engine (`biome/engine/`, `sc/synthdefs/`),
+MIDI input and LED output (`biome/hal/`), the application framework (`biome/core/`)
+and the first window (`biome/ui/`) exist. `./run_mac.sh` opens the window; the
+controllers and the screen play and shape the Stage 0 test voice. This
 file describes the architecture that milestones 0B–0F build, and why.
 
 For musical intent see DESIGN_SPEC.md. For milestone status see DEVELOPMENT.md.
@@ -93,6 +93,22 @@ lives in the mapping file read by `biome/core/` (0D).
 | Drivers (`led_index`, `led_messages`) | LED numbers and the documented RGB SysEx for each controller |
 | `biome/engine/engine.py` (`note_on`, `note_set`, `note_off`) | One `biome_test_voice` synth per pad, each message a timestamped bundle |
 
+### Window and control thread as built in 0E
+
+| File | Role |
+|------|------|
+| `biome/core/control.py` | `ControlThread`: a thread that owns the engine, `MidiManager` and `PlaySession`; takes requests from a queue (`command`) and publishes an immutable `Snapshot` 30 times a second |
+| `biome/gui.py` | Starts the control thread and the Qt application on the main thread; Ctrl-C and window close both stop everything safely |
+| `biome/ui/window.py` | `MainWindow`: top bar (title, status lights, MUTE), parameter bars, meters, play buttons, message line; redraws from the snapshot on a timer (`ui.max_fps`) |
+| `biome/ui/widgets.py` | `ParamSlider`, `LevelMeter`, `StatusLight`, `TouchButton`, painted with QPainter |
+| `biome/ui/theme.py` | Colours, the 800 x 480 reference size, minimum touch size, scale factor |
+
+```
+Qt main thread                         control thread ("biome-control")
+MainWindow --- command("set", ...) --> queue --> PlaySession --> engine (OSC), LEDs
+MainWindow <-- snapshot() (immutable, 30/s) <--- params, levels, status
+```
+
 The control loop runs on the thread that first used MIDI, because on macOS CoreMIDI
 delivers port changes to that thread's run loop (0.0.10 fix). LED updates are diffed
 against what each controller was last sent and flushed at most `led_max_rate_hz`
@@ -169,7 +185,7 @@ release appears.
 | OSC | `python-osc` 1.10.3 | 0B (installed) | Pure Python; used only for message encoding and parsing |
 | MIDI messages | `mido` 1.3.3 | 0C (installed) | Pure Python |
 | MIDI ports | `python-rtmidi` 1.5.8 | 0C (installed) | CoreMIDI on Mac, ALSA on Linux |
-| GUI | `PySide6-Essentials` | 0E | Smaller than full `PySide6`; Qt Widgets and QPainter suffice |
+| GUI | `PySide6-Essentials` 6.12.1 (+ `shiboken6` 6.12.1) | 0E (installed) | Smaller than full `PySide6`; Qt Widgets and QPainter suffice. Needs macOS 14 or later |
 | Tests | `unittest` (standard library) | 0A | No test dependency |
 
 No NumPy until a measured need appears; spectral analysis runs in `scsynth` and is sent
@@ -213,6 +229,18 @@ up to 106 per message; BIOME sends at most 64). The Launch Control XL 3 uses its
 SysEx (guide p.12), one message per LED. Only changed LEDs are sent, at most 30 times
 a second. RGB is used instead of palette numbers because the palettes are given only
 as images in the guides.
+
+### AD-16 Screen controls move by drag distance. Adopted 2026-12-01.
+Pressing a parameter bar does not set it to the touched point; the value moves only as
+far as the finger or mouse is dragged. *Why:* on a touchscreen an accidental touch must
+never cause a jump (spec 6.1, "prevent sudden parameter jumps"). A value changed on
+screen also releases fader pickup for that parameter, so a fader cannot jump it back.
+
+### AD-17 Scaling from a 7-inch reference. Adopted 2026-12-01.
+All sizes are defined for an 800 x 480 window and multiplied by
+min(width / 800, height / 480), limited to 0.75-3. Touch targets are at least 44 px
+at the reference size. Painted widgets (no stylesheets beyond colours) keep drawing
+cheap on the Pi.
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
@@ -268,4 +296,5 @@ Stage 8, with mitigations recorded in HARDWARE.md.
 | Missing or unplugged controllers | Polling discovery, audio unaffected | 0C |
 | Bounded voices and feedback | Play session limit of 8 voices (oldest released); per-instrument limits later; bounded gains in SynthDefs | 0D (test voice), Stage 1+ |
 | No stuck notes | Unplugged Launchpad releases its voices; Ctrl-C releases all before fading out | 0D |
-| No audio work on GUI thread | AD-3 | 0E |
+| No audio work on GUI thread | AD-3: the window only reads snapshots and queues requests; the control thread does all OSC and MIDI | 0E (done) |
+| Mute reachable at all times | Large MUTE button and M key on screen, plus controller buttons | 0E (done) |

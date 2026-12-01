@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.0.12 (milestone 0E, 2026-12-01)
+
+- BIOME's first window (`./run_mac.sh`, or `./run_mac.sh gui`; `--fullscreen`): a dark,
+  restrained layout with one drag bar per sound parameter, live values that follow the
+  controllers, input and output level meters, audio and controller status lights, a
+  large mute button, a hold-to-play test note and an all-notes-off button.
+- Touch-sized controls (at least 44 pixels high on an 800 x 480 screen) that scale with
+  the window. Bars move only by the distance dragged, so a touch never makes a jump.
+- Keyboard: M mute, F full screen, Esc leave full screen.
+- Control thread (`biome/core/control.py`): the window only reads state snapshots and
+  sends requests, so it cannot disturb sound or controllers (AD-3).
+- If the audio server cannot start, the window and controllers still run and say why.
+- `PySide6-Essentials` 6.12.1 added.
+
 ## 0.0.11 (milestone 0D, 2026-12-01)
 
 - `./run_mac.sh play`: the controllers play the Stage 0 test voice.

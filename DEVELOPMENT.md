@@ -2,14 +2,42 @@
 
 ## Current milestone
 
-**0D: Controller feedback and control path.** Implemented 2026-12-01 and tested by Roy on his Mac the
-same day. Awaiting Roy's approval.
-Next recommended milestone: **0E: Graphical interface** (not yet authorised).
+**0E: Graphical interface.** Implemented 2026-12-01, awaiting Roy's window test
+(TESTING.md, "Window test on the Mac") and approval.
+Next recommended milestone: **0F: Integration and stability** (not yet authorised).
 
-Completed: 0A (repository and architecture), 0B (audio engine), 0C (MIDI input), all
-tested on Roy's Mac on 2026-12-01. All work so far is in PR #1.
+Completed: 0A (repository and architecture), 0B (audio engine), 0C (MIDI input) and 0D
+(controllers play the test voice), all tested on Roy's Mac on 2026-12-01. All work so
+far is in PR #1.
 
-## Completed in 0D
+## Completed in 0E
+
+- Window (`biome/ui/`, `biome/gui.py`), opened by `./run_mac.sh` or `./run_mac.sh gui`,
+  windowed or `--fullscreen`.
+- Dark, restrained look (`biome/ui/theme.py`): near-black surfaces, grey text, one muted
+  sea-green accent, red only for mute and faults. No animation.
+- Ten parameter bars (drag to change, relative so a touch never jumps) with live values
+  from any source; hold-to-play test note; all notes off; voice count.
+- Input and output peak meters (-60 to 0 dBFS) from the engine's level replies.
+- Status lights: audio (with sample rate, or the reason it is off) and each controller.
+- Large MUTE button (also M key) in step with the controller mute buttons.
+- Scaling from the 800 x 480 reference (7-inch screen): every size multiplies by the
+  window's scale; touch targets are at least 44 pixels at the reference size.
+- Control thread (`biome/core/control.py`): owns engine, controllers and session; the
+  window only sends requests and reads snapshots (30 per second). If the audio server
+  cannot start, the window and controllers keep working and show why.
+- `./run_mac.sh play`, `audio` and `midi` are unchanged.
+
+## Test status for 0E
+
+| Feature | Status |
+|---------|--------|
+| 12 new tests: control thread requests and snapshots, mute, screen note, malformed requests ignored, clean stop restores controllers, no audio server; window touch sizes, scaling, drag without jump, mute button, hold-to-play, controller changes shown | Tested (cloud), headless Qt with simulated controllers and engine |
+| Window with the real audio server: screen note sounds, meters move, mute silences, clean shutdown on close or SIGTERM (no scsynth left); screenshots at 800 x 480, 1024 x 600, 1600 x 960 | Tested (cloud), offscreen, no speakers |
+| All earlier tests still pass (93 in total) | Tested (cloud) |
+| Window on the Mac, sound while dragging and resizing, input meter, touch | **Needs Roy's test** (TESTING.md, "Window test on the Mac") |
+
+## Completed in 0D (approved 2026-12-01)
 
 - `./run_mac.sh play` (`biome/play.py`): starts the audio server and both controllers
   and runs the control loop on one thread (AD-3).
@@ -102,6 +130,10 @@ None. Spec revisions R1–R8 agreed on 2026-12-01.
   (AD-13).
 - If BIOME is killed forcibly, `scsynth` keeps running until the next BIOME start shuts
   it down. Automatic crash recovery belongs to 0F.
+- No touchscreen has been tried yet. Qt turns touches into mouse presses, which the
+  window uses; multi-touch (two bars at once) is not supported yet.
+- `./run_mac.sh play` has its own copy of the control loop; it could use the control
+  thread instead (0F).
 - Pad-to-sound timing includes the fixed 30 ms event latency (AD-4). Roy's playing in
   0D will show whether it feels acceptable; it is configurable (`event_latency_s`).
 - The pad layout (rows in fourths from C2) and all colours are a provisional test
@@ -148,7 +180,7 @@ rather than replacing it. Each ends with Roy's hands-on test and approval.
 - Launchpad RGB LEDs (batched, rate-limited), BIOME-driven pulse; Launch Control LEDs.
 - **Roy tests:** the spec's Stage 0 controller criteria; LED state matches sound.
 
-### 0E: Graphical interface
+### 0E: Graphical interface (implemented)
 - PySide6 window: voice on/off, parameter sliders, level meters, engine and controller
   status, emergency mute. Finger-sized controls; windowed and fullscreen.
 - GUI reads snapshots at up to 30 fps; never sends OSC itself.
