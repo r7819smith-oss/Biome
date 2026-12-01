@@ -1,5 +1,7 @@
 """BIOME entry point.
 
+  python -m biome                    BIOME's window (milestone 0E)
+  python -m biome play               controllers play the test voice, no window (0D)
   python -m biome --check            check this computer's setup
   python -m biome audio [--device X]  interactive audio engine check (milestone 0B)
   python -m biome --save-device X     remember an audio device
@@ -92,26 +94,43 @@ def main() -> int:
         return 0
     if args.check:
         return check()
-    if args.command in (None, "gui", "audio", "play"):
-        try:
-            config = load_config()
-        except (OSError, ValueError) as exc:
-            print(exc)
-            return 1
-        if args.command == "audio":
-            from .audio_check import run
-        elif args.command == "play":
-            from .play import run
-        else:
-            from .gui import run as run_gui
-            return run_gui(config, args.device, fullscreen=True if args.fullscreen else None)
-        return run(config, args.device)
+    from .config import detect_platform, user_settings_path
+    from .instance import AlreadyRunning, InstanceLock, lock_path
+    try:
+        lock = InstanceLock(lock_path(user_settings_path(detect_platform()))).acquire()
+    except AlreadyRunning as exc:
+        print(exc)
+        return 1
+    except OSError as exc:
+        print(f"Could not create BIOME's lock file ({exc}); continuing without it.")
+        lock = None
+    try:
+        return _run_command(args)
+    finally:
+        if lock:
+            lock.release()
+
+
+def _run_command(args) -> int:
     if args.command == "midi":
         from .midi_monitor import run as run_midi
         return run_midi(show_all=args.all, show_raw=not args.no_raw,
                         quiet_pressure=args.quiet_pressure, debug=args.debug,
                         show_clock=args.show_clock)
-    return 0
+    try:
+        config = load_config()
+    except (OSError, ValueError) as exc:
+        print(exc)
+        return 1
+    if args.command == "audio":
+        from .audio_check import run
+        return run(config, args.device)
+    if args.command == "play":
+        from .play import run
+        return run(config, args.device)
+    from .gui import run as run_gui
+    return run_gui(config, args.device, fullscreen=True if args.fullscreen else None)
+
 
 if __name__ == "__main__":
     sys.exit(main())
