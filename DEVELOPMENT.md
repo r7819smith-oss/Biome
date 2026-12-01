@@ -38,7 +38,8 @@ Completed: 0A (repository and architecture) and 0B (audio engine, tested on Roy'
 | Launchpad Pro MK3: every pad corner to corner, all 41 surrounding buttons (CC numbers now in the config) | **Tested (Mac)**, Roy, 2026-12-01 (0.0.8) |
 | Launchpad Pro MK3 polyphonic (per-pad) pressure, after switching the device to Polyphonic | **Tested (Mac)**, Roy, 2026-12-01 |
 | MIDI clock from the Pro hidden by default | **Tested (Mac)**, Roy, 2026-12-01 (0.0.8) |
-| Hot-plug, exit to normal modes, `audio` regression with 0.0.9 | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
+| Hot-plug: both controllers disconnect and reconnect in their BIOME modes (0.0.10) | **Tested (Mac)**, Roy, 2026-12-01 |
+| Ctrl-C exit to normal modes, `audio` regression | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
 
 0B on the Mac: tone, smooth changes, no clicks, mute, quit cleanup and unknown device
 fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
@@ -60,7 +61,8 @@ None. Spec revisions R1–R8 agreed on 2026-12-01.
 - Hot-plug on macOS: with 0.0.9 Roy's replugged controllers were not noticed, because
   CoreMIDI only refreshes a program's port list while the program runs its CoreFoundation
   run loop. 0.0.10 runs that loop briefly before each port check (on the thread that
-  first used MIDI, which must stay the control thread). Awaiting Roy's retest.
+  first used MIDI, which must stay the control thread). Confirmed working by Roy with
+  0.0.10 on 2026-12-01.
 - The Launchpad's aftertouch setting may persist after BIOME exits (it is the same as
   the device's AFT setup page).
 - Pressure messages are frequent; the monitor shows all of them unless
