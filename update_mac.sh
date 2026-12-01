@@ -17,5 +17,9 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
 fi
 
 echo "Updating branch $(git rev-parse --abbrev-ref HEAD)"
-git pull --ff-only
+if ! git pull --ff-only; then
+  echo "The update could not be downloaded (no internet, or the branch changed in an" >&2
+  echo "unexpected way). Nothing was changed. Try again later, or ask for help." >&2
+  exit 1
+fi
 ./setup_mac.sh

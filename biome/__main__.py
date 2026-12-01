@@ -24,6 +24,13 @@ def check() -> int:
     ok &= py_ok
     print(f"  Python {py.major}.{py.minor}.{py.micro}: {'OK' if py_ok else 'needs Python 3.12'}")
 
+    import platform
+    mac = platform.mac_ver()[0]
+    if mac:
+        major = int(mac.split(".")[0])
+        note = "OK" if major >= 14 else "the window needs macOS 14 or later; sound, MIDI and play work"
+        print(f"  macOS {mac} ({platform.machine()}): {note}")
+
     try:
         config = load_config()
         print(f"  Configuration: OK (platform '{config['platform']}')")
@@ -47,7 +54,14 @@ def check() -> int:
         ok = False
         print("  python-osc: MISSING (run ./setup_mac.sh)")
 
-    for module, label in (("mido", "mido"), ("rtmidi", "python-rtmidi"), ("PySide6", "PySide6 (window)")):
+    try:
+        import PySide6  # noqa: F401
+        print(f"  PySide6 (window): OK ({PySide6.__version__})")
+    except ImportError:
+        print("  PySide6 (window): not installed; the window will not open "
+              "(sound, MIDI and play still work)")
+
+    for module, label in (("mido", "mido"), ("rtmidi", "python-rtmidi")):
         try:
             __import__(module)
             print(f"  {label}: OK")

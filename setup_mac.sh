@@ -29,8 +29,25 @@ if [[ ! -d .venv ]]; then
 fi
 
 echo "Installing dependencies"
-.venv/bin/python -m pip install --quiet --upgrade pip
-.venv/bin/python -m pip install --quiet -r requirements.txt
+if ! .venv/bin/python -m pip install --quiet --retries 3 --upgrade pip \
+     || ! .venv/bin/python -m pip install --quiet --retries 3 -r requirements.txt; then
+  echo "Installing dependencies failed. Check the internet connection and run ./setup_mac.sh again." >&2
+  exit 1
+fi
+
+# The window needs PySide6, which needs macOS 14 or later. Without it, BIOME's sound,
+# MIDI monitor and ./run_mac.sh play still work.
+MACOS_MAJOR="$(sw_vers -productVersion | cut -d. -f1)"
+if [[ "$MACOS_MAJOR" -ge 14 ]]; then
+  echo "Installing the window library (PySide6, about 100 MB the first time)"
+  if ! .venv/bin/python -m pip install --quiet --retries 3 -r requirements-gui.txt; then
+    echo "The window library did not install. Sound, MIDI and './run_mac.sh play' still work." >&2
+    echo "Check the internet connection and run ./setup_mac.sh again for the window." >&2
+  fi
+else
+  echo "This Mac runs macOS $(sw_vers -productVersion). BIOME's window needs macOS 14 or later," >&2
+  echo "so it is not installed. Sound, MIDI and './run_mac.sh play' still work." >&2
+fi
 
 echo
 .venv/bin/python -m biome --check || true

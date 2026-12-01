@@ -15,8 +15,9 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
         from PySide6.QtCore import QTimer
         from PySide6.QtWidgets import QApplication
     except ImportError:
-        print("The window needs PySide6, which is not installed. Run ./update_mac.sh "
-              "(or ./setup_mac.sh) and try again.")
+        print("The window needs PySide6, which is not installed (it needs macOS 14 or "
+              "later). Run ./setup_mac.sh to install it, or use './run_mac.sh play' to play "
+              "BIOME without the window.")
         return 1
     from .core.control import ControlThread
     from .ui.window import MainWindow
