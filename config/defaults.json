@@ -1,0 +1,27 @@
+{
+  "config_version": 1,
+  "audio": {
+    "sample_rate": 48000,
+    "hardware_buffer_size": 256,
+    "input_channels": 2,
+    "output_channels": 2,
+    "device": null,
+    "initial_master_db": -24.0,
+    "limiter_ceiling_db": -1.0,
+    "event_latency_s": 0.03
+  },
+  "engine": {
+    "scsynth_port": 57510,
+    "scsynth_paths": [],
+    "boot_timeout_s": 10.0
+  },
+  "midi": {
+    "poll_interval_s": 1.0,
+    "led_max_rate_hz": 30
+  },
+  "ui": {
+    "fullscreen": false,
+    "max_fps": 30
+  },
+  "profile": "standard"
+}

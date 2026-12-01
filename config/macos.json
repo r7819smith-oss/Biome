@@ -1,0 +1,8 @@
+{
+  "engine": {
+    "scsynth_paths": [
+      "/Applications/SuperCollider.app/Contents/Resources/scsynth",
+      "~/Applications/SuperCollider.app/Contents/Resources/scsynth"
+    ]
+  }
+}
