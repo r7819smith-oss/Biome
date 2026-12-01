@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.0.6 (milestone 0C fix, 2026-12-01)
+
+- Launchpad Pro MK3 support (Roy's Launchpad): detection, Programmer mode, pads,
+  velocity, pressure, Live mode on exit, layout confirmation. Launchpad X kept as optional.
+- Launch Control XL 3: its echo of the DAW mode message is shown as "DAW mode confirmed"
+  instead of "unrecognised".
+- Proposed spec revision R8 (Launchpad Pro MK3 as the primary Launchpad).
+
 ## 0.0.5 (milestone 0C fix, 2026-12-01)
 
 - Launchpad X: BIOME asks the Launchpad to confirm Programmer mode, resends the set-up

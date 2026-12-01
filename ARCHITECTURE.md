@@ -121,7 +121,9 @@ change parameters only through the registry. Controller-to-parameter mappings li
 JSON files under `config/controllers/`.
 
 ### AD-6 Controller protocol choices. Adopted (verified against the programmer's manuals).
-- **Launchpad X:** Programmer mode, on the `LPX MIDI` port. Polyphonic aftertouch is
+- **Launchpad Pro MK3 (Roy's Launchpad, R8):** Programmer mode on the `LPProMK3 MIDI`
+  port, same pad grid as the Launchpad X. Pressure type is set on the device.
+- **Launchpad X (optional):** Programmer mode, on the `LPX MIDI` port. Polyphonic aftertouch is
   enabled by SysEx. LEDs are set with the RGB lighting SysEx, batching many pads in one
   message. BIOME drives pulsing itself because the built-in pulse follows MIDI clock.
 - **Launch Control XL 3:** DAW mode, on the `DAW` port. Encoder rows are switched to

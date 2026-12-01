@@ -6,7 +6,8 @@
 |------|------|--------|
 | MacBook Pro 14-inch (2021), Apple M1 Pro, 16 GB, macOS Tahoe 26.7.1 | Development and testing | 0B audio check awaiting Roy's test |
 | Behringer UMC22 USB audio interface (2 in, 2 out) | Audio input and output on the Mac | 0B audio check awaiting Roy's test |
-| Novation Launchpad X | Spatial pad interface | 0C MIDI monitor awaiting Roy's test |
+| Novation Launchpad Pro MK3 | Spatial pad interface (Roy's actual Launchpad, see DESIGN_SPEC.md R8) | Detected on Roy's Mac (ports `Launchpad Pro MK3 LPProMK3 MIDI/DIN/DAW`); Programmer mode awaiting retest |
+| Novation Launchpad X | Optional alternative; Roy does not own one | Supported in code, untested |
 | Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | 0C MIDI monitor awaiting Roy's test |
 | Other external audio interfaces and instruments | Sound sources | Not yet tested with BIOME |
 
@@ -29,6 +30,20 @@ manuals and package metadata only.
 - RGB LED lighting SysEx (`03h`) accepts many pads in one message, 0–127 per channel.
 - Built-in flashing and pulsing follow MIDI clock (120 BPM without clock).
 
+**Launchpad Pro MK3** (Programmer's Reference Guide, Novation `LPP3_prog_ref_guide_200415`,
+https://fael-downloads-prod.focusrite.com/customer/prod/s3fs-public/downloads/LPP3_prog_ref_guide_200415.pdf;
+not in the project files)
+- Three USB interfaces: `LPProMK3 MIDI` (Programmer mode), `LPProMK3 DIN`, `LPProMK3 DAW`.
+- SysEx header F0 00 20 29 02 0E. Programmer mode: command 0Eh with 01 (Live: 00).
+- Pads in Programmer mode: notes 11–88, same as the Launchpad X.
+- Surrounding button numbers are only in a diagram; they will be filled in from the
+  MIDI monitor.
+- No aftertouch SysEx in the guide: choose polyphonic aftertouch on the device
+  (Setup, then the Aftertouch page).
+- Layout readback (00h) reports layout 11h in Programmer mode; BIOME uses it as a
+  confirmation when it arrives.
+- RGB LED SysEx: command 03h, same colourspec structure as the Launchpad X.
+
 **Launch Control XL 3** (Programmer's Reference Guide)
 - USB interfaces: `MIDI`, `DAW`, and two `To DIN` outputs. BIOME uses `DAW` in DAW mode.
 - DAW mode enabled and disabled by note or SysEx; BIOME must disable it on exit.
@@ -41,6 +56,8 @@ manuals and package metadata only.
   solo/arm 65; mute/select 66; button 104; shift 63 (channel 7). To be confirmed on the
   real device with the MIDI monitor (0C test).
 - Optional hardware fader pickup (feature CC 70) and touch events (CC 71).
+- On Roy's Mac its ports are `LCXL3 2 DAW Out/In` (device ID 2). It echoes the DAW mode
+  message (9F 0C 7F) back, which BIOME treats as confirmation.
 
 **Pisound** (vendor documentation)
 - Driver is in the mainline Linux kernel (ALSA audio and MIDI).

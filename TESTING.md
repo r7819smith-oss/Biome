@@ -84,13 +84,15 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
 1. Connect both controllers by USB. Run `./run_mac.sh midi`. It lists the MIDI ports and
    prints `*** Launchpad X CONNECTED` and `*** Launch Control XL 3 CONNECTED`.
    If a controller is not found, copy the port list it printed.
-2. Launchpad X: it switches to Programmer mode (the grid goes dark) and the monitor prints
-   `Programmer mode confirmed by the Launchpad`. If it does not, copy every line. Press the bottom-left
+2. Launchpad Pro MK3: it switches to Programmer mode (the grid goes dark). The monitor
+   may also print `Programmer mode confirmed`. For pressure, first choose Polyphonic
+   aftertouch on the Launchpad (hold Setup, open the Aftertouch page). Press the bottom-left
    pad (`pad x=0 y=7`), then top-right (`x=7 y=0`). Hit softly and hard: velocity changes.
    Hold a pad and press harder: `pressure` lines appear. Release: `release`.
-3. Press each round button on the top row and right column: each shows a name
-   (`up`, `down`, ..., `scene_1` to `scene_8`).
-4. Launch Control XL 3: turn each encoder both ways. Lines say `turned +1` or `-1`
+3. Press every button around the grid (top, bottom rows, left and right columns). On the
+   Pro MK3 these show as `unrecognised` with their CC number: please paste these lines,
+   with the label printed on each button, so they can be named in the config file.
+4. Launch Control XL 3: the monitor prints `DAW mode confirmed`. Turn each encoder both ways. Lines say `turned +1` or `-1`
    (bigger numbers when turning fast), with the right row and strip.
 5. Move each fader end to end: `fader N at 0` to `127`.
 6. Press each button in the two rows below the faders, and the side buttons (page,

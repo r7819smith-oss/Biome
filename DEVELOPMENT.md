@@ -37,13 +37,13 @@ fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
 
 ## Outstanding decisions for Roy
 
-None. Spec revisions R1–R7 were agreed on 2026-12-01.
+1. Approve R8: Launchpad Pro MK3 as the primary Launchpad (DESIGN_SPEC.md).
 
 ## Known issues and limitations
 
-- Roy's first 0C run (2026-12-01): the Launchpad X did not enter Programmer mode. 0.0.5
-  adds a mode readback, one automatic resend, a warning naming the output port used,
-  and "not found" hints. Cause still to be identified from Roy's monitor output.
+- Roy's first 0C run (2026-12-01): his Launchpad is a Pro MK3, which BIOME did not yet
+  know, so it was never set up. Fixed in 0.0.6. The Pro's surrounding buttons are not
+  named yet; their numbers come from Roy's next monitor run.
 - Port names were inferred from the manuals and common macOS naming; Roy's port list
   will confirm them. If they differ, only the JSON files need changing.
 - Detecting newly plugged controllers on macOS relies on CoreMIDI refreshing its port

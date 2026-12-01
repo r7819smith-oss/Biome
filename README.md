@@ -5,7 +5,8 @@ electroacoustic composition, sound exploration and collective improvisation. It 
 five sound environments: MYCELIUM, SEDIMENT, ORBITAL, PRISM and RESONANCE.
 
 BIOME is developed on macOS and will later run on a Raspberry Pi 5 with a Pisound and a
-touchscreen. The Novation Launchpad X and Launch Control XL 3 are optional controllers.
+touchscreen. A Novation Launchpad (Pro MK3, or X) and the Launch Control XL 3 are optional
+controllers.
 
 **Status:** milestone 0C (MIDI input). There is no instrument yet, only an audio engine
 check with a test tone and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
