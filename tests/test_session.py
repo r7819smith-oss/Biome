@@ -42,6 +42,9 @@ class FakeEngine:
         self.master_db = db
         return db
 
+    def stop(self, fade_s=0.5):
+        self.calls.append(("stop",))
+
     def of(self, kind):
         return [c for c in self.calls if c[0] == kind]
 

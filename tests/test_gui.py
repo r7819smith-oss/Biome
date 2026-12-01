@@ -1,0 +1,185 @@
+"""Milestone 0E: control thread and window, headless (Qt's offscreen platform).
+
+The window is tested with simulated mouse input; real touch input needs Roy's
+touchscreen test later. No sound or hardware is used here.
+"""
+
+import os
+import time
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from biome.config import load_config
+from biome.core import control as control_module
+from biome.core.control import ControlThread
+from biome.hal.controllers import load_profiles
+from biome.hal.midi import MidiManager
+from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+from test_session import FakeEngine
+
+try:
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    HAVE_QT = True
+except ImportError:
+    HAVE_QT = False
+
+
+def wait_for(predicate, timeout=3.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+class ControlThreadTests(unittest.TestCase):
+    def setUp(self):
+        self.backend = FakeBackend(ROY_INPUTS, ROY_OUTPUTS)
+        self.engine = FakeEngine()
+        self.control = ControlThread(load_config(), engine=self.engine,
+                                     midi=MidiManager(backend=self.backend, profiles=load_profiles()))
+        self.control.start()
+        self.assertTrue(wait_for(lambda: self.control.snapshot().audio == "running"))
+
+    def tearDown(self):
+        self.control.stop()
+
+    def view(self, pid):
+        return next(v for v in self.control.snapshot().params if v.id == pid)
+
+    def test_snapshot_shows_controllers_and_parameters(self):
+        self.assertTrue(wait_for(lambda: len(self.control.snapshot().controllers) == 2))
+        self.assertEqual(self.view("master.volume").text, "-18 dB")
+
+    def test_screen_changes_reach_the_session_and_come_back(self):
+        self.control.command("screen_note", True)
+        self.assertTrue(wait_for(lambda: self.control.snapshot().voices == 1))
+        self.control.command("set_position", "voice.cutoff", 1.0)
+        self.assertTrue(wait_for(lambda: self.view("voice.cutoff").text == "12000 Hz"))
+        self.assertIn({"cutoff": 12000.0}, [c[2] for c in self.engine.of("set")])
+        self.control.command("screen_note", False)
+        self.assertTrue(wait_for(lambda: self.control.snapshot().voices == 0))
+
+    def test_mute_from_the_screen(self):
+        self.control.command("mute", True)
+        self.assertTrue(wait_for(lambda: self.control.snapshot().muted))
+        self.control.command("toggle_mute")
+        self.assertTrue(wait_for(lambda: not self.control.snapshot().muted))
+
+    def test_malformed_requests_are_ignored(self):
+        self.control.command("set", "no.such.parameter", 1)
+        self.control.command("set_position")
+        self.control.command("unknown")
+        self.control.command("mute", True)
+        self.assertTrue(wait_for(lambda: self.control.snapshot().muted))
+        self.assertTrue(self.control.alive)
+
+    def test_stop_releases_voices_and_restores_controllers(self):
+        self.control.command("screen_note", True)
+        self.assertTrue(wait_for(lambda: self.control.snapshot().voices == 1))
+        self.control.stop()
+        self.assertFalse(self.control.alive)
+        self.assertEqual(len(self.engine.of("off")), 1)
+        lcx = self.backend.opened_out["LCXL3 2 DAW In"].sent[-1]
+        self.assertEqual(lcx.bytes(), [0x9F, 0x0C, 0x00], "Launch Control left DAW mode")
+        self.assertEqual(self.control.snapshot().audio, "stopped")
+
+
+class AudioMissingTests(unittest.TestCase):
+    def test_controllers_and_window_work_without_audio(self):
+        original = control_module.find_scsynth
+        control_module.find_scsynth = lambda config: None
+        try:
+            c = ControlThread(load_config(), midi=MidiManager(
+                backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles()))
+            c.start()
+            self.assertTrue(wait_for(lambda: c.snapshot().audio == "failed"))
+            self.assertIn("SuperCollider", c.snapshot().audio_detail)
+            c.command("screen_note", True)
+            self.assertTrue(wait_for(lambda: c.snapshot().voices == 1))
+            self.assertTrue(c.alive)
+            c.stop()
+        finally:
+            control_module.find_scsynth = original
+
+
+@unittest.skipUnless(HAVE_QT, "PySide6 is not installed")
+class WindowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        from biome.ui.window import MainWindow
+        self.engine = FakeEngine()
+        self.control = ControlThread(load_config(), engine=self.engine,
+                                     midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                                      profiles=load_profiles()))
+        self.control.start()
+        self.window = MainWindow(self.control)
+        self.window.resize(800, 480)
+        self.window.show()
+        self.pump()
+
+    def tearDown(self):
+        self.window.close()
+        self.control.stop()
+
+    def pump(self, seconds=0.15):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.app.processEvents()
+            time.sleep(0.01)
+        self.window.refresh()
+
+    def test_touch_targets_are_finger_sized_on_a_7_inch_screen(self):
+        for widget in list(self.window.sliders.values()) + [self.window.mute, self.window.note,
+                                                            self.window.all_off]:
+            self.assertGreaterEqual(widget.height(), 44, widget)
+
+    def test_scaling_follows_the_window_size(self):
+        small = self.window.sliders["voice.cutoff"].height()
+        self.window.resize(1600, 960)
+        self.pump()
+        self.assertGreaterEqual(self.window.sliders["voice.cutoff"].height(), small * 1.9)
+
+    def test_dragging_a_bar_changes_the_parameter_without_jumping(self):
+        slider = self.window.sliders["voice.cutoff"]
+        start = slider.position
+        y = slider.height() // 2
+        QTest.mousePress(slider, Qt.LeftButton, Qt.NoModifier, QPoint(slider.width() - 5, y))
+        self.pump(0.05)
+        self.assertAlmostEqual(slider.position, start, msg="pressing alone does not jump")
+        QTest.mouseMove(slider, QPoint(slider.width() - 5 - slider.width() // 4, y))
+        QTest.mouseRelease(slider, Qt.LeftButton, Qt.NoModifier,
+                           QPoint(slider.width() - 5 - slider.width() // 4, y))
+        self.assertTrue(wait_for(lambda: self.control.params.value("voice.cutoff") < 1200, 2))
+
+    def test_mute_button_and_status(self):
+        QTest.mouseClick(self.window.mute, Qt.LeftButton)
+        self.assertTrue(wait_for(lambda: self.control.snapshot().muted))
+        self.pump()
+        self.assertTrue(self.window.mute.checked)
+        self.assertEqual(self.window.audio_light.text, "Audio")
+        self.assertIn("Launchpad Pro MK3", self.window.midi_lights)
+        self.assertEqual(self.window.midi_lights["Launchpad Pro MK3"].text, "Launchpad")
+
+    def test_hold_to_play_button(self):
+        QTest.mousePress(self.window.note, Qt.LeftButton)
+        self.assertTrue(wait_for(lambda: self.control.snapshot().voices == 1))
+        QTest.mouseRelease(self.window.note, Qt.LeftButton)
+        self.assertTrue(wait_for(lambda: self.control.snapshot().voices == 0))
+
+    def test_controller_changes_show_on_screen(self):
+        from biome.hal.events import ControlEvent
+        self.control.session.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 20, 0, 0))
+        self.pump(0.1)
+        self.assertNotEqual(self.window.sliders["voice.cutoff"].text, "1200 Hz")
+
+
+if __name__ == "__main__":
+    unittest.main()
