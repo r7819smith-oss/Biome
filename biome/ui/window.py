@@ -40,6 +40,10 @@ class MainWindow(QWidget):
         # Top bar: name, status lights, mute.
         self.title = QLabel("BIOME")
         self.audio_light = StatusLight("Audio starting")
+        self.retry = TouchButton("Retry audio", theme.WARN)
+        self.retry.clicked.connect(lambda: self.control.command("restart_audio"))
+        self.retry.hide()
+        self.load_light = StatusLight("")
         self.midi_lights: dict[str, StatusLight] = {}
         self.midi_box = QHBoxLayout()
         self.mute = TouchButton("MUTE", theme.MUTE, checkable=True, on_text="MUTED")
@@ -48,7 +52,9 @@ class MainWindow(QWidget):
         top.addWidget(self.title)
         top.addSpacing(12)
         top.addWidget(self.audio_light)
+        top.addWidget(self.retry)
         top.addLayout(self.midi_box)
+        top.addWidget(self.load_light)
         top.addStretch(1)
         top.addWidget(self.mute, 0)
         self.top = top
@@ -132,8 +138,11 @@ class MainWindow(QWidget):
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.mute.set_scale(scale, 1.1)
         self.mute.setFixedWidth(int(150 * scale))
-        for w in list(self.sliders.values()) + self.meters + [self.audio_light, *self.midi_lights.values()]:
+        for w in list(self.sliders.values()) + self.meters + [self.audio_light, self.load_light,
+                                                              *self.midi_lights.values()]:
             w.set_scale(scale)
+        self.retry.set_scale(scale, 0.8)
+        self.retry.setFixedWidth(int(110 * scale))
         self.note.set_scale(scale, 1.4)
         self.all_off.set_scale(scale)
         side_width = int(170 * scale)
@@ -158,16 +167,33 @@ class MainWindow(QWidget):
         if snap.audio == "running":
             rate = f" {snap.sample_rate / 1000:.0f} kHz" if snap.sample_rate else ""
             self.audio_light.set_state(f"Audio{rate}", theme.OK)
-        elif snap.audio == "starting":
-            self.audio_light.set_state("Audio starting", theme.WARN)
+        elif snap.audio in ("starting", "restarting"):
+            self.audio_light.set_state(f"Audio {snap.audio}", theme.WARN)
         else:
             self.audio_light.set_state(f"Audio off: {snap.audio_detail}" if snap.audio_detail
                                        else "Audio off", theme.BAD)
+        self.retry.setVisible(snap.audio == "failed")
+        self._update_load(snap)
         self._update_midi(snap)
         self.voices.setText(f"{snap.voices} voice{'s' if snap.voices != 1 else ''} sounding")
         self.message.setText(snap.messages[-1] if snap.messages else
                              snap.midi_error if snap.midi_error else
                              "Drag a bar to change it. Hold the play button, or play the Launchpad.")
+
+    def _update_load(self, snap) -> None:
+        """Audio server load (CPU %), late messages and control-loop delay (0F)."""
+        if snap.audio != "running":
+            self.load_light.set_state("", theme.TEXT_DIM)
+            return
+        text = f"DSP {snap.dsp_avg:.0f}%"
+        colour = theme.TEXT_DIM
+        if snap.dsp_peak >= 90 or snap.loop_ms >= 50:
+            colour = theme.BAD
+        elif snap.dsp_peak >= 70 or snap.loop_ms >= 20 or snap.late_messages:
+            colour = theme.WARN
+        if snap.late_messages:
+            text += f", {snap.late_messages} late"
+        self.load_light.set_state(text, colour)
 
     def _update_midi(self, snap) -> None:
         names = list(dict.fromkeys(list(snap.expected) + list(snap.controllers)))
