@@ -1,0 +1,158 @@
+"""High-level control of the audio engine for milestone 0B.
+
+Node tree inside scsynth (root node 0):
+
+    group 100  sources   test voice (later: the active instrument)
+    group 200  output    input meter, then biome_master (always last)
+
+Sources write to a private stereo bus. Only biome_master writes to the hardware
+outputs, so every sound passes the safety chain (ARCHITECTURE.md AD-2).
+"""
+
+import itertools
+import math
+import threading
+from pathlib import Path
+
+from .server import ScsynthServer
+
+SYNTHDEF_DIR = Path(__file__).resolve().parent.parent.parent / "sc" / "synthdefs"
+
+SOURCES_GROUP = 100
+OUTPUT_GROUP = 200
+MASTER_DB_RANGE = (-60.0, 0.0)
+
+# Safe ranges for the Stage 0 test voice. The SynthDef clamps the same ranges again.
+TEST_VOICE_RANGES = {
+    "freq": (20.0, 2000.0),
+    "cutoff": (40.0, 12000.0),
+    "rq": (0.05, 1.0),
+    "amp": (0.0, 0.5),
+    "mod_rate": (0.01, 10.0),
+    "mod_depth": (0.0, 3.0),
+}
+
+
+def db_to_amp(db: float) -> float:
+    return 10 ** (db / 20)
+
+
+def clamp(value: float, low: float, high: float) -> float:
+    if math.isnan(value):
+        return low
+    return max(low, min(high, value))
+
+
+class AudioEngine:
+    def __init__(self, server: ScsynthServer, config: dict):
+        self.server = server
+        self.config = config
+        self.client = None
+        self._node_ids = itertools.count(1000)
+        self.master_node: int | None = None
+        self.meter_node: int | None = None
+        self.voice_node: int | None = None
+        self.voice_params = {"freq": 110.0, "cutoff": 1200.0, "rq": 0.5, "amp": 0.15,
+                             "mod_rate": 0.1, "mod_depth": 0.5}
+        self.master_db = config["audio"]["initial_master_db"]
+        self.muted = False
+        self.input_levels = [0.0, 0.0]
+        self.output_levels = [0.0, 0.0]
+        self.failures: list[str] = []
+        audio = config["audio"]
+        # First private audio bus comes after the hardware output and input buses.
+        self.mix_bus = audio["output_channels"] + audio["input_channels"]
+        self.latency = audio["event_latency_s"]
+
+    # Lifecycle -------------------------------------------------------------
+
+    def start(self) -> None:
+        self.client = self.server.start()
+        self.client.add_handler("/biome/input", self._on_input_level)
+        self.client.add_handler("/biome/output", self._on_output_level)
+        self.client.add_handler("/fail", self._on_fail)
+        if self.client.request("/notify", (1,), "/done", 2.0,
+                               match=lambda p: p and p[0] == "/notify") is None:
+            raise RuntimeError("The audio server did not accept BIOME as a client.")
+        reply = self.client.request("/d_loadDir", (str(SYNTHDEF_DIR),), "/done", 5.0,
+                                    match=lambda p: p and p[0] == "/d_loadDir")
+        if reply is None:
+            raise RuntimeError(f"Could not load sound definitions from {SYNTHDEF_DIR}.")
+        self.client.send("/g_new", SOURCES_GROUP, 0, 0)        # head of root
+        self.client.send("/g_new", OUTPUT_GROUP, 3, SOURCES_GROUP)  # after sources
+        self.meter_node = next(self._node_ids)
+        self.client.send("/s_new", "biome_input_meter", self.meter_node, 0, OUTPUT_GROUP)
+        self.master_node = next(self._node_ids)
+        audio = self.config["audio"]
+        self.client.send("/s_new", "biome_master", self.master_node, 1, OUTPUT_GROUP,
+                         "in_bus", self.mix_bus, "out", 0,
+                         "gain", db_to_amp(self.master_db),
+                         "ceiling", db_to_amp(audio["limiter_ceiling_db"]),
+                         "fade_in", 1.0)
+        # Confirm the nodes exist before reporting success.
+        if self.client.request("/sync", (1,), "/synced", 2.0) is None:
+            raise RuntimeError("The audio server did not confirm start-up.")
+
+    def stop(self, fade_s: float = 0.5) -> None:
+        """Fade out, then shut the server down."""
+        if self.client and self.master_node is not None:
+            try:
+                self.client.send("/n_set", self.master_node, "gain", 0.0)
+                threading.Event().wait(fade_s)
+            except OSError:
+                pass
+        self.server.stop()
+        self.client = None
+
+    # Master ----------------------------------------------------------------
+
+    def set_master_db(self, db: float) -> float:
+        self.master_db = clamp(db, *MASTER_DB_RANGE)
+        self.client.send("/n_set", self.master_node, "gain", db_to_amp(self.master_db))
+        return self.master_db
+
+    def set_mute(self, muted: bool) -> None:
+        self.muted = muted
+        self.client.send("/n_set", self.master_node, "mute", 1 if muted else 0)
+
+    # Test voice ------------------------------------------------------------
+
+    def voice_on(self) -> bool:
+        if self.voice_node is not None:
+            return False
+        self.voice_node = next(self._node_ids)
+        args = [item for kv in self.voice_params.items() for item in kv]
+        # Timestamped bundle: scsynth starts the voice exactly `latency` from now.
+        self.client.send_bundle(self.latency, [
+            ("/s_new", "biome_test_voice", self.voice_node, 0, SOURCES_GROUP,
+             "out", self.mix_bus, *args)])
+        return True
+
+    def voice_off(self) -> bool:
+        if self.voice_node is None:
+            return False
+        # Releasing the gate lets the envelope fade; the synth then frees itself.
+        self.client.send_bundle(self.latency, [("/n_set", self.voice_node, "gate", 0)])
+        self.voice_node = None
+        return True
+
+    def set_voice(self, name: str, value: float) -> float:
+        if name not in TEST_VOICE_RANGES:
+            raise KeyError(name)
+        value = clamp(value, *TEST_VOICE_RANGES[name])
+        self.voice_params[name] = value
+        if self.voice_node is not None:
+            self.client.send("/n_set", self.voice_node, name, value)
+        return value
+
+    # Replies from scsynth --------------------------------------------------
+
+    def _on_input_level(self, _address: str, params: list) -> None:
+        # SendReply params: node id, reply id, then the values.
+        self.input_levels = [float(v) for v in params[2:4]]
+
+    def _on_output_level(self, _address: str, params: list) -> None:
+        self.output_levels = [float(v) for v in params[2:4]]
+
+    def _on_fail(self, _address: str, params: list) -> None:
+        self.failures.append(" ".join(str(p) for p in params))

@@ -1,0 +1,141 @@
+"""Start, supervise and stop the scsynth audio server (ARCHITECTURE.md AD-1).
+
+BIOME runs its own scsynth on a dedicated UDP port, bound to localhost only, so it
+never collides with a SuperCollider IDE session. A server left behind on that port by
+a previous crash is asked to quit before a new one starts.
+"""
+
+import collections
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from .osc import OscClient
+
+HOST = "127.0.0.1"
+
+
+class ServerError(RuntimeError):
+    """scsynth could not be started; the message explains why in plain language."""
+
+
+def build_command(scsynth: Path, config: dict, device: str | None = None) -> list[str]:
+    audio, engine = config["audio"], config["engine"]
+    cmd = [
+        str(scsynth),
+        "-u", str(engine["scsynth_port"]),
+        "-B", HOST,
+        "-S", str(audio["sample_rate"]),
+        "-i", str(audio["input_channels"]),
+        "-o", str(audio["output_channels"]),
+        "-m", str(engine["realtime_memory_kb"]),
+        "-R", "0",   # no network advertising
+        "-D", "0",   # BIOME loads its own SynthDefs
+        "-l", "4",
+    ]
+    if audio["hardware_buffer_size"]:
+        cmd += ["-Z", str(audio["hardware_buffer_size"])]
+    device = device or audio["device"]
+    if device:
+        cmd += ["-H", device]
+    return cmd
+
+
+def status(client: OscClient, timeout: float = 0.5) -> list | None:
+    """Ask a server for /status. Returns the reply params, or None if no answer."""
+    return client.request("/status", (), "/status.reply", timeout)
+
+
+class ScsynthServer:
+    def __init__(self, scsynth: Path, config: dict, device: str | None = None):
+        self.command = build_command(scsynth, config, device)
+        self.port = config["engine"]["scsynth_port"]
+        self.boot_timeout = config["engine"]["boot_timeout_s"]
+        self.process: subprocess.Popen | None = None
+        self.client: OscClient | None = None
+        self.output = collections.deque(maxlen=200)   # recent scsynth log lines
+        self._reader: threading.Thread | None = None
+
+    # Lifecycle -------------------------------------------------------------
+
+    def start(self) -> OscClient:
+        self.client = OscClient(HOST, self.port)
+        self._quit_stale_server()
+        try:
+            self.process = subprocess.Popen(
+                self.command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL, text=True, bufsize=1,
+            )
+        except OSError as exc:
+            self._close_client()
+            raise ServerError(f"Could not run scsynth ({exc}).") from exc
+        self._reader = threading.Thread(target=self._read_output, name="scsynth-log", daemon=True)
+        self._reader.start()
+
+        deadline = time.monotonic() + self.boot_timeout
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                self._reader.join(timeout=1.0)
+                self._close_client()
+                raise ServerError(
+                    "The audio server stopped while starting. This usually means the audio "
+                    "device is missing, busy, or does not support the requested settings.\n"
+                    + self.recent_output())
+            if status(self.client, timeout=0.25) is not None:
+                return self.client
+        self.stop()
+        raise ServerError("The audio server did not respond in time.\n" + self.recent_output())
+
+    def stop(self, timeout: float = 3.0) -> None:
+        """Ask scsynth to quit; terminate, then kill, if it does not."""
+        if self.process and self.process.poll() is None:
+            if self.client:
+                try:
+                    self.client.send("/quit")
+                except OSError:
+                    pass
+            try:
+                self.process.wait(timeout)
+            except subprocess.TimeoutExpired:
+                self.process.terminate()
+                try:
+                    self.process.wait(timeout)
+                except subprocess.TimeoutExpired:
+                    self.process.kill()
+                    self.process.wait()
+        self._close_client()
+
+    @property
+    def running(self) -> bool:
+        return self.process is not None and self.process.poll() is None
+
+    def recent_output(self, lines: int = 15) -> str:
+        tail = list(self.output)[-lines:]
+        return "scsynth said:\n  " + "\n  ".join(tail) if tail else "(scsynth printed nothing)"
+
+    # Internals -------------------------------------------------------------
+
+    def _quit_stale_server(self) -> None:
+        if status(self.client, timeout=0.3) is None:
+            return
+        self.client.send("/quit")
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            time.sleep(0.2)
+            if status(self.client, timeout=0.2) is None:
+                return
+        raise ServerError(
+            f"Another audio server is using BIOME's port {self.port} and would not quit.")
+
+    def _read_output(self) -> None:
+        assert self.process and self.process.stdout
+        for line in self.process.stdout:
+            line = line.rstrip()
+            if line:
+                self.output.append(line)
+
+    def _close_client(self) -> None:
+        if self.client:
+            self.client.close()
+            self.client = None
