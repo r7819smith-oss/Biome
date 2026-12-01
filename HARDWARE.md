@@ -39,7 +39,7 @@ not in the project files)
 - Pads in Programmer mode: notes 11–88, same as the Launchpad X.
 - Surrounding buttons (confirmed on Roy's device, 2026-12-01): CC on channel 1, 127/0.
   Top row 91-98, top-left corner 90, right column 89-19 and left column 80-10 (top to
-  bottom), row under the grid 101-108, outer bottom row 1-8 (left to right).
+  bottom), track select row under the grid 101-108, outer bottom row 1-8 (left to right).
 - Sends MIDI clock continuously; BIOME ignores it by default.
 - No aftertouch SysEx in the guide: choose polyphonic aftertouch on the device
   (Setup, then the Aftertouch page).

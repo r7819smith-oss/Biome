@@ -91,7 +91,7 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
    Hold a pad and press harder: `pressure` lines appear. Release: `release`.
 3. Press every button around the grid. Each prints its position, for example
    `button top 1 press` and `button top 1 release`: `top 1-8`, `corner top left`,
-   `right 1-8` and `left 1-8` (counted from the top), `below grid 1-8` (the row
+   `right 1-8` and `left 1-8` (counted from the top), `track select 1-8` (the row
    under the grid) and `bottom 1-8` (the outer row), counted from the left. Nothing
    should show as `unrecognised`.
 4. Launch Control XL 3: the monitor prints `DAW mode confirmed`. Turn each encoder both ways. Lines say `turned +1` or `-1`

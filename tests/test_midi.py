@@ -194,7 +194,7 @@ class RoysSetupTests(unittest.TestCase):
         names = [e.control for e in events[::2]]
         self.assertEqual(len(set(names)), 41)
         self.assertEqual(names[:2], ["corner_top_left", "top_1"])
-        self.assertIn("below_grid_8", names)
+        self.assertIn("track_select_8", names)
         self.assertEqual(events[1].kind, "release")
 
     def test_pro_is_never_nagged_without_a_reply(self):
