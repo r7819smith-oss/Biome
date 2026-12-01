@@ -86,7 +86,7 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
    If a controller is not found, copy the port list it printed.
 2. Launchpad Pro MK3: it switches to Programmer mode (the grid goes dark). The monitor
    may also print `Programmer mode confirmed`. For pressure, first choose Polyphonic
-   aftertouch on the Launchpad (hold Setup, open the Aftertouch page). Press the bottom-left
+   aftertouch on the Launchpad (with BIOME not running: hold Setup, press the third track select button under the grid for the AFT page, and pick the brightly lit Polyphonic option). Press the bottom-left
    pad (`pad x=0 y=7`), then top-right (`x=7 y=0`). Hit softly and hard: velocity changes.
    Hold a pad and press harder: `pressure` lines appear. Release: `release`.
 3. Press every button around the grid. Each prints its position, for example

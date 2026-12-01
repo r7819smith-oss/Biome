@@ -42,7 +42,7 @@ not in the project files)
   bottom), track select row under the grid 101-108, outer bottom row 1-8 (left to right).
 - Sends MIDI clock continuously; BIOME ignores it by default.
 - No aftertouch SysEx in the guide: choose polyphonic aftertouch on the device
-  (Setup, then the Aftertouch page).
+  (hold Setup; track select 3 opens the AFT page; Novation online user guide, "Using the Launchpad Pro MK3's Setup page").
 - Layout readback (00h) reports layout 11h in Programmer mode; BIOME uses it as a
   confirmation when it arrives.
 - RGB LED SysEx: command 03h, same colourspec structure as the Launchpad X.
