@@ -2,62 +2,63 @@
 
 ## Current milestone
 
-**0B: Audio engine.** Implemented and tested on Roy's Mac, awaiting Roy's approval.
-Next recommended milestone: **0C: MIDI input** (not yet authorised).
+**0C: MIDI input.** Implemented, awaiting Roy's test with both controllers and approval.
+Next recommended milestone: **0D: Controller feedback and control path** (not yet
+authorised).
 
-0A (repository and architecture) was completed on 2026-12-01; its PR is #1.
+Completed: 0A (repository and architecture) and 0B (audio engine, tested on Roy's Mac on
+2026-12-01). All work so far is in PR #1.
 
-## Completed in 0B
+## Completed in 0C
 
-- `scsynth` start-up and shutdown with stale-server cleanup and clear error messages
-  (`biome/engine/server.py`).
-- Python to SuperCollider OSC client with replies and timestamped bundles
-  (`biome/engine/osc.py`).
-- Audio engine: node tree, master volume, emergency mute, test voice, level meters
-  (`biome/engine/engine.py`).
-- SynthDefs: safety master, test voice, input meter (`sc/synthdefs/`), compiled with
-  `sclang` 3.13 and committed.
-- Audio device choice: system default, `--device`, or saved with `--save-device`.
-- Interactive audio check: `./run_mac.sh audio` (`biome/audio_check.py`).
+- Port discovery and hot-plug polling with name fragments from config
+  (`biome/hal/midi.py`).
+- Launchpad X driver: Programmer mode, pads (x, y), velocity, polyphonic pressure,
+  top and side buttons; Live mode restored on exit (`biome/hal/controllers.py`).
+- Launch Control XL 3 driver: DAW mode, relative encoders (signed steps), faders, button
+  rows, side buttons, shift, mode reports; standalone mode restored on exit.
+- Hardware-independent `ControlEvent` (`biome/hal/events.py`).
+- Control numbering in `config/controllers/launchpad_x.json` and `launch_control_xl3.json`.
+- Diagnostic monitor: `./run_mac.sh midi` (`biome/midi_monitor.py`), with `--all`,
+  `--no-raw`, `--quiet-pressure`.
+- The audio engine is unchanged.
 
-## Test status for 0B
+## Test status for 0C
 
 | Feature | Status |
 |---------|--------|
-| Unit tests (22: config, settings, command line, OSC encoding, engine messages, clamping) | Tested (cloud) |
-| Server start, `/status`, SynthDef loading, voice, parameter changes, mute, quit, no leftover process | Tested (cloud), real `scsynth` 3.13 on Linux with JACK's dummy driver |
-| Stale server on BIOME's port is shut down before start | Tested (cloud) |
-| Limiter: a +18 dB noise source with DC offset produced a peak of 0.890 against a 0.891 ceiling | Tested (cloud) |
-| Mute: output fell to about -200 dB | Tested (cloud) |
-| Audio server failing to start gives a clear message and exits cleanly | Tested (cloud), JACK not running |
-| First Mac run (Roy, 2026-12-01) | **Failed**: `scsynth` could not set 48 kHz on the UMC22. Fixed in 0.0.3 (AD-13) |
-| Sound through the UMC22 after the fix (Roy, 2026-12-01) | **Tested (Mac)**: tone heard, with `amp 0.5`, `vol 0` and monitors raised |
-| Smooth changes, no clicks or crackles, mute, quit cleanup, TESTING.md steps 1–12 | **Tested (Mac)**, Roy, 2026-12-01 |
-| Unknown device name (step 13) | **Tested (Mac)**: SuperCollider falls back to the system default devices and runs at 48 kHz; no crash | (TESTING.md, "Audio engine test on the Mac") |
-| `setup_mac.sh`, `run_mac.sh` on macOS | **Needs Roy's test on the Mac** |
+| 18 MIDI unit tests: set-up and exit bytes against the manuals, pad grid corners, velocity, release, pressure, buttons, relative and absolute encoders, faders, shift, mode report, port pairing (macOS and Linux names), connect, unplug, replug, shutdown, no controllers, unknown devices, faulty message, MIDI unavailable | Tested (cloud), with a simulated MIDI system |
+| All 0A/0B tests (25, one needs a real scsynth) still pass | Tested (cloud) |
+| MIDI unavailable gives a clear message (no ALSA in the cloud) | Tested (cloud) |
+| Real controllers, real port names, CoreMIDI hot-plug, LCXL 3 CC numbers | **Needs Roy's test** (TESTING.md, "MIDI input test on the Mac") |
+
+0B on the Mac: tone, smooth changes, no clicks, mute, quit cleanup and unknown device
+fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
 
 ## Outstanding decisions for Roy
 
-1. Approve or amend proposed spec revisions R2–R7 (DESIGN_SPEC.md).
+None. Spec revisions R1–R7 were agreed on 2026-12-01.
 
 ## Known issues and limitations
 
+- Port names were inferred from the manuals and common macOS naming; Roy's port list
+  will confirm them. If they differ, only the JSON files need changing.
+- Detecting newly plugged controllers on macOS relies on CoreMIDI refreshing its port
+  list inside a running program. If replugging is not noticed, a fix is needed in 0D.
+- The Launch Control XL 3 track-button numbers (103/102) come from a picture in its
+  guide and may be swapped.
+- The Launchpad's aftertouch setting may persist after BIOME exits (it is the same as
+  the device's AFT setup page).
+- Pressure messages are frequent; the monitor shows all of them unless
+  `--quiet-pressure` is used. Rate handling belongs to 0D.
 - With an unknown `--device` name, SuperCollider silently uses the system default
-  devices, but BIOME's start-up line still names the requested device. Improve the
-  message in a later milestone.
-- On macOS, BIOME relies on the interface already being set to 48 kHz in Audio MIDI
-  Setup (AD-13). It warns if not.
-- Nothing has been heard yet: the cloud has no sound card.
-- The Mac's SuperCollider may be 3.14 while SynthDefs were compiled with 3.13. The file
-  format is shared, so this should work; Roy's test confirms it.
-- If BIOME is killed forcibly (not Ctrl-C or closing the window), `scsynth` keeps running
-  until the next BIOME start shuts it down. Automatic crash recovery belongs to 0F.
-- Pad-to-sound timing will include the fixed 30 ms event latency (AD-4). To be judged by
-  playing in 0D.
+  devices, but BIOME's start-up line still names the requested device.
+- On macOS, BIOME relies on the interface being set to 48 kHz in Audio MIDI Setup
+  (AD-13).
+- If BIOME is killed forcibly, `scsynth` keeps running until the next BIOME start shuts
+  it down. Automatic crash recovery belongs to 0F.
+- Pad-to-sound timing will include the fixed 30 ms event latency (AD-4), judged in 0D.
 - `python-rtmidi` has had no release since 2023-11 and has no wheels for Python 3.13+.
-  Watch this at 0C.
-- The Launch Control XL 3 CC table is an image in its manual. Numbers will be confirmed
-  from real messages in 0C.
 - Raspberry Pi facts are desk-checked only.
 
 ## Plan for milestones 0B–0F
@@ -78,7 +79,7 @@ rather than replacing it. Each ends with Roy's hands-on test and approval.
 - **Roy tests:** hear the tone at a low level, smooth changes without clicks, mute acts
   immediately, input meter moves, no `scsynth` left after quitting.
 
-### 0C: MIDI input
+### 0C: MIDI input (implemented)
 - Port discovery by configurable name fragments; hot-plug polling.
 - Launchpad X into Programmer mode with polyphonic aftertouch; Launch Control XL 3 into
   DAW mode with relative encoders. Both restored on exit.

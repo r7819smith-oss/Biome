@@ -6,8 +6,8 @@
 |------|------|--------|
 | MacBook Pro 14-inch (2021), Apple M1 Pro, 16 GB, macOS Tahoe 26.7.1 | Development and testing | 0B audio check awaiting Roy's test |
 | Behringer UMC22 USB audio interface (2 in, 2 out) | Audio input and output on the Mac | 0B audio check awaiting Roy's test |
-| Novation Launchpad X | Spatial pad interface | Not yet tested with BIOME |
-| Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | Not yet tested with BIOME |
+| Novation Launchpad X | Spatial pad interface | 0C MIDI monitor awaiting Roy's test |
+| Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | 0C MIDI monitor awaiting Roy's test |
 | Other external audio interfaces and instruments | Sound sources | Not yet tested with BIOME |
 
 ## Proposed final hardware (not purchased)
@@ -35,8 +35,12 @@ manuals and package metadata only.
 - Each encoder row can be switched to relative mode (pivot 64); CC numbers then shift.
 - Button and encoder LEDs coloured by CC (palette) or by RGB SysEx.
 - Optional touch events for continuous controls. Display is programmable but unused for now.
-- The CC number table is an image in the PDF, so exact numbers will be confirmed by
-  monitoring real messages in milestone 0C.
+- DAW-mode CC numbers, read from the guide's picture (p.9): encoders 13–20, 21–28, 29–36
+  (channel 16; relative 77–84, 85–92, 93–100); faders 5–12 (channel 16); button rows
+  37–44 and 45–52 (channel 1); page up/down 106/107; track 103/102; record 118; play 116;
+  solo/arm 65; mute/select 66; button 104; shift 63 (channel 7). To be confirmed on the
+  real device with the MIDI monitor (0C test).
+- Optional hardware fader pickup (feature CC 70) and touch events (CC 71).
 
 **Pisound** (vendor documentation)
 - Driver is in the mainline Linux kernel (ALSA audio and MIDI).

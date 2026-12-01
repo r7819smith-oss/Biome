@@ -7,8 +7,8 @@ five sound environments: MYCELIUM, SEDIMENT, ORBITAL, PRISM and RESONANCE.
 BIOME is developed on macOS and will later run on a Raspberry Pi 5 with a Pisound and a
 touchscreen. The Novation Launchpad X and Launch Control XL 3 are optional controllers.
 
-**Status:** milestone 0B (audio engine). There is no instrument yet, only an audio
-engine check with a test tone. See [DEVELOPMENT.md](DEVELOPMENT.md).
+**Status:** milestone 0C (MIDI input). There is no instrument yet, only an audio engine
+check with a test tone and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Install on a Mac
 
@@ -40,7 +40,10 @@ nothing system-wide and is safe to run again.
 ```
 ./run_mac.sh --check    # check that Python, SuperCollider and the sound files are found
 ./run_mac.sh audio      # audio engine check: a test tone you control by typing commands
+./run_mac.sh midi       # MIDI monitor: shows every pad, encoder, fader and button you touch
 ```
+
+Always `cd ~/Biome` first in a new Terminal window.
 
 In the audio check, type `help` for the commands and `quit` to stop. `Ctrl-C` also
 stops safely. BIOME always fades out and shuts its audio server down when it exits.
@@ -91,6 +94,9 @@ BIOME files it stops without touching them.
 | No sound | Type `status` and `levels`. If output shows a level, check the interface's output knob and System Settings > Sound |
 | Input level stays at -inf | Allow microphone access for Terminal in **System Settings > Privacy & Security > Microphone**, then restart the check |
 | A device name is not found | Type `log` to see the names SuperCollider uses, and copy one exactly |
+| MIDI monitor shows no controller | Check the USB cables, then compare the port list it prints with the names in `config/controllers/*.json` |
+| "python-rtmidi: MISSING" | Run `./setup_mac.sh` again |
+| A controller stays in an odd mode after a crash | Run `./run_mac.sh midi` and quit with Ctrl-C, or unplug and replug the controller |
 | "settings file is damaged" | Delete `~/Library/Application Support/BIOME/settings.json` |
 | "The existing .venv is not Python 3.12" | Delete the `.venv` folder and rerun `./setup_mac.sh` |
 | "permission denied" running a script | Run `chmod +x *.sh` in the BIOME folder |

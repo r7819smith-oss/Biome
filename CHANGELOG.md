@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.0.4 (milestone 0C, 2026-12-01)
+
+- MIDI input foundation (`biome/hal/`): port discovery, hot-plug, normalised controller
+  events, graceful handling when MIDI is unavailable.
+- Launchpad X: Programmer mode, pads with velocity, polyphonic pressure, buttons; returns
+  to Live mode on exit.
+- Launch Control XL 3: DAW mode with relative encoders, faders, all buttons; returns to
+  standalone mode on exit.
+- Control numbering in `config/controllers/*.json`.
+- `./run_mac.sh midi` diagnostic monitor.
+- `mido` 1.3.3 and `python-rtmidi` 1.5.8 added. Spec revisions R2–R7 agreed.
+
 ## 0.0.3 (milestone 0B fix, 2026-12-01)
 
 - macOS: start `scsynth` at the interface's own sample rate instead of forcing 48 kHz,

@@ -1,7 +1,8 @@
 # ARCHITECTURE.md: BIOME technical architecture
 
-Current state: **milestone 0B**. The audio engine control path exists (`biome/engine/`,
-`sc/synthdefs/`) with a command-line audio check. No MIDI or GUI code exists yet. This
+Current state: **milestone 0C**. The audio engine (`biome/engine/`, `sc/synthdefs/`)
+and MIDI input (`biome/hal/`) exist, each with a command-line check. They are not yet
+connected to each other. No GUI code exists yet. This
 file describes the architecture that milestones 0B–0F build, and why.
 
 For musical intent see DESIGN_SPEC.md. For milestone status see DEVELOPMENT.md.
@@ -65,6 +66,21 @@ holding the input meter and then `biome_master`. Sources write to a private ster
 on UDP port 57510, `-D 0` (BIOME loads its own SynthDefs) and `-R 0` (no network
 advertising).
 
+### MIDI input as built in 0C
+
+| File | Role |
+|------|------|
+| `biome/hal/events.py` | `ControlEvent`: device, kind (press, release, pressure, turn, position, mode, connected, disconnected, unmapped), control, value, x, y, raw bytes |
+| `biome/hal/controllers.py` | Loads `config/controllers/*.json`; drivers for Launchpad X and Launch Control XL 3 (set-up and exit messages, MIDI to events); generic driver for other devices |
+| `biome/hal/midi.py` | `MidiManager`: port discovery by name fragments, output pairing, hot-plug polling, event queue; never lets a MIDI failure stop BIOME |
+| `biome/midi_monitor.py` | `./run_mac.sh midi` diagnostic monitor |
+| `config/controllers/launchpad_x.json`, `launch_control_xl3.json` | Port names and control numbering. Edit these, not code, if a number is wrong |
+
+Pads report x 0–7 (left to right) and y 0–7 (top to bottom). Encoders report strip
+x 0–7 and row y 0–2 (top, middle, bottom); in relative mode `turn` gives signed steps.
+Musical meaning (which parameter a control changes) is not part of this layer; it
+arrives with the mapping system in 0D.
+
 ## 3. Architectural decisions
 
 Status: **Agreed** (Roy approved), **Adopted** (small reversible choice made by Claude,
@@ -115,6 +131,12 @@ JSON files under `config/controllers/`.
 - Ports are matched by configurable name fragments, because port names differ between
   macOS and Linux. Hot-plug is detected by polling the port list (about once a second),
   since `python-rtmidi` has no connection events.
+- Implemented in 0C: Launchpad X Programmer mode and polyphonic aftertouch (medium
+  threshold, configurable); Launch Control XL 3 DAW mode with all three encoder rows
+  relative. The Launch Control XL 3 also offers hardware "fader pickup" (feature CC 70);
+  consider it in 0D instead of software soft takeover.
+- Setting the Launchpad's aftertouch type uses the same setting as its own AFT setup
+  page, so it may remain after BIOME exits.
 
 ### AD-7 Python 3.12. Adopted.
 `python-rtmidi` 1.5.8 (released 2023-11) publishes wheels for Python 3.8–3.12 only.
@@ -126,8 +148,8 @@ release appears.
 | Need | Package | Added in | Notes |
 |------|---------|----------|-------|
 | OSC | `python-osc` 1.10.3 | 0B (installed) | Pure Python; used only for message encoding and parsing |
-| MIDI messages | `mido` | 0C | Pure Python |
-| MIDI ports | `python-rtmidi` | 0C | CoreMIDI on Mac, ALSA on Linux |
+| MIDI messages | `mido` 1.3.3 | 0C (installed) | Pure Python |
+| MIDI ports | `python-rtmidi` 1.5.8 | 0C (installed) | CoreMIDI on Mac, ALSA on Linux |
 | GUI | `PySide6-Essentials` | 0E | Smaller than full `PySide6`; Qt Widgets and QPainter suffice |
 | Tests | `unittest` (standard library) | 0A | No test dependency |
 

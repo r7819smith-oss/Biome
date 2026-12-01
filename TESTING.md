@@ -76,6 +76,36 @@ MIDI Setup, set both "USB Audio CODEC" entries to 48,000 Hz.
 
 Also listen for any crackles or dropouts over a few minutes of sound.
 
+## MIDI input test on the Mac (0C)
+
+Always start with `cd ~/Biome`. After updating, run `./setup_mac.sh` once (it installs
+the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
+
+1. Connect both controllers by USB. Run `./run_mac.sh midi`. It lists the MIDI ports and
+   prints `*** Launchpad X CONNECTED` and `*** Launch Control XL 3 CONNECTED`.
+   If a controller is not found, copy the port list it printed.
+2. Launchpad X: it switches to Programmer mode (the grid goes dark). Press the bottom-left
+   pad (`pad x=0 y=7`), then top-right (`x=7 y=0`). Hit softly and hard: velocity changes.
+   Hold a pad and press harder: `pressure` lines appear. Release: `release`.
+3. Press each round button on the top row and right column: each shows a name
+   (`up`, `down`, ..., `scene_1` to `scene_8`).
+4. Launch Control XL 3: turn each encoder both ways. Lines say `turned +1` or `-1`
+   (bigger numbers when turning fast), with the right row and strip.
+5. Move each fader end to end: `fader N at 0` to `127`.
+6. Press each button in the two rows below the faders, and the side buttons (page,
+   track, record, play, shift, solo/arm, mute/select).
+7. Write down anything shown as `unrecognised`, especially the track buttons, with the
+   bytes in brackets.
+8. Unplug the Launch Control XL 3: `DISCONNECTED (unplugged)` appears within about a
+   second. Plug it back in: `CONNECTED` again, and it works. Repeat with the Launchpad.
+9. Start the monitor with no controllers connected: it runs normally. Then plug one in.
+10. Ctrl-C: both controllers return to normal (Launchpad lights its usual layout; Launch
+    Control leaves DAW mode).
+11. Optional: `./run_mac.sh midi --all` also shows any other MIDI device you play.
+12. Regression: `./run_mac.sh audio` still plays the test tone (0B).
+
+`--quiet-pressure` hides pressure lines; `--no-raw` hides the bytes.
+
 ## Physical controller tests (from 0C)
 
 - Each pad, button, encoder and fader produces the expected event in the monitor.
