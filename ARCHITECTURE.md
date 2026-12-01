@@ -1,6 +1,6 @@
 # ARCHITECTURE.md: BIOME technical architecture
 
-Current state: **milestone 0E**. The audio engine (`biome/engine/`, `sc/synthdefs/`),
+Current state: **milestone 0F, Stage 0 release candidate 0.1.0rc1**. The audio engine (`biome/engine/`, `sc/synthdefs/`),
 MIDI input and LED output (`biome/hal/`), the application framework (`biome/core/`)
 and the first window (`biome/ui/`) exist. `./run_mac.sh` opens the window; the
 controllers and the screen play and shape the Stage 0 test voice. This
@@ -185,7 +185,7 @@ release appears.
 | OSC | `python-osc` 1.10.3 | 0B (installed) | Pure Python; used only for message encoding and parsing |
 | MIDI messages | `mido` 1.3.3 | 0C (installed) | Pure Python |
 | MIDI ports | `python-rtmidi` 1.5.8 | 0C (installed) | CoreMIDI on Mac, ALSA on Linux |
-| GUI | `PySide6-Essentials` 6.12.1 (+ `shiboken6` 6.12.1) | 0E (installed) | Smaller than full `PySide6`; Qt Widgets and QPainter suffice. Needs macOS 14 or later |
+| GUI | `PySide6-Essentials` 6.12.1 (+ `shiboken6` 6.12.1) | 0E (installed) | Smaller than full `PySide6`; Qt Widgets and QPainter suffice. Needs macOS 14 or later, so it is in `requirements-gui.txt` and installed separately (0F) |
 | Tests | `unittest` (standard library) | 0A | No test dependency |
 
 No NumPy until a measured need appears; spectral analysis runs in `scsynth` and is sent
@@ -242,6 +242,26 @@ min(width / 800, height / 480), limited to 0.75-3. Touch targets are at least 44
 at the reference size. Painted widgets (no stylesheets beyond colours) keep drawing
 cheap on the Pi.
 
+### AD-18 The control thread restarts a stopped audio server. Adopted 2026-12-01.
+The control thread checks every pass whether `scsynth` is still running. If not, it
+switches the session to a silent stand-in (controllers and window keep working), waits
+2 s, starts a new server (which fades in from silence, AD-2), and reapplies master
+volume and mute. Sounding notes are forgotten, not resumed. After 3 failures within
+2 minutes it stops trying and the window offers "Retry audio". A fault inside one pass
+of the loop is caught, reported once, and the loop continues.
+
+### AD-19 One BIOME at a time. Adopted 2026-12-01.
+`biome/instance.py` takes an exclusive `flock` on `biome.lock` beside the user settings
+for every command that uses audio or MIDI. The operating system releases it when the
+process ends, even after a crash, so a stale lock cannot block the next start.
+*Why:* a second copy would quit the first copy's audio server (same port) and take over
+the controllers.
+
+### AD-20 Bounded release tails. Adopted 2026-12-01.
+Held notes are limited by `max_voices` (8). Notes still fading out are limited too:
+held plus fading at most `max_sounding` (24). Beyond that the oldest fading note is set
+to zero level (smoothed by the SynthDef's 0.2 s level lag) and freed 0.25 s later.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).
@@ -291,10 +311,12 @@ Stage 8, with mitigations recorded in HARDWARE.md.
 | Master volume, conservative start | Lagged gain in safety synth, -18 dB default, range -60 to 0 dB, 1 s fade-in | 0B (done) |
 | Emergency mute | 10 ms ramp to zero in `scsynth`; controller buttons (0D); GUI later | 0B (done), 0D (done), 0E |
 | Output limiting, DC filtering | `Sanitize`, `LeakDC`, `Limiter`, final clip at -1 dBFS | 0B (done) |
-| Graceful server start and stop | Process supervision, `/status` checks, stale server cleanup, fade-out on quit, Ctrl-C and window close handled | 0B (done); crash recovery 0F |
+| Graceful server start and stop | Process supervision, `/status` checks, stale server cleanup, fade-out on quit, Ctrl-C and window close handled; single instance (AD-19) | 0B (done), 0F (done) |
+| Audio server crash | Detected each loop pass; silent restart with settings kept (AD-18) | 0F (done) |
+| Load monitoring | `/status` once a second (DSP average and peak), late-message count, control-loop timing, shown in the window | 0F (done) |
 | Missing audio device | Clear error with `scsynth`'s own messages, no crash | 0B (done) |
 | Missing or unplugged controllers | Polling discovery, audio unaffected | 0C |
-| Bounded voices and feedback | Play session limit of 8 voices (oldest released); per-instrument limits later; bounded gains in SynthDefs | 0D (test voice), Stage 1+ |
+| Bounded voices and feedback | 8 held voices, 24 sounding in all (AD-20); per-instrument limits later; bounded gains in SynthDefs | 0D, 0F (test voice), Stage 1+ |
 | No stuck notes | Unplugged Launchpad releases its voices; Ctrl-C releases all before fading out | 0D |
 | No audio work on GUI thread | AD-3: the window only reads snapshots and queues requests; the control thread does all OSC and MIDI | 0E (done) |
 | Mute reachable at all times | Large MUTE button and M key on screen, plus controller buttons | 0E (done) |

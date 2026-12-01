@@ -8,7 +8,7 @@ BIOME is developed on macOS and will later run on a Raspberry Pi 5 with a Pisoun
 touchscreen. A Novation Launchpad (Pro MK3, or X) and the Launch Control XL 3 are optional
 controllers.
 
-**Status:** milestone 0E (first window). There is no instrument yet: BIOME opens a
+**Status:** Stage 0 release candidate 0.1.0rc1 (milestone 0F). There is no instrument yet: BIOME opens a
 window with controls for a simple test tone, which the Launchpad plays and the Launch
 Control shapes. There is also an audio engine check and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
@@ -23,6 +23,8 @@ You need:
    [supercollider.github.io](https://supercollider.github.io/downloads). Drag it into
    `Applications`, then **open it once** by double-clicking, so macOS approves it, and
    quit it again. BIOME starts SuperCollider's audio server by itself.
+   BIOME's window needs macOS 14 or later. On older macOS, sound, MIDI and
+   `./run_mac.sh play` still work.
 3. **Git.** Type `git --version` in Terminal. If macOS offers to install the command line
    developer tools, accept.
 
@@ -107,6 +109,9 @@ BIOME files it stops without touching them.
 | A device name is not found | Type `log` to see the names SuperCollider uses, and copy one exactly |
 | MIDI monitor shows no controller | Check the USB cables, then compare the port list it prints with the names in `config/controllers/*.json` |
 | "python-rtmidi: MISSING" or "PySide6 (window): MISSING" | Run `./setup_mac.sh` again |
+| "BIOME is already running" | Another BIOME is open (perhaps in another Terminal window). Quit it first |
+| The window says "Audio restarting" | The audio server stopped; BIOME restarts it within a few seconds. If it keeps happening, report it with the Terminal text |
+| The DSP figure turns amber or red | The computer is working hard: play fewer notes at once, or close other apps |
 | The window says "Audio off" | Read the reason beside it and in Terminal; the controllers and window still work, without sound |
 | A fader does nothing in `play` | Soft takeover: move it past the current value (the terminal says where) |
 | A controller stays in an odd mode after a crash | Run `./run_mac.sh midi` and quit with Ctrl-C, or unplug and replug the controller |

@@ -11,6 +11,24 @@
 | Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | Tested on Roy's Mac 2026-12-01: all controls |
 | Other external audio interfaces and instruments | Sound sources | Not yet tested with BIOME |
 
+## Candidate alternative: 2014 Mac mini (Roy, 2026-12-01, not decided)
+
+Roy is considering a Mac mini (Late 2014, A1347), Intel Core i5 (4th generation),
+8 GB RAM, 250 GB SSD, macOS Mojave (10.14), instead of the Raspberry Pi 5. It has its
+own line input and output and four USB ports. Desk check only, nothing tried:
+
+| Item | On Mojave 10.14 | After upgrading to Monterey 12 (newest macOS this model supports) |
+|------|-----------------|------------------------------|
+| Python 3.12 (python.org universal2 installer) | Expected to work; to confirm | Works |
+| python-rtmidi 1.5.8, mido, python-osc | Work (x86_64 wheel for macOS 10.9 and later) | Work |
+| SuperCollider | Current release's minimum macOS to be checked | Expected to work; to confirm |
+| BIOME window (PySide6) | **Not possible**: PySide6 6.5 and later need macOS 11 or later | PySide6 6.9.3 (needs macOS 12) instead of 6.12.1; a pin change for this computer |
+| Touchscreen | macOS has no built-in touchscreen support: many screens act only as a single-point mouse, or need a third-party driver | Same |
+
+Conclusion so far: workable for sound, MIDI and the window only after upgrading to
+Monterey and pinning PySide6 6.9.3 for it. The touchscreen is the larger question and
+must be checked for any screen chosen. Stage 0 work does not change either way.
+
 ## Proposed final hardware (not purchased)
 
 Raspberry Pi 5 (8 GB provisional), Pisound v1.2 or later, Pisound enclosure, Raspberry Pi
@@ -94,6 +112,7 @@ not in the project files)
 
 | Decision | Needed by | Notes |
 |----------|-----------|-------|
+| Raspberry Pi 5 or 2014 Mac mini as the performance computer | Before Stage 8 purchases | See "Candidate alternative" above; Mac mini needs Monterey, PySide6 6.9 and a touchscreen that works on macOS |
 | Raspberry Pi OS release | Stage 8 | Debian 13 based release recommended because of PySide6 wheel requirements (see ARCHITECTURE.md §4) |
 | Linux audio server (PipeWire-JACK or JACK direct) | Stage 8 | Choose by latency and stability benchmark |
 | Touchscreen model | Stage 8 | Needs Linux touch support and readable size for finger targets |

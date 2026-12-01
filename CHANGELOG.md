@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.1.0rc1 (milestone 0F, Stage 0 release candidate, 2026-12-01)
+
+- Only one BIOME runs at a time; a second copy explains and stops.
+- If the audio server stops, BIOME restarts it within about 2 seconds with master volume
+  and mute kept, and offers "Retry audio" after repeated failures.
+- Faults inside the control loop are reported and no longer stop BIOME.
+- Notes fading out are limited (24 sounding in all), so fast playing cannot pile up
+  synths; found with the new soak test.
+- Fixed a stuck note after an extremely fast tap (found by the soak test).
+- The window shows the audio server's load ("DSP 3%") and late messages.
+- `./run_mac.sh play` uses the same control thread as the window.
+- Setup installs the window library separately and checks the macOS version, so older
+  Macs still get sound, MIDI and `play`; download failures give clear messages.
+- `scripts/soak_test.py` endurance test; Stage 0 release candidate checklist in TESTING.md.
+
 ## 0.0.12 (milestone 0E, 2026-12-01)
 
 - BIOME's first window (`./run_mac.sh`, or `./run_mac.sh gui`; `--fullscreen`): a dark,

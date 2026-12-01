@@ -2,15 +2,57 @@
 
 ## Current milestone
 
-**0E: Graphical interface.** Implemented 2026-12-01, awaiting Roy's window test
-(TESTING.md, "Window test on the Mac") and approval.
-Next recommended milestone: **0F: Integration and stability** (not yet authorised).
+**0F: Integration and stability. Stage 0 release candidate 0.1.0rc1.** Implemented
+2026-12-01, awaiting Roy's release-candidate checklist (TESTING.md, "Stage 0 release
+candidate checklist") and his approval of the Stage 0 prototype.
+**Stage 1 and the five instruments are not started and not authorised.**
 
-Completed: 0A (repository and architecture), 0B (audio engine), 0C (MIDI input) and 0D
-(controllers play the test voice), all tested on Roy's Mac on 2026-12-01. All work so
-far is in PR #1.
+Completed: 0A (repository and architecture), 0B (audio engine), 0C (MIDI input),
+0D (controllers play the test voice) and 0E (window), all tested on Roy's Mac on
+2026-12-01. All work so far is in PR #1.
 
-## Completed in 0E
+## Completed in 0F
+
+- **Start-up and shutdown:** only one BIOME runs at a time (a lock beside the user
+  settings); a second copy says so instead of silencing the first. Window close, Ctrl-C,
+  Terminal close and quit all release notes, fade out, stop the audio server and restore
+  the controllers, even if one of those steps fails.
+- **Audio stability:** if the audio server stops while BIOME runs, BIOME notices, shows
+  "Audio restarting", starts a new server after 2 s with master volume and mute kept,
+  and gives up after 3 failures in 2 minutes. The window then offers "Retry audio".
+- **Bounded sound:** besides the 8 held notes, notes still fading out are limited to 24
+  in all; beyond that the oldest fade ends within 0.25 s (found by the soak test).
+- **Error handling:** an unexpected fault inside the control loop is reported once (in
+  the window and Terminal) and the loop carries on; sound and controllers keep working.
+- **Resource monitoring:** the window shows the audio server's CPU load ("DSP 3%"),
+  counts late messages, and watches the control loop's slowest pass; the indicator
+  turns amber or red when they are high.
+- **One control loop:** `./run_mac.sh play` now uses the same control thread as the
+  window, so both behave identically.
+- **Operation without controllers or audio:** the window and controllers work without
+  each other; without an audio server they still run and say why.
+- **Install and update:** the window library is installed separately, so a Mac that
+  cannot run it (macOS older than 14) still gets sound, MIDI and `play`; failed
+  downloads give a clear message; `--check` reports the macOS version.
+- **Soak test findings fixed:** a very fast tap (press and release within about 1 ms
+  of the note starting) left a note sounding for ever, because the release arrived in
+  the synth's first control block; releases now come at least 10 ms after the start.
+  Ending a fading note early no longer addresses notes that have already ended.
+- **Soak test tool:** `scripts/soak_test.py` plays simulated controllers against the
+  real audio server for a set time and checks load, memory and leftover synths.
+
+## Test status for 0F
+
+| Feature | Status |
+|---------|--------|
+| 14 new tests: release timing, audio server restart with settings kept, giving up and retrying, no audio at start, internal fault survival, shutdown when a step fails, load monitoring, status parsing, single-instance lock, release-tail limit | Tested (cloud), simulated |
+| Real audio server killed during a run: BIOME restarts it and plays again | Tested (cloud), Linux with JACK dummy driver |
+| Second copy refused while one runs; `play` and window shut down cleanly on SIGTERM, no scsynth left | Tested (cloud) |
+| Soak test, 10 minutes of fast simulated playing with the window running, real audio server: no internal or server errors, no late messages, slowest control-loop pass 10.9 ms, memory steady at about 60 MB, no synths left over afterwards (after fixing the two faults it found) | Tested (cloud), JACK dummy driver, not real-time hardware |
+| Whole suite: 105 tests pass, including 5 against a real audio server | Tested (cloud) |
+| Everything on the Mac with both controllers | **Needs Roy's test** (TESTING.md, "Stage 0 release candidate checklist") |
+
+## Completed in 0E (approved 2026-12-01)
 
 - Window (`biome/ui/`, `biome/gui.py`), opened by `./run_mac.sh` or `./run_mac.sh gui`,
   windowed or `--fullscreen`.
@@ -102,7 +144,9 @@ fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
 
 ## Outstanding decisions for Roy
 
-None. Spec revisions R1–R8 agreed on 2026-12-01.
+- Approval of the Stage 0 prototype (release candidate 0.1.0rc1) before Stage 1.
+- Performance computer: Raspberry Pi 5 or the 2014 Mac mini (HARDWARE.md). Not needed
+  for Stage 0; needed before buying Stage 8 hardware.
 
 ## Known issues and limitations
 
@@ -128,21 +172,24 @@ None. Spec revisions R1–R8 agreed on 2026-12-01.
   devices, but BIOME's start-up line still names the requested device.
 - On macOS, BIOME relies on the interface being set to 48 kHz in Audio MIDI Setup
   (AD-13).
-- If BIOME is killed forcibly, `scsynth` keeps running until the next BIOME start shuts
-  it down. Automatic crash recovery belongs to 0F.
+- If BIOME itself is killed forcibly (not quit), `scsynth` keeps running until the next
+  BIOME start shuts it down, and the controllers stay in BIOME's modes until replugged.
+  If only the audio server stops, BIOME restarts it (0F).
 - No touchscreen has been tried yet. Qt turns touches into mouse presses, which the
   window uses; multi-touch (two bars at once) is not supported yet.
-- `./run_mac.sh play` has its own copy of the control loop; it could use the control
-  thread instead (0F).
-- Pad-to-sound timing includes the fixed 30 ms event latency (AD-4). Roy's playing in
-  0D will show whether it feels acceptable; it is configurable (`event_latency_s`).
+- Pad-to-sound timing includes the fixed 30 ms event latency (AD-4); Roy found 0D
+  playing fine. It is configurable (`event_latency_s`).
 - The pad layout (rows in fourths from C2) and all colours are a provisional test
   mapping, not a musical design decision. They live in the mapping file.
 - Pressure changes the filter with the SynthDef's 0.3 s smoothing, so it responds gently
   rather than instantly.
 - LED pulsing is not used yet; static RGB colours only.
 - The Launch Control XL 3 guide does not state the RGB SysEx value range; BIOME sends
-  0-127 (the limit for SysEx data bytes). To be confirmed by Roy's test.
+  0-127 (the limit for SysEx data bytes). Roy's 0D test showed the colours working.
+- Audio dropouts are not detected directly (scsynth on macOS does not report them);
+  late messages and DSP load are the available signs.
+- The soak test simulates controllers; a long run with real controllers is part of
+  Roy's checklist.
 - `python-rtmidi` has had no release since 2023-11 and has no wheels for Python 3.13+.
 - Raspberry Pi facts are desk-checked only.
 
@@ -187,7 +234,7 @@ rather than replacing it. Each ends with Roy's hands-on test and approval.
 - **Roy tests:** screen and controllers stay in step; dragging and resizing the window
   causes no audio glitches.
 
-### 0F: Integration and stability
+### 0F: Integration and stability (implemented)
 - One launch command; ordered startup and shutdown; detect and recover from a `scsynth`
   crash with output kept silent until safe.
 - 30-minute soak test; GUI stress test; hot-plug during sound.

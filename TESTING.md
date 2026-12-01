@@ -114,6 +114,84 @@ the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
 every port of every device, to find where a controller's messages arrive. MIDI clock,
 transport and active sensing are hidden; `--show-clock` shows them.
 
+## Stage 0 release candidate checklist (0F)
+
+This checklist decides whether Stage 0 is finished. Part A is automated and needs no
+hardware; part B needs Roy, the Mac, the UMC22 and both controllers. Results in part A
+do **not** prove anything about sound quality, real-time stability on the Mac, MIDI
+hardware, LEDs or touch.
+
+### A. Automated tests (no hardware; Claude runs them in the cloud, Roy may on the Mac)
+
+| Command | Covers |
+|---------|--------|
+| `.venv/bin/python -m unittest discover -s tests` | Configuration, parameters, mappings, MIDI parsing and LED bytes against the manuals (simulated MIDI), play session, control thread, window (headless), restart and fault handling, single instance |
+| `BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests` | The same plus 5 tests against a real audio server: output limit, notes freeing themselves, a simulated controller playing, the server being killed and restarted. **On a Mac this makes sound: turn monitoring right down** |
+| `.venv/bin/python scripts/soak_test.py --minutes 30 --window` | Half an hour of simulated playing against the real audio server: prints load, late messages, memory and leftover synths, and ends with PASSED or FAILED. **Makes quiet sound (-30 dB)** |
+| `./run_mac.sh --check` | Python, macOS version, SuperCollider, libraries, sound files |
+
+### B. Physical tests on the Mac (Roy)
+
+Start each session with `cd ~/Biome`. Keep the volume low. Tick each line or note what
+happened instead, with any Terminal text.
+
+**Install and update**
+- [ ] `./update_mac.sh` finishes with "Setup finished"; `./run_mac.sh --check` ends with
+      "Ready" and lists PySide6 (window): OK.
+
+**Start-up and shutdown**
+- [ ] `./run_mac.sh` opens the window within a few seconds; "Audio 48 kHz" is green.
+- [ ] With BIOME open, run `./run_mac.sh play` in a second Terminal window: it says BIOME
+      is already running and does nothing else; the first copy keeps sounding.
+- [ ] Close the window: controllers return to normal, Terminal prints "Stopped",
+      `pgrep -l scsynth` prints nothing. Repeat with Ctrl-C in Terminal.
+- [ ] Start and quit five times in a row: every start works.
+
+**Audio**
+- [ ] Hold "Hold to play" and play pads: clean sound, no crackle, meters move.
+- [ ] Drag the bars and turn encoders while notes sound: smooth, no clicks.
+- [ ] Play fast and with many pads for a minute: no crackle; "DSP" stays grey or amber,
+      not red. Note the highest DSP figure you see.
+- [ ] Mute (screen, M key, controller buttons) silences at once; unmute restores.
+- [ ] Audio restart: while a note sounds, run `pkill scsynth` in a second Terminal window.
+      Sound stops, the window shows "Audio restarting", then green again within about
+      3 seconds at the same volume (and still muted if it was). Playing works again.
+
+**MIDI input and Launchpad LEDs**
+- [ ] All pads play; velocity and pressure work; held pads light white; C notes brighter.
+- [ ] Mute and all-off buttons work on both controllers; the mute lights turn bright red.
+- [ ] Encoders and faders as in the 0D test; faders pick up without jumps.
+
+**Window**
+- [ ] Bars follow the controllers; screen changes reach the sound; the voice count is right.
+- [ ] Resize, full screen (F) and back (Esc) while notes play: no clicks or dropouts.
+
+**Controller connection and disconnection**
+- [ ] Unplug each controller while playing: held notes fade, its status dot goes grey, sound
+      from the other controller carries on. Replug: green again, LEDs back, playing works.
+- [ ] Unplug and replug both several times quickly: BIOME keeps working.
+
+**Without controllers**
+- [ ] Quit, unplug both controllers, start `./run_mac.sh`: the window works with the screen
+      controls only. Plug them in while it runs: they connect and work.
+
+**Error handling**
+- [ ] Unplug the UMC22 while a note plays. What macOS and SuperCollider do then is not
+      known yet: BIOME should either carry on silently or show "Audio restarting" and come
+      back (perhaps on the Mac's own speakers). Either way the window stays responsive and
+      quitting is clean. Write down what happened; plug the UMC22 back in and restart
+      BIOME afterwards.
+- [ ] If the window ever shows "Audio off" with "Retry audio", press Retry audio: BIOME
+      tries again and says why if it still cannot start.
+
+**Endurance**
+- [ ] Leave BIOME running for 30 minutes with a held note now and then and some playing:
+      no crackle, the window stays responsive, the DSP figure stays about the same, and
+      quitting is clean afterwards.
+
+Report the results (or just the lines that failed). Stage 0 is complete when part B
+passes and Roy approves.
+
 ## Window test on the Mac (0E)
 
 Keep the speaker or headphone level low. In Terminal:
