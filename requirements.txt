@@ -2,5 +2,6 @@
 python-osc==1.10.3
 mido==1.3.3
 python-rtmidi==1.5.8
-# Later milestones add:
-#   0E PySide6-Essentials
+# Window (0E). Essentials is the smaller PySide6 package: Qt Widgets and QPainter only.
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1
