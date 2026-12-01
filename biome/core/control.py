@@ -51,6 +51,12 @@ class Snapshot:
     voices: int = 0
     screen_note: bool = False
     messages: tuple = field(default=())   # recent status lines, newest last
+    # Resource monitoring (0F)
+    dsp_avg: float = 0.0               # scsynth average CPU load, %
+    dsp_peak: float = 0.0              # scsynth peak CPU load, %
+    late_messages: int = 0             # bundles scsynth received too late
+    loop_ms: float = 0.0               # slowest control-loop pass in the last second
+    internal_errors: int = 0
 
 
 def _value_text(p) -> str:
@@ -60,15 +66,21 @@ def _value_text(p) -> str:
 
 
 class ControlThread:
+    RESTART_DELAY_S = 2.0
+    MAX_RESTARTS = 3            # within RESTART_WINDOW_S; then BIOME stops trying
+    RESTART_WINDOW_S = 120.0
+
     def __init__(self, config: dict, device: str | None = None, engine=None, midi=None,
-                 snapshot_hz: float = 30.0, log=None):
+                 snapshot_hz: float = 30.0, log=None, engine_factory=None):
         self.config = config
         self.device = device
-        self._engine = engine        # tests may pass fakes; otherwise built in the thread
+        self._given_engine = engine     # tests may pass a fake engine
+        self._engine_factory = engine_factory or self._real_engine
         self._midi = midi
         self.mapping = load_mapping()
         self.params = stage0_parameters(config["audio"]["initial_master_db"])
         self.session: PlaySession | None = None
+        self.engine = None
         self._commands: queue.Queue = queue.Queue()
         self._snapshot = Snapshot(params=self._param_views())
         self._snapshot_lock = threading.Lock()
@@ -80,6 +92,11 @@ class ControlThread:
         self._audio = "starting"
         self._audio_detail = ""
         self._screen_note = False
+        self._restart_at: float | None = None
+        self._restarts: list[float] = []
+        self._errors = 0
+        self._last_error = ""
+        self._loop_ms = 0.0
 
     # Public API (any thread) --------------------------------------------------
 
@@ -110,65 +127,137 @@ class ControlThread:
         if self._log_extra:
             self._log_extra(text)
 
-    def _start_audio(self):
-        if self._engine is not None:
-            self._audio = "running"
-            return self._engine
+    def _real_engine(self):
+        """Start the real audio server. Raises ServerError or RuntimeError with advice."""
         scsynth = find_scsynth(self.config)
         if scsynth is None:
-            self._audio, self._audio_detail = "failed", "SuperCollider was not found"
-            return None
+            raise RuntimeError("SuperCollider was not found")
         engine = AudioEngine(ScsynthServer(scsynth, self.config, self.device), self.config)
         try:
             engine.start()
-        except (ServerError, RuntimeError) as exc:
+        except Exception:
             engine.server.stop()
-            self._audio, self._audio_detail = "failed", str(exc).splitlines()[0] if str(exc) else "error"
-            self.log(f"Audio did not start: {exc}")
-            return None
-        self._audio = "running"
+            raise
         return engine
 
+    def _start_audio(self):
+        if self._given_engine is not None:
+            engine, self._given_engine = self._given_engine, None
+            self._audio, self._audio_detail = "running", ""
+            return engine
+        self._audio = "starting"
+        try:
+            engine = self._engine_factory()
+        except (ServerError, RuntimeError, OSError) as exc:
+            text = str(exc) or exc.__class__.__name__
+            self._audio, self._audio_detail = "failed", text.splitlines()[0]
+            self.log(f"Audio did not start: {text}")
+            return None
+        self._audio, self._audio_detail = "running", ""
+        return engine
+
+    def _use_engine(self, session: PlaySession, engine) -> None:
+        """Connect the session to a (new) engine, carrying over master volume and mute."""
+        muted = session.engine.muted
+        self.engine = engine
+        if engine is None:
+            session.engine = _SilentEngine(muted=muted)
+            return
+        session.engine = engine
+        session.voices.clear()            # old notes died with the old server
+        session._pressure_dirty.clear()
+        engine.set_master_db(self.params.value("master.volume"))
+        if muted:
+            engine.set_mute(True)
+
+    def _server_died(self, engine) -> bool:
+        server = getattr(engine, "server", None)
+        return engine is not None and server is not None and not server.running
+
+    def _check_audio(self, session: PlaySession, now: float) -> None:
+        if self._server_died(self.engine):
+            self.log("The audio server stopped unexpectedly. Sound is off; restarting it...")
+            try:
+                self.engine.server.stop()
+            except Exception:
+                pass
+            self._use_engine(session, None)
+            self._restarts = [t for t in self._restarts if now - t < self.RESTART_WINDOW_S]
+            if len(self._restarts) >= self.MAX_RESTARTS:
+                self._audio = "failed"
+                self._audio_detail = "the audio server keeps stopping; quit and restart BIOME"
+                self.log("The audio server stopped repeatedly. Not restarting it again.")
+            else:
+                self._audio, self._audio_detail = "restarting", ""
+                self._restart_at = now + self.RESTART_DELAY_S
+        if self._restart_at is not None and now >= self._restart_at:
+            self._restart_at = None
+            self._restarts.append(now)
+            engine = self._start_audio()
+            self._use_engine(session, engine)
+            if engine is not None:
+                self.log("Audio server restarted.")
+
     def _run(self) -> None:
-        engine = self._start_audio()
         midi = self._midi or MidiManager(poll_interval=self.config["midi"]["poll_interval_s"],
                                          log=lambda text: None)
-        session = PlaySession(engine or _SilentEngine(), midi, self.params, self.mapping,
+        session = PlaySession(_SilentEngine(), midi, self.params, self.mapping,
                               led_max_rate_hz=self.config["midi"]["led_max_rate_hz"],
                               log=self.log)
         self.session = session
-        self._engine = engine
-        last_snapshot = 0.0
+        self._use_engine(session, self._start_audio())
+        last_snapshot = last_status = 0.0
+        slowest = 0.0
         try:
             midi.poll(force=True)
             while not self._stop.is_set():
-                if engine is not None and hasattr(engine, "server") and not engine.server.running:
-                    self._audio, self._audio_detail = "failed", "the audio server stopped unexpectedly"
-                    self.log("The audio server stopped unexpectedly.")
-                    engine = None
-                    session.engine = _SilentEngine(muted=session.engine.muted)
-                midi.poll()
-                for event in midi.drain():
-                    if event.kind in ("connected", "disconnected"):
-                        self.log(f"{event.device} {event.kind}")
-                    session.handle(event)
-                self._apply_commands(session)
-                session.tick()
+                began = time.monotonic()
+                try:
+                    self._step(session, midi, began)
+                except Exception as exc:     # never let one fault stop sound or controllers
+                    self._internal_error(exc)
+                    time.sleep(0.05)
+                slowest = max(slowest, time.monotonic() - began)
                 now = time.monotonic()
+                if now - last_status >= 1.0:
+                    last_status = now
+                    self._loop_ms, slowest = slowest * 1000, 0.0
+                    if self.engine is not None and hasattr(self.engine, "request_status"):
+                        self.engine.request_status()
                 if now - last_snapshot >= self._snapshot_interval:
                     last_snapshot = now
-                    self._publish(session, midi, engine)
+                    self._publish(session, midi, self.engine)
                 time.sleep(0.002)
         finally:
-            try:
-                session.release_all()
-            except Exception:
-                pass
-            midi.close()
-            if engine is not None:
-                engine.stop()
+            for step in (session.release_all, midi.close,
+                         lambda: self.engine is not None and self.engine.stop()):
+                try:
+                    step()
+                except Exception as exc:
+                    self._internal_error(exc)
+            self.engine = None
             self._audio = "stopped"
             self._publish(session, midi, None)
+
+    def _step(self, session: PlaySession, midi, now: float) -> None:
+        self._check_audio(session, now)
+        midi.poll()
+        for event in midi.drain():
+            if event.kind in ("connected", "disconnected"):
+                self.log(f"{event.device} {event.kind}")
+            session.handle(event)
+        self._apply_commands(session)
+        session.tick()
+
+    def _internal_error(self, exc: Exception) -> None:
+        import sys
+        import traceback
+        self._errors += 1
+        text = f"{exc.__class__.__name__}: {exc}"
+        if text != self._last_error:          # report each distinct fault once
+            self._last_error = text
+            self.log(f"Internal error (BIOME carries on): {text}")
+            traceback.print_exception(exc, file=sys.stderr)
 
     def _apply_commands(self, session: PlaySession) -> None:
         while True:
@@ -190,6 +279,11 @@ class ControlThread:
                     session.screen_note(bool(args[0]))
                 elif name == "all_off":
                     session.all_off()
+                elif name == "restart_audio":           # retry after a failed start
+                    if self.engine is None and self._restart_at is None:
+                        self._restarts.clear()
+                        self._restart_at = time.monotonic()
+                        self._audio = "restarting"
             except (KeyError, IndexError, ValueError, TypeError):
                 pass   # a malformed request from the GUI never stops the control thread
 
@@ -214,6 +308,11 @@ class ControlThread:
             voices=len(session.voices) if session else 0,
             screen_note=self._screen_note,
             messages=tuple(self._messages),
+            dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
+            dsp_peak=float(getattr(engine, "dsp_peak", 0.0)) if engine else 0.0,
+            late_messages=int(getattr(getattr(engine, "server", None), "late_messages", 0)) if engine else 0,
+            loop_ms=self._loop_ms,
+            internal_errors=self._errors,
         )
         with self._snapshot_lock:
             self._snapshot = snap
