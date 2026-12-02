@@ -259,6 +259,8 @@ class AudioEngine:
         for name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_pluck",
                      "biome_myc_pulse", "biome_myc_bloom")
     }
+    for _name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):   # 2G follow-up
+        INSTRUMENT_SYNTHS[_name] = dict(INSTRUMENT_SYNTHS[_name], motion=(0.0, 1.0))
     INSTRUMENT_SYNTHS["biome_myc_pulse"] = dict(INSTRUMENT_SYNTHS["biome_myc_pulse"],
                                                 tempo=(30.0, 200.0), chaos=(0.0, 1.0))
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
