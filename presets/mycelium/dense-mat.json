@@ -1,0 +1,33 @@
+{
+  "format": "biome-preset",
+  "version": 1,
+  "instrument": "mycelium",
+  "name": "Dense mat",
+  "saved": "2026-12-02T17:00:00Z",
+  "_note": "Factory preset (2E). A full, fast-spreading field with plenty of variation. A preset sets the controls, not the organisms: plant some, then let it grow.",
+  "parameters": {
+    "mycelium.species": 1,
+    "mycelium.growth": 1.6,
+    "mycelium.population": 16,
+    "mycelium.lifespan": 90,
+    "mycelium.key": 2,
+    "mycelium.scale": 0,
+    "mycelium.spread": 1.0,
+    "mycelium.mutation": 0.5,
+    "mycelium.resources": 0.4,
+    "mycelium.harmony": 0.4,
+    "mycelium.pluck_density": 0.6,
+    "mycelium.tempo": 72.0,
+    "mycelium.pulse_chaos": 0.5,
+    "mycelium.level_drone": 0.7,
+    "mycelium.level_mist": 0.7,
+    "mycelium.level_pluck": 0.7,
+    "mycelium.level_pulse": 0.7,
+    "mycelium.level_bloom": 0.7,
+    "fx.reverb": 0.3,
+    "fx.delay": 0.15,
+    "fx.reverb_size": 0.8,
+    "fx.delay_time": 0.6,
+    "fx.delay_feedback": 0.45
+  }
+}

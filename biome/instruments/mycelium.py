@@ -58,6 +58,9 @@ class Mycelium(Instrument):
     concept = "Living sound ecosystems"
     palette = ((96, 128, 72), (150, 160, 110))       # moss green, muted organic
     sounding_word = "organism"
+    #: Shared reverb and delay (2E): a gentle space by default.
+    effects = {"fx.reverb": 0.35, "fx.delay": 0.15, "fx.reverb_size": 0.8,
+               "fx.delay_time": 0.6, "fx.delay_feedback": 0.45}
 
     @classmethod
     def parameters(cls) -> list:
@@ -289,6 +292,8 @@ class Mycelium(Instrument):
         return {"field": field, "residues": residues, "selected": self.selected,
                 "info": info, "species": self.species, "links": links,
                 "palette": tuple(zip(SPECIES_NAMES, SPECIES_RGB)),
+                "resources": round(self.params.value("mycelium.resources"), 2),
+                "space": round(self.params.value("fx.reverb"), 2),
                 "population": len(self.eco.organisms),
                 "limit": int(self.params.value("mycelium.population"))}
 

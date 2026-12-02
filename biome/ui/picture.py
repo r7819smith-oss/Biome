@@ -11,7 +11,8 @@ will get its own picture in its own stage; in Stage 1:
   selected; residues are faint rings. Tapping the field plants, selects and (held)
   removes, like the pads; buttons at the side choose the species and freeze.
   From 2C, seedlings spread from a parent show as hollow rings joined to it by a
-  dotted line until they take hold.
+  dotted line until they take hold. From 2E the ground colour follows the resources
+  setting and a soft halo round each organism shows the reverb send.
 
 No decorative animation (spec §8). It can be turned off on the System page.
 """
@@ -117,8 +118,12 @@ class InstrumentPicture(QWidget):
         colours = [c for _, c in palette]
         left, top, cell = self._grid(r)
         population, limit = v.get("population", 0), max(1, v.get("limit", 16))
-        # Background: the field darkens a little as it fills (environmental conditions).
-        ground = QColor(18, 26 - min(8, population // 2), 16)
+        # Background (environmental conditions, 2E): rich resources give a deep green
+        # ground, scarce ones a dry brown; the field darkens a little as it fills.
+        res = max(0.0, min(1.0, v.get("resources", 0.5)))
+        dark = 1.0 - 0.25 * population / 16
+        ground = QColor(int((30 - 16 * res) * dark), int((22 + 12 * res) * dark),
+                        int((14 + 4 * res) * dark))
         p.setPen(Qt.NoPen)
         p.setBrush(ground)
         p.drawRoundedRect(QRectF(left, top, cell * 8, cell * 8), cell * 0.2, cell * 0.2)
@@ -139,6 +144,14 @@ class InstrumentPicture(QWidget):
             c.setAlpha(110)
             p.setPen(QPen(c, max(1.0, 1.5 * self.scale), Qt.DotLine))
             p.drawLine(centre(ax, ay), centre(bx, by))
+        space = max(0.0, min(1.0, v.get("space", 0.0)))
+        if space > 0.02:                     # reverb send: a soft halo round each organism
+            for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
+                c = QColor(*colours[species])
+                c.setAlpha(int(45 * space * energy))
+                p.setPen(Qt.NoPen)
+                p.setBrush(c)
+                p.drawEllipse(centre(x, y), cell * (0.45 + 0.5 * space), cell * (0.45 + 0.5 * space))
         for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
             c = QColor(*colours[species])
             fade = 1.0 if life < 0.8 else max(0.25, 1.0 - (life - 0.8) / 0.2 * 0.75)

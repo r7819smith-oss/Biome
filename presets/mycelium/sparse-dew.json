@@ -1,0 +1,33 @@
+{
+  "format": "biome-preset",
+  "version": 1,
+  "instrument": "mycelium",
+  "name": "Sparse dew",
+  "saved": "2026-12-02T17:00:00Z",
+  "_note": "Factory preset (2E). Few organisms, slow growth, little spreading, a wide space. A preset sets the controls, not the organisms: plant some, then let it grow.",
+  "parameters": {
+    "mycelium.species": 0,
+    "mycelium.growth": 0.6,
+    "mycelium.population": 6,
+    "mycelium.lifespan": 240,
+    "mycelium.key": 2,
+    "mycelium.scale": 0,
+    "mycelium.spread": 0.25,
+    "mycelium.mutation": 0.2,
+    "mycelium.resources": 0.8,
+    "mycelium.harmony": 0.8,
+    "mycelium.pluck_density": 0.3,
+    "mycelium.tempo": 72.0,
+    "mycelium.pulse_chaos": 0.5,
+    "mycelium.level_drone": 0.7,
+    "mycelium.level_mist": 0.7,
+    "mycelium.level_pluck": 0.5,
+    "mycelium.level_pulse": 0.7,
+    "mycelium.level_bloom": 0.7,
+    "fx.reverb": 0.5,
+    "fx.delay": 0.1,
+    "fx.reverb_size": 0.9,
+    "fx.delay_time": 0.6,
+    "fx.delay_feedback": 0.45
+  }
+}

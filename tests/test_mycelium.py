@@ -141,7 +141,8 @@ class MyceliumTests(unittest.TestCase):
         params = {a["parameter"] for a in self.s.mapping["encoders"]["assign"]}
         self.assertEqual(params, {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
-            "pluck_density", "key", "scale", "tempo", "pulse_chaos")})
+            "pluck_density", "key", "scale", "tempo", "pulse_chaos")} |
+            {"fx.reverb", "fx.delay", "fx.reverb_size", "fx.delay_time", "fx.delay_feedback"})
 
     def test_press_plants_and_selects_and_harder_press_gives_more_energy(self):
         self.pad(1, 1, value=127)
@@ -236,6 +237,70 @@ class MyceliumTests(unittest.TestCase):
         self.advance(40, dt=0.02)
         self.assertEqual(self.m.eco.organisms, {}, "they all lived and died")
         self.assertEqual(self.m.eco.died, 5)
+
+
+class EffectsTests(unittest.TestCase):
+    """2E: shared reverb and delay, with sends per instrument."""
+
+    def make(self):
+        from biome.instruments import INSTRUMENTS
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        clock = Clock()
+        engine = FakeEngine()
+        s = PlaySession(engine, midi, build_parameters(Mycelium, -18.0), load_mapping("mycelium"),
+                        Mycelium, clock=clock, choices=list(INSTRUMENTS.values()), switch_fade_s=0.5)
+        return s, engine, clock
+
+    def test_picture_shows_the_environment(self):
+        s, engine, clock = self.make()
+        s.instrument.params["mycelium.resources"].set(0.2)
+        s.instrument.params["fx.reverb"].set(0.6)
+        v = s.instrument.visual_state()
+        self.assertEqual(v["resources"], 0.2)
+        self.assertEqual(v["space"], 0.6)
+
+    def test_sends_follow_the_instrument_and_are_kept_per_instrument(self):
+        s, engine, clock = self.make()
+        self.assertEqual(engine.effects["reverb"], 0.35, "MYCELIUM's default space")
+        s.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 4, 7, 2))   # reverb send
+        for _ in range(30):
+            clock.t += 0.01
+            s.tick()
+        self.assertGreater(engine.effects["reverb"], 0.35)
+        mine = engine.effects["reverb"]
+        s.select("test_voice")
+        for _ in range(100):
+            clock.t += 0.01
+            s.tick()
+        self.assertEqual(s.instrument.id, "test_voice")
+        self.assertEqual((engine.effects["reverb"], engine.effects["delay"]), (0.0, 0.0),
+                         "the test voice stays dry")
+        s.select("mycelium")
+        for _ in range(100):
+            clock.t += 0.01
+            s.tick()
+        self.assertEqual(engine.effects["reverb"], mine, "kept while away")
+
+    def test_effects_are_part_of_presets_and_restored_after_audio_restart(self):
+        s, engine, clock = self.make()
+        self.assertIn("fx.reverb", s.instrument_values())
+        s.apply_values({"fx.reverb": 0.9, "fx.delay_time": 1.2})
+        self.assertEqual(engine.effects["reverb"], 0.9)
+        self.assertEqual(engine.effects["time"], 1.2)
+        new = FakeEngine()
+        s.engine_replaced(new)
+        self.assertEqual(new.effects["reverb"], 0.9)
+
+    def test_engine_clamps_effects(self):
+        from biome.engine.engine import AudioEngine
+        engine = AudioEngine.__new__(AudioEngine)
+        engine.client, engine.fx_node = None, None
+        engine.fx = {"reverb": 0.0, "delay": 0.0, "size": 0.75, "time": 0.45, "feedback": 0.4}
+        engine.set_effects({"feedback": 5, "time": 99, "reverb": -1, "nonsense": 3})
+        args = dict(zip(engine._fx_args()[::2], engine._fx_args()[1::2]))
+        self.assertEqual((args["feedback"], args["time"], args["reverb"]), (0.85, 2.0, 0.0))
+        self.assertNotIn("nonsense", args)
 
 
 class InteractionTests(unittest.TestCase):

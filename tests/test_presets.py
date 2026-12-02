@@ -51,6 +51,21 @@ class StoreTests(unittest.TestCase):
         for path in FACTORY_DIR.rglob("*.json"):
             self.assertEqual(json.loads(path.read_text())["instrument"], path.parent.name)
 
+    def test_mycelium_factory_presets(self):
+        """2E: five MYCELIUM presets, each naming every parameter, all in range."""
+        from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
+        from biome.instruments.mycelium import Mycelium
+        reg = build_parameters(Mycelium)
+        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS]
+        factory = [p for p in self.store.list("mycelium") if p.kind == "factory"]
+        self.assertEqual(len(factory), 5)
+        for info in factory:
+            self.assertEqual(info.problem, "")
+            values = self.store.load(info, "mycelium")
+            self.assertEqual(sorted(values), sorted(own), info.name)
+            for pid, v in values.items():
+                self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
+
     def test_save_list_load(self):
         info = self.store.save(TV, "  Night   air ", {"voice.cutoff": 900.0})
         self.assertEqual(info.name, "Night air")

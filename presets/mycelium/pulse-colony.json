@@ -1,0 +1,33 @@
+{
+  "format": "biome-preset",
+  "version": 1,
+  "instrument": "mycelium",
+  "name": "Pulse colony",
+  "saved": "2026-12-02T17:00:00Z",
+  "_note": "Factory preset (2E). Rhythmic: Pulses bouncing loosely over a soft drone bed. A preset sets the controls, not the organisms: plant some, then let it grow.",
+  "parameters": {
+    "mycelium.species": 3,
+    "mycelium.growth": 1.0,
+    "mycelium.population": 12,
+    "mycelium.lifespan": 150,
+    "mycelium.key": 2,
+    "mycelium.scale": 0,
+    "mycelium.spread": 0.7,
+    "mycelium.mutation": 0.3,
+    "mycelium.resources": 0.5,
+    "mycelium.harmony": 0.5,
+    "mycelium.pluck_density": 0.5,
+    "mycelium.tempo": 84,
+    "mycelium.pulse_chaos": 0.6,
+    "mycelium.level_drone": 0.7,
+    "mycelium.level_mist": 0.4,
+    "mycelium.level_pluck": 0.7,
+    "mycelium.level_pulse": 0.9,
+    "mycelium.level_bloom": 0.7,
+    "fx.reverb": 0.25,
+    "fx.delay": 0.35,
+    "fx.reverb_size": 0.8,
+    "fx.delay_time": 0.71,
+    "fx.delay_feedback": 0.5
+  }
+}

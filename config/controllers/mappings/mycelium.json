@@ -1,5 +1,5 @@
 {
-  "_note": "MYCELIUM mapping (Stage 2, milestones 2A-2D). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Top encoder row follows DESIGN_SPEC.md 7.1 where it can: growth rate, population limit, spread (the spec's reproduction), mutation, lifespan, resources, harmonic attraction, and pluck density in place of activity (Roy, 2B). Middle row 1-4: key, scale, Pulse tempo and Pulse chaos. Faders 1-5: species levels. Pro MK3 left column: freeze modifier, then the five species.",
+  "_note": "MYCELIUM mapping (Stage 2, milestones 2A-2E). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Top encoder row follows DESIGN_SPEC.md 7.1 where it can: growth rate, population limit, spread (the spec's reproduction), mutation, lifespan, resources, harmonic attraction, and pluck density in place of activity (Roy, 2B). Middle row 1-4: key, scale, Pulse tempo and Pulse chaos; 6-8: reverb size, delay time, delay feedback. Bottom row 7-8: delay send and reverb send (spec 7.1). Faders 1-5: species levels. Pro MK3 left column: freeze modifier, then the five species.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -139,6 +139,61 @@
           120,
           15,
           60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "fx.reverb_size",
+        "colour": [
+          90,
+          90,
+          127
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 7,
+        "parameter": "fx.delay_time",
+        "colour": [
+          90,
+          90,
+          127
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 8,
+        "parameter": "fx.delay_feedback",
+        "colour": [
+          90,
+          90,
+          127
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 7,
+        "parameter": "fx.delay",
+        "colour": [
+          90,
+          90,
+          127
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 8,
+        "parameter": "fx.reverb",
+        "colour": [
+          90,
+          90,
+          127
         ]
       }
     ]
