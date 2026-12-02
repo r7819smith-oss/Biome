@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.2.1 (milestone 2A, MYCELIUM's ecosystem without sound, 2026-12-02)
+
+- MYCELIUM is no longer a placeholder: plant organisms on the Launchpad or the screen
+  and watch them grow, age and die. No sound yet.
+- Press an empty pad to plant, press an organism to select it, hold it to remove it,
+  press harder on it to feed it. Hold the top-left side button and press an organism to
+  freeze it; the next three side buttons choose Drone, Mist or Pluck.
+- The screen shows the living field, with species and Freeze buttons.
+- Encoders: growth rate, population limit and lifespan.
+
 ## 0.2.0 (Stage 1 approved by Roy, 2026-12-02)
 
 - Release candidate 0.2.0rc1 approved unchanged after Roy reported the Stage 1 release

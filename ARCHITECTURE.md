@@ -362,6 +362,32 @@ only when the instrument's visual state changes. Screen updates can be set to 30
 *Why:* the spec puts the visualisation first, but the test voice is played with the
 bars, so both are one tap apart.
 
+### AD-25 MYCELIUM's ecosystem and instrument controls. Adopted 2026-12-02 (2A).
+Stage 2 plan and its five musical decisions approved by Roy on 2026-12-02 (project
+files, `stage2/stage2-proposal.md`). MYCELIUM (`biome/instruments/mycelium.py`) keeps
+its organisms in a separate, plain simulation (`biome/instruments/ecosystem.py`) that
+knows nothing about MIDI, screen or audio, so it can be tested on its own and driven
+deterministically (seeded random numbers). It runs on the control thread, 20 steps a
+second (a step never covers more than 0.5 s, so a stall cannot age everything at once).
+Bounds: at most 16 living organisms and 4 fading residues. Turning the population limit
+down withers the weakest unfrozen organism once a second.
+Framework additions, usable by every later instrument:
+- **Instrument buttons:** a mapping-file button whose action is not one of the shared
+  ones (`mute`, `all_off`, `selector`) goes to the instrument as
+  `handle_button(action, pressed)`, on press and release, and its LED colour comes from
+  `button_colour(action, colour)`. MYCELIUM uses `modifier` (Pro MK3 `left_1`, hold and
+  press an organism to freeze it) and `species_drone/mist/pluck` (`left_2`-`left_4`).
+- **Screen touches:** the window can send `touch(name, value)` to the instrument (the
+  MYCELIUM picture sends `pad` and `freeze`).
+- **Choice parameters:** a stepped `Parameter` may have `labels` (MYCELIUM's "Plant
+  species": Drone, Mist, Pluck), shown on bars and in messages.
+- `Instrument.sounding_word` names what the screen counts ("organisms alive").
+"All notes off" on MYCELIUM clears the field (each organism leaves its residue). The
+ecosystem is not kept when switching to another instrument and back (as with the test
+voice's notes); keeping it is left for 2E if Roy wants it.
+*Why:* the separate simulation keeps the musical behaviour testable without sound or
+hardware; the button and touch hooks avoid hard-coding any instrument in the framework.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

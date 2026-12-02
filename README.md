@@ -8,9 +8,9 @@ BIOME is developed on macOS and will later run on a Raspberry Pi 5 with a Pisoun
 touchscreen. A Novation Launchpad (Pro MK3, or X) and the Launch Control XL 3 are optional
 controllers.
 
-**Status:** Stage 0 complete (0.1.0, approved 2026-12-02). Stage 1 complete (0.2.0, approved 2026-12-02). There is no instrument yet: BIOME opens a
-window with controls for a simple test tone, which the Launchpad plays and the Launch
-Control shapes. There is also an audio engine check and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
+**Status:** Stage 0 complete (0.1.0, approved 2026-12-02). Stage 1 complete (0.2.0, approved 2026-12-02). Stage 2 (MYCELIUM) in progress: 2A, the ecosystem without sound (0.2.1). BIOME opens a window with the
+test voice (a simple tone the Launchpad plays and the Launch Control shapes) and
+MYCELIUM, whose organisms you can plant and watch live (no sound yet). There is also an audio engine check and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Install on a Mac
 

@@ -102,6 +102,36 @@ Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happen
 Report the results (or just the lines that failed). Stage 1 is complete when part B
 passes and Roy approves.
 
+## Milestone 2A test on the Mac (MYCELIUM's ecosystem, no sound yet)
+
+Start with `cd ~/Biome`, `./update_mac.sh`, then `./run_mac.sh`. Tap the instrument name
+at the top and choose MYCELIUM (or use the Launchpad selector). There is no sound in 2A:
+this test is about the pads, lights and screen. Tick each line, or say what happened.
+
+- [ ] The pads go dark. The four top buttons of the left column light: the top one dim
+      white (freeze), then green (Drone, bright), blue (Mist, dim) and amber (Pluck, dim).
+- [ ] Press an empty pad: a green organism appears on the pad and on the screen, and
+      pulses gently. A hard press starts it brighter than a soft press.
+- [ ] Press the blue and amber side buttons: the species changes (the button lights
+      bright, the screen's species button too), and new organisms take that colour.
+- [ ] Over the first half minute organisms grow brighter and larger; after a minute or
+      two they fade and die, leaving a faint ring for a few seconds.
+- [ ] Press and hold an organism's pad with pressure: it brightens (it is fed). Release:
+      it carries on normally.
+- [ ] Press an organism briefly: it is selected (dashed square; details on the right of
+      the screen). Hold it for just over half a second: it disappears.
+- [ ] Hold the top-left side button, press an organism: it turns pale and steady, and
+      has a white ring on the screen. It does not age. Do the same again to unfreeze.
+- [ ] Turn the Launch Control top-row encoders 1, 2 and 5: Growth rate, Population limit
+      and Lifespan change on the screen. Turn the population limit down below the number
+      alive: the weakest disappear one per second.
+- [ ] Try to plant more than the limit: the screen says the field is full.
+- [ ] On the screen: tap an empty cell to plant, tap an organism to select, hold to
+      remove, tap Freeze to freeze the selected one, tap the species buttons.
+- [ ] All notes off clears the field. Switch to the test voice and back: it plays as
+      before, and MYCELIUM starts with an empty field.
+- [ ] The colours on the Launchpad are easy to tell apart (if not, say which look alike).
+
 ## Milestone 1D test on the Mac (performance screen, System page, input)
 
 Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low. Plug a sound

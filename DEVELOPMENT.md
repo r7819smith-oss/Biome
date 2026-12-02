@@ -2,14 +2,61 @@
 
 ## Current milestone
 
-**Stage 1 complete: version 0.2.0.** Roy ran the Stage 1 release candidate checklist on
-his Mac on 2026-12-02 and reported that all tests passed; 0.2.0rc1 became 0.2.0 unchanged.
-**Stage 2 (MYCELIUM):** Roy asked to start it on 2026-12-02. The milestone plan (2A–2E)
-and five musical decisions are proposed (project files, `stage2/stage2-proposal.md`),
-awaiting Roy's approval. No Stage 2 code yet.
+**2A: MYCELIUM's ecosystem without sound (version 0.2.1).** Implemented 2026-12-02,
+awaiting Roy's test (TESTING.md, "Milestone 2A test on the Mac") and approval.
+**2B (sound) is not started and not authorised.**
 
-1A–1E approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0, approved by Roy
-on 2026-12-02. All work so far is in PR #1.
+Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
+recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
+version 0.2.0, approved 2026-12-02. Stage 0 is complete: 0.1.0. All work so far is in
+PR #1.
+
+## Stage 2 plan (agreed with Roy 2026-12-02)
+
+| Milestone | Content | Status |
+|-----------|---------|--------|
+| 2A | The ecosystem without sound: organisms live, grow, age and die; plant, select, pressure, long-press removal, freeze modifier; population limit; Launchpad lights and the screen picture | Implemented, awaiting Roy |
+| 2B | Three species make sound (Drone, Mist, Pluck): energy sets level and brightness, position sets pitch (column = scale note, row = register; D minor pentatonic default) and stereo; death residue; voice limits and audio load | Not started |
+| 2C | Interactions (harmonising, crowding, attraction and repulsion, competition, reproduction and mutation); Launch Control encoders and species faders 1-3 | Not started |
+| 2D | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Not started |
+| 2E | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Not started |
+
+Agreed decisions: species Drone, Mist and Pluck (synthesis only, R6); pitch from column
+(scale note) and row (register), D minor pentatonic by default with key and scale
+parameters; reverb and delay built as shared effects in 2D; about eight core encoders,
+faders 1-3 for species levels, fader 8 stays master; freeze modifier on Pro MK3
+`left_1`. Recorded small decisions: long press 0.6 s, 20 ecosystem steps a second, 4
+residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
+
+## Completed in 2A
+
+- MYCELIUM is a real instrument now (no longer a placeholder): `biome/instruments/
+  mycelium.py` and the ecosystem simulation `biome/instruments/ecosystem.py` (AD-25).
+- Organisms are planted with energy from the pad velocity, grow while young, slowly
+  decline, fade in old age and die, leaving a 4-second residue. Frozen organisms stop
+  ageing and changing. At most 16 alive (population limit 1-16, default 12).
+- Pads: press empty = plant, press organism = select, hold 0.6 s = remove, pressure
+  feeds, `left_1` + pad = freeze or unfreeze, `left_2`-`left_4` choose the species.
+- Launchpad lights: species colour, brightness from energy, gentle pulsing; frozen ones
+  steady and paler; residues glow dimly.
+- Screen picture: the living field (size = energy, colour = species, fading = old age,
+  ring = frozen, dashed square = selected, faint ring = residue), species and Freeze
+  buttons, information on the selected organism. Tapping the field works like the pads.
+- Parameters: Plant species, Growth rate, Population limit, Lifespan (encoders 1, 2 and
+  5 of the top row, as in spec §7.1).
+- Framework: instrument buttons, screen touches, choice parameters with labels, and the
+  screen's "organisms alive" count (AD-25).
+
+## Test status for 2A
+
+| Feature | Status |
+|---------|--------|
+| Ecosystem: growth, ageing, death and residue; growth rate; feeding; freezing; bounds of 16 organisms and 4 residues; population limit withering; long stalls; saved state (unit tests) | Tested (cloud) |
+| MYCELIUM with simulated controllers: planting, selecting, velocity, long press, pressure, modifier, species buttons, LEDs, screen touches, all off, a field living and dying on its own | Tested (cloud) |
+| Tapping the picture plants and chooses species (headless window) | Tested (cloud) |
+| Whole suite with the real audio server: 175 tests pass | Tested (cloud), JACK dummy driver |
+| 4-minute soak with the window (switching, presets, screen actions): passed, 1 late message | Tested (cloud), JACK dummy driver |
+| Pads, lights, buttons and touch on Roy's Launchpad Pro MK3 and Mac | **Needs Roy's test** (TESTING.md, "Milestone 2A test on the Mac") |
 
 ## Stage 1 against the spec (DESIGN_SPEC.md §10, Stage 1)
 
@@ -323,8 +370,15 @@ Roy approved the overnight recommendations (proposal in the project files,
 
 ## Known issues and limitations
 
+Stage 2 (2A):
+- MYCELIUM makes no sound yet (2B). Organisms do not move, interact or reproduce yet (2C).
+- The ecosystem starts empty again after switching to another instrument and back.
+- "All notes off" clears the MYCELIUM field.
+- The Launchpad X has no species or freeze buttons yet; use the screen.
+- Launchpad colours are provisional until seen on Roy's Pro MK3.
+
 Stage 1 (reviewed in 1E):
-- The five instruments are silent placeholders until their own stages.
+- The four remaining instruments are silent placeholders until their own stages.
 - Preset names are typed with a keyboard; a touchscreen-only setup (Pi) will need an
   on-screen keyboard or automatic names (Save as new already names presets itself).
 - Presets cannot yet be recalled from the controllers, only from the screen.
