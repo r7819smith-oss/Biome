@@ -2,13 +2,53 @@
 
 ## Current milestone
 
-**Stage 0 is complete: version 0.1.0, approved by Roy on 2026-12-02** after he reported
-every line of the release candidate checklist passed (TESTING.md).
-**Stage 1 authorised by Roy (2026-12-02): "let's do stage 1".** Milestones follow the
-agreed plan below, one at a time with a stop after each. Now: **1A, the instrument
-contract.**
+**1A: Instrument contract (Stage 1). Version 0.1.1.** Implemented 2026-12-02, awaiting
+Roy's test (TESTING.md, "Milestone 1A test on the Mac") and approval. 1B (mode
+selector) is next in the plan and **not started**.
 
-Completed: 0A–0F (Stage 0), all tested on Roy's Mac. All work so far is in PR #1.
+Stage 0 is complete: version 0.1.0, approved by Roy on 2026-12-02 after he reported every
+line of the release candidate checklist passed. Roy authorised Stage 1 the same day
+("let's do stage 1"); milestones follow the plan below, one at a time with a stop after
+each. All work so far is in PR #1.
+
+## Stage 1 plan (agreed with Roy 2026-12-02)
+
+| Milestone | Content | Status |
+|-----------|---------|--------|
+| 1A | Instrument contract; the test voice becomes the first instrument; per-instrument parameters and mapping files | Implemented, awaiting Roy |
+| 1B | Home screen with five placeholder instruments and the test voice; switching with fade out and in (spec §5.8); selector from a Launchpad Pro MK3 button above the grid | Not started |
+| 1C | Parameter presets: factory and user, versioned JSON, save, recall, restore defaults, rename, duplicate | Not started |
+| 1D | Performance screen layout and status strip (spec §8), diagnostics page, picture on/off; input gain and dry monitoring (spec §5.1) | Not started |
+| 1E | Integration, soak test with switching and presets, Stage 1 release candidate | Not started |
+
+## Completed in 1A
+
+- `biome/instruments/base.py`: the instrument contract (AD-21), covering every item of
+  the spec's module contract. Each method is documented in plain terms in the file.
+- `biome/instruments/test_voice.py`: the Stage 0 test voice moved into an instrument,
+  with the same sound, limits, LEDs and screen note.
+- `biome/instruments/__init__.py`: the registry of instruments (one so far).
+- The play session (`biome/core/session.py`) is now the shared framework around the
+  active instrument: encoders, faders and soft takeover, mute, all off, master volume,
+  LED sending, disconnects and audio restarts.
+- Parameters: each instrument declares its own; master volume is shared
+  (`build_parameters`).
+- Mapping files split: `global.json` (mute, all off, master volume fader) and
+  `test_voice.json` (pads, encoders, voice level fader). A control assigned in both is
+  refused with a clear message.
+- Screen snapshots name the active instrument and carry its screen state, ready for 1B
+  and 1D. `play` prints the instrument's name.
+
+## Test status for 1A
+
+| Feature | Status |
+|---------|--------|
+| All 105 earlier tests unchanged in what they check, adjusted only for the new code locations; they pass | Tested (cloud) |
+| 14 new tests: every registered instrument keeps the contract, mapping files combine and refuse duplicates, the framework passes pads, pressure, touches, parameters, disconnects, audio restarts and shutdown to the instrument in the right order, master volume and shared buttons stay in the framework, pad LEDs come from the instrument, snapshots name the instrument | Tested (cloud) |
+| Whole suite with the real audio server: 119 tests pass | Tested (cloud), JACK dummy driver |
+| 5-minute soak test with the window: passed, slowest loop pass 9.2 ms, no errors, no synths left over | Tested (cloud), JACK dummy driver |
+| `play` lists the same controls as before, starting with the instrument's name; stops cleanly | Tested (cloud) |
+| Everything on the Mac with both controllers behaves as in Stage 0 | **Needs Roy's test** (TESTING.md, "Milestone 1A test on the Mac") |
 
 ## Completed in 0F
 

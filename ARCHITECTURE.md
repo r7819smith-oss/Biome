@@ -89,7 +89,7 @@ lives in the mapping file read by `biome/core/` (0D).
 | `biome/core/parameters.py` | `Parameter` (range, default, lin/exp curve, unit, step, normalised position) and `ParameterRegistry`; the Stage 0 parameter set |
 | `biome/core/session.py` | `PlaySession`: turns controller events into notes and parameter changes, soft takeover, LED state; owned by the control thread |
 | `biome/play.py` | `./run_mac.sh play`: starts engine and MIDI, runs the control loop (poll, drain, handle, tick) on the main thread |
-| `config/controllers/mappings/stage0.json` | Pad layout, voice limit, colours, encoder, fader and button assignments |
+| `config/controllers/mappings/test_voice.json` and `global.json` | Pad layout, voice limit, colours, encoder, fader and button assignments (split in 1A, see below) |
 | Drivers (`led_index`, `led_messages`) | LED numbers and the documented RGB SysEx for each controller |
 | `biome/engine/engine.py` (`note_on`, `note_set`, `note_off`) | One `biome_test_voice` synth per pad, each message a timestamped bundle |
 
@@ -113,6 +113,25 @@ The control loop runs on the thread that first used MIDI, because on macOS CoreM
 delivers port changes to that thread's run loop (0.0.10 fix). LED updates are diffed
 against what each controller was last sent and flushed at most `led_max_rate_hz`
 (30) times a second; a reconnected controller receives its full state again.
+
+### Instruments as built in 1A
+
+| File | Role |
+|------|------|
+| `biome/instruments/base.py` | `Instrument`: the module contract (AD-21). Life cycle, pads, pressure, parameters, touch, audio input (later), LED and screen state, save and restore, resources |
+| `biome/instruments/test_voice.py` | `TestVoice`: the Stage 0 test voice as the first instrument, behaviour unchanged |
+| `biome/instruments/__init__.py` | `INSTRUMENTS` registry and the default instrument; adding an instrument means adding it here |
+| `biome/core/parameters.py` | `build_parameters(instrument)`: the instrument's parameters plus the shared ones (master volume) |
+| `biome/core/session.py` | `PlaySession` is now the framework around the active instrument: encoders, faders and soft takeover, mute, all off, master volume, LED sending, disconnects |
+| `config/controllers/mappings/global.json` | Shared controls: mute, all off, master volume fader, encoder and fader settings |
+| `config/controllers/mappings/<instrument>.json` | The instrument's pads, encoders and faders. Combined with `global.json`; a control may not be assigned twice |
+
+```
+control thread:  MIDI events --> PlaySession --(pads, pressure, touch, parameter changes)--> Instrument
+                                     |  encoders, faders, mute, all off, master volume        |
+                                     +--> LEDs (shared buttons + instrument.led_state()) <-----+
+                 Snapshot <-- instrument name, sounding count, instrument.visual_state()
+```
 
 ## 3. Architectural decisions
 
@@ -261,6 +280,22 @@ the controllers.
 Held notes are limited by `max_voices` (8). Notes still fading out are limited too:
 held plus fading at most `max_sounding` (24). Beyond that the oldest fading note is set
 to zero level (smoothed by the SynthDef's 0.2 s level lag) and freed 0.25 s later.
+
+### AD-21 Instrument contract and shared framework. Adopted 2026-12-02 (1A).
+Each instrument is a subclass of `biome.instruments.base.Instrument` (DESIGN_SPEC.md §4
+"Instrument module contract"). The play session keeps everything that is the same for
+every instrument: the engine, MIDI and LED sending, encoders and faders with soft
+takeover, mute, all off, master volume, disconnects and audio restarts. The instrument
+receives pads, pressure, touches and its own parameter changes, and returns its pad
+colours and screen state. Every instrument method runs on the control thread (AD-3).
+The instrument reaches the engine through the session, never a copy, so an audio
+server restart (AD-18) needs only `engine_replaced()`. Parameters are owned by the
+framework's registry (instrument parameters first, then shared ones), which is what
+presets (1C) will save; `save_state()` is for living state only, such as MYCELIUM's
+organisms (spec §5.5). Mappings: shared controls in `global.json`, the rest in one file
+per instrument. *Why:* new instruments are added without changing the core, and the
+safety-related controls (mute, all off, master volume) cannot be lost by an instrument's
+mapping.
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's

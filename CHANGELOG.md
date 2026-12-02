@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.1.1 (milestone 1A, instrument contract, 2026-12-02)
+
+- The Stage 0 test voice is now BIOME's first instrument module
+  (`biome/instruments/test_voice.py`). Sound and controls are unchanged.
+- New instrument contract (`biome/instruments/base.py`) that all five instruments will
+  use, and a registry of instruments.
+- Controller mappings are split: `global.json` for mute, all off and master volume, and
+  one file per instrument (`test_voice.json`, formerly `stage0.json`).
+- `./run_mac.sh play` names the active instrument.
+
 ## 0.1.0 (Stage 0 approved by Roy, 2026-12-02)
 
 - Release candidate 0.1.0rc1 approved unchanged after Roy reported every line of the

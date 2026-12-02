@@ -36,6 +36,23 @@ BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests
 On a Mac this plays a test tone at the current device, so turn monitoring down first.
 On Linux it needs a JACK server (in the cloud: `jackd -d dummy -r 48000 -p 256`).
 
+## Milestone 1A test on the Mac (instrument contract)
+
+1A changes how the code is organised, not what you hear or see: the test voice is now
+BIOME's first instrument module. So the test is "everything works exactly as before".
+Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low.
+
+1. `./run_mac.sh --check` ends with "Ready".
+2. `./run_mac.sh play`: the list of controls now starts with "Instrument: Test voice";
+   the assignments are the same as before. Ctrl-C stops cleanly.
+3. `./run_mac.sh`: the window opens; pads, velocity, pressure, encoders, faders (soft
+   takeover), mute and all off on both controllers, "Hold to play", and the bars all
+   behave as in Stage 0. Held pads light white, C notes brighter.
+4. Unplug and replug the Launchpad while holding pads: notes fade, LEDs come back.
+5. Close the window: controllers return to normal, `pgrep -l scsynth` prints nothing.
+
+Report anything that differs from Stage 0.
+
 ## Technical tests on the Mac (per milestone)
 
 Each milestone in DEVELOPMENT.md lists its own short manual checks. General rules:
@@ -283,8 +300,8 @@ not match, with any text the terminal printed.
     `pgrep -l scsynth` prints nothing.
 15. Regression: `./run_mac.sh audio` and `./run_mac.sh midi` still work as before.
 
-Every control assignment is in `config/controllers/mappings/stage0.json`; change that
-file, not code, to move a control.
+Every control assignment is in `config/controllers/mappings/test_voice.json` and
+`global.json` (since 1A); change those files, not code, to move a control.
 
 ## Physical controller tests (from 0C)
 
