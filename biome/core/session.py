@@ -95,6 +95,11 @@ class SoftTakeover:
         return bool(self.picked.get(key))
 
 
+#: Button actions handled by the framework; any other action in a mapping file belongs
+#: to the instrument (Instrument.handle_button).
+SHARED_ACTIONS = ("mute", "all_off", "selector")
+
+
 class PlaySession:
     def __init__(self, engine, midi, params: ParameterRegistry, mapping: dict, instrument,
                  led_max_rate_hz: float = 30.0, log=None, clock=time.monotonic,
@@ -254,11 +259,14 @@ class PlaySession:
             if a:
                 self._absolute((e.device, e.x, a["parameter"]), a["parameter"], e.value)
             return
-        if e.kind == "press":
+        if e.kind in ("press", "release"):
             a = (self.button_map.get((e.device, e.control, e.x))
                  or self.button_map.get((e.device, e.control, None)))
-            if a:
-                self._action(a["action"])
+            if a and a["action"] in SHARED_ACTIONS:
+                if e.kind == "press":
+                    self._action(a["action"])
+            elif a and not self.switching:       # the instrument's own button (2A)
+                self.instrument.handle_button(a["action"], e.kind == "press")
 
     def _absolute(self, key: tuple, pid: str, value: float) -> None:
         p = self.params[pid]
@@ -430,6 +438,9 @@ class PlaySession:
                     if (a["action"] == "mute" and not self.engine.muted) or \
                             (a["action"] == "selector" and not self.selector_open):
                         colour = tuple(c // 6 for c in colour)    # dim until active
+                    elif a["action"] not in SHARED_ACTIONS:
+                        colour = (OFF if self.switching
+                                  else tuple(self.instrument.button_colour(a["action"], colour)))
                     leds[index] = colour
         return leds
 

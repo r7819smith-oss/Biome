@@ -37,6 +37,8 @@ class Instrument:
     palette: tuple = ((120, 120, 120),)
     #: False for instruments not built yet: they can be chosen but make no sound.
     available: bool = True
+    #: What `sounding` counts, for the screen ("3 voices sounding").
+    sounding_word: str = "voice"
 
     def __init__(self, host):
         """`host` is the play session. Use `self.engine`, `self.params`, `self.mapping`,
@@ -121,6 +123,15 @@ class Instrument:
     def parameter_changed(self, pid: str) -> None:
         """One of this instrument's parameters has a new value (from a controller, the
         screen or a preset). Apply it to what is sounding, if relevant."""
+
+    def handle_button(self, action: str, pressed: bool) -> None:
+        """A button that this instrument's mapping file gives an action of its own (any
+        action except the shared mute, all_off and selector), pressed or released."""
+
+    def button_colour(self, action: str, colour: tuple) -> tuple:
+        """The LED colour for this instrument's button `action`; `colour` is the one in
+        the mapping file. Return it changed to show a state (for example dimmed)."""
+        return colour
 
     def handle_touch(self, name: str, value) -> None:
         """A request from the screen meant for the instrument (for example the test

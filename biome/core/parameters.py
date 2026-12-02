@@ -21,6 +21,7 @@ class Parameter:
     unit: str = ""
     step: float | None = None   # e.g. 1 for whole semitones
     off_at_minimum: bool = False  # the minimum means "off" (shown as "off")
+    labels: tuple = ()          # names for a stepped choice, one per step (2A)
     value: float = field(init=False)
 
     def __post_init__(self):
@@ -63,12 +64,21 @@ class Parameter:
     def is_off(self) -> bool:
         return self.off_at_minimum and self.value <= self.minimum
 
+    def value_text(self) -> str:
+        """The value alone, with its unit or its label, e.g. "1200 Hz", "Mist", "off"."""
+        if self.is_off:
+            return "off"
+        v = self.value
+        if self.labels:
+            index = int(round((v - self.minimum) / (self.step or 1)))
+            return self.labels[max(0, min(len(self.labels) - 1, index))]
+        text = f"{v:.0f}" if abs(v) >= 100 or self.step else f"{v:.3g}"
+        return f"{text} {self.unit}".strip()
+
     def display(self) -> str:
         if self.is_off:
             return f"{self.name} off"
-        v = self.value
-        text = f"{v:.0f}" if abs(v) >= 100 or self.step else f"{v:.3g}"
-        return f"{self.name} {text}{(' ' + self.unit) if self.unit else ''}"
+        return f"{self.name} {self.value_text()}"
 
 
 class ParameterRegistry:

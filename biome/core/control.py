@@ -78,6 +78,7 @@ class Snapshot:
     expected: tuple = ()               # names of the controllers BIOME looks for
     midi_error: str = ""
     voices: int = 0
+    voices_word: str = "voice"   # what the instrument counts ("organism" for MYCELIUM)
     screen_note: bool = False
     messages: tuple = field(default=())   # recent status lines, newest last
     # Resource monitoring (0F)
@@ -91,11 +92,7 @@ class Snapshot:
 
 
 def _value_text(p) -> str:
-    if p.is_off:
-        return "off"
-    v = p.value
-    text = f"{v:.0f}" if abs(v) >= 100 or p.step else f"{v:.3g}"
-    return f"{text} {p.unit}".strip()
+    return p.value_text()
 
 
 class ControlThread:
@@ -344,6 +341,8 @@ class ControlThread:
                     session.toggle_mute()
                 elif name == "screen_note":             # True / False
                     session.touch("note", bool(args[0]))
+                elif name == "touch":                   # name, value: for the instrument
+                    session.touch(str(args[0]), args[1])
                 elif name == "all_off":
                     session.all_off()
                 elif name == "select_instrument":       # instrument id
@@ -484,6 +483,7 @@ class ControlThread:
             expected=tuple(p["name"] for p in midi.profiles if not p.get("optional")),
             midi_error=midi.error or "",
             voices=session.instrument.sounding if session else 0,
+            voices_word=session.instrument.sounding_word if session else "voice",
             screen_note=self._screen_note,
             messages=tuple(self._messages),
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
