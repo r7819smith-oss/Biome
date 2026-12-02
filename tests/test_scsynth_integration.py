@@ -138,7 +138,7 @@ class ScsynthIntegrationTests(unittest.TestCase):
 
 
     def test_mycelium_full_field_sounds_stays_safe_and_ends_cleanly(self):
-        """2B: sixteen organisms of all three species at full energy and full species
+        """2B/2D: sixteen organisms of all five species at full energy and full species
         levels, at 0 dB master: they sound, stay below the ceiling, raise no server
         errors, and all synths are gone after "all off" and the residues."""
         from biome.core.parameters import build_parameters
@@ -157,11 +157,11 @@ class ScsynthIntegrationTests(unittest.TestCase):
                               Mycelium)
         for e in midi.drain():
             session.handle(e)
-        for s in ("drone", "mist", "pluck"):
+        for s in ("drone", "mist", "pluck", "pulse", "bloom"):
             session.set_from_screen(f"mycelium.level_{s}", 1.0)
         session.set_from_screen("mycelium.population", 16)
         for i in range(16):
-            session.set_from_screen("mycelium.species", i % 3)
+            session.set_from_screen("mycelium.species", i % 5)
             x, y = i % 8, 2 + 3 * (i // 8)
             session.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 127, x, y))
             session.handle(ControlEvent("Launchpad Pro MK3", "release", "pad", 0, x, y))
@@ -178,6 +178,7 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.engine.request_status()
         time.sleep(0.3)
         self.assertGreaterEqual(self.engine.synth_count, 18, "16 organisms plus master and input")
+        self.assertEqual(self.engine.failures, [], "every SynthDef found and started")
         print(f"\n  MYCELIUM, 16 organisms: peak output {loudest:.3f}, "
               f"audio load {self.engine.dsp_avg:.1f}% average, {self.engine.dsp_peak:.1f}% peak")
         session.all_off()

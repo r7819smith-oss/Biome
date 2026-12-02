@@ -1,5 +1,5 @@
 {
-  "_note": "MYCELIUM mapping (Stage 2, milestones 2A-2C). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Top encoder row follows DESIGN_SPEC.md 7.1 where it can: growth rate, population limit, spread (the spec's reproduction), mutation, lifespan, resources, harmonic attraction, and pluck density in place of activity (Roy, 2B). Middle row 1-2: key and scale. Faders 1-3: species levels.",
+  "_note": "MYCELIUM mapping (Stage 2, milestones 2A-2D). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Top encoder row follows DESIGN_SPEC.md 7.1 where it can: growth rate, population limit, spread (the spec's reproduction), mutation, lifespan, resources, harmonic attraction, and pluck density in place of activity (Roy, 2B). Middle row 1-3: key, scale and Pulse tempo. Faders 1-5: species levels. Pro MK3 left column: freeze modifier, then the five species.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -118,11 +118,22 @@
           70,
           127
         ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 3,
+        "parameter": "mycelium.tempo",
+        "colour": [
+          120,
+          15,
+          60
+        ]
       }
     ]
   },
   "faders": {
-    "_note": "Faders 1-3: the levels of the three species (2B). Faders 4-7 stay free for later species; fader 8 is master volume (global.json).",
+    "_note": "Faders 1-5: the levels of Drone, Mist, Pluck, Pulse and Bloom. Faders 6-7 stay free; fader 8 is master volume (global.json).",
     "assign": [
       {
         "device": "Launch Control XL 3",
@@ -138,6 +149,16 @@
         "device": "Launch Control XL 3",
         "strip": 3,
         "parameter": "mycelium.level_pluck"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 4,
+        "parameter": "mycelium.level_pulse"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 5,
+        "parameter": "mycelium.level_bloom"
       }
     ]
   },
@@ -182,6 +203,26 @@
           127,
           60,
           8
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_5",
+        "action": "species_pulse",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_6",
+        "action": "species_bloom",
+        "colour": [
+          70,
+          120,
+          110
         ]
       }
     ]

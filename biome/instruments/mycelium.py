@@ -12,8 +12,8 @@ Playing (spec §7.1 "Launchpad interaction", agreed with Roy 2026-12-02):
 - Pressure on an organism's pad feeds it energy.
 - Hold the modifier button (Pro MK3 left_1, the top button of the left column) and press
   an organism: freeze or unfreeze it. A frozen organism stops ageing and changing.
-- The species buttons (left_2, left_3, left_4) choose what is planted: Drone, Mist or
-  Pluck. The same choice is the "Plant species" parameter on the screen.
+- The species buttons (left_2 to left_6) choose what is planted: Drone, Mist, Pluck,
+  Pulse or Bloom (the last two from 2D). The same choice is the "Plant species" parameter on the screen.
 - On the screen picture: tap an empty cell to plant, tap an organism to select it, hold
   to remove; the Freeze button freezes the selected organism. (Touchscreen equivalents,
   spec §7.1 minimum viable version.)
@@ -40,10 +40,12 @@ LONG_PRESS_S = 0.6          # holding an organism this long removes it
 #: Launchpad colours, 0-127 (provisional, to be tuned by eye on Roy's Launchpad).
 SPECIES_LED = ((60, 110, 20),    # Drone: moss green
                (40, 70, 120),    # Mist: blue-grey
-               (127, 60, 8))     # Pluck: amber
+               (127, 60, 8),     # Pluck: amber
+               (120, 15, 60),    # Pulse: rose (2D)
+               (70, 120, 110))   # Bloom: pale teal (2D)
 #: Screen colours, 0-255.
-SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40))
-SPECIES_ACTIONS = {"species_drone": 0, "species_mist": 1, "species_pluck": 2}
+SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40), (230, 70, 130), (150, 225, 210))
+SPECIES_ACTIONS = {f"species_{s}": i for i, s in enumerate(SPECIES)}
 
 
 def _scale(colour, k):
@@ -75,6 +77,7 @@ class Mycelium(Instrument):
             Parameter("mycelium.resources", "Resources", 0.0, 1.0, 0.5),
             Parameter("mycelium.harmony", "Harmonic attraction", 0.0, 1.0, 0.5),
             Parameter("mycelium.pluck_density", "Pluck density", 0.1, 2.0, 0.5, "exp", "x"),
+            Parameter("mycelium.tempo", "Pulse tempo", 40.0, 160.0, 72.0, unit="bpm", step=1),
             *[Parameter(f"mycelium.level_{s}", f"{n} level", 0.0, 1.0, 0.7)
               for s, n in zip(SPECIES, SPECIES_NAMES)],
         ]
@@ -84,7 +87,7 @@ class Mycelium(Instrument):
         return ("Launchpad pads: press an empty pad to plant an organism, press one to "
                 "select it, hold to remove it, pressure feeds it. Hold the top-left side "
                 "button and press an organism to freeze it. The next three side buttons "
-                "choose Drone, Mist or Pluck. Faders 1-3: the species levels.")
+                "choose Drone, Mist, Pluck, Pulse or Bloom. Faders 1-5: the species levels.")
 
     def __init__(self, host, rng: random.Random | None = None):
         super().__init__(host)
@@ -211,7 +214,8 @@ class Mycelium(Instrument):
         self.voices.forget()
 
     def parameter_changed(self, pid: str) -> None:
-        if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density") or \
+        if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density",
+                   "mycelium.tempo") or \
                 pid.startswith("mycelium.level_"):
             self._resend = True
 
@@ -283,6 +287,7 @@ class Mycelium(Instrument):
                     int(selected.age), int(selected.lifespan), selected.frozen)
         return {"field": field, "residues": residues, "selected": self.selected,
                 "info": info, "species": self.species, "links": links,
+                "palette": tuple(zip(SPECIES_NAMES, SPECIES_RGB)),
                 "population": len(self.eco.organisms),
                 "limit": int(self.params.value("mycelium.population"))}
 

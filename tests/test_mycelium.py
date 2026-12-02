@@ -141,7 +141,7 @@ class MyceliumTests(unittest.TestCase):
         params = {a["parameter"] for a in self.s.mapping["encoders"]["assign"]}
         self.assertEqual(params, {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
-            "pluck_density", "key", "scale")})
+            "pluck_density", "key", "scale", "tempo")})
 
     def test_press_plants_and_selects_and_harder_press_gives_more_energy(self):
         self.pad(1, 1, value=127)
@@ -326,6 +326,7 @@ class SoundTests(unittest.TestCase):
 
     setUp = MyceliumTests.setUp
     pad = MyceliumTests.pad
+    button = MyceliumTests.button
     advance = MyceliumTests.advance
 
     def tap(self, x, y, value=100):
@@ -444,6 +445,29 @@ class SoundTests(unittest.TestCase):
             for _ in range(12):
                 self.s.handle(ControlEvent(LCX, "turn", "encoder", -1, x, y))
             self.assertEqual(p.value, max(p.minimum, before - 1), pid)
+
+    def test_pulse_and_bloom_species_and_the_shared_clock(self):
+        """2D: two more species; Pulses read a shared clock so they stay in time."""
+        self.button("left_5")
+        self.assertEqual(self.s.params["mycelium.species"].display(), "Plant species Pulse")
+        self.tap(1, 4)
+        self.tap(2, 4)
+        self.button("left_6")
+        self.tap(5, 4)
+        self.advance(0.2)
+        defs = [c[2] for c in self.engine.of("synth_on")]
+        self.assertEqual(defs.count("biome_myc_clock"), 1, "one clock for every Pulse")
+        self.assertEqual(defs.count("biome_myc_pulse"), 2)
+        self.assertEqual(defs.count("biome_myc_bloom"), 1)
+        clock = next(c[1] for c in self.engine.of("synth_on") if c[2] == "biome_myc_clock")
+        self.s.set_from_screen("mycelium.tempo", 120)
+        self.advance(0.1)
+        self.assertIn(("synth_set", clock, {"tempo": 120.0}), self.engine.calls)
+        self.m.deactivate()
+        self.assertIn(clock, [c[1] for c in self.engine.of("synth_release")],
+                      "the clock fades out with the Pulses")
+        self.m.release_resources()
+        self.assertEqual(self.m.voices.synths, 0)
 
     def test_after_an_audio_restart_the_organisms_sound_again(self):
         self.tap(6, 6)

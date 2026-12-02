@@ -231,8 +231,12 @@ class AudioEngine:
         name: {"freq": (30.0, 2000.0), "amp": (0.0, 0.25), "bright": (0.0, 1.0),
                "pan": (-1.0, 1.0), "rate": (0.05, 8.0), "attack": (0.05, 8.0),
                "release": (0.1, 10.0)}
-        for name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_pluck")
+        for name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_pluck",
+                     "biome_myc_pulse", "biome_myc_bloom")
     }
+    # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
+    INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
+    CLOCK_BUS = 64          # a control bus no other BIOME synth uses
 
     def _synth_args(self, synthdef: str, params: dict) -> list:
         ranges = self.INSTRUMENT_SYNTHS[synthdef]
@@ -256,7 +260,8 @@ class AudioEngine:
             for old in list(self._synth_defs)[:128]:
                 del self._synth_defs[old]
         self.client.send_bundle(self.latency, [
-            ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus, *args)])
+            ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus,
+             "clock_bus", self.CLOCK_BUS, *args)])
         return node
 
     def synth_set(self, node: int, params: dict) -> None:

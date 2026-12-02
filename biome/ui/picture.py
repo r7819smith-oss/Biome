@@ -25,8 +25,6 @@ from .home import rgb
 from .widgets import _font
 
 
-SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40))   # as biome/instruments/mycelium.py
-SPECIES_NAMES = ("Drone", "Mist", "Pluck")
 
 
 class InstrumentPicture(QWidget):
@@ -114,6 +112,9 @@ class InstrumentPicture(QWidget):
 
     def _field(self, p: QPainter, r: QRectF) -> None:
         v = self.visual
+        palette = v.get("palette", ())          # (name, (r, g, b)) per species
+        names = [n for n, _ in palette]
+        colours = [c for _, c in palette]
         left, top, cell = self._grid(r)
         population, limit = v.get("population", 0), max(1, v.get("limit", 16))
         # Background: the field darkens a little as it fills (environmental conditions).
@@ -128,18 +129,18 @@ class InstrumentPicture(QWidget):
         def centre(x, y):
             return QPointF(left + (x + 0.5) * cell, top + (y + 0.5) * cell)
         for x, y, species, strength in v.get("residues", ()):
-            c = QColor(*SPECIES_RGB[species])
+            c = QColor(*colours[species])
             c.setAlpha(int(140 * strength))
             p.setPen(QPen(c, max(1.0, 2 * self.scale)))
             p.setBrush(Qt.NoBrush)
             p.drawEllipse(centre(x, y), cell * 0.3, cell * 0.3)
         for ax, ay, bx, by, species in v.get("links", ()):     # spreading (2C)
-            c = QColor(*SPECIES_RGB[species])
+            c = QColor(*colours[species])
             c.setAlpha(110)
             p.setPen(QPen(c, max(1.0, 1.5 * self.scale), Qt.DotLine))
             p.drawLine(centre(ax, ay), centre(bx, by))
         for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
-            c = QColor(*SPECIES_RGB[species])
+            c = QColor(*colours[species])
             fade = 1.0 if life < 0.8 else max(0.25, 1.0 - (life - 0.8) / 0.2 * 0.75)
             c.setAlpha(int(255 * fade))
             radius = cell * (0.14 + 0.3 * energy)
@@ -163,20 +164,20 @@ class InstrumentPicture(QWidget):
         self._chips = {}
         width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
         if width > 60 * self.scale:
-            height = min(cell * 1.1, 52 * self.scale)
+            height = min(cell * 1.1, 52 * self.scale, (cell * 8 - 16 * self.scale) / (len(names) + 1) - 6 * self.scale)
             y0 = top
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
-            for i, name in enumerate(SPECIES_NAMES):
+            for i, name in enumerate(names):
                 rect = QRectF(r.left() + 8 * self.scale, y0 + i * (height + 6 * self.scale), width, height)
                 on = i == v.get("species")
-                colour = QColor(*SPECIES_RGB[i])
+                colour = QColor(*colours[i])
                 p.setPen(QPen(colour, max(1.0, 2 * self.scale)))
                 p.setBrush(colour if on else QColor(theme.TRACK))
                 p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
                 p.setPen(QColor(theme.PANEL) if on else colour)
                 p.drawText(rect, Qt.AlignCenter, name)
                 self._chips[("species", i)] = rect
-            rect = QRectF(r.left() + 8 * self.scale, y0 + 3 * (height + 6 * self.scale) + 10 * self.scale,
+            rect = QRectF(r.left() + 8 * self.scale, y0 + len(names) * (height + 6 * self.scale) + 10 * self.scale,
                           width, height)
             enabled = v.get("info") is not None
             p.setPen(QPen(QColor(theme.TEXT if enabled else theme.BORDER), max(1.0, 2 * self.scale)))

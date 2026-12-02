@@ -21,8 +21,8 @@ changes; every value is smoothed in the SynthDef, so nothing clicks.
 - **Mutation** (2C): a seedling's tuning offset bends its pitch by up to 40 cents and
   its tone shifts its brightness; harmonic attraction pulls the tuning back in.
 
-Bounds (spec §9): at most 16 living synths (one per organism) plus at most
-MAX_RELEASING fading ones; beyond that the oldest fading synth is ended quickly.
+Bounds (spec §9): at most 16 living synths (one per organism), one silent pulse
+clock while any Pulse lives (2D), plus at most MAX_RELEASING fading ones; beyond that the oldest fading synth is ended quickly.
 Updates to a synth are sent only when a value has really changed, and at most
 SET_INTERVAL_S apart per organism.
 """
@@ -40,9 +40,12 @@ ROW_DEGREES = 2             # each row up is this many scale notes higher
 
 #: Per species: loudest level (SynthDef amp at full energy and level 1), fade-in time,
 #: and movement rate at no energy and at full energy.
-LEVEL = (0.18, 0.2, 0.19)
-ATTACK = (3.0, 2.0, 0.3)
-RATE = ((0.2, 1.2), (0.15, 0.9), (0.12, 2.5))
+LEVEL = (0.18, 0.2, 0.19, 0.17, 0.25)
+ATTACK = (3.0, 2.0, 0.3, 0.5, 4.0)
+#: Pulse's rate picks its gap between pulses (biome_myc_pulse.scd): about 2.4 = half
+#: notes, 4 = quarter notes, 5.6 = eighths.
+RATE = ((0.2, 1.2), (0.15, 0.9), (0.12, 2.5), (2.4, 5.7), (0.15, 1.0))
+CLOCK = "biome_myc_clock"
 
 MAX_RELEASING = MAX_ORGANISMS
 SET_INTERVAL_S = 0.15
@@ -76,6 +79,7 @@ class SpeciesVoices:
         self.nodes: dict[int, int] = {}              # organism id -> node
         self.sent: dict[int, tuple[float, dict]] = {}  # organism id -> (time, last values)
         self.releasing: list[tuple[float, int]] = []  # (expected end, node), oldest first
+        self.clock: int | None = None                # the shared pulse clock (2D)
 
     @property
     def engine(self):
@@ -103,6 +107,13 @@ class SpeciesVoices:
         self.releasing = [(end, node) for end, node in self.releasing if end > now]
         for oid in [oid for oid in self.nodes if oid not in organisms]:
             self._release(oid, RESIDUE_S, now)
+        pulses = any(SPECIES[o.species] == "pulse" for o in organisms.values())
+        if self.clock is None and pulses:
+            self.clock = self.engine.synth_on(CLOCK, {"tempo": self.inst.params.value("mycelium.tempo")})
+        elif self.clock is not None and not pulses:     # the last Pulse died: stop after its tail
+            self._release_clock(RESIDUE_S, now)
+        elif self.clock is not None and force:
+            self.engine.synth_set(self.clock, {"tempo": self.inst.params.value("mycelium.tempo")})
         for oid, o in organisms.items():
             values = self._values(o)
             if oid not in self.nodes:
@@ -128,6 +139,14 @@ class SpeciesVoices:
     def release_all(self, release: float, now: float) -> None:
         for oid in list(self.nodes):
             self._release(oid, release, now)
+        if self.clock is not None:
+            self._release_clock(release, now)
+
+    def _release_clock(self, release: float, now: float) -> None:
+        """The clock keeps ticking while the Pulses fade, then frees itself."""
+        self.engine.synth_release(self.clock, release)
+        self.releasing.append((now + release + 0.05, self.clock))
+        self.clock = None
 
     def _limit_tails(self, allowed: int, now: float) -> None:
         self.releasing = [(end, node) for end, node in self.releasing if end > now]
@@ -141,13 +160,14 @@ class SpeciesVoices:
 
     def forget(self) -> None:
         """The audio server restarted: every synth is gone."""
+        self.clock = None
         self.nodes.clear()
         self.sent.clear()
         self.releasing.clear()
 
     @property
     def synths(self) -> int:
-        return len(self.nodes) + len(self.releasing)
+        return len(self.nodes) + len(self.releasing) + (self.clock is not None)
 
 
 def _differs(name: str, new: float, old: float) -> bool:

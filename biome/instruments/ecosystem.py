@@ -43,8 +43,8 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-SPECIES = ("drone", "mist", "pluck")
-SPECIES_NAMES = ("Drone", "Mist", "Pluck")
+SPECIES = ("drone", "mist", "pluck", "pulse", "bloom")       # Pulse and Bloom: 2D
+SPECIES_NAMES = ("Drone", "Mist", "Pluck", "Pulse", "Bloom")
 
 MAX_ORGANISMS = 16          # spec §7.1 minimum viable version
 MAX_RESIDUES = 4
