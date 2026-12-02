@@ -2,24 +2,49 @@
 
 ## Current milestone
 
-**1A: Instrument contract (Stage 1). Version 0.1.1.** Implemented 2026-12-02, awaiting
-Roy's test (TESTING.md, "Milestone 1A test on the Mac") and approval. 1B (mode
-selector) is next in the plan and **not started**.
+**1B: Home screen and instrument switching (Stage 1). Version 0.1.2.** Implemented
+2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 1B test on the Mac") and
+approval. 1C (presets) is next in the plan and **not started**.
 
-Stage 0 is complete: version 0.1.0, approved by Roy on 2026-12-02 after he reported every
-line of the release candidate checklist passed. Roy authorised Stage 1 the same day
-("let's do stage 1"); milestones follow the plan below, one at a time with a stop after
-each. All work so far is in PR #1.
+1A approved by Roy on 2026-12-02 ("1a tests passed"). Stage 0 is complete: version
+0.1.0, approved by Roy on 2026-12-02. All work so far is in PR #1.
 
 ## Stage 1 plan (agreed with Roy 2026-12-02)
 
 | Milestone | Content | Status |
 |-----------|---------|--------|
-| 1A | Instrument contract; the test voice becomes the first instrument; per-instrument parameters and mapping files | Implemented, awaiting Roy |
-| 1B | Home screen with five placeholder instruments and the test voice; switching with fade out and in (spec §5.8); selector from a Launchpad Pro MK3 button above the grid | Not started |
+| 1A | Instrument contract; the test voice becomes the first instrument; per-instrument parameters and mapping files | Approved 2026-12-02 |
+| 1B | Home screen with five placeholder instruments and the test voice; switching with fade out and in (spec §5.8); selector from a Launchpad Pro MK3 button above the grid | Implemented, awaiting Roy |
 | 1C | Parameter presets: factory and user, versioned JSON, save, recall, restore defaults, rename, duplicate | Not started |
 | 1D | Performance screen layout and status strip (spec §8), diagnostics page, picture on/off; input gain and dry monitoring (spec §5.1) | Not started |
 | 1E | Integration, soak test with switching and presets, Stage 1 release candidate | Not started |
+
+## Completed in 1B
+
+- Five placeholder instruments (MYCELIUM, SEDIMENT, ORBITAL, PRISM, RESONANCE) with
+  the spec's names, concepts and colours (exact RGB values provisional). They can be
+  chosen but make no sound; their pads glow dimly in their colour.
+- Switching (AD-22): the old instrument's notes release, after 1 s anything still
+  fading ends quickly, then the new instrument starts. Each instrument keeps its own
+  parameter values; master volume and mute are shared.
+- Launchpad selector: Launchpad Pro MK3 `top_1` (leftmost button above the grid) opens
+  it; the top pad row shows the instruments; a press switches, the button again closes.
+  Launchpad X: the Session button. Both in `global.json`.
+- Home screen (`biome/ui/home.py`): six large static tiles; the instrument's name at the
+  top of the window opens it. The parameter bars follow the active instrument; "Hold to
+  play" appears only for the test voice.
+- The soak test now switches instruments now and then.
+- Screenshots at 800 x 480: project files, `milestone-1B/`.
+
+## Test status for 1B
+
+| Feature | Status |
+|---------|--------|
+| 13 new tests: switching order and timing, pads ignored and dark during the fade, long tails ended after it, parameters kept per instrument, master volume shared, change of mind during a fade, unknown instrument, damaged mapping file, Launchpad selector (open, close, choose, held pad still releases), LEDs no longer used turned off, shutdown and audio restart during a switch, control thread commands, home screen and back | Tested (cloud), simulated |
+| Switching with four 8-second notes sounding on the real audio server: silent and no synths left 2 s after choosing | Tested (cloud), JACK dummy driver |
+| Whole suite with the real audio server: 133 tests pass | Tested (cloud) |
+| 5-minute soak with switching and the window: passed, no errors, no synths left over (one slowest loop pass of 42 ms, otherwise under 3 ms) | Tested (cloud), JACK dummy driver |
+| How a switch sounds, the selector on the real Launchpad, touch on the home screen | **Needs Roy's test** (TESTING.md, "Milestone 1B test on the Mac") |
 
 ## Completed in 1A
 
@@ -39,7 +64,7 @@ each. All work so far is in PR #1.
 - Screen snapshots name the active instrument and carry its screen state, ready for 1B
   and 1D. `play` prints the instrument's name.
 
-## Test status for 1A
+## Test status for 1A (approved 2026-12-02)
 
 | Feature | Status |
 |---------|--------|

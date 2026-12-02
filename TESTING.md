@@ -36,6 +36,41 @@ BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests
 On a Mac this plays a test tone at the current device, so turn monitoring down first.
 On Linux it needs a JACK server (in the cloud: `jackd -d dummy -r 48000 -p 256`).
 
+## Milestone 1B test on the Mac (home screen and switching)
+
+Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low.
+
+**Screen**
+1. `./run_mac.sh`: the window opens on the test voice as before. The button at the top
+   left (after BIOME) shows "Test voice".
+2. Tap it: the home screen shows six tiles (Test voice, MYCELIUM, SEDIMENT, ORBITAL,
+   PRISM, RESONANCE), each with its own colour band; the five instruments say "Not built
+   yet". "Back" (or Esc) returns without changing anything.
+3. Hold a few pads, then choose MYCELIUM on the screen: the notes fade out within about
+   a second, without a click; the Launchpad goes dark briefly, then all pads glow dimly
+   green. The screen shows only Master volume and says MYCELIUM is not built yet. Pads
+   make no sound.
+4. Choose Test voice again: the bars come back with the values you left them at; pads
+   play and light as before.
+
+**Launchpad selector**
+5. Press the leftmost button in the row above the Launchpad Pro's grid: it lights up,
+   the screen shows the home screen, and the top row of pads shows six colours (the
+   current instrument brightest). Other pads are dark and silent.
+6. Press it again: the selector closes and the pads play the test voice again.
+7. Open it and press the 3rd pad (SEDIMENT): the instrument changes as in step 3, pads
+   glow dimly ochre. Open it again and press the 1st pad to return to the test voice.
+8. A pad held while you open the selector still stops when you let go.
+
+**Things that must still work**
+9. Mute, all off and master volume (fader 8) work in every instrument.
+10. Switch while the Launch Control faders are away from their values: faders need
+    picking up again (soft takeover), they never jump.
+11. Close the window during a switch: everything stops cleanly, `pgrep -l scsynth`
+    prints nothing.
+
+Report anything odd, including how the switch sounds.
+
 ## Milestone 1A test on the Mac (instrument contract)
 
 1A changes how the code is organised, not what you hear or see: the test voice is now

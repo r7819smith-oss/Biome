@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.1.2 (milestone 1B, home screen and instrument switching, 2026-12-02)
+
+- Home screen with six instruments: the test voice and placeholders for MYCELIUM,
+  SEDIMENT, ORBITAL, PRISM and RESONANCE (not built yet, no sound). Tap the instrument
+  name at the top of the window to open it.
+- Instrument selector on the Launchpad: the leftmost button above the Pro's grid shows
+  the instruments on the top pad row; press one to switch.
+- Switching fades the current instrument out within about a second, then starts the
+  next; each instrument keeps its own settings.
+
 ## 0.1.1 (milestone 1A, instrument contract, 2026-12-02)
 
 - The Stage 0 test voice is now BIOME's first instrument module

@@ -125,6 +125,9 @@ against what each controller was last sent and flushed at most `led_max_rate_hz`
 | `biome/core/session.py` | `PlaySession` is now the framework around the active instrument: encoders, faders and soft takeover, mute, all off, master volume, LED sending, disconnects |
 | `config/controllers/mappings/global.json` | Shared controls: mute, all off, master volume fader, encoder and fader settings |
 | `config/controllers/mappings/<instrument>.json` | The instrument's pads, encoders and faders. Combined with `global.json`; a control may not be assigned twice |
+| `biome/instruments/placeholders.py` (1B) | MYCELIUM, SEDIMENT, ORBITAL, PRISM, RESONANCE as silent placeholders with their spec colours; each has a near-empty mapping file |
+| `PlaySession.select()` (1B) | Instrument switching (AD-22) and the Launchpad selector |
+| `biome/ui/home.py` (1B) | Home screen: one static tile per instrument |
 
 ```
 control thread:  MIDI events --> PlaySession --(pads, pressure, touch, parameter changes)--> Instrument
@@ -296,6 +299,25 @@ organisms (spec §5.5). Mappings: shared controls in `global.json`, the rest in 
 per instrument. *Why:* new instruments are added without changing the core, and the
 safety-related controls (mute, all off, master volume) cannot be lost by an instrument's
 mapping.
+
+### AD-22 Switching instruments. Adopted 2026-12-02 (1B).
+One instrument plays at a time (spec §5.8). Choosing another, on the screen or with the
+Launchpad selector, first reads the new instrument's mapping (a damaged file leaves the
+current instrument playing), then calls the old instrument's `deactivate()` (its notes
+release normally), waits `instruments.switch_fade_s` (1 s, `config/defaults.json`),
+calls `release_resources()` (the test voice ends any tail still longer than 0.5 s with
+its 0.25 s kill fade), and creates and activates the new one. During the fade pads are
+dark and ignored, and the screen note is off. A later choice during the fade wins.
+Each instrument's parameter values are kept for the session; master volume and mute
+are shared. Faders must pick up the new parameters again. LEDs that the new state no
+longer uses are turned off. The framework does not fade the new instrument in: an
+instrument that sounds by itself brings its sound in from `activate()`, because only it
+knows how (for the test voice there is nothing sounding to fade). The selector is a
+button in `global.json` (Launchpad Pro MK3 `top_1`, the leftmost above the grid;
+Launchpad X `session`); while open, the instruments appear on the top pad row in their
+colours and a press switches. BIOME starts in `instruments.default` (the test voice).
+*Why:* a fixed, short fade keeps switching predictable on stage, and no new SynthDef or
+bus is needed until an instrument needs one.
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
