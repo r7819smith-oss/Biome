@@ -317,7 +317,7 @@
     ]
   },
   "buttons": {
-    "_note": "modifier: hold it and press an organism to freeze or unfreeze it. species_*: choose what an empty pad plants. Launchpad Pro MK3 left_1-8 are the left column, top to bottom. The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control buttons under strips 1-5 (2G, Roy): upper fades that species out over 4 s, press again to fade it back in (bright while sounding, dim when faded); lower prompts a seed of that species (flashes when it seeds). Lower 7-8 stay all off and mute (global.json).",
+    "_note": "modifier: hold it and press an organism to freeze or unfreeze it. species_*: choose what an empty pad plants. Launchpad Pro MK3 left_1-8 are the left column, top to bottom. The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control buttons under strips 1-5 (2G, Roy): upper fades that species out over 4 s, press again to fade it back in (bright while sounding, dim when faded); lower prompts a seed of that species (flashes when it seeds). Lower 7-8 stay all off and mute (global.json). Spare buttons (2G, Roy): Launch Control Play pauses or resumes the ecosystem (sound goes on); track left/right step the scale; upper 6 fades the whole field out and back in; lower 6 thins out the weakest organism. Page up/down step through presets (global.json). Launchpad Pro: the row under the grid fades each species, the bottom row seeds it, as on the Launch Control. Left dark on purpose: Launch Control upper 7-8, record (kept for recording), solo/arm, mute/select, DAW; Launchpad top row except the selector, right 1-6, left 7-8.",
     "assign": [
       {
         "device": "Launchpad Pro MK3",
@@ -482,6 +482,158 @@
         "device": "Launch Control XL 3",
         "control": "button_lower",
         "strip": 5,
+        "action": "seed_bloom",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "play",
+        "action": "pause",
+        "colour": [
+          20,
+          110,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "track_left",
+        "action": "scale_previous",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "track_right",
+        "action": "scale_next",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 6,
+        "action": "fade_all",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 6,
+        "action": "thin_out",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_1",
+        "action": "fade_drone",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_2",
+        "action": "fade_mist",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_3",
+        "action": "fade_pluck",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_4",
+        "action": "fade_pulse",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_5",
+        "action": "fade_bloom",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_1",
+        "action": "seed_drone",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_2",
+        "action": "seed_mist",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_3",
+        "action": "seed_pluck",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_4",
+        "action": "seed_pulse",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_5",
         "action": "seed_bloom",
         "colour": [
           70,

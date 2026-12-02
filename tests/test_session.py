@@ -6,7 +6,7 @@ import unittest
 import mido
 
 from biome.core.parameters import Parameter, build_parameters
-from biome.core.session import PlaySession, SoftTakeover, load_mapping
+from biome.core.session import SHARED_ACTIONS, PlaySession, SoftTakeover, load_mapping
 from biome.instruments.test_voice import TestVoice, note_to_hz
 from biome.hal.controllers import load_profiles, make_driver
 from biome.hal.events import ControlEvent
@@ -162,7 +162,7 @@ class MappingFileTests(unittest.TestCase):
         for a in mapping["faders"]["assign"]:
             self.assertIn(a["parameter"], params)
         for a in mapping["buttons"]["assign"]:
-            self.assertIn(a["action"], ("mute", "all_off", "selector"))
+            self.assertIn(a["action"], SHARED_ACTIONS)
             strip = a["strip"] - 1 if "strip" in a else None
             self.assertIsNotNone(profiles[a["device"]].led_index(a["control"], strip), a)
         for name in mapping["pads"]["devices"]:
@@ -307,7 +307,7 @@ class PlaySessionTests(unittest.TestCase):
         [msg] = out.sent[start + len(first):]
         self.assertEqual(list(msg.data[6:]), [0x03, 11, 127, 127, 110])
         lcx_sent = [m for m in self.backend.opened_out[LCX_OUT].sent if m.type == "sysex"]
-        self.assertEqual(len(lcx_sent), 8 + 2, "8 mapped encoders plus 2 buttons")
+        self.assertEqual(len(lcx_sent), 8 + 4, "8 mapped encoders plus 4 buttons (2 preset, 2G)")
 
     def test_led_rate_limit(self):
         self.s.tick()

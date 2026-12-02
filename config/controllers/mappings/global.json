@@ -102,6 +102,26 @@
           110,
           100
         ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "page_up",
+        "action": "preset_previous",
+        "colour": [
+          60,
+          60,
+          90
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "page_down",
+        "action": "preset_next",
+        "colour": [
+          60,
+          60,
+          90
+        ]
       }
     ]
   },

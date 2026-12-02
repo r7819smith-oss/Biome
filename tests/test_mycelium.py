@@ -262,6 +262,7 @@ class MyceliumTests(unittest.TestCase):
     def test_ecosystem_runs_on_its_own(self):
         self.s.set_from_screen("mycelium.lifespan", 20)
         self.s.set_from_screen("mycelium.spread", 0)
+        self.s.set_from_screen("mycelium.resources", 0)     # no spores sprouting (2G)
         for x in range(5):
             self.pad(x, 7)
             self.pad(x, 7, "release")
@@ -590,6 +591,42 @@ class SoundTests(unittest.TestCase):
         for _ in range(40):
             self.s.handle(ControlEvent(LCX, "press", "button_lower", 127, 3))
         self.assertLessEqual(len(eco.organisms), int(self.s.params.value("mycelium.population")))
+
+    def test_spare_buttons_pause_scale_fade_all_and_thin_out(self):
+        """2G (Roy): clear uses for the spare buttons."""
+        LCX, LPP_ = "Launch Control XL 3", "Launchpad Pro MK3"
+        press = lambda control, strip=None: self.s.handle(ControlEvent(LCX, "press", control, 127, strip))
+        m = self.s.instrument
+        self.tap(2, 3, value=30)                              # a weak Drone
+        self.tap(5, 5, value=120)                             # a strong one
+        self.advance(1.0)
+        press("play")                                          # pause: time stands still
+        ages = {o.id: o.age for o in m.eco.organisms.values()}
+        self.advance(2.0)
+        self.assertEqual({o.id: o.age for o in m.eco.organisms.values()}, ages)
+        press("play")
+        self.advance(0.5)
+        self.assertTrue(all(o.age > ages[o.id] for o in m.eco.organisms.values()))
+        scale = self.s.params.value("mycelium.scale")
+        press("track_right")
+        self.assertEqual(self.s.params.value("mycelium.scale"), scale + 1)
+        press("track_left")
+        press("track_left")
+        self.assertEqual(self.s.params.value("mycelium.scale"), (scale - 1) % 4, "wraps round")
+        press("button_upper", 5)                               # fade the whole field
+        self.advance(4.5)
+        self.assertEqual(m.gain, [0.0] * 5)
+        press("button_upper", 5)
+        self.advance(4.5)
+        self.assertEqual(m.gain, [1.0] * 5)
+        weakest = min(m.eco.organisms.values(), key=lambda o: o.energy).id
+        press("button_lower", 5)                               # thin out
+        self.assertNotIn(weakest, m.eco.organisms)
+        self.assertEqual(len(m.eco.organisms), 1)
+        self.s.handle(ControlEvent(LPP_, "press", "track_select_2", 127))   # Launchpad: Mist fade
+        self.assertEqual(m.gain_target[1], 0.0)
+        self.s.handle(ControlEvent(LPP_, "press", "bottom_5", 127))         # Launchpad: Bloom seed
+        self.assertIn(4, [o.species for o in m.eco.organisms.values()])
 
     def test_the_screen_shows_the_control_being_moved(self):
         """2G (Roy): a cue on the picture instead of swapping to the Controls page."""

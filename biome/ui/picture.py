@@ -251,6 +251,8 @@ class InstrumentPicture(QWidget):
         info_left = left + 8 * cell + 12 * self.scale
         if r.right() - info_left > 60 * self.scale:
             lines = [f"{population} of {limit} organisms"]
+            if v.get("paused"):
+                lines.append("Paused (Play to resume)")
             if v.get("info"):
                 name, energy, age, lifespan, frozen = v["info"]
                 lines += ["", name, f"Energy {energy * 100:.0f}%", f"Age {age} of {lifespan} s"]

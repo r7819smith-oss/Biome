@@ -50,6 +50,7 @@ SPECIES_ACTIONS = {f"species_{s}": i for i, s in enumerate(SPECIES)}
 #: species out and back in (FADE_S, never sudden), the lower one prompts a seed.
 FADE_ACTIONS = {f"fade_{s}": i for i, s in enumerate(SPECIES)}
 SEED_ACTIONS = {f"seed_{s}": i for i, s in enumerate(SPECIES)}
+FIELD_ACTIONS = ("pause", "scale_next", "scale_previous", "fade_all", "thin_out")
 FADE_S = 4.0
 SEED_FLASH_S = 0.4
 
@@ -113,7 +114,9 @@ class Mycelium(Instrument):
                 "the species in the same order and colours (top knob activity, middle tone, "
                 "bottom octave, fader level; under the fader, the upper button fades the "
                 "species out or back in, the lower one prompts a seed); strips "
-                "6-8 the ecosystem; faders 6 and 7 delay and reverb.")
+                "6-8 the ecosystem; faders 6 and 7 delay and reverb. Play pauses the "
+                "ecosystem, track arrows change the scale, page arrows the preset; under "
+                "strip 6 the upper button fades the whole field, the lower one thins it out.")
 
     #: Parameters that belong to one species (2G): the screen's cue lights that species.
     SPECIES_PARAMETERS = {"mycelium.pluck_density": 2, "mycelium.tempo": 3,
@@ -140,6 +143,7 @@ class Mycelium(Instrument):
         self.gain_target = [1.0] * len(SPECIES)
         self._seed_flash = [-1.0] * len(SPECIES)
         self._now = 0.0
+        self.paused = False                     # the ecosystem's time stopped (2G)
 
     # Parameters -------------------------------------------------------------------
 
@@ -202,6 +206,20 @@ class Mycelium(Instrument):
         elif action in FADE_ACTIONS and pressed:      # toggle: fade out, or back in
             i = FADE_ACTIONS[action]
             self.gain_target[i] = 0.0 if self.gain_target[i] > 0.5 else 1.0
+        elif action == "pause" and pressed:
+            self.paused = not self.paused
+        elif action in ("scale_next", "scale_previous") and pressed:
+            p = self.params["mycelium.scale"]
+            step = 1 if action == "scale_next" else -1
+            scale = (int(p.value) + step) % (int(p.maximum) + 1)
+            self.host.set_from_screen("mycelium.scale", scale)
+        elif action == "fade_all" and pressed:        # all out, or (any faded) all back in
+            target = 1.0 if any(t < 0.5 for t in self.gain_target) else 0.0
+            self.gain_target = [target] * len(SPECIES)
+        elif action == "thin_out" and pressed:        # prune the weakest, gently
+            candidates = [o for o in self.eco.organisms.values() if not o.frozen]
+            if candidates:
+                self.eco.remove(min(candidates, key=lambda o: (o.energy, -o.age)).id)
         elif action in SEED_ACTIONS and pressed:
             i = SEED_ACTIONS[action]
             v = self.params.value
@@ -218,6 +236,10 @@ class Mycelium(Instrument):
             return _scale(SPECIES_LED[index], 1.0 if index == self.species else 0.12)
         if action in FADE_ACTIONS:                    # bright when sounding, dims as it fades
             return _scale(SPECIES_LED[FADE_ACTIONS[action]], 0.08 + 0.92 * self.gain[FADE_ACTIONS[action]])
+        if action == "pause":                         # lit while the field grows
+            return _scale(colour, 0.15 if self.paused else 1.0)
+        if action == "fade_all":                      # dims as the whole field fades
+            return _scale(colour, 0.08 + 0.92 * max(self.gain))
         if action in SEED_ACTIONS:                    # dim; flashes bright when it seeds
             i = SEED_ACTIONS[action]
             return _scale(SPECIES_LED[i], 1.0 if self._now - self._seed_flash[i] < SEED_FLASH_S else 0.2)
@@ -252,6 +274,7 @@ class Mycelium(Instrument):
         self._held.clear()
         self.gain = [1.0] * len(SPECIES)
         self.gain_target = [1.0] * len(SPECIES)
+        self.paused = False
         self.voices.release_all(SWITCH_RELEASE_S, self.clock())
 
     def deactivate(self) -> None:
@@ -298,6 +321,10 @@ class Mycelium(Instrument):
                 step = dt / FADE_S
                 self.gain[i] = min(target, g + step) if target > g else max(target, g - step)
         v = self.params.value
+        if self.paused:                               # time stands still; the sound goes on
+            self.voices.sync(now, force=self._resend)
+            self._resend = False
+            return
         self.eco.step(dt, v("mycelium.growth"), int(v("mycelium.population")),
                       spread=v("mycelium.spread"), mutation=v("mycelium.mutation"),
                       resources=v("mycelium.resources"), harmony=v("mycelium.harmony"),
@@ -354,6 +381,7 @@ class Mycelium(Instrument):
                 "info": info, "species": self.species, "links": links,
                 "palette": tuple(zip(SPECIES_NAMES, SPECIES_RGB)),
                 "gain": tuple(round(g, 2) for g in self.gain),
+                "paused": self.paused,
                 "resources": round(self.params.value("mycelium.resources"), 2),
                 "space": round(self.params.value("fx.reverb"), 2),
                 "population": len(self.eco.organisms),

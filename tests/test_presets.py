@@ -185,9 +185,9 @@ class ControlThreadPresetTests(unittest.TestCase):
         config["presets"]["user_dir"] = self.tmp.name
         config["presets"]["glide_s"] = 0.05
         config["instruments"]["switch_fade_s"] = 0.05
+        self.backend = FakeBackend(ROY_INPUTS, ROY_OUTPUTS)
         self.c = ControlThread(config, engine=FakeEngine(),
-                               midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
-                                                profiles=load_profiles()))
+                               midi=MidiManager(backend=self.backend, profiles=load_profiles()))
         self.c.start()
         self.assertTrue(wait_for(lambda: len(self.c.snapshot().presets) == 3))
 
@@ -224,6 +224,24 @@ class ControlThreadPresetTests(unittest.TestCase):
         self.assertNotIn("master.volume", saved["parameters"])
         c.command("preset_defaults")
         self.assertTrue(wait_for(lambda: self.c.params.value("voice.cutoff") == 1200.0))
+
+    def test_page_buttons_step_through_presets(self):
+        """2G (Roy): Launch Control page down / up = next / previous preset, wrapping."""
+        import mido
+        backend = self.backend
+        self.assertTrue(wait_for(lambda: "LCXL3 2 DAW Out" in backend.opened_in))
+        port = backend.opened_in["LCXL3 2 DAW Out"]
+        names = [p.name for p in self.snap().presets]
+        def press(cc):
+            port.callback(mido.Message("control_change", channel=0, control=cc, value=127))
+            port.callback(mido.Message("control_change", channel=0, control=cc, value=0))
+        press(107)                                           # page down: the first
+        self.assertTrue(wait_for(lambda: self.snap().preset == names[0]))
+        press(107)
+        self.assertTrue(wait_for(lambda: self.snap().preset == names[1]))
+        press(106)
+        press(106)                                           # page up past the first: wraps
+        self.assertTrue(wait_for(lambda: self.snap().preset == names[-1]))
 
     def test_presets_belong_to_their_instrument(self):
         c = self.c

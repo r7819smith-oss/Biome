@@ -270,6 +270,7 @@ class ControlThread:
                               log=self.log, choices=self._choices,
                               switch_fade_s=self._switch_fade_s)
         self.session = session
+        session.preset_step = lambda step: self._preset_step(session, step)
         self._use_engine(session, self._start_audio())
         last_snapshot = last_status = 0.0
         slowest = 0.0
@@ -419,6 +420,21 @@ class ControlThread:
         except PresetError as exc:
             self.log(str(exc))
         self._presets_for = None                        # re-read the list
+
+    def _preset_step(self, session: PlaySession, step: int) -> None:
+        """A controller button steps through the instrument's presets (2G): factory
+        first, then user, wrapping round; it glides like a recall from the screen."""
+        iid = type(session.instrument).id
+        usable = [p for p in self.presets.list(iid) if not p.problem]
+        if not usable:
+            self.log("No presets for this instrument yet")
+            return
+        current = self._current.get(iid)
+        names = [(p.name, p.kind) for p in usable]
+        here = (current[0].name, current[0].kind) if current else None
+        index = names.index(here) + step if here in names else (0 if step > 0 else -1)
+        name, kind = names[index % len(names)]
+        self._preset_command(session, "recall", (name, kind))
 
     def _recall(self, session: PlaySession, info, values: dict) -> None:
         session.apply_values(values, self._glide_s)
