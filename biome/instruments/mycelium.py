@@ -66,7 +66,8 @@ def _species_strip(s: str, n: str) -> list:
     elif s == "pulse":      # a Pulse's activity is its chaos (2D follow-up)
         strip.append(Parameter("mycelium.pulse_chaos", "Pulse chaos", 0.0, 1.0, 0.5))
     else:
-        strip.append(Parameter(f"mycelium.activity_{s}", f"{n} activity", 0.1, 2.0, 1.0, "exp", "x"))
+        # Motion (2G follow-up, Roy: activity did little on the sustained voices)
+        strip.append(Parameter(f"mycelium.motion_{s}", f"{n} motion", 0.0, 1.0, 0.3))
     strip += [Parameter(f"mycelium.tone_{s}", f"{n} tone", -1.0, 1.0, 0.0),
               Parameter(f"mycelium.octave_{s}", f"{n} octave", -2, 2, 0, step=1)]
     return strip
@@ -111,7 +112,8 @@ class Mycelium(Instrument):
                 "select it, hold to remove it, pressure feeds it. Hold the top-left side "
                 "button and press an organism to freeze it. The next five side buttons "
                 "choose Drone, Mist, Pluck, Pulse or Bloom. Launch Control: strips 1-5 are "
-                "the species in the same order and colours (top knob activity, middle tone, "
+                "the species in the same order and colours (top knob motion, or activity for "
+                "Pluck and chaos for Pulse; middle tone, "
                 "bottom octave, fader level; under the fader, the upper button fades the "
                 "species out or back in, the lower one prompts a seed); strips "
                 "6-8 the ecosystem; faders 6 and 7 delay and reverb. Play pauses the "
@@ -121,7 +123,7 @@ class Mycelium(Instrument):
     #: Parameters that belong to one species (2G): the screen's cue lights that species.
     SPECIES_PARAMETERS = {"mycelium.pluck_density": 2, "mycelium.tempo": 3,
                           "mycelium.pulse_chaos": 3}
-    PER_SPECIES = ("mycelium.level_", "mycelium.activity_", "mycelium.tone_", "mycelium.octave_")
+    PER_SPECIES = ("mycelium.level_", "mycelium.motion_", "mycelium.tone_", "mycelium.octave_")
 
     def control_species(self, pid: str) -> int | None:
         for prefix in self.PER_SPECIES:
@@ -370,6 +372,8 @@ class Mycelium(Instrument):
                       for o in self.eco.organisms.values())
         links = tuple((round(a.x, 2), round(a.y, 2), round(b.x, 2), round(b.y, 2), b.species)
                       for a, b in self.eco.links())
+        relations = tuple((round(a.x, 2), round(a.y, 2), round(b.x, 2), round(b.y, 2),
+                           a.species, b.species) for a, b in self.eco.relations())
         residues = tuple((round(r.x, 2), round(r.y, 2), r.species, round(r.strength, 2))
                          for r in self.eco.residues)
         selected = self.eco.organisms.get(self.selected)
@@ -378,7 +382,7 @@ class Mycelium(Instrument):
             info = (SPECIES_NAMES[selected.species], round(selected.energy, 2),
                     int(selected.age), int(selected.lifespan), selected.frozen)
         return {"field": field, "residues": residues, "selected": self.selected,
-                "info": info, "species": self.species, "links": links,
+                "info": info, "species": self.species, "links": links, "relations": relations,
                 "palette": tuple(zip(SPECIES_NAMES, SPECIES_RGB)),
                 "gain": tuple(round(g, 2) for g in self.gain),
                 "paused": self.paused,

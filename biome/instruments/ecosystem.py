@@ -37,6 +37,17 @@ Interactions (milestone 2C, with Roy's fungal spreading idea, 2026-12-02):
 - **Crowding:** each neighbour beyond two drains energy; `resources` (0-1) softens it.
   Crowded colonies thin themselves out, leaving gaps that later spread fills again.
 
+Neighbour reactions (2G follow-up, Roy: "subtle reactions to different seeds being next
+to each other"). Each organism is touched by each neighbour of another species:
+
+- a Drone feeds it a little (grounding: a slow trickle of energy);
+- a Mist hazes it (a little darker);
+- a Bloom makes it shimmer (a little brighter, and more motion);
+- a Pluck or a Pulse excites it (a little more active).
+
+The amounts are small and capped (REACTION_*), so they colour the field rather than
+rule it. `reactions(o)` gives the sound side its share; `relations()` the pairs.
+
 Spores (2G, found by the 60-minute autonomous test: at the default settings a field
 left alone always died out, after 7 to 39 minutes in ten simulated hours):
 
@@ -73,6 +84,11 @@ SPORE_BANK = 8              # natural deaths remembered as spores (2G)
 SPORE_LOW = 3               # spores sprout only while fewer than this many organisms live
 SPORE_PER_S = 0.1           # chance per second of a sprout at resources 1
 SPORE_ENERGY = 0.15
+DRONE_FEED = 0.004          # energy per second a Drone neighbour gives (2G follow-up)
+REACTION_TONE = 0.1         # brightness offset per Mist (darker) or Bloom (brighter)
+REACTION_RATE = 0.12        # activity added per Pluck or Pulse neighbour
+REACTION_MOTION = 0.15      # motion added per Bloom neighbour
+REACTION_CAP = 3            # at most this many neighbours count for each kind
 WEAK_VIGOUR = 0.7          # a seedling less vigorous than this fades instead of growing
 MAX_DETUNE = 40.0           # cents
 LINK_S = 12.0               # how long a seedling is shown linked to its parent
@@ -180,6 +196,28 @@ class Ecosystem:
         cells = {(x + dx, y + dy) for dx, dy in NEIGHBOURS}
         return [n for n in self.organisms.values() if n.cell in cells]
 
+    def relations(self) -> list[tuple[Organism, Organism]]:
+        """Neighbouring organisms of different species, each pair once (2G follow-up)."""
+        out = []
+        for o in self.organisms.values():
+            for n in self.neighbours(o):
+                if n.species != o.species and o.id < n.id and not (o.seedling or n.seedling):
+                    out.append((o, n))
+        return out
+
+    def reactions(self, o: Organism) -> tuple[float, float, float]:
+        """(tone offset, activity factor, motion added) from o's neighbours of other
+        species: Mist darkens, Bloom brightens and adds motion, Pluck and Pulse excite."""
+        count = [0] * len(SPECIES)
+        for n in self.neighbours(o):
+            if n.species != o.species and not n.seedling:
+                count[n.species] += 1
+        c = [min(REACTION_CAP, k) for k in count]
+        tone = REACTION_TONE * (c[4] - c[1])
+        rate = 1.0 + REACTION_RATE * (c[2] + c[3])
+        motion = REACTION_MOTION * c[4]
+        return tone, rate, motion
+
     def step(self, dt: float, growth: float = 1.0, limit: int = MAX_ORGANISMS,
              spread: float = 0.0, mutation: float = 0.0, resources: float = 1.0,
              harmony: float = 0.0, lifespan: float | None = None) -> list[int]:
@@ -191,6 +229,9 @@ class Ecosystem:
         dead = []
         limit = max(1, min(MAX_ORGANISMS, int(limit)))
         crowd = {o.id: len(self.neighbours(o)) for o in self.organisms.values()}
+        fed = {o.id: min(REACTION_CAP, sum(1 for n in self.neighbours(o)
+                                           if n.species == 0 and o.species != 0 and not n.seedling))
+               for o in self.organisms.values()}
         for o in self.organisms.values():
             o.phase = (o.phase + dt * (0.15 + 0.6 * o.energy)) % 1.0
             if o.frozen:
@@ -209,6 +250,7 @@ class Ecosystem:
             crowded = max(0, crowd[o.id] - 2)
             change -= crowded * 0.012 * (1.0 - 0.8 * max(0.0, min(1.0, resources)))
             change += 0.35 * o.feed
+            change += DRONE_FEED * fed[o.id]          # a Drone neighbour grounds it
             o.energy = max(0.0, min(1.0, o.energy + change * dt))
             failed = o.seedling and life >= YOUTH and o.energy < TAKE_HOLD
             if o.age >= o.lifespan or failed or (life >= YOUTH and o.energy < DEATH_ENERGY):

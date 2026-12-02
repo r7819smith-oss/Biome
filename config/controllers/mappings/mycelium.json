@@ -8,13 +8,13 @@
     "_play": "Press an empty pad to plant, press an organism to select it, hold it to remove it, pressure feeds it."
   },
   "encoders": {
-    "_note": "2G (Roy): strips 1-5 are the species, left to right Drone, Mist, Pluck, Pulse, Bloom, lit in their colours: top = activity (Pulse: chaos), middle = tone, bottom = octave. Strips 6-8 are the ecosystem, lit earth-brown: top growth, spread, lifespan; middle population, mutation, harmonic attraction; bottom resources, Pulse tempo (rose), key (white). Scale, reverb size, delay time and feedback are on the screen and in presets.",
+    "_note": "2G (Roy): strips 1-5 are the species, left to right Drone, Mist, Pluck, Pulse, Bloom, lit in their colours: top = motion (Drone, Mist, Bloom; 2G follow-up), activity (Pluck) or chaos (Pulse), middle = tone, bottom = octave. Strips 6-8 are the ecosystem, lit earth-brown: top growth, spread, lifespan; middle population, mutation, harmonic attraction; bottom resources, Pulse tempo (rose), key (white). Scale, reverb size, delay time and feedback are on the screen and in presets.",
     "assign": [
       {
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 1,
-        "parameter": "mycelium.activity_drone",
+        "parameter": "mycelium.motion_drone",
         "colour": [
           60,
           110,
@@ -47,7 +47,7 @@
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 2,
-        "parameter": "mycelium.activity_mist",
+        "parameter": "mycelium.motion_mist",
         "colour": [
           40,
           70,
@@ -146,7 +146,7 @@
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 5,
-        "parameter": "mycelium.activity_bloom",
+        "parameter": "mycelium.motion_bloom",
         "colour": [
           70,
           120,

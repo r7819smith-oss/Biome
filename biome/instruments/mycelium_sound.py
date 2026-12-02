@@ -20,9 +20,12 @@ changes; every value is smoothed in the SynthDef, so nothing clicks.
   above 0 each Pulse bounces like a dropped ball, with irregular gaps and pauses.
 - **Species levels** (faders 1-5) scale each species; **Pluck density** scales how
   often Plucks fire (2C, Roy found them busy).
-- **Per-species strips** (2G, Roy): each species has an activity (how often it moves
-  or fires; Pluck's is the 2C Pluck density, Pulse's is Pulse chaos), a tone (darker
+- **Per-species strips** (2G, Roy): each species has a top knob (Drone, Mist and Bloom:
+  motion, how much they move and swell, from the 2G follow-up; Pluck: activity, the 2C
+  Pluck density; Pulse: chaos), a tone (darker
   or brighter) and an octave (-2 to +2; folded up if it would fall below 40 Hz).
+- **Neighbour reactions** (2G follow-up): neighbours of other species shade an
+  organism's brightness, activity and motion (ecosystem.py, `reactions`).
 - **Mutation** (2C): a seedling's tuning offset bends its pitch by up to 40 cents and
   its tone shifts its brightness; harmonic attraction pulls the tuning back in.
 
@@ -116,20 +119,21 @@ class SpeciesVoices:
         low, high = RATE[o.species]
         x, y = o.cell
         name = SPECIES[o.species]
-        rate = low + (high - low) * o.energy
+        tone_near, rate_near, motion_near = self.inst.eco.reactions(o)   # neighbours (2G)
+        rate = (low + (high - low) * o.energy) * rate_near
         if name == "pluck":
             rate *= p("mycelium.pluck_density")          # Roy, 2B: Pluck can get too busy
-        elif name != "pulse":
-            rate *= p(f"mycelium.activity_{name}")        # 2G strips
         freq = pitch_hz(x, y, int(p("mycelium.key")), int(p("mycelium.scale")))
         freq *= 2 ** (o.detune / 1200)                    # mutation, pulled in by harmony (2C)
         freq = octave_shift(freq, int(p(f"mycelium.octave_{name}")))
-        bright = o.energy + o.tone + 0.5 * p(f"mycelium.tone_{name}")
+        bright = o.energy + o.tone + 0.5 * p(f"mycelium.tone_{name}") + tone_near
         values = {"freq": round(freq, 3),
                   "amp": round(LEVEL[o.species] * level * self._gain(o.species) * o.energy ** 1.3, 5),
                   "bright": round(max(0.0, min(1.0, bright)), 3),
                   "pan": round(pan_for(o.x), 3),
                   "rate": round(max(0.05, rate), 3)}
+        if name in ("drone", "mist", "bloom"):           # Motion (2G follow-up)
+            values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
         if SPECIES[o.species] == "pulse":                # bouncing Pulses (Roy, 2D)
             values["tempo"] = p("mycelium.tempo")
             values["chaos"] = round(p("mycelium.pulse_chaos"), 3)

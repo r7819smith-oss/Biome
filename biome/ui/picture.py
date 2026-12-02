@@ -13,6 +13,8 @@ will get its own picture in its own stage; in Stage 1:
   From 2C, seedlings spread from a parent show as hollow rings joined to it by a
   dotted line until they take hold. From 2E the ground colour follows the resources
   setting and a soft halo round each organism shows the reverb send.
+- From the 2G follow-up, neighbours of different species that react to each other
+  are joined by a faint solid line in their mixed colours.
 - From 2G, for every instrument: while a knob or fader is moved, a band along the
   bottom of the picture names it and shows its value, in its species' colour when it
   belongs to one species; in MYCELIUM the organisms of that species are ringed.
@@ -176,6 +178,12 @@ class InstrumentPicture(QWidget):
             p.setPen(QPen(c, max(1.0, 2 * self.scale)))
             p.setBrush(Qt.NoBrush)
             p.drawEllipse(centre(x, y), cell * 0.3, cell * 0.3)
+        for ax, ay, bx, by, sa, sb in v.get("relations", ()):  # neighbour reactions (2G)
+            ca, cb = QColor(*colours[sa]), QColor(*colours[sb])
+            c = QColor((ca.red() + cb.red()) // 2, (ca.green() + cb.green()) // 2,
+                       (ca.blue() + cb.blue()) // 2, 70)
+            p.setPen(QPen(c, max(1.0, 1.2 * self.scale)))
+            p.drawLine(centre(ax, ay), centre(bx, by))
         for ax, ay, bx, by, species in v.get("links", ()):     # spreading (2C)
             c = QColor(*colours[species])
             c.setAlpha(110)

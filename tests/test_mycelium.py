@@ -162,7 +162,7 @@ class MyceliumTests(unittest.TestCase):
         params = {a["parameter"] for a in self.s.mapping["encoders"]["assign"]}
         # 2G (Roy): one strip per species, then three ecosystem strips.
         species = {f"mycelium.{kind}_{s}" for s in SPECIES for kind in ("tone", "octave")}
-        species |= {f"mycelium.activity_{s}" for s in ("drone", "mist", "bloom")}
+        species |= {f"mycelium.motion_{s}" for s in ("drone", "mist", "bloom")}
         species |= {"mycelium.pluck_density", "mycelium.pulse_chaos"}
         self.assertEqual(params, species | {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
@@ -530,7 +530,7 @@ class SoundTests(unittest.TestCase):
         self.assertAlmostEqual(p.normalized(), before + 7 / 128, places=4, msg="limited to 4")
 
     def test_species_strips_shape_each_species(self):
-        """2G (Roy): activity, tone and octave per species, from that species' strip."""
+        """2G (Roy): motion, tone and octave per species, from that species' strip."""
         self.tap(2, 3)                                   # a Drone (the default species)
         self.advance(1.0)
         before = dict(self.engine.of("synth_on")[-1][3])
@@ -538,14 +538,38 @@ class SoundTests(unittest.TestCase):
             before.update(c[2])
         self.s.set_from_screen("mycelium.octave_drone", 1)
         self.s.set_from_screen("mycelium.tone_drone", 1.0)
-        self.s.set_from_screen("mycelium.activity_drone", 2.0)
+        self.s.set_from_screen("mycelium.motion_drone", 1.0)
         self.advance(0.5)
         after = dict(before)
         for c in self.engine.of("synth_set"):
             after.update(c[2])
         self.assertAlmostEqual(after["freq"], before["freq"] * 2, delta=before["freq"] * 0.01)
         self.assertGreater(after["bright"], before["bright"])
-        self.assertGreater(after["rate"], before["rate"] * 1.5)
+        self.assertEqual(before["motion"], 0.3)
+        self.assertEqual(after["motion"], 1.0, "Motion (2G follow-up)")
+
+    def test_neighbours_of_other_species_react(self):
+        """2G follow-up (Roy): subtle reactions between neighbouring species."""
+        eco = self.s.instrument.eco
+        drone = eco.plant((3, 3), 0, 0.5, 120.0)
+        alone = eco.reactions(drone)
+        self.assertEqual(alone, (0.0, 1.0, 0.0))
+        eco.plant((4, 3), 1, 0.5, 120.0)                 # a Mist: haze, darker
+        eco.plant((3, 4), 4, 0.5, 120.0)                 # a Bloom: brighter, more motion
+        eco.plant((2, 3), 2, 0.5, 120.0)                 # a Pluck: more active
+        tone, rate, motion = eco.reactions(drone)
+        self.assertAlmostEqual(tone, 0.0)                # one Mist and one Bloom cancel
+        self.assertGreater(rate, 1.0)
+        self.assertGreater(motion, 0.0)
+        self.assertEqual(len(eco.relations()), 5, "drone with each, Bloom with Mist and Pluck")
+        eco.plant((3, 2), 0, 0.5, 120.0)                 # same species: no reaction
+        self.assertEqual(len(eco.relations()), 5 + 2, "the new Drone meets Mist and Pluck only")
+        mist = eco.at((4, 3))
+        before = mist.energy
+        eco.step(1.0, growth=0.0, resources=1.0)          # Drones feed their neighbours
+        self.assertGreater(mist.energy, before)
+        v = self.s.instrument.visual_state()
+        self.assertEqual(len(v["relations"]), 7)
 
     def test_octaves_stay_in_range_and_in_the_scale(self):
         self.assertEqual(octave_shift(100.0, 1), 200.0)
