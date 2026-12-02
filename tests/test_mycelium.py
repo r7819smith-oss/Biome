@@ -17,8 +17,9 @@ from biome.hal.events import ControlEvent
 from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
 from biome.instruments import INSTRUMENTS
-from biome.instruments.ecosystem import MAX_ORGANISMS, MAX_RESIDUES, Ecosystem
-from biome.instruments.mycelium import LONG_PRESS_S, Mycelium
+from biome.instruments.ecosystem import MAX_ORGANISMS, MAX_RESIDUES, SPECIES, Ecosystem
+from biome.instruments.mycelium import LONG_PRESS_S, SPECIES_LED, Mycelium
+from biome.instruments.mycelium_sound import octave_shift
 from test_gui import HAVE_QT, wait_for
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
 from test_session import FakeEngine
@@ -139,10 +140,20 @@ class MyceliumTests(unittest.TestCase):
         self.assertIs(INSTRUMENTS["mycelium"], Mycelium)
         self.assertTrue(Mycelium.available)
         params = {a["parameter"] for a in self.s.mapping["encoders"]["assign"]}
-        self.assertEqual(params, {"mycelium." + n for n in (
+        # 2G (Roy): one strip per species, then three ecosystem strips.
+        species = {f"mycelium.{kind}_{s}" for s in SPECIES for kind in ("tone", "octave")}
+        species |= {f"mycelium.activity_{s}" for s in ("drone", "mist", "bloom")}
+        species |= {"mycelium.pluck_density", "mycelium.pulse_chaos"}
+        self.assertEqual(params, species | {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
-            "pluck_density", "key", "scale", "tempo", "pulse_chaos")} |
-            {"fx.reverb", "fx.delay", "fx.reverb_size", "fx.delay_time", "fx.delay_feedback"})
+            "tempo", "key")})
+        faders = {a["parameter"] for a in self.s.mapping["faders"]["assign"]}
+        self.assertEqual(faders, {f"mycelium.level_{s}" for s in SPECIES} | {"fx.delay", "fx.reverb", "master.volume"})
+        strips = {(a["strip"], a["row"]): a for a in self.s.mapping["encoders"]["assign"]}
+        for i, s in enumerate(SPECIES):         # each species strip lit in its colour
+            for row in (1, 2, 3):
+                self.assertEqual(self.s.instrument.control_species(strips[(i + 1, row)]["parameter"]), i)
+                self.assertEqual(tuple(strips[(i + 1, row)]["colour"]), SPECIES_LED[i])
 
     def test_press_plants_and_selects_and_harder_press_gives_more_energy(self):
         self.pad(1, 1, value=127)
@@ -263,7 +274,8 @@ class EffectsTests(unittest.TestCase):
     def test_sends_follow_the_instrument_and_are_kept_per_instrument(self):
         s, engine, clock = self.make()
         self.assertEqual(engine.effects["reverb"], 0.35, "MYCELIUM's default space")
-        s.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 4, 7, 2))   # reverb send
+        for pos in (44, 46, 70):                    # fader 7, reverb send (2G): take over, raise
+            s.handle(ControlEvent("Launch Control XL 3", "position", "fader", pos, 6))
         for _ in range(30):
             clock.t += 0.01
             s.tick()
@@ -488,20 +500,66 @@ class SoundTests(unittest.TestCase):
     def test_encoders_glide_and_fast_turns_are_limited(self):
         p = self.s.params["mycelium.lifespan"]
         before = p.normalized()
-        self.s.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 3, 4, 0))
+        self.s.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 3, 7, 0))
         self.assertAlmostEqual(p.normalized(), before, msg="not yet: it glides")
         self.advance(0.2)
         self.assertAlmostEqual(p.normalized(), before + 3 / 128, places=4)
-        self.s.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 60, 4, 0))
+        self.s.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 60, 7, 0))
         self.advance(0.2)
         self.assertAlmostEqual(p.normalized(), before + 7 / 128, places=4, msg="limited to 4")
+
+    def test_species_strips_shape_each_species(self):
+        """2G (Roy): activity, tone and octave per species, from that species' strip."""
+        self.tap(2, 3)                                   # a Drone (the default species)
+        self.advance(1.0)
+        before = dict(self.engine.of("synth_on")[-1][3])
+        for c in self.engine.of("synth_set"):
+            before.update(c[2])
+        self.s.set_from_screen("mycelium.octave_drone", 1)
+        self.s.set_from_screen("mycelium.tone_drone", 1.0)
+        self.s.set_from_screen("mycelium.activity_drone", 2.0)
+        self.advance(0.5)
+        after = dict(before)
+        for c in self.engine.of("synth_set"):
+            after.update(c[2])
+        self.assertAlmostEqual(after["freq"], before["freq"] * 2, delta=before["freq"] * 0.01)
+        self.assertGreater(after["bright"], before["bright"])
+        self.assertGreater(after["rate"], before["rate"] * 1.5)
+
+    def test_octaves_stay_in_range_and_in_the_scale(self):
+        self.assertEqual(octave_shift(100.0, 1), 200.0)
+        self.assertEqual(octave_shift(65.0, -2), 65.0 / 4 * 4)    # folded back up
+        self.assertEqual(octave_shift(1500.0, 2), 1500.0)         # folded back down
+        for octaves in (-2, -1, 0, 1, 2):
+            self.assertTrue(40.0 <= octave_shift(41.0, octaves) <= 2000.0)
+
+    def test_launch_control_buttons_choose_the_species(self):
+        LCX = "Launch Control XL 3"
+        self.s.handle(ControlEvent(LCX, "press", "button_upper", 127, 3))
+        self.s.handle(ControlEvent(LCX, "release", "button_upper", 0, 3))
+        self.assertEqual(self.s.params.value("mycelium.species"), 3, "Pulse")
+
+    def test_the_screen_shows_the_control_being_moved(self):
+        """2G (Roy): a cue on the picture instead of swapping to the Controls page."""
+        LCX = "Launch Control XL 3"
+        self.assertEqual(self.s.adjusting(), ())
+        self.s.handle(ControlEvent(LCX, "turn", "encoder", 1, 2, 1))     # Pluck tone
+        name, value, species, waiting = self.s.adjusting()
+        self.assertEqual((name, species, waiting), ("Pluck tone", 2, False))
+        self.s.handle(ControlEvent(LCX, "turn", "encoder", 1, 5, 0))     # growth
+        self.assertIsNone(self.s.adjusting()[2], "an ecosystem control has no species")
+        self.s.handle(ControlEvent(LCX, "position", "fader", 127, 3))    # Pulse level, far off
+        self.assertEqual(self.s.adjusting()[0], "Pulse level")
+        self.assertTrue(self.s.adjusting()[3], "waiting for takeover")
+        self.advance(3.0)
+        self.assertEqual(self.s.adjusting(), (), "gone after a few seconds")
 
     def test_stepped_knobs_move_with_small_turns(self):
         """Roy, 2C: population (top 2), key and scale (middle 1-2) did nothing, because a
         small step was rounded back to the same whole value."""
         LCX = "Launch Control XL 3"
-        for (x, y), pid in (((1, 0), "mycelium.population"), ((0, 1), "mycelium.key"),
-                            ((1, 1), "mycelium.scale")):
+        for (x, y), pid in (((5, 1), "mycelium.population"), ((7, 2), "mycelium.key"),
+                            ((2, 2), "mycelium.octave_pluck")):
             p = self.s.params[pid]
             before = p.value
             for _ in range(6):

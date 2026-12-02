@@ -1,5 +1,5 @@
 {
-  "_note": "MYCELIUM mapping (Stage 2, milestones 2A-2E). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Top encoder row follows DESIGN_SPEC.md 7.1 where it can: growth rate, population limit, spread (the spec's reproduction), mutation, lifespan, resources, harmonic attraction, and pluck density in place of activity (Roy, 2B). Middle row 1-4: key, scale, Pulse tempo and Pulse chaos; 6-8: reverb size, delay time, delay feedback. Bottom row 7-8: delay send and reverb send (spec 7.1). Faders 1-5: species levels. Pro MK3 left column: freeze modifier, then the five species.",
+  "_note": "MYCELIUM mapping (Stage 2, performance layout from 2G, chosen by Roy 2026-12-02). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Launch Control: one strip per species (1-5) and three ecosystem strips (6-8); see the notes in each section. Pro MK3 left column: freeze modifier, then the five species.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -8,89 +8,13 @@
     "_play": "Press an empty pad to plant, press an organism to select it, hold it to remove it, pressure feeds it."
   },
   "encoders": {
+    "_note": "2G (Roy): strips 1-5 are the species, left to right Drone, Mist, Pluck, Pulse, Bloom, lit in their colours: top = activity (Pulse: chaos), middle = tone, bottom = octave. Strips 6-8 are the ecosystem, lit earth-brown: top growth, spread, lifespan; middle population, mutation, harmonic attraction; bottom resources, Pulse tempo (rose), key (white). Scale, reverb size, delay time and feedback are on the screen and in presets.",
     "assign": [
       {
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 1,
-        "parameter": "mycelium.growth",
-        "colour": [
-          60,
-          110,
-          20
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 1,
-        "strip": 2,
-        "parameter": "mycelium.population",
-        "colour": [
-          60,
-          110,
-          20
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 1,
-        "strip": 3,
-        "parameter": "mycelium.spread",
-        "colour": [
-          60,
-          110,
-          20
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 1,
-        "strip": 4,
-        "parameter": "mycelium.mutation",
-        "colour": [
-          60,
-          110,
-          20
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 1,
-        "strip": 5,
-        "parameter": "mycelium.lifespan",
-        "colour": [
-          60,
-          110,
-          20
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 1,
-        "strip": 6,
-        "parameter": "mycelium.resources",
-        "colour": [
-          60,
-          110,
-          20
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 1,
-        "strip": 7,
-        "parameter": "mycelium.harmony",
-        "colour": [
-          60,
-          110,
-          20
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 1,
-        "strip": 8,
-        "parameter": "mycelium.pluck_density",
+        "parameter": "mycelium.activity_drone",
         "colour": [
           60,
           110,
@@ -101,38 +25,93 @@
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 1,
-        "parameter": "mycelium.key",
+        "parameter": "mycelium.tone_drone",
         "colour": [
-          30,
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 1,
+        "parameter": "mycelium.octave_drone",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 2,
+        "parameter": "mycelium.activity_mist",
+        "colour": [
+          40,
           70,
-          127
+          120
         ]
       },
       {
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 2,
-        "parameter": "mycelium.scale",
+        "parameter": "mycelium.tone_mist",
         "colour": [
-          30,
+          40,
           70,
-          127
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 2,
+        "parameter": "mycelium.octave_mist",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 3,
+        "parameter": "mycelium.pluck_density",
+        "colour": [
+          127,
+          60,
+          8
         ]
       },
       {
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 3,
-        "parameter": "mycelium.tempo",
+        "parameter": "mycelium.tone_pluck",
         "colour": [
-          120,
-          15,
-          60
+          127,
+          60,
+          8
         ]
       },
       {
         "device": "Launch Control XL 3",
-        "row": 2,
+        "row": 3,
+        "strip": 3,
+        "parameter": "mycelium.octave_pluck",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
         "strip": 4,
         "parameter": "mycelium.pulse_chaos",
         "colour": [
@@ -144,62 +123,161 @@
       {
         "device": "Launch Control XL 3",
         "row": 2,
+        "strip": 4,
+        "parameter": "mycelium.tone_pulse",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 4,
+        "parameter": "mycelium.octave_pulse",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 5,
+        "parameter": "mycelium.activity_bloom",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 5,
+        "parameter": "mycelium.tone_bloom",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 5,
+        "parameter": "mycelium.octave_bloom",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
         "strip": 6,
-        "parameter": "fx.reverb_size",
+        "parameter": "mycelium.growth",
         "colour": [
-          90,
-          90,
-          127
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 7,
+        "parameter": "mycelium.spread",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 8,
+        "parameter": "mycelium.lifespan",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "mycelium.population",
+        "colour": [
+          70,
+          55,
+          30
         ]
       },
       {
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 7,
-        "parameter": "fx.delay_time",
+        "parameter": "mycelium.mutation",
         "colour": [
-          90,
-          90,
-          127
+          70,
+          55,
+          30
         ]
       },
       {
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 8,
-        "parameter": "fx.delay_feedback",
+        "parameter": "mycelium.harmony",
         "colour": [
-          90,
-          90,
-          127
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 6,
+        "parameter": "mycelium.resources",
+        "colour": [
+          70,
+          55,
+          30
         ]
       },
       {
         "device": "Launch Control XL 3",
         "row": 3,
         "strip": 7,
-        "parameter": "fx.delay",
+        "parameter": "mycelium.tempo",
         "colour": [
-          90,
-          90,
-          127
+          120,
+          15,
+          60
         ]
       },
       {
         "device": "Launch Control XL 3",
         "row": 3,
         "strip": 8,
-        "parameter": "fx.reverb",
+        "parameter": "mycelium.key",
         "colour": [
-          90,
-          90,
-          127
+          80,
+          80,
+          80
         ]
       }
     ]
   },
   "faders": {
-    "_note": "Faders 1-5: the levels of Drone, Mist, Pluck, Pulse and Bloom. Faders 6-7 stay free; fader 8 is master volume (global.json).",
+    "_note": "Faders 1-5: species levels (same order as the strips). 6: delay send, 7: reverb send. Fader 8 is master (global.json).",
     "assign": [
       {
         "device": "Launch Control XL 3",
@@ -225,11 +303,21 @@
         "device": "Launch Control XL 3",
         "strip": 5,
         "parameter": "mycelium.level_bloom"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 6,
+        "parameter": "fx.delay"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 7,
+        "parameter": "fx.reverb"
       }
     ]
   },
   "buttons": {
-    "_note": "modifier: hold it and press an organism to freeze or unfreeze it. species_*: choose what an empty pad plants. Launchpad Pro MK3 left_1-8 are the left column, top to bottom. The Launchpad X has no free buttons for these yet: choose species on the screen.",
+    "_note": "modifier: hold it and press an organism to freeze or unfreeze it. species_*: choose what an empty pad plants. Launchpad Pro MK3 left_1-8 are the left column, top to bottom. The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control upper buttons 1-5 (2G): choose the species to plant, like the Launchpad side buttons.",
     "assign": [
       {
         "device": "Launchpad Pro MK3",
@@ -284,6 +372,61 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "left_6",
+        "action": "species_bloom",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 1,
+        "action": "species_drone",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 2,
+        "action": "species_mist",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 3,
+        "action": "species_pluck",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 4,
+        "action": "species_pulse",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 5,
         "action": "species_bloom",
         "colour": [
           70,

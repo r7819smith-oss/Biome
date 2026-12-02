@@ -20,6 +20,9 @@ changes; every value is smoothed in the SynthDef, so nothing clicks.
   above 0 each Pulse bounces like a dropped ball, with irregular gaps and pauses.
 - **Species levels** (faders 1-5) scale each species; **Pluck density** scales how
   often Plucks fire (2C, Roy found them busy).
+- **Per-species strips** (2G, Roy): each species has an activity (how often it moves
+  or fires; Pluck's is the 2C Pluck density, Pulse's is Pulse chaos), a tone (darker
+  or brighter) and an octave (-2 to +2; folded up if it would fall below 40 Hz).
 - **Mutation** (2C): a seedling's tuning offset bends its pitch by up to 40 cents and
   its tone shifts its brightness; harmonic attraction pulls the tuning back in.
 
@@ -69,6 +72,20 @@ def pitch_hz(x: int, y: int, key: int, scale: int) -> float:
     return min(2000.0, note_to_hz(root + 12 * octave + steps[index]))
 
 
+LOWEST_HZ, HIGHEST_HZ = 40.0, 2000.0
+
+
+def octave_shift(freq: float, octaves: int) -> float:
+    """Move a note by whole octaves, folding it back an octave at a time to stay within
+    LOWEST_HZ-HIGHEST_HZ, so it stays in the scale."""
+    freq *= 2.0 ** octaves
+    while freq < LOWEST_HZ:
+        freq *= 2.0
+    while freq > HIGHEST_HZ:
+        freq /= 2.0
+    return freq
+
+
 def pan_for(x: float) -> float:
     return max(-0.8, min(0.8, (x - 3.5) / 3.5 * 0.8))
 
@@ -92,14 +109,19 @@ class SpeciesVoices:
         level = p(f"mycelium.level_{SPECIES[o.species]}")
         low, high = RATE[o.species]
         x, y = o.cell
+        name = SPECIES[o.species]
         rate = low + (high - low) * o.energy
-        if SPECIES[o.species] == "pluck":
+        if name == "pluck":
             rate *= p("mycelium.pluck_density")          # Roy, 2B: Pluck can get too busy
+        elif name != "pulse":
+            rate *= p(f"mycelium.activity_{name}")        # 2G strips
         freq = pitch_hz(x, y, int(p("mycelium.key")), int(p("mycelium.scale")))
         freq *= 2 ** (o.detune / 1200)                    # mutation, pulled in by harmony (2C)
-        values = {"freq": round(min(2000.0, freq), 3),
+        freq = octave_shift(freq, int(p(f"mycelium.octave_{name}")))
+        bright = o.energy + o.tone + 0.5 * p(f"mycelium.tone_{name}")
+        values = {"freq": round(freq, 3),
                   "amp": round(LEVEL[o.species] * level * o.energy ** 1.3, 5),
-                  "bright": round(max(0.0, min(1.0, o.energy + o.tone)), 3),
+                  "bright": round(max(0.0, min(1.0, bright)), 3),
                   "pan": round(pan_for(o.x), 3),
                   "rate": round(max(0.05, rate), 3)}
         if SPECIES[o.species] == "pulse":                # bouncing Pulses (Roy, 2D)

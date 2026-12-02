@@ -52,6 +52,19 @@ def _scale(colour, k):
     return tuple(max(0, min(127, int(round(c * k)))) for c in colour)
 
 
+def _species_strip(s: str, n: str) -> list:
+    strip = [Parameter(f"mycelium.level_{s}", f"{n} level", 0.0, 1.0, 0.7)]
+    if s == "pluck":        # Pluck activity keeps its 2C id, so older presets still load
+        strip.append(Parameter("mycelium.pluck_density", "Pluck activity", 0.1, 2.0, 0.5, "exp", "x"))
+    elif s == "pulse":      # a Pulse's activity is its chaos (2D follow-up)
+        strip.append(Parameter("mycelium.pulse_chaos", "Pulse chaos", 0.0, 1.0, 0.5))
+    else:
+        strip.append(Parameter(f"mycelium.activity_{s}", f"{n} activity", 0.1, 2.0, 1.0, "exp", "x"))
+    strip += [Parameter(f"mycelium.tone_{s}", f"{n} tone", -1.0, 1.0, 0.0),
+              Parameter(f"mycelium.octave_{s}", f"{n} octave", -2, 2, 0, step=1)]
+    return strip
+
+
 class Mycelium(Instrument):
     id = "mycelium"
     name = "MYCELIUM"
@@ -79,11 +92,10 @@ class Mycelium(Instrument):
             Parameter("mycelium.mutation", "Mutation", 0.0, 1.0, 0.3),
             Parameter("mycelium.resources", "Resources", 0.0, 1.0, 0.5),
             Parameter("mycelium.harmony", "Harmonic attraction", 0.0, 1.0, 0.5),
-            Parameter("mycelium.pluck_density", "Pluck density", 0.1, 2.0, 0.5, "exp", "x"),
             Parameter("mycelium.tempo", "Pulse tempo", 40.0, 160.0, 72.0, unit="bpm", step=1),
-            Parameter("mycelium.pulse_chaos", "Pulse chaos", 0.0, 1.0, 0.5),
-            *[Parameter(f"mycelium.level_{s}", f"{n} level", 0.0, 1.0, 0.7)
-              for s, n in zip(SPECIES, SPECIES_NAMES)],
+            # One strip per species on the Launch Control (2G, Roy): level, activity,
+            # tone and octave, listed together on the Controls page.
+            *[p for s, n in zip(SPECIES, SPECIES_NAMES) for p in _species_strip(s, n)],
         ]
 
     @classmethod
@@ -92,6 +104,18 @@ class Mycelium(Instrument):
                 "select it, hold to remove it, pressure feeds it. Hold the top-left side "
                 "button and press an organism to freeze it. The next five side buttons "
                 "choose Drone, Mist, Pluck, Pulse or Bloom. Faders 1-5: the species levels.")
+
+    #: Parameters that belong to one species (2G): the screen's cue lights that species.
+    SPECIES_PARAMETERS = {"mycelium.pluck_density": 2, "mycelium.tempo": 3,
+                          "mycelium.pulse_chaos": 3}
+    PER_SPECIES = ("mycelium.level_", "mycelium.activity_", "mycelium.tone_", "mycelium.octave_")
+
+    def control_species(self, pid: str) -> int | None:
+        for prefix in self.PER_SPECIES:
+            if pid.startswith(prefix):
+                name = pid[len(prefix):]
+                return SPECIES.index(name) if name in SPECIES else None
+        return self.SPECIES_PARAMETERS.get(pid)
 
     def __init__(self, host, rng: random.Random | None = None):
         super().__init__(host)
@@ -220,7 +244,7 @@ class Mycelium(Instrument):
     def parameter_changed(self, pid: str) -> None:
         if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density",
                    "mycelium.tempo", "mycelium.pulse_chaos") or \
-                pid.startswith("mycelium.level_"):
+                pid.startswith(self.PER_SPECIES):
             self._resend = True
 
     # Time -------------------------------------------------------------------------
