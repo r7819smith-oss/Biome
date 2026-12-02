@@ -1,0 +1,247 @@
+"""MYCELIUM: a living ecosystem of sound organisms (Stage 2; DESIGN_SPEC.md §7.1).
+
+Milestone 2A: the ecosystem without sound. Organisms are planted, live, grow, age and
+die (ecosystem.py); this module connects them to the Launchpad, the Launch Control and
+the screen. Sound arrives in 2B, interactions between organisms in 2C.
+
+Playing (spec §7.1 "Launchpad interaction", agreed with Roy 2026-12-02):
+- Press an empty pad: plant an organism of the current species. A harder press gives it
+  more energy to start with.
+- Press an occupied pad: select it. Hold it (LONG_PRESS_S) to remove it.
+- Pressure on an organism's pad feeds it energy.
+- Hold the modifier button (Pro MK3 left_1, the top button of the left column) and press
+  an organism: freeze or unfreeze it. A frozen organism stops ageing and changing.
+- The species buttons (left_2, left_3, left_4) choose what is planted: Drone, Mist or
+  Pluck. The same choice is the "Plant species" parameter on the screen.
+- On the screen picture: tap an empty cell to plant, tap an organism to select it, hold
+  to remove; the Freeze button freezes the selected organism. (Touchscreen equivalents,
+  spec §7.1 minimum viable version.)
+
+Lights: each organism shows its species colour, brighter with more energy, gently
+pulsing (faster with more energy; BIOME's own brightness updates, R4). A frozen
+organism is steady and paler; the selected one is brightest. A residue glows dimly
+while it fades. Empty cells are dark.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+
+from ..core.parameters import Parameter
+from .base import Instrument
+from .ecosystem import MAX_ORGANISMS, SPECIES, SPECIES_NAMES, Ecosystem
+
+STEP_S = 0.05               # the ecosystem advances 20 times a second
+LONG_PRESS_S = 0.6          # holding an organism this long removes it
+
+#: Launchpad colours, 0-127 (provisional, to be tuned by eye on Roy's Launchpad).
+SPECIES_LED = ((60, 110, 20),    # Drone: moss green
+               (40, 70, 120),    # Mist: blue-grey
+               (127, 60, 8))     # Pluck: amber
+#: Screen colours, 0-255.
+SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40))
+SPECIES_ACTIONS = {"species_drone": 0, "species_mist": 1, "species_pluck": 2}
+
+
+def _scale(colour, k):
+    return tuple(max(0, min(127, int(round(c * k)))) for c in colour)
+
+
+class Mycelium(Instrument):
+    id = "mycelium"
+    name = "MYCELIUM"
+    concept = "Living sound ecosystems"
+    palette = ((96, 128, 72), (150, 160, 110))       # moss green, muted organic
+    sounding_word = "organism"
+
+    @classmethod
+    def parameters(cls) -> list:
+        return [
+            Parameter("mycelium.species", "Plant species", 0, len(SPECIES) - 1, 0,
+                      step=1, labels=SPECIES_NAMES),
+            Parameter("mycelium.growth", "Growth rate", 0.25, 4.0, 1.0, "exp", "x"),
+            Parameter("mycelium.population", "Population limit", 1, MAX_ORGANISMS, 12, step=1),
+            Parameter("mycelium.lifespan", "Lifespan", 20.0, 600.0, 120.0, "exp", "s"),
+        ]
+
+    @classmethod
+    def describe_controls(cls, mapping: dict) -> str:
+        return ("Launchpad pads: press an empty pad to plant an organism, press one to "
+                "select it, hold to remove it, pressure feeds it. Hold the top-left side "
+                "button and press an organism to freeze it. The next three side buttons "
+                "choose Drone, Mist or Pluck. No sound yet (milestone 2A).")
+
+    def __init__(self, host, rng: random.Random | None = None):
+        super().__init__(host)
+        self.eco = Ecosystem(rng)
+        self.selected: int | None = None
+        self.modifier = False
+        self._held: dict[tuple, tuple] = {}     # (device, x, y) -> (press time, organism id, removable)
+        self._last_step: float | None = None
+
+    # Parameters -------------------------------------------------------------------
+
+    @property
+    def species(self) -> int:
+        return int(self.params.value("mycelium.species"))
+
+    def _plant(self, cell, velocity: int):
+        o = self.eco.plant(cell, self.species, 0.3 + 0.4 * velocity / 127.0,
+                           self.params.value("mycelium.lifespan"),
+                           int(self.params.value("mycelium.population")))
+        if o is None and self.eco.at(cell) is None:
+            self.log(f"The field is full ({len(self.eco.organisms)} organisms): "
+                     "raise the population limit or remove one")
+        return o
+
+    # Input ------------------------------------------------------------------------
+
+    def handle_pad(self, e) -> None:
+        self._pad((e.device, e.x, e.y), e.kind == "press", int(e.value))
+
+    def _pad(self, key: tuple, pressed: bool, velocity: int = 100) -> None:
+        cell = (key[1], key[2])
+        if not pressed:
+            held = self._held.pop(key, None)
+            if held and held[1] in self.eco.organisms:
+                self.eco.organisms[held[1]].feed = 0.0
+            return
+        o = self.eco.at(cell)
+        if self.modifier:
+            if o is not None:
+                o.frozen = not o.frozen
+                self.selected = o.id
+            return
+        planted = o is None
+        if planted:
+            o = self._plant(cell, velocity)
+        if o is not None:
+            # a newly planted organism is not removed by holding the same press
+            self._held[key] = (self.clock(), o.id, not planted)
+            self.selected = o.id
+
+    def handle_pressure(self, e) -> None:
+        amount = max(0.0, min(1.0, float(e.value) / 127.0))
+        if e.control == "pad":
+            keys = [(e.device, e.x, e.y)]
+        else:                                  # channel pressure: every held pad of the device
+            keys = [k for k in self._held if k[0] == e.device]
+        for key in keys:
+            held = self._held.get(key)
+            o = self.eco.organisms.get(held[1]) if held else None
+            if o is not None:
+                o.feed = amount
+
+    def handle_button(self, action: str, pressed: bool) -> None:
+        if action == "modifier":
+            self.modifier = pressed
+        elif action in SPECIES_ACTIONS and pressed:
+            self.host.set_from_screen("mycelium.species", SPECIES_ACTIONS[action])
+
+    def button_colour(self, action: str, colour: tuple) -> tuple:
+        if action == "modifier":
+            return tuple(colour) if self.modifier else _scale(colour, 1 / 6)
+        if action in SPECIES_ACTIONS:
+            index = SPECIES_ACTIONS[action]
+            return _scale(SPECIES_LED[index], 1.0 if index == self.species else 0.12)
+        return colour
+
+    def handle_touch(self, name: str, value) -> None:
+        """From the screen picture: ("pad", (x, y, pressed)) and ("freeze", True)."""
+        if name == "pad":
+            x, y, pressed = value
+            self._pad(("Screen", int(x), int(y)), bool(pressed))
+        elif name == "freeze":
+            o = self.eco.organisms.get(self.selected)
+            if o is not None:
+                o.frozen = not o.frozen
+
+    def device_disconnected(self, device: str) -> None:
+        for key in [k for k in self._held if k[0] == device]:
+            self._pad(key, False)
+        if device != "Screen":
+            self.modifier = False
+
+    def release_all(self) -> None:
+        """All off: every organism dies (each leaves its fading residue)."""
+        self.eco.clear()
+        self.selected = None
+        self._held.clear()
+
+    def reset(self) -> None:
+        self.eco.clear(residue=False)
+        self.selected = None
+        self._held.clear()
+
+    # Time -------------------------------------------------------------------------
+
+    def update(self, now: float) -> None:
+        for key, (since, oid, removable) in list(self._held.items()):
+            if removable and now - since >= LONG_PRESS_S and oid in self.eco.organisms:
+                self.eco.remove(oid)
+                self._held[key] = (since, oid, False)
+        if self._last_step is None:
+            self._last_step = now
+            return
+        if now - self._last_step < STEP_S:
+            return
+        dt, self._last_step = now - self._last_step, now
+        self.eco.step(dt, self.params.value("mycelium.growth"),
+                      int(self.params.value("mycelium.population")))
+        if self.selected not in self.eco.organisms:
+            self.selected = None
+
+    # Output -----------------------------------------------------------------------
+
+    @property
+    def sounding(self) -> int:
+        return len(self.eco.organisms)
+
+    def _brightness(self, o) -> float:
+        if o.frozen:
+            return 0.35 + 0.5 * o.energy
+        pulse = 0.82 + 0.18 * math.sin(2 * math.pi * o.phase)
+        return (0.12 + 0.88 * o.energy) * pulse
+
+    def led_state(self, device: str, driver) -> dict:
+        leds = {driver.led_index("pad", x, y): (0, 0, 0) for y in range(8) for x in range(8)}
+        for r in self.eco.residues:
+            k = 0.18 * r.strength
+            if k > 0.02:
+                leds[driver.led_index("pad", int(round(r.x)), int(round(r.y)))] = \
+                    _scale(SPECIES_LED[r.species], k)
+        for o in self.eco.organisms.values():
+            colour = SPECIES_LED[o.species]
+            if o.frozen:                               # paler: mixed towards white
+                colour = tuple(int(c * 0.6 + 127 * 0.4) for c in colour)
+            k = self._brightness(o)
+            if o.id == self.selected:
+                k = min(1.0, k * 1.25 + 0.1)
+            x, y = o.cell
+            leds[driver.led_index("pad", x, y)] = _scale(colour, k)
+        return leds
+
+    def visual_state(self) -> dict:
+        field = tuple((o.id, o.species, round(o.x, 2), round(o.y, 2), round(o.energy, 2),
+                       round(o.life, 2), o.frozen) for o in self.eco.organisms.values())
+        residues = tuple((round(r.x, 2), round(r.y, 2), r.species, round(r.strength, 2))
+                         for r in self.eco.residues)
+        selected = self.eco.organisms.get(self.selected)
+        info = None
+        if selected is not None:
+            info = (SPECIES_NAMES[selected.species], round(selected.energy, 2),
+                    int(selected.age), int(selected.lifespan), selected.frozen)
+        return {"field": field, "residues": residues, "selected": self.selected,
+                "info": info, "species": self.species,
+                "population": len(self.eco.organisms),
+                "limit": int(self.params.value("mycelium.population"))}
+
+    # State ------------------------------------------------------------------------
+
+    def save_state(self) -> dict:
+        return self.eco.save()
+
+    def restore_state(self, state: dict) -> None:
+        self.eco.restore(state)
+        self.selected = None

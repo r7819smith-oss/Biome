@@ -68,7 +68,7 @@ class SwitchingTests(unittest.TestCase):
         self.press(0, 7)
         self.press(1, 7)
         old = self.s.instrument
-        self.assertTrue(self.s.select("mycelium"))
+        self.assertTrue(self.s.select("sediment"))
         self.assertTrue(self.s.switching)
         self.assertEqual(len(self.engine.of("off")), 2, "held notes released at once")
         ons = len(self.engine.of("on"))
@@ -80,7 +80,7 @@ class SwitchingTests(unittest.TestCase):
         self.assertIs(self.s.instrument, old)
         self.advance(0.6)
         self.assertFalse(self.s.switching)
-        self.assertEqual(self.s.instrument.id, "mycelium")
+        self.assertEqual(self.s.instrument.id, "sediment")
         self.assertEqual(len(self.engine.of("kill")), 2, "long release tails ended after the fade")
         self.assertEqual(self.s.params.ids(), ["master.volume", "input.gain", "input.dry"])
         self.assertEqual(len(set(self.pad_leds().values())), 1, "placeholder shows one dim colour")
@@ -101,7 +101,7 @@ class SwitchingTests(unittest.TestCase):
         self.assertAlmostEqual(self.engine.of("on")[-1][2]["cutoff"], 3000)
 
     def test_a_later_choice_during_the_fade_wins(self):
-        self.s.select("mycelium")
+        self.s.select("sediment")
         self.advance(0.3)
         self.s.select("sediment")
         self.advance(0.8)
@@ -124,7 +124,7 @@ class SwitchingTests(unittest.TestCase):
             raise ValueError("damaged file")
         self.s._mapping_loader = broken
         self.press(0, 7)
-        self.assertFalse(self.s.select("mycelium"))
+        self.assertFalse(self.s.select("sediment"))
         self.assertFalse(self.s.switching)
         self.assertEqual(self.s.instrument.sounding, 1, "still playing")
         self.assertTrue(any("Cannot switch" in line for line in self.log))
@@ -177,7 +177,7 @@ class SwitchingTests(unittest.TestCase):
     def test_shutdown_and_audio_restart_during_a_switch(self):
         self.press(0, 7)
         old = self.s.instrument
-        self.s.select("mycelium")
+        self.s.select("sediment")
         self.s.engine_replaced(FakeEngine())
         self.assertEqual(old.sounding, 0)
         self.assertEqual(old.releasing, [], "the leaving instrument forgot its synths too")
@@ -250,8 +250,8 @@ class HomeScreenTests(unittest.TestCase):
         self.assertEqual(len(w.home.tiles), 6)
         for tile in w.home.tiles.values():
             self.assertGreaterEqual(tile.height(), 88, "large touch targets")
-        QTest.mouseClick(w.home.tiles["mycelium"], Qt.LeftButton)
-        self.assertTrue(self.until(lambda: w.home_button.text == "MYCELIUM"
+        QTest.mouseClick(w.home.tiles["sediment"], Qt.LeftButton)
+        self.assertTrue(self.until(lambda: w.home_button.text == "SEDIMENT"
                                    and w.pages.currentWidget() is w.play_page))
         self.assertEqual(list(w.sliders), ["master.volume"], "input bars are on the System page")
         self.assertTrue(self.until(lambda: w.picture.visual.get("placeholder")), "picture says so")

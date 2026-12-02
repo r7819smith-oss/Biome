@@ -1,9 +1,9 @@
-"""Placeholder entries for BIOME's five instruments (Stage 1, milestone 1B).
+"""Placeholder entries for BIOME's instruments not built yet (Stage 1, milestone 1B).
 
 They appear on the home screen and the Launchpad selector and can be chosen, so the
 switching between instruments can be tried, but they make no sound: their pads show the
 instrument's colour, dimly. Each is replaced by the real instrument in its own stage
-(MYCELIUM in Stage 2, SEDIMENT 3, ORBITAL 4, RESONANCE 5, PRISM 6). Names, concepts and
+(MYCELIUM was built in Stage 2; SEDIMENT 3, ORBITAL 4, RESONANCE 5, PRISM 6). Names, concepts and
 colours are from DESIGN_SPEC.md §1 and §8; the exact RGB values are provisional.
 """
 
@@ -37,8 +37,6 @@ def _placeholder(iid, name, concept, stage, palette):
                  "__doc__": f"Placeholder for {name} ({concept}), built in Stage {stage}."})
 
 
-Mycelium = _placeholder("mycelium", "MYCELIUM", "Living sound ecosystems", 2,
-                        ((96, 128, 72), (150, 160, 110)))           # moss green, muted organic
 Sediment = _placeholder("sediment", "SEDIMENT", "Audio memory and erosion", 3,
                         ((184, 138, 64), (140, 128, 116)))          # ochre, warm grey
 Orbital = _placeholder("orbital", "ORBITAL", "Gravitational composition", 4,
@@ -48,4 +46,4 @@ Prism = _placeholder("prism", "PRISM", "Sound decomposition", 6,
 Resonance = _placeholder("resonance", "RESONANCE", "Virtual acoustic sculpture", 5,
                          ((196, 188, 168), (170, 176, 180)))        # stone, ivory, metal
 
-PLACEHOLDERS = (Mycelium, Sediment, Orbital, Prism, Resonance)
+PLACEHOLDERS = (Sediment, Orbital, Prism, Resonance)

@@ -8,10 +8,11 @@ The order here is the order on the home screen and the Launchpad selector.
 """
 
 from .base import Instrument
+from .mycelium import Mycelium
 from .placeholders import PLACEHOLDERS
 from .test_voice import TestVoice
 
-INSTRUMENTS: dict[str, type[Instrument]] = {cls.id: cls for cls in (TestVoice, *PLACEHOLDERS)}
+INSTRUMENTS: dict[str, type[Instrument]] = {cls.id: cls for cls in (TestVoice, Mycelium, *PLACEHOLDERS)}
 DEFAULT_INSTRUMENT = TestVoice.id
 
 

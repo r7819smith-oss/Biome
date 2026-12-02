@@ -212,8 +212,8 @@ class ControlThreadPresetTests(unittest.TestCase):
         c = self.c
         c.command("preset_recall", "Soft swell", "factory")
         self.assertTrue(wait_for(lambda: self.snap().preset == "Soft swell"))
-        c.command("select_instrument", "mycelium")
-        self.assertTrue(wait_for(lambda: self.snap().instrument_id == "mycelium"))
+        c.command("select_instrument", "sediment")
+        self.assertTrue(wait_for(lambda: self.snap().instrument_id == "sediment"))
         self.assertEqual((self.snap().presets, self.snap().preset), ((), ""))
         c.command("select_instrument", TV)
         self.assertTrue(wait_for(lambda: self.snap().preset == "Soft swell"))

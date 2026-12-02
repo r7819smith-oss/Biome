@@ -1,0 +1,280 @@
+"""Milestone 2A: MYCELIUM's ecosystem without sound: organisms live, grow, age and die;
+planting, selecting, pressure, long-press removal, freezing; lights and picture.
+Fake engine and hardware."""
+
+import os
+import random
+import time
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from biome.config import load_config
+from biome.core.control import ControlThread
+from biome.core.parameters import build_parameters
+from biome.core.session import PlaySession, load_mapping
+from biome.hal.events import ControlEvent
+from biome.hal.controllers import load_profiles
+from biome.hal.midi import MidiManager
+from biome.instruments import INSTRUMENTS
+from biome.instruments.ecosystem import MAX_ORGANISMS, MAX_RESIDUES, Ecosystem
+from biome.instruments.mycelium import LONG_PRESS_S, Mycelium
+from test_gui import HAVE_QT, wait_for
+from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+from test_session import FakeEngine
+
+LPP = "Launchpad Pro MK3"
+
+
+class Clock:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+class EcosystemTests(unittest.TestCase):
+    def setUp(self):
+        self.eco = Ecosystem(random.Random(1))
+
+    def run_for(self, seconds, dt=0.05, **kw):
+        for _ in range(int(seconds / dt)):
+            self.eco.step(dt, **kw)
+
+    def test_an_organism_grows_ages_and_dies_leaving_a_residue(self):
+        o = self.eco.plant((3, 4), 0, 0.4, 60)
+        self.run_for(o.lifespan * 0.25)
+        self.assertGreater(o.energy, 0.8, "grows while young")
+        peak = o.energy
+        self.run_for(o.lifespan * 0.4)
+        self.assertLess(o.energy, peak, "slowly declines in middle age")
+        self.run_for(o.lifespan * 0.4)
+        self.assertNotIn(o.id, self.eco.organisms, "dies by the end of its lifespan")
+        self.assertEqual(len(self.eco.residues), 1)
+        self.run_for(5)
+        self.assertEqual(self.eco.residues, [], "the residue fades away")
+
+    def test_growth_rate_speeds_up_life(self):
+        slow, fast = Ecosystem(random.Random(2)), Ecosystem(random.Random(2))
+        a = slow.plant((0, 0), 0, 0.3, 100)
+        b = fast.plant((0, 0), 0, 0.3, 100)
+        for _ in range(100):
+            slow.step(0.05, growth=0.5)
+            fast.step(0.05, growth=3.0)
+        self.assertGreater(b.energy, a.energy)
+
+    def test_feeding_and_freezing(self):
+        o = self.eco.plant((1, 1), 2, 0.3, 30)
+        p = self.eco.plant((2, 2), 2, 0.3, 30)
+        o.feed = 1.0
+        self.run_for(10)
+        self.assertGreater(o.energy, p.energy)
+        p.frozen = True
+        energy, age = p.energy, p.age
+        self.run_for(100)
+        self.assertIn(p.id, self.eco.organisms, "frozen organisms do not die")
+        self.assertEqual((p.energy, p.age), (energy, age))
+        self.assertNotIn(o.id, self.eco.organisms)
+
+    def test_population_and_residues_are_bounded(self):
+        for i in range(64):
+            self.eco.plant((i % 8, i // 8), i % 3, 0.5, 100)
+        self.assertEqual(len(self.eco.organisms), MAX_ORGANISMS)
+        self.assertIsNone(self.eco.plant((7, 7), 0, 0.5, 100))
+        self.eco.clear()
+        self.assertEqual(len(self.eco.residues), MAX_RESIDUES)
+
+    def test_lowering_the_limit_withers_the_weakest_gradually(self):
+        for i in range(10):
+            o = self.eco.plant((i % 8, i // 8), 0, 0.2 + i * 0.05, 1000)
+        weakest = min(self.eco.organisms.values(), key=lambda o: o.energy).id
+        self.eco.step(0.05, limit=6)
+        self.assertEqual(len(self.eco.organisms), 9, "one at a time")
+        self.assertNotIn(weakest, self.eco.organisms)
+        self.run_for(5, limit=6)
+        self.assertEqual(len(self.eco.organisms), 6)
+
+    def test_a_long_stall_does_not_age_everything_at_once(self):
+        o = self.eco.plant((0, 0), 0, 0.5, 20)
+        self.eco.step(60)
+        self.assertIn(o.id, self.eco.organisms)
+
+    def test_state_round_trip(self):
+        self.eco.plant((1, 2), 1, 0.5, 50).frozen = True
+        self.eco.plant((5, 6), 2, 0.7, 80)
+        other = Ecosystem(random.Random(3))
+        other.restore(self.eco.save())
+        self.assertEqual(sorted((o.cell, o.species, o.frozen) for o in other.organisms.values()),
+                         [((1, 2), 1, True), ((5, 6), 2, False)])
+        other.restore({"organisms": [{"species": "x"}, {"bad": 1}]})
+        self.assertEqual(other.organisms, {}, "damaged entries are skipped")
+
+
+class MyceliumTests(unittest.TestCase):
+    def setUp(self):
+        self.clock = Clock()
+        self.midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        self.midi.poll(force=True)
+        self.engine = FakeEngine()
+        self.s = PlaySession(self.engine, self.midi, build_parameters(Mycelium, -18.0),
+                             load_mapping("mycelium"), Mycelium, clock=self.clock)
+        for e in self.midi.drain():
+            self.s.handle(e)
+        self.m = self.s.instrument
+
+    def pad(self, x, y, kind="press", value=100):
+        self.s.handle(ControlEvent(LPP, kind, "pad", value, x, y))
+
+    def button(self, control, pressed=True):
+        self.s.handle(ControlEvent(LPP, "press" if pressed else "release", control,
+                                   1 if pressed else 0))
+
+    def advance(self, seconds, dt=0.01):
+        for _ in range(int(seconds / dt)):
+            self.clock.t += dt
+            self.s.tick()
+
+    def test_registered_with_its_mapping(self):
+        self.assertIs(INSTRUMENTS["mycelium"], Mycelium)
+        self.assertTrue(Mycelium.available)
+        params = {a["parameter"] for a in self.s.mapping["encoders"]["assign"]}
+        self.assertEqual(params, {"mycelium.growth", "mycelium.population", "mycelium.lifespan"})
+
+    def test_press_plants_and_selects_and_harder_press_gives_more_energy(self):
+        self.pad(1, 1, value=127)
+        self.pad(1, 1, "release")
+        self.pad(2, 2, value=10)
+        self.pad(2, 2, "release")
+        strong, weak = self.m.eco.at((1, 1)), self.m.eco.at((2, 2))
+        self.assertGreater(strong.energy, weak.energy)
+        self.assertEqual(self.m.selected, weak.id)
+        self.pad(1, 1)
+        self.pad(1, 1, "release")
+        self.assertEqual(self.m.selected, strong.id, "press an organism to select it")
+        self.assertEqual(self.m.sounding, 2)
+        self.assertEqual(self.engine.calls, [], "no sound in 2A")
+
+    def test_long_press_removes_but_planting_press_does_not(self):
+        self.pad(4, 4)
+        self.advance(LONG_PRESS_S + 0.2)
+        self.assertIsNotNone(self.m.eco.at((4, 4)), "holding the planting press keeps it")
+        self.pad(4, 4, "release")
+        self.pad(4, 4)
+        self.advance(LONG_PRESS_S / 2)
+        self.assertIsNotNone(self.m.eco.at((4, 4)))
+        self.advance(LONG_PRESS_S)
+        self.assertIsNone(self.m.eco.at((4, 4)))
+        self.pad(4, 4, "release")
+        self.assertEqual(len(self.m.eco.residues), 1)
+
+    def test_pressure_feeds_the_pressed_organism(self):
+        self.pad(0, 0, value=40)
+        self.pad(0, 0, "release")
+        self.pad(6, 6, value=40)
+        self.s.handle(ControlEvent(LPP, "pressure", "pad", 127, 6, 6))
+        self.advance(0.5)
+        self.assertEqual(self.m.eco.at((6, 6)).feed, 1.0)
+        self.pad(6, 6, "release")
+        self.assertEqual(self.m.eco.at((6, 6)).feed, 0.0, "feeding stops on release")
+        self.assertGreater(self.m.eco.at((6, 6)).energy, self.m.eco.at((0, 0)).energy)
+
+    def test_modifier_freezes_and_species_buttons_choose(self):
+        self.button("left_3")                              # Mist
+        self.assertEqual(self.s.params.value("mycelium.species"), 1)
+        self.assertEqual(self.s.params["mycelium.species"].display(), "Plant species Mist")
+        self.pad(3, 3)
+        self.pad(3, 3, "release")
+        o = self.m.eco.at((3, 3))
+        self.assertEqual(o.species, 1)
+        self.button("left_1")
+        self.pad(3, 3)
+        self.pad(3, 3, "release")
+        self.button("left_1", False)
+        self.assertTrue(o.frozen)
+        self.pad(5, 5)                                     # modifier up: plants again
+        self.assertIsNotNone(self.m.eco.at((5, 5)))
+
+    def test_leds_show_species_energy_and_buttons(self):
+        driver = self.midi.driver(LPP)
+        self.button("left_4")                              # Pluck
+        self.pad(2, 5, value=127)
+        leds = self.s.desired_leds(LPP)
+        r, g, b = leds[driver.led_index("pad", 2, 5)]
+        self.assertGreater(r, g)                           # amber
+        self.assertEqual(leds[driver.led_index("pad", 0, 0)], (0, 0, 0), "empty cells dark")
+        self.assertEqual(leds[driver.led_index("left_4")], (127, 60, 8), "current species bright")
+        self.assertLess(sum(leds[driver.led_index("left_2")]), 40, "others dim")
+        self.assertLess(sum(leds[driver.led_index("left_1")]), 80, "modifier dim until held")
+
+    def test_screen_touches(self):
+        self.s.touch("pad", (1, 6, True))
+        self.s.touch("pad", (1, 6, False))
+        o = self.m.eco.at((1, 6))
+        self.assertIsNotNone(o)
+        self.s.touch("freeze", True)
+        self.assertTrue(o.frozen)
+        vs = self.m.visual_state()
+        self.assertEqual(vs["population"], 1)
+        self.assertEqual(vs["info"][0], "Drone")
+        self.assertTrue(vs["info"][4])
+
+    def test_all_off_clears_the_field(self):
+        for x in range(4):
+            self.pad(x, 0)
+            self.pad(x, 0, "release")
+        self.s.all_off()
+        self.assertEqual(self.m.eco.organisms, {})
+
+    def test_ecosystem_runs_on_its_own(self):
+        self.s.set_from_screen("mycelium.lifespan", 20)
+        for x in range(5):
+            self.pad(x, 7)
+            self.pad(x, 7, "release")
+        self.advance(40, dt=0.02)
+        self.assertEqual(self.m.eco.organisms, {}, "they all lived and died")
+        self.assertEqual(self.m.eco.died, 5)
+
+
+@unittest.skipUnless(HAVE_QT, "PySide6 is not installed")
+class MyceliumScreenTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def test_tapping_the_picture_plants_and_chooses_species(self):
+        from PySide6.QtCore import QPoint, QRectF, Qt
+        from PySide6.QtTest import QTest
+        from biome.ui.window import MainWindow
+        c = ControlThread(load_config(), engine=FakeEngine(),
+                          midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                           profiles=load_profiles()))
+        c.start()
+        w = MainWindow(c)
+        w.resize(800, 480)
+        w.show()
+        try:
+            c.command("select_instrument", "mycelium")
+            self.assertTrue(wait_for(lambda: c.snapshot().instrument_id == "mycelium"
+                                     and not c.snapshot().switching, 4))
+            end = time.monotonic() + 2
+            while time.monotonic() < end and "field" not in w.picture.visual:
+                self.app.processEvents()
+                w.refresh()
+            pic = w.picture
+            left, top, cell = pic._grid(QRectF(pic.rect()).adjusted(1, 1, -1, -1))
+            pic.repaint()
+            QTest.mouseClick(pic, Qt.LeftButton, Qt.NoModifier,
+                             QPoint(int(left + cell * 2.5), int(top + cell * 3.5)))
+            self.assertTrue(wait_for(lambda: c.snapshot().visual.get("population") == 1))
+            species = pic._chips[("species", 2)].center().toPoint()
+            QTest.mouseClick(pic, Qt.LeftButton, Qt.NoModifier, species)
+            self.assertTrue(wait_for(lambda: c.snapshot().visual.get("species") == 2))
+        finally:
+            w.close()
+            c.stop()
+
+
+if __name__ == "__main__":
+    unittest.main()

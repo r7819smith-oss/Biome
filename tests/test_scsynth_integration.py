@@ -125,12 +125,12 @@ class ScsynthIntegrationTests(unittest.TestCase):
             session.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 110, x, 7))
         session.tick()
         self.assertTrue(self.wait_for_output(lambda level: level > 0.01), "no sound")
-        session.select("mycelium")
+        session.select("sediment")
         end = time.monotonic() + 2.0
         while time.monotonic() < end:
             session.tick()
             time.sleep(0.01)
-        self.assertEqual(session.instrument.id, "mycelium")
+        self.assertEqual(session.instrument.id, "sediment")
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=2), "still sounding")
         reply = self.engine.client.request("/g_queryTree", (100, 0), "/g_queryTree.reply", 2.0)
         self.assertEqual(reply[2], 0, "no synths left in the sources group")
