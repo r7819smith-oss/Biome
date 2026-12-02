@@ -2,13 +2,31 @@
 
 ## Current milestone
 
-**1D: Performance screen, System page and audio input (Stage 1). Version 0.1.4.**
-Implemented 2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 1D test on the
-Mac") and approval. 1E (integration and Stage 1 release candidate) is next in the plan
-and **not started**.
+**1E: Stage 1 integration. Stage 1 release candidate 0.2.0rc1.** Implemented
+2026-12-02, awaiting Roy's release candidate checklist (TESTING.md, "Stage 1 release
+candidate checklist") and his approval of Stage 1.
+**Stage 2 (MYCELIUM) is not started and not authorised.**
 
-1A, 1B and 1C approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0,
-approved by Roy on 2026-12-02. All work so far is in PR #1.
+1A–1D approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0, approved by Roy
+on 2026-12-02. All work so far is in PR #1.
+
+## Stage 1 against the spec (DESIGN_SPEC.md §10, Stage 1)
+
+| Spec item | Where |
+|-----------|-------|
+| Repository structure | R2; `biome/` packages (ARCHITECTURE.md §2) |
+| Application lifecycle | 0F (start, shutdown, single copy, audio restart) |
+| Mode selector | 1B: home screen and Launchpad selector |
+| Instrument base class | 1A: `biome/instruments/base.py` (AD-21) |
+| Audio server management | 0B, 0F |
+| MIDI management | 0C, hot-plug |
+| Parameter registry | 0D, per instrument since 1A |
+| Controller mapping system | 0D, `global.json` plus one file per instrument since 1A |
+| Basic presets | 1C (AD-23) |
+| Global volume and limiter | 0B safety master; input stage 1D (AD-24) |
+| Basic diagnostics | 0F monitoring; System page 1D |
+| Mouse and touchscreen interaction | 0E (touch not yet tried on a touchscreen) |
+| Placeholder entries for all five instruments | 1B |
 
 ## Stage 1 plan (agreed with Roy 2026-12-02)
 
@@ -17,8 +35,28 @@ approved by Roy on 2026-12-02. All work so far is in PR #1.
 | 1A | Instrument contract; the test voice becomes the first instrument; per-instrument parameters and mapping files | Approved 2026-12-02 |
 | 1B | Home screen with five placeholder instruments and the test voice; switching with fade out and in (spec §5.8); selector from a Launchpad Pro MK3 button above the grid | Approved 2026-12-02 |
 | 1C | Parameter presets: factory and user, versioned JSON, save, recall, restore defaults, rename, duplicate | Approved 2026-12-02 |
-| 1D | Performance screen layout and status strip (spec §8), diagnostics page, picture on/off; input gain and dry monitoring (spec §5.1) | Implemented, awaiting Roy |
-| 1E | Integration, soak test with switching and presets, Stage 1 release candidate | Not started |
+| 1D | Performance screen layout and status strip (spec §8), diagnostics page, picture on/off; input gain and dry monitoring (spec §5.1) | Approved 2026-12-02 |
+| 1E | Integration, soak test with switching and presets, Stage 1 release candidate | Implemented, awaiting Roy |
+
+## Completed in 1E
+
+- System page: each setting now explains itself (Roy asked what Picture and Screen
+  updates do). Picture on/off and the screen update rate are remembered in the user
+  settings file (`ui.show_picture`, `ui.max_fps`).
+- The soak test also acts as the screen every few seconds: preset recalls, default
+  settings, input gain, the hold-to-play note and switching from the home screen.
+- Stage 1 release candidate checklist in TESTING.md (part A automated, part B on the
+  Mac).
+- Review of Stage 1 against the spec (table above) and of the known issues (below).
+
+## Test status for 1E
+
+| Feature | Status |
+|---------|--------|
+| Screen choices saved and used at the next start (headless window test) | Tested (cloud) |
+| Whole suite with the real audio server: 158 tests pass | Tested (cloud), JACK dummy driver |
+| 30-minute soak with the window: fast simulated playing, 451 screen actions (preset recalls, defaults, input gain, screen note, switching) and Launchpad-selector switches to every instrument. Passed: no internal or server errors, no synths left over, memory steady at 63-64 MB, typical DSP load 3-7%, control-loop passes mostly under 5 ms. **One late message** (at about 18 minutes; one event reached the audio server after its 30 ms deadline) and one slowest pass of 79 ms, most likely the shared cloud machine (not proven) | Tested (cloud), JACK dummy driver, not real-time hardware |
+| Everything on the Mac with both controllers | **Needs Roy's test** (TESTING.md, "Stage 1 release candidate checklist") |
 
 ## Completed in 1D
 
@@ -36,7 +74,7 @@ approved by Roy on 2026-12-02. All work so far is in PR #1.
 - The status strip keeps the instrument, audio, controllers, load, mute, preset and
   level meters visible on every page.
 
-## Test status for 1D
+## Test status for 1D (approved 2026-12-02)
 
 | Feature | Status |
 |---------|--------|
@@ -283,6 +321,24 @@ Roy approved the overnight recommendations (proposal in the project files,
   Wi-Fi network from the Pi or a travel router (desk check, not tried).
 
 ## Known issues and limitations
+
+Stage 1 (reviewed in 1E):
+- The five instruments are silent placeholders until their own stages.
+- Preset names are typed with a keyboard; a touchscreen-only setup (Pi) will need an
+  on-screen keyboard or automatic names (Save as new already names presets itself).
+- Presets cannot yet be recalled from the controllers, only from the screen.
+- No automatic feedback detection; dry monitoring starts off and the System page warns
+  (AD-24). The input bus is ready but no instrument listens yet; wet and dry balance
+  comes with the first one that does.
+- BIOME always starts on the default instrument (test voice), not where it was left,
+  and the home screen is not shown at start. Both are one-line changes if wanted.
+- The switch fade (1 s) and preset glide (0.3 s) are set in `config/defaults.json`,
+  not on screen.
+- Cloud soak tests show occasional single slow control-loop passes (40-90 ms) that
+  timing of the switch code alone does not reproduce; most likely the shared cloud
+  machine. Roy's Mac runs show the real figure on the System page.
+
+Stage 0:
 
 - Roy's first 0C run (2026-12-01): his Launchpad is a Pro MK3, which BIOME did not yet
   know, so it was never set up. Fixed in 0.0.6. The Pro's surrounding buttons are named

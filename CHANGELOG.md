@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.2.0rc1 (milestone 1E, Stage 1 release candidate, 2026-12-02)
+
+- The System page explains Picture and Screen updates, and BIOME remembers both.
+- The endurance test now also switches instruments, recalls presets and uses the
+  screen controls.
+- Stage 1 release candidate checklist in TESTING.md.
+
 ## 0.1.4 (milestone 1D, performance screen, System page and audio input, 2026-12-02)
 
 - The play screen now shows the instrument's picture (the test voice shows the pads you
