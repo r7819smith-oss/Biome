@@ -139,8 +139,10 @@ needs the shared sample library, §5.2, first). The 2G layout does not rule them
 movement needs one or two controls (a knob freed from the ecosystem strips, such as
 key moving to the screen like scale, or a second layer on the Launch Control's Shift
 button once its message is checked on Roy's unit), and sound-file species can take a
-strip by choosing which five species the strips hold. To be planned as a MYCELIUM
-milestone after Stage 2, with Roy.
+strip by choosing which five species the strips hold. Agreed with Roy (2026-12-02,
+"let's do that"): finish Stage 2 first, then build the shared sample library, then a
+"MYCELIUM, second growth" milestone with movement and sound-file species, each
+planned with Roy before code.
 
 Not built, by design or left for later (Roy can ask for any of these):
 - Organism movement, attraction and repulsion; spread covers growth into new places.
