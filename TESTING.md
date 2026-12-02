@@ -36,6 +36,72 @@ BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests
 On a Mac this plays a test tone at the current device, so turn monitoring down first.
 On Linux it needs a JACK server (in the cloud: `jackd -d dummy -r 48000 -p 256`).
 
+## Stage 1 release candidate checklist (1E)
+
+This checklist decides whether Stage 1 (the shared framework) is finished. Part A is
+automated and needs no hardware; part B needs Roy, the Mac, the UMC22, headphones and
+both controllers. Part A proves nothing about sound, real-time behaviour on the Mac,
+MIDI hardware, LEDs or touch. Allow about 45 minutes, plus the 30-minute endurance run.
+
+### A. Automated tests (Claude runs them in the cloud; Roy may on the Mac)
+
+| Command | Covers |
+|---------|--------|
+| `.venv/bin/python -m unittest discover -s tests` | Everything from Stage 0, plus the instrument contract, placeholders, switching, the Launchpad selector, presets (files, recall, glide), the home screen, presets page, performance screen and System page (headless) |
+| `BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests` | The same plus 7 tests against a real audio server, including switching with long notes sounding and the input stage. **Makes sound on a Mac: monitoring right down** |
+| `.venv/bin/python scripts/soak_test.py --minutes 30 --window` | Half an hour of simulated playing, switching, preset recalls and screen actions against the real audio server; ends with PASSED or FAILED. **Quiet sound (-30 dB)** |
+| `./run_mac.sh --check` | Python, macOS, SuperCollider, libraries, sound files |
+
+### B. Physical tests on the Mac (Roy)
+
+Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happened.
+
+**Install and start**
+- [ ] `./update_mac.sh` ends with "Setup finished"; `./run_mac.sh --check` ends "Ready".
+- [ ] `./run_mac.sh` opens on the test voice; "Audio 48 kHz" green; the picture shows
+      the pads. A second `./run_mac.sh` says BIOME is already running.
+- [ ] Close the window: controllers return to normal, `pgrep -l scsynth` prints nothing.
+
+**Playing (as in Stage 0)**
+- [ ] Pads, velocity, pressure, encoders, faders (soft takeover), mute and all off on
+      both controllers; held pads light on the Launchpad and in the picture.
+
+**Instruments**
+- [ ] Home screen (tap the instrument name) and the Launchpad selector (leftmost button
+      above the grid) both switch; the switch fades without clicks; the placeholders are
+      silent and glow in their colour; back to the test voice, the settings are as left.
+- [ ] Switch several times quickly, including while holding pads: nothing sticks.
+
+**Presets**
+- [ ] Recall each factory preset while holding a pad: it glides, no clicks.
+- [ ] Save as new, change, Save, Rename, Duplicate, Delete (two taps), Default settings.
+- [ ] Quit and restart: your presets are still there.
+
+**Screen and System page**
+- [ ] Controls and Picture swap; the System page diagnostics look sensible (DSP load,
+      controllers, memory).
+- [ ] Picture off and Screen updates 15: quit and restart, both are remembered. Put them
+      back as you like them.
+
+**Input (headphones)**
+- [ ] Input gain moves the In meters smoothly; dry monitoring starts "off" and, turned
+      up, mixes the input in; mute silences it.
+
+**Connections and errors**
+- [ ] Unplug and replug each controller while playing: notes fade, it reconnects, LEDs
+      come back (including the selector button).
+- [ ] Start with both controllers unplugged: the screen works alone; plug them in.
+- [ ] `pkill scsynth` while a note sounds: audio restarts within about 3 seconds with
+      master volume, mute, input gain and dry level kept.
+
+**Endurance**
+- [ ] 30 minutes: play now and then, switch instruments, recall presets, leave it
+      idle for a while. No crackle, the window stays responsive, the DSP figure stays
+      about the same; quitting is clean.
+
+Report the results (or just the lines that failed). Stage 1 is complete when part B
+passes and Roy approves.
+
 ## Milestone 1D test on the Mac (performance screen, System page, input)
 
 Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low. Plug a sound
