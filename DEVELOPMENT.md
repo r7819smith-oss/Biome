@@ -4,7 +4,9 @@
 
 **Stage 1 complete: version 0.2.0.** Roy ran the Stage 1 release candidate checklist on
 his Mac on 2026-12-02 and reported that all tests passed; 0.2.0rc1 became 0.2.0 unchanged.
-**Stage 2 (MYCELIUM) is not started and not authorised** until Roy says to begin it.
+**Stage 2 (MYCELIUM):** Roy asked to start it on 2026-12-02. The milestone plan (2A–2E)
+and five musical decisions are proposed (project files, `stage2/stage2-proposal.md`),
+awaiting Roy's approval. No Stage 2 code yet.
 
 1A–1E approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0, approved by Roy
 on 2026-12-02. All work so far is in PR #1.
