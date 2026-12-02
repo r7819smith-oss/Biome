@@ -158,7 +158,9 @@ Roy approved the overnight recommendations (proposal in the project files,
 - Home screen tiles are static in Stage 1; animated previews arrive with each instrument.
 - Performance computer: test the Mac mini (after a Monterey upgrade) before deciding.
 - Open idea from Roy: an iPhone or iPad as BIOME's screen (screen sharing or a browser
-  page over Wi-Fi). Not decided; would be an architecture change.
+  page over Wi-Fi). Not decided; would be an architecture change. Works without internet
+  or a venue network: a USB-C Ethernet adapter and cable to the computer, or a private
+  Wi-Fi network from the Pi or a travel router (desk check, not tried).
 
 ## Known issues and limitations
 
