@@ -430,6 +430,21 @@ class SoundTests(unittest.TestCase):
         self.advance(0.2)
         self.assertAlmostEqual(p.normalized(), before + 7 / 128, places=4, msg="limited to 4")
 
+    def test_stepped_knobs_move_with_small_turns(self):
+        """Roy, 2C: population (top 2), key and scale (middle 1-2) did nothing, because a
+        small step was rounded back to the same whole value."""
+        LCX = "Launch Control XL 3"
+        for (x, y), pid in (((1, 0), "mycelium.population"), ((0, 1), "mycelium.key"),
+                            ((1, 1), "mycelium.scale")):
+            p = self.s.params[pid]
+            before = p.value
+            for _ in range(6):
+                self.s.handle(ControlEvent(LCX, "turn", "encoder", 1, x, y))
+            self.assertEqual(p.value, before + 1, pid)
+            for _ in range(12):
+                self.s.handle(ControlEvent(LCX, "turn", "encoder", -1, x, y))
+            self.assertEqual(p.value, max(p.minimum, before - 1), pid)
+
     def test_after_an_audio_restart_the_organisms_sound_again(self):
         self.tap(6, 6)
         self.advance(0.2)

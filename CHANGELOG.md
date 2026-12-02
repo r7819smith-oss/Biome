@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.2.4 (milestone 2C fix, 2026-12-02)
+
+- Fixed: knobs for whole-number settings (population limit, key, scale, and the test
+  voice's transpose) did nothing when turned slowly. Since 2C each small turn was
+  rounded back to the same value; small turns now add up, one step per six clicks.
+
 ## 0.2.3 (milestone 2C, MYCELIUM spreads and interacts, 2026-12-02)
 
 - Fungal spreading: grown organisms sometimes infect neighbouring squares with weaker,

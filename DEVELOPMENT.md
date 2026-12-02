@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**2C: MYCELIUM's organisms spread and interact (version 0.2.3).** Implemented
+**2C: MYCELIUM's organisms spread and interact (version 0.2.4).** Implemented
 2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 2C test on the Mac") and approval.
 2B approved by Roy on 2026-12-02 ("all working as it is supposed to"), with feedback
 folded into 2C: Pluck too busy (Pluck density control), knobs jumpy (smoothed
@@ -53,6 +53,10 @@ residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
   of 96), each turn glides over 0.12 s instead of jumping, and a fast turn's step is
   limited (`config/controllers/mappings/global.json`, encoders section).
 - Key and Scale on middle-row encoders 1 and 2.
+- Fix (0.2.4, found by Roy): encoders for stepped settings (population, key, scale,
+  transpose) did nothing when turned slowly, because the 2C step limit and finer
+  steps made each turn smaller than half a value, which was rounded back. Small turns
+  now add up: one value per six clicks (test added).
 - The lifespan setting applies to newly planted organisms and seedlings (organisms
   already living keep their own lifespan).
 

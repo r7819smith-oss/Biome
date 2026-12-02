@@ -129,6 +129,7 @@ class PlaySession:
         self._fader_hint: set[tuple] = set()
         self._glide: dict[str, tuple] = {}     # pid -> (start, target 0-1, start time, length, value)
         self._turning: set[str] = set()        # glides that come from encoder turns (2C)
+        self._step_pos: dict[str, float] = {}   # unrounded encoder position of stepped parameters
         self.takeover = SoftTakeover(mapping["faders"].get("pickup_tolerance", 0.03))
         self._use(instrument, params, mapping)
 
@@ -277,16 +278,34 @@ class PlaySession:
         add to where it is heading."""
         p = self.params[pid]
         ticks = max(-self.max_ticks, min(self.max_ticks, int(ticks)))
+        if p.step:
+            self._turn_stepped(p, ticks)
+            return
         glide = self._glide.get(pid) if pid in self._turning else None
         heading = glide[1] if glide else p.normalized()      # a preset glide is ended
         target = max(0.0, min(1.0, heading + ticks / self.ticks_full))
-        if p.step or self.encoder_glide_s <= 0:
+        if self.encoder_glide_s <= 0:
             self._set(pid, p.from_normalized(target))
             return
         self._glide[pid] = (p.normalized(), target, self.clock(), self.encoder_glide_s,
                             p._clean(p.from_normalized(target)))
         self._turning.add(pid)
         self._changed[pid] = self.clock()
+
+    TICKS_PER_STEP = 6          # a stepped parameter moves one step per this many ticks
+
+    def _turn_stepped(self, p, ticks: int) -> None:
+        """Stepped parameters (key, scale, population, transpose): small turns add up
+        until they make a whole step. Without this, a step smaller than half a value
+        was rounded straight back and the knob seemed dead (Roy, 2C)."""
+        steps = max(1, round((p.maximum - p.minimum) / p.step))
+        per_full = min(self.ticks_full, steps * self.TICKS_PER_STEP)
+        pos = self._step_pos.get(p.id)
+        if pos is None or p._clean(p.from_normalized(pos)) != p.value:
+            pos = p.normalized()                 # changed elsewhere: start from its value
+        pos = max(0.0, min(1.0, pos + ticks / per_full))
+        self._step_pos[p.id] = pos
+        self._set(p.id, p.from_normalized(pos))
 
     def _absolute(self, key: tuple, pid: str, value: float) -> None:
         p = self.params[pid]
