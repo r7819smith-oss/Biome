@@ -1,24 +1,24 @@
-"""The play session: controllers play and shape the Stage 0 test voice (milestone 0D).
+"""The play session: the shared framework around the active instrument (0D, Stage 1 1A).
 
 All state lives here and is changed only by the control thread (ARCHITECTURE.md AD-3):
 the caller drains MIDI events, passes each to `handle()`, and calls `tick()` regularly.
 The session never touches MIDI ports or the audio server directly except through the
 `engine` and `midi` objects it is given, so tests can use fakes.
 
-Behaviour, deliberately simple:
-- Each Launchpad pad press starts one voice; release fades it out. Velocity sets its
-  level, pad pressure opens its filter. Voices are bounded (oldest is released first).
+The session handles what is the same in every instrument (AD-21) and passes the rest to
+the instrument (biome/instruments/base.py):
 - Launch Control encoders change parameters in relative steps (no jumps).
 - Faders use soft takeover: they act only once moved to the parameter's current value.
-- LEDs show the pad layout, held pads, mapped encoders and the mute state; they are sent
-  as changes only, at most `led_max_rate_hz` times a second.
-- A disconnected Launchpad releases its sounding voices; a reconnected controller gets
-  its LEDs again. Audio carries on either way.
+- Mute, all notes off and master volume (config/controllers/mappings/global.json).
+- Pads and pressure go to the instrument; its parameters' changes are passed on to it.
+- LEDs: the instrument's pad colours plus mapped encoders and buttons; sent as changes
+  only, at most `led_max_rate_hz` times a second.
+- A disconnected controller makes the instrument release what it held; a reconnected
+  controller gets its LEDs again. Audio carries on either way.
 """
 
 import json
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
 from ..hal.events import ControlEvent
@@ -26,29 +26,37 @@ from .parameters import ParameterRegistry
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
 
-VOICE_PARAMS = ("voice.rq", "voice.mod_rate", "voice.mod_depth")
 OFF = (0, 0, 0)
 
 
-def load_mapping(name: str = "stage0") -> dict:
+def _read(name: str) -> dict:
     with (MAPPING_DIR / f"{name}.json").open(encoding="utf-8") as f:
         return json.load(f)
 
 
-def note_to_hz(note: float) -> float:
-    return 440.0 * 2 ** ((note - 69) / 12)
+def load_mapping(instrument: str = "test_voice") -> dict:
+    """The instrument's mapping file combined with the shared one (global.json).
 
-
-@dataclass
-class Voice:
-    node: int
-    device: str
-    x: int
-    y: int
-    note: int
-    velocity: int
-    pressure: float = 0.0
-    started: float = 0.0
+    Encoder, fader and button assignments from both files are combined (the
+    instrument's first); the same physical control may not be assigned twice."""
+    shared, own = _read("global"), _read(instrument)
+    merged = {"pads": own.get("pads", {"devices": []})}
+    for section in ("encoders", "faders", "buttons"):
+        combined = dict(shared.get(section, {}))
+        combined.update({k: v for k, v in own.get(section, {}).items() if k != "assign"})
+        combined["assign"] = list(own.get(section, {}).get("assign", [])) + \
+            list(shared.get(section, {}).get("assign", []))
+        merged[section] = combined
+    seen = set()
+    for section in ("encoders", "faders", "buttons"):
+        for a in merged[section]["assign"]:
+            where = (section, a["device"], a.get("control"), a.get("row"), a.get("strip"))
+            if where in seen:
+                raise ValueError(f"{instrument}.json assigns a control already used: "
+                                 f"{a['device']} {section} {a.get('control') or ''} "
+                                 f"{a.get('strip') or ''}".strip())
+            seen.add(where)
+    return merged
 
 
 class SoftTakeover:
@@ -83,22 +91,16 @@ class SoftTakeover:
 
 
 class PlaySession:
-    def __init__(self, engine, midi, params: ParameterRegistry, mapping: dict,
+    def __init__(self, engine, midi, params: ParameterRegistry, mapping: dict, instrument,
                  led_max_rate_hz: float = 30.0, log=None, clock=time.monotonic):
+        """`instrument` is an Instrument subclass; the session creates and activates it."""
         self.engine = engine
         self.midi = midi
         self.params = params
         self.mapping = mapping
         self.log = log or (lambda text: None)
         self.clock = clock
-        self.voices: dict[tuple, Voice] = {}          # (device, x, y) -> Voice
-        pads = mapping["pads"]
-        self.pad_devices = set(pads["devices"])
-        self.max_voices = int(pads["max_voices"])
-        # Held voices are limited by max_voices; releasing tails (up to 8 s each) are
-        # limited too, so fast playing cannot pile up synths (0F soak test finding).
-        self.max_sounding = int(pads.get("max_sounding", 3 * self.max_voices))
-        self.releasing: list[tuple[float, int]] = []    # (expected end time, node), oldest first
+        self.pad_devices = set(mapping["pads"]["devices"])
         self.takeover = SoftTakeover(mapping["faders"].get("pickup_tolerance", 0.03))
         self.encoder_map = {(a["device"], a["row"] - 1, a["strip"] - 1): a
                             for a in mapping["encoders"]["assign"]}
@@ -114,8 +116,9 @@ class PlaySession:
         self._last_led_flush = 0.0
         self._changed: dict[str, float] = {}   # parameter id -> time changed, for the log
         self._last_report = 0.0
-        self._pressure_dirty: set[tuple] = set()
         self._fader_hint: set[tuple] = set()
+        self.instrument = instrument(self)
+        self.instrument.activate()
 
     # Events -----------------------------------------------------------------
 
@@ -127,7 +130,10 @@ class PlaySession:
             self._on_disconnect(e.device)
             return
         if e.device in self.pad_devices and e.control in ("pad", "pads"):
-            self._on_pad(e)
+            if e.kind == "pressure":
+                self.instrument.handle_pressure(e)
+            elif e.kind in ("press", "release"):
+                self.instrument.handle_pad(e)
             return
         if e.control == "encoder":
             a = self.encoder_map.get((e.device, e.y, e.x))
@@ -167,8 +173,6 @@ class PlaySession:
 
     # Requests from the screen (via the control thread) --------------------------
 
-    SCREEN_KEY = ("Screen", 3, 4)     # a held "pad" for the window's test-note button
-
     def set_mute(self, muted: bool) -> None:
         if muted != self.engine.muted:
             self.engine.set_mute(muted)
@@ -178,8 +182,7 @@ class PlaySession:
         self.set_mute(not self.engine.muted)
 
     def all_off(self) -> None:
-        for key in list(self.voices):
-            self._release(key)
+        self.instrument.release_all()
         self.log("All voices released")
 
     def set_from_screen(self, pid: str, value: float) -> None:
@@ -187,16 +190,9 @@ class PlaySession:
         self._set(pid, value)
         self.takeover.release_parameter(pid)
 
-    @property
-    def screen_note_on(self) -> bool:
-        return self.SCREEN_KEY in self.voices
-
-    def screen_note(self, on: bool) -> None:
-        """Hold or release one test note from the window, for playing without a Launchpad."""
-        if on and not self.screen_note_on:
-            self._start_voice(self.SCREEN_KEY, 100)
-        elif not on and self.screen_note_on:
-            self._release(self.SCREEN_KEY)
+    def touch(self, name: str, value) -> None:
+        """A screen request for the instrument (for example "note": hold to play)."""
+        self.instrument.handle_touch(name, value)
 
     # Parameters ---------------------------------------------------------------
 
@@ -204,98 +200,20 @@ class PlaySession:
         if not self.params[pid].set(value):
             return
         self._changed[pid] = self.clock()
-        v = self.params.value
         if pid == "master.volume":
-            self.engine.set_master_db(v(pid))
-        elif pid in ("voice.cutoff", "voice.pressure_depth"):
-            for voice in self.voices.values():
-                self.engine.note_set(voice.node, {"cutoff": self._cutoff(voice)})
-        elif pid == "voice.level":
-            for voice in self.voices.values():
-                self.engine.note_set(voice.node, {"amp": self._amp(voice.velocity)})
-        elif pid in VOICE_PARAMS:
-            for voice in self.voices.values():
-                self.engine.note_set(voice.node, {pid.split(".", 1)[1]: v(pid)})
-        # attack, transpose: next notes; release: applied when a pad is released.
+            self.engine.set_master_db(self.params.value(pid))
+        else:
+            self.instrument.parameter_changed(pid)
 
-    def _amp(self, velocity: int) -> float:
-        floor = self.mapping["pads"]["velocity_floor"]
-        return self.params.value("voice.level") * (floor + (1 - floor) * velocity / 127.0)
+    # Engine and controllers -----------------------------------------------------
 
-    def _cutoff(self, voice: Voice) -> float:
-        depth = self.params.value("voice.pressure_depth")
-        return self.params.value("voice.cutoff") * 2 ** (depth * voice.pressure / 127.0)
-
-    # Pads ---------------------------------------------------------------------
-
-    def pad_note(self, x: int, y: int) -> int:
-        pads = self.mapping["pads"]
-        return int(pads["base_note"] + x * pads["column_step"] + (7 - y) * pads["row_step"])
-
-    def _on_pad(self, e: ControlEvent) -> None:
-        key = (e.device, e.x, e.y)
-        if e.kind == "press":
-            self._start_voice(key, int(e.value))
-        elif e.kind == "release":
-            if key in self.voices:
-                self._release(key)
-        elif e.kind == "pressure":
-            if e.control == "pad":                  # polyphonic: one pad
-                targets = [key] if key in self.voices else []
-            else:                                    # channel pressure: every pad of the device
-                targets = [k for k in self.voices if k[0] == e.device]
-            for k in targets:
-                self.voices[k].pressure = float(e.value)
-                self._pressure_dirty.add(k)
-
-    def _start_voice(self, key: tuple, velocity: int) -> None:
-        device, x, y = key
-        if key in self.voices:
-            self._release(key)
-        while len(self.voices) >= self.max_voices:
-            oldest = min(self.voices, key=lambda k: self.voices[k].started)
-            self._release(oldest)
-        self._limit_tails(self.max_sounding - len(self.voices) - 1)
-        note = self.pad_note(x, y) + int(self.params.value("voice.transpose"))
-        voice = Voice(0, device, x, y, note, velocity, started=self.clock())
-        v = self.params.value
-        voice.node = self.engine.note_on({
-            "freq": note_to_hz(note), "amp": self._amp(voice.velocity),
-            "cutoff": self._cutoff(voice), "rq": v("voice.rq"),
-            "mod_rate": v("voice.mod_rate"), "mod_depth": v("voice.mod_depth"),
-            "attack": v("voice.attack")})
-        self.voices[key] = voice
-
-    def _release(self, key: tuple) -> None:
-        voice = self.voices.pop(key)
-        self._pressure_dirty.discard(key)
-        release = self.params.value("voice.release")
-        self.engine.note_off(voice.node, release)
-        # Expected end: the release starts after the event latency (AD-4) and lasts `release`.
-        self.releasing.append((self.clock() + self.KILL_LATENCY + release, voice.node))
-
-    KILL_LATENCY = 0.03     # matches the engine's event latency
-    KILL_MARGIN = 0.5       # a note ending sooner than this is left to end by itself
-
-    def _limit_tails(self, allowed: int) -> None:
-        """Fade out the oldest releasing notes quickly so at most `allowed` remain.
-
-        Only notes with clearly more than KILL_MARGIN left are ended early; a note that is
-        about to end anyway is simply forgotten, so BIOME never addresses a synth that has
-        already freed itself."""
-        now = self.clock()
-        self.releasing = [(end, node) for end, node in self.releasing if end > now]
-        while len(self.releasing) > max(0, allowed):
-            end, node = self.releasing.pop(0)
-            if end - now > self.KILL_MARGIN:
-                self.engine.note_kill(node)
+    def engine_replaced(self, engine) -> None:
+        """The audio server restarted (or stopped): the instrument's synths are gone."""
+        self.engine = engine
+        self.instrument.engine_replaced()
 
     def _on_disconnect(self, device: str) -> None:
-        released = [k for k in self.voices if k[0] == device]
-        for key in released:
-            self._release(key)
-        if released:
-            self.log(f"{device} disconnected: released {len(released)} sounding pad(s)")
+        self.instrument.device_disconnected(device)
         self.takeover.reset(device)
         self._fader_hint = {k for k in self._fader_hint if device not in k}
         self._led_sent.pop(device, None)
@@ -304,12 +222,7 @@ class PlaySession:
 
     def tick(self) -> None:
         now = self.clock()
-        # Pressure: at most one filter update per voice per tick, however many arrived.
-        for key in self._pressure_dirty:
-            voice = self.voices.get(key)
-            if voice:
-                self.engine.note_set(voice.node, {"cutoff": self._cutoff(voice)})
-        self._pressure_dirty.clear()
+        self.instrument.update(now)
         if now - self._last_led_flush >= self.led_interval:
             self._last_led_flush = now
             self.flush_leds()
@@ -318,9 +231,12 @@ class PlaySession:
             self.log("  " + ", ".join(self.params[pid].display() for pid in self._changed))
             self._changed.clear()
 
-    def release_all(self) -> None:
-        for key in list(self.voices):
-            self._release(key)
+    def close(self) -> None:
+        """Shutdown: the instrument fades out what it sounds and frees its resources."""
+        try:
+            self.instrument.deactivate()
+        finally:
+            self.instrument.release_resources()
 
     # LEDs ---------------------------------------------------------------------
 
@@ -330,19 +246,7 @@ class PlaySession:
             return {}
         leds: dict[int, tuple] = {}
         if device in self.pad_devices:
-            colours = self.mapping["pads"]["colours"]
-            root = self.mapping["pads"]["base_note"] % 12
-            held = {(k[1], k[2]) for k in self.voices if k[0] == device}
-            for y in range(8):
-                for x in range(8):
-                    index = driver.led_index("pad", x, y)
-                    if (x, y) in held:
-                        colour = colours["held"]
-                    elif self.pad_note(x, y) % 12 == root:
-                        colour = colours["root"]
-                    else:
-                        colour = colours["idle"]
-                    leds[index] = tuple(colour)
+            leds.update(self.instrument.led_state(device, driver))
         for (dev, row, strip), a in self.encoder_map.items():
             if dev == device:
                 index = driver.led_index("encoder", strip, row)

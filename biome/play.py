@@ -1,4 +1,4 @@
-"""Play the Stage 0 test voice from the controllers (milestone 0D, `./run_mac.sh play`).
+"""Play the active instrument from the controllers (milestone 0D, `./run_mac.sh play`).
 
 The same control thread as the window (biome/core/control.py) runs the audio server,
 controllers and play session; this command only prints what happens. Ctrl-C releases
@@ -15,12 +15,12 @@ def _interrupt(_signum, _frame):
     raise KeyboardInterrupt
 
 
-def describe_mapping(mapping: dict, params) -> str:
+def describe_mapping(mapping: dict, params, instrument=None) -> str:
     lines = ["Controls:"]
-    pads = mapping["pads"]
-    lines.append(f"  Launchpad pads: play notes (bottom-left = MIDI note {pads['base_note']}, "
-                 f"+{pads['column_step']} semitone per pad to the right, +{pads['row_step']} per row up). "
-                 f"Velocity sets the level, pressure opens the filter. Up to {pads['max_voices']} at once.")
+    if instrument is not None:
+        text = instrument.describe_controls(mapping)
+        if text:
+            lines.append(f"  {text}")
     for a in mapping["encoders"]["assign"]:
         lines.append(f"  {a['device']} encoder row {a['row']} strip {a['strip']}: {params[a['parameter']].name}")
     for a in mapping["faders"]["assign"]:
@@ -38,7 +38,7 @@ def run(config: dict, device: str | None = None) -> int:
         control = ControlThread(config, device, log=lambda text: print(text, flush=True))
     except (OSError, ValueError, KeyError) as exc:
         print(f"The controller mapping file could not be read ({exc}). "
-              "See config/controllers/mappings/stage0.json.")
+              "See config/controllers/mappings/ (global.json and the instrument's file).")
         return 1
     print("Starting the audio server...", flush=True)
     control.start()
@@ -53,7 +53,8 @@ def run(config: dict, device: str | None = None) -> int:
             print(f"Sample rate: {snap.sample_rate:.0f} Hz")
         print(f"Audio running at master volume {control.params.value('master.volume'):g} dB. "
               "Start with low monitor volume.")
-        print(describe_mapping(control.mapping, control.params))
+        print(f"Instrument: {control.instrument_cls.name}")
+        print(describe_mapping(control.mapping, control.params, control.instrument_cls))
         print("Ctrl-C to quit.\n", flush=True)
         while control.alive:
             time.sleep(0.1)

@@ -1,0 +1,25 @@
+{
+  "_note": "Controls that work the same in every instrument (Stage 1, milestone 1A): emergency mute, all notes off and master volume. Each instrument adds its own mapping file (pads, encoders, faders) on top of this one; an instrument file may not reuse a control assigned here. Devices are named as in config/controllers/*.json; strips and rows count from 1.",
+  "encoders": {
+    "ticks_for_full_range": 96,
+    "assign": []
+  },
+  "faders": {
+    "_note": "Faders use soft takeover: a fader changes its parameter only after it has been moved to (or past) the parameter's current value.",
+    "pickup_tolerance": 0.03,
+    "assign": [
+      {"device": "Launch Control XL 3", "strip": 8, "parameter": "master.volume"}
+    ]
+  },
+  "buttons": {
+    "_note": "Actions: mute (toggles emergency mute), all_off (releases every sounding pad). Controls are named as in the MIDI monitor; button rows also give a strip.",
+    "assign": [
+      {"device": "Launch Control XL 3", "control": "button_lower", "strip": 8, "action": "mute", "colour": [127, 0, 0]},
+      {"device": "Launch Control XL 3", "control": "button_lower", "strip": 7, "action": "all_off", "colour": [127, 50, 0]},
+      {"device": "Launchpad Pro MK3", "control": "right_8", "action": "mute", "colour": [127, 0, 0]},
+      {"device": "Launchpad Pro MK3", "control": "right_7", "action": "all_off", "colour": [127, 50, 0]},
+      {"device": "Launchpad X", "control": "scene_8", "action": "mute", "colour": [127, 0, 0]},
+      {"device": "Launchpad X", "control": "scene_7", "action": "all_off", "colour": [127, 50, 0]}
+    ]
+  }
+}

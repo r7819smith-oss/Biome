@@ -1,6 +1,7 @@
 """The control thread (ARCHITECTURE.md AD-3), shared by the window and `play`.
 
-One thread owns the audio engine, the MIDI controllers and the play session. Anything
+One thread owns the audio engine, the MIDI controllers and the play session with its
+active instrument (Stage 1: the test voice; AD-21). Anything
 else (the window, later other front ends) talks to it only through:
 
 - `command(name, *args)`: put a request on a queue; the control thread applies it.
@@ -23,7 +24,8 @@ from ..config import find_scsynth
 from ..engine.engine import AudioEngine
 from ..engine.server import ScsynthServer, ServerError
 from ..hal.midi import MidiManager
-from .parameters import stage0_parameters
+from ..instruments import instrument_class
+from .parameters import build_parameters
 from .session import PlaySession, load_mapping
 
 
@@ -45,6 +47,8 @@ class Snapshot:
     params: tuple = ()                 # ParamView, in registry order
     input_levels: tuple = (0.0, 0.0)
     output_levels: tuple = (0.0, 0.0)
+    instrument: str = ""               # name of the active instrument
+    visual: dict = field(default_factory=dict)   # the instrument's visual_state(); read only
     controllers: tuple = ()            # names of connected controllers
     expected: tuple = ()               # names of the controllers BIOME looks for
     midi_error: str = ""
@@ -77,8 +81,9 @@ class ControlThread:
         self._given_engine = engine     # tests may pass a fake engine
         self._engine_factory = engine_factory or self._real_engine
         self._midi = midi
-        self.mapping = load_mapping()
-        self.params = stage0_parameters(config["audio"]["initial_master_db"])
+        self.instrument_cls = instrument_class(config.get("instrument"))
+        self.mapping = load_mapping(self.instrument_cls.id)
+        self.params = build_parameters(self.instrument_cls, config["audio"]["initial_master_db"])
         self.session: PlaySession | None = None
         self.engine = None
         self._commands: queue.Queue = queue.Queue()
@@ -160,13 +165,11 @@ class ControlThread:
         """Connect the session to a (new) engine, carrying over master volume and mute."""
         muted = session.engine.muted
         self.engine = engine
+        # Old notes died with the old server (or there is no server): the instrument
+        # forgets them.
+        session.engine_replaced(engine if engine is not None else _SilentEngine(muted=muted))
         if engine is None:
-            session.engine = _SilentEngine(muted=muted)
             return
-        session.engine = engine
-        session.voices.clear()            # old notes died with the old server
-        session.releasing.clear()
-        session._pressure_dirty.clear()
         engine.set_master_db(self.params.value("master.volume"))
         if muted:
             engine.set_mute(True)
@@ -203,7 +206,7 @@ class ControlThread:
         midi = self._midi or MidiManager(poll_interval=self.config["midi"]["poll_interval_s"],
                                          log=lambda text: None)
         session = PlaySession(_SilentEngine(), midi, self.params, self.mapping,
-                              led_max_rate_hz=self.config["midi"]["led_max_rate_hz"],
+                              self.instrument_cls, led_max_rate_hz=self.config["midi"]["led_max_rate_hz"],
                               log=self.log)
         self.session = session
         self._use_engine(session, self._start_audio())
@@ -230,7 +233,7 @@ class ControlThread:
                     self._publish(session, midi, self.engine)
                 time.sleep(0.002)
         finally:
-            for step in (session.release_all, midi.close,
+            for step in (session.close, midi.close,
                          lambda: self.engine is not None and self.engine.stop()):
                 try:
                     step()
@@ -277,7 +280,7 @@ class ControlThread:
                 elif name == "toggle_mute":
                     session.toggle_mute()
                 elif name == "screen_note":             # True / False
-                    session.screen_note(bool(args[0]))
+                    session.touch("note", bool(args[0]))
                 elif name == "all_off":
                     session.all_off()
                 elif name == "restart_audio":           # retry after a failed start
@@ -293,8 +296,10 @@ class ControlThread:
                      for p in (self.params[pid] for pid in self.params.ids()))
 
     def _publish(self, session, midi, engine) -> None:
+        visual = {}
         if session is not None:
-            self._screen_note = session.screen_note_on
+            visual = dict(session.instrument.visual_state())
+            self._screen_note = bool(visual.get("screen_note"))
         snap = Snapshot(
             audio=self._audio,
             audio_detail=self._audio_detail,
@@ -303,10 +308,12 @@ class ControlThread:
             params=self._param_views(),
             input_levels=tuple(getattr(engine, "input_levels", (0.0, 0.0))) if engine else (0.0, 0.0),
             output_levels=tuple(getattr(engine, "output_levels", (0.0, 0.0))) if engine else (0.0, 0.0),
+            instrument=self.instrument_cls.name,
+            visual=visual,
             controllers=tuple(sorted({c.driver.name for c in midi.connections.values()})),
             expected=tuple(p["name"] for p in midi.profiles if not p.get("optional")),
             midi_error=midi.error or "",
-            voices=len(session.voices) if session else 0,
+            voices=session.instrument.sounding if session else 0,
             screen_note=self._screen_note,
             messages=tuple(self._messages),
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,

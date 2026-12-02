@@ -1,11 +1,13 @@
-"""Milestone 0D: parameters, mapping, play session and LED output, with fake hardware."""
+"""Milestones 0D and 1A: parameters, mappings, play session with the test voice instrument
+and LED output, with fake hardware. The 0D behaviour tests are unchanged in 1A."""
 
 import unittest
 
 import mido
 
-from biome.core.parameters import Parameter, stage0_parameters
-from biome.core.session import PlaySession, SoftTakeover, load_mapping, note_to_hz
+from biome.core.parameters import Parameter, build_parameters
+from biome.core.session import PlaySession, SoftTakeover, load_mapping
+from biome.instruments.test_voice import TestVoice, note_to_hz
 from biome.hal.controllers import load_profiles, make_driver
 from biome.hal.events import ControlEvent
 from biome.hal.midi import MidiManager
@@ -71,8 +73,8 @@ class ParameterTests(unittest.TestCase):
         p.set(3.4)
         self.assertEqual(p.value, 3)
 
-    def test_stage0_parameters_start_at_safe_defaults(self):
-        reg = stage0_parameters(-18.0)
+    def test_test_voice_parameters_start_at_safe_defaults(self):
+        reg = build_parameters(TestVoice, -18.0)
         self.assertEqual(reg.value("master.volume"), -18.0)
         self.assertLessEqual(reg.value("voice.level"), 0.2)
 
@@ -133,7 +135,7 @@ class MappingFileTests(unittest.TestCase):
     def test_every_mapped_control_exists(self):
         mapping = load_mapping()
         profiles = {p["name"]: make_driver(p) for p in load_profiles()}
-        params = stage0_parameters()
+        params = build_parameters(TestVoice)
         for a in mapping["encoders"]["assign"]:
             self.assertIn(a["parameter"], params)
             self.assertIsNotNone(profiles[a["device"]].led_index("encoder", a["strip"] - 1, a["row"] - 1))
@@ -155,8 +157,9 @@ class PlaySessionTests(unittest.TestCase):
         self.midi.poll(force=True)
         self.engine = FakeEngine()
         self.log = []
-        self.s = PlaySession(self.engine, self.midi, stage0_parameters(-18.0), load_mapping(),
-                             log=self.log.append, clock=lambda: self.now)
+        self.s = PlaySession(self.engine, self.midi, build_parameters(TestVoice, -18.0), load_mapping(),
+                             TestVoice, log=self.log.append, clock=lambda: self.now)
+        self.voice = self.s.instrument
         for e in self.midi.drain():
             self.s.handle(e)
 
@@ -183,7 +186,7 @@ class PlaySessionTests(unittest.TestCase):
             self.press(x, 0)
         self.now += 1
         self.press(0, 1)
-        self.assertEqual(len(self.s.voices), 8)
+        self.assertEqual(len(self.voice.voices), 8)
         first_node = self.engine.of("on")[0][1]
         self.assertEqual(self.engine.of("off")[0][1], first_node, "oldest voice released")
 
@@ -192,9 +195,9 @@ class PlaySessionTests(unittest.TestCase):
             self.now += 0.01
             self.press(i % 8, i // 8 % 8)
             self.s.handle(ev(LPP, "release", "pad", 0, i % 8, i // 8 % 8))
-        sounding = len(self.s.voices) + len(self.s.releasing)
-        self.assertLessEqual(sounding, self.s.max_sounding)
-        self.assertEqual(len(self.engine.of("kill")), 40 - self.s.max_sounding)
+        sounding = len(self.voice.voices) + len(self.voice.releasing)
+        self.assertLessEqual(sounding, self.voice.max_sounding)
+        self.assertEqual(len(self.engine.of("kill")), 40 - self.voice.max_sounding)
 
     def test_finished_tails_are_not_killed(self):
         self.press(0, 0)
@@ -248,7 +251,7 @@ class PlaySessionTests(unittest.TestCase):
         self.press(0, 0)
         self.press(1, 0)
         self.s.handle(ev(LCX, "press", "button_lower", 1, 6))
-        self.assertEqual(len(self.s.voices), 0)
+        self.assertEqual(len(self.voice.voices), 0)
         self.assertEqual(len(self.engine.of("off")), 2)
 
     def test_unplugging_the_launchpad_releases_its_voices(self):
@@ -259,7 +262,7 @@ class PlaySessionTests(unittest.TestCase):
         self.midi.poll(force=True)
         for e in self.midi.drain():
             self.s.handle(e)
-        self.assertEqual(self.s.voices, {})
+        self.assertEqual(self.voice.voices, {})
         self.assertEqual(len(self.engine.of("off")), 2)
         self.s.tick()                                 # no LED sends to a missing device
 

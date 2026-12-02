@@ -88,20 +88,12 @@ class ParameterRegistry:
         return self._params[pid].value
 
 
-def stage0_parameters(initial_master_db: float = -18.0) -> ParameterRegistry:
-    """Parameters of the Stage 0 test voice played from the controllers.
+def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
+    """Parameters shared by every instrument (Stage 1)."""
+    return [Parameter("master.volume", "Master volume", -60.0, 0.0, initial_master_db, "lin", "dB")]
 
-    Ranges match the engine's clamps (biome/engine/engine.py) and the SynthDef's.
-    """
-    return ParameterRegistry([
-        Parameter("voice.level", "Voice level", 0.0, 0.5, 0.12),
-        Parameter("voice.cutoff", "Filter cutoff", 40.0, 12000.0, 1200.0, "exp", "Hz"),
-        Parameter("voice.rq", "Filter width", 0.05, 1.0, 0.5, "exp"),
-        Parameter("voice.mod_rate", "Movement rate", 0.01, 10.0, 0.1, "exp", "Hz"),
-        Parameter("voice.mod_depth", "Movement depth", 0.0, 3.0, 0.5, "lin", "oct"),
-        Parameter("voice.attack", "Attack", 0.005, 4.0, 0.02, "exp", "s"),
-        Parameter("voice.release", "Release", 0.05, 8.0, 1.5, "exp", "s"),
-        Parameter("voice.pressure_depth", "Pressure to filter", 0.0, 3.0, 1.5, "lin", "oct"),
-        Parameter("voice.transpose", "Transpose", -24.0, 24.0, 0.0, "lin", "st", step=1),
-        Parameter("master.volume", "Master volume", -60.0, 0.0, initial_master_db, "lin", "dB"),
-    ])
+
+def build_parameters(instrument_cls, initial_master_db: float = -18.0) -> ParameterRegistry:
+    """The registry the framework uses while `instrument_cls` is played: the instrument's
+    own parameters first (in its order), then the shared ones."""
+    return ParameterRegistry(list(instrument_cls.parameters()) + global_parameters(initial_master_db))

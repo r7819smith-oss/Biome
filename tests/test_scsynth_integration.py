@@ -69,15 +69,16 @@ class ScsynthIntegrationTests(unittest.TestCase):
 
     def test_simulated_controllers_play_through_the_session(self):
         """0D: simulated Launchpad and Launch Control events drive the real server."""
-        from biome.core.parameters import stage0_parameters
+        from biome.core.parameters import build_parameters
         from biome.core.session import PlaySession, load_mapping
+        from biome.instruments.test_voice import TestVoice
         from biome.hal.controllers import load_profiles
         from biome.hal.events import ControlEvent
         from biome.hal.midi import MidiManager
         from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
         midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
         midi.poll(force=True)
-        session = PlaySession(self.engine, midi, stage0_parameters(-18), load_mapping())
+        session = PlaySession(self.engine, midi, build_parameters(TestVoice, -18), load_mapping(), TestVoice)
         for e in midi.drain():
             session.handle(e)
         session.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 120, 0, 7))
