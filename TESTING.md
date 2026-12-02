@@ -165,7 +165,7 @@ impression matters as much as the ticks. Allow about an hour, plus the endurance
 |---------|--------|
 | `.venv/bin/python -m unittest discover -s tests` | Everything from Stages 0 and 1, plus the ecosystem, spreading, MYCELIUM's sound, controls, effects, presets and screen (headless) |
 | `BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests` | The same plus tests against a real audio server, including all five species and the effects. **Makes sound: monitoring right down** |
-| `.venv/bin/python scripts/soak_test.py --minutes 60 --window --autonomous` | An hour of MYCELIUM growing on its own; ends with PASSED or FAILED. Controllers may be unplugged. **Quiet sound (-30 dB)** |
+| `.venv/bin/python scripts/soak_test.py --minutes 60 --window --autonomous` | An hour of MYCELIUM growing on its own; ends with PASSED or FAILED. **Roy runs this one in Terminal on the Mac** (audio started remotely does not start there). Controllers may be unplugged. **Quiet sound (-30 dB)** |
 | `.venv/bin/python scripts/soak_test.py --minutes 30 --window` | Half an hour of simulated playing and switching |
 
 ### B. Playing session on the Mac (Roy)
@@ -179,6 +179,14 @@ Tick each line, or say what happened.
 - [ ] Leave it for ten minutes without touching anything: it keeps living, spreading,
       changing and sounding, and never runs away (no build-up, no crackle).
 - [ ] Prune it: remove organisms and watch the field change direction.
+
+**Neighbour reactions (A/B, subtle on purpose)**
+- [ ] Turn Mist motion (strip 2 top) to zero and plant one Mist on its own; select it:
+      no "Neighbours" line. Listen for a few seconds.
+- [ ] Plant a Bloom right next to it and select the Mist again: "Neighbours: brighter,
+      more motion" and a faint line joins them. The Mist should sound a touch brighter
+      and livelier. Hold the Bloom's pad to remove it: the line goes, the Mist settles
+      back. Plant a Drone next to it instead: "fed".
 
 **Sparse and dense**
 - [ ] A sparse, almost silent field (for example Sparse dew or Still pond, a few

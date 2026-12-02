@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.3.0rc1 (milestone 2F, Stage 2 release candidate, 2026-12-02)
+
+- MYCELIUM release candidate: five species, spreading and spores, neighbour reactions,
+  shared reverb and delay, the performance layout, factory presets.
+- Select an organism to see what its neighbours do to it ("Neighbours: brighter,
+  fed").
+- Stage 2 release candidate checklist in TESTING.md.
+
 ## 0.2.9 (milestone 2G follow-up, Motion and neighbour reactions, 2026-12-02)
 
 - The top knob on the Drone, Mist and Bloom strips is now Motion: how much the sound

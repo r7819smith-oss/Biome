@@ -2,14 +2,14 @@
 
 ## Current milestone
 
-**2G follow-up (version 0.2.9): Motion and neighbour reactions.** Awaiting Roy's quick
-test (TESTING.md, "Milestone 2G follow-up test"). 2G approved by Roy on 2026-12-02
-("that's working and the layout is much easier to use", "otherwise test passed"),
-with two notes: Activity did little on Drone, Mist and Bloom, and he would like subtle
-reactions between neighbouring species. The release candidate (2F) follows: its
-autonomous endurance test, review and checklist are ready (below). Long runs go on
-Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio started
-remotely does not start there (see test status for 2F).
+**2F: MYCELIUM release candidate (version 0.3.0rc1).** Awaiting Roy's hour-long run on
+the Mac (started by Roy in Terminal) and his playing session (TESTING.md, "Stage 2
+release candidate checklist"). 2G and its follow-up (0.2.9) approved by Roy on
+2026-12-02 ("that's working really well"; the neighbour reactions should stay subtle).
+Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy: audio started
+remotely does not start there (see test status for 2F). After Stage 2, agreed order:
+the shared sample library, then "MYCELIUM, second growth" (movement, sound-file
+species), each planned with Roy first.
 
 Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
 recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
@@ -25,8 +25,8 @@ PR #1.
 | 2C | Interactions: fungal spreading (Roy, 2B feedback) with mutation, harmonising, crowding; Pluck density; smoother encoders; Launch Control encoders | Approved 2026-12-02 |
 | 2D | Two more species (Roy, 2B feedback): Pulse and Bloom, synthesis only; Pulse chaos | Approved 2026-12-02 |
 | 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Approved 2026-12-02 |
-| 2G | Performance layout (Roy, 2E feedback): one Launch Control strip per species, colour-matched; on-screen cue for the control being moved. Done before 2F | Approved 2026-12-02; follow-up 0.2.9 awaiting Roy |
-| 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Prepared; release candidate after 2G |
+| 2G | Performance layout (Roy, 2E feedback): one Launch Control strip per species, colour-matched; on-screen cue for the control being moved; follow-up 0.2.9 Motion and neighbour reactions. Done before 2F | Approved 2026-12-02 |
+| 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Release candidate, awaiting Roy |
 
 Agreed decisions: species Drone, Mist and Pluck (synthesis only, R6); pitch from column
 (scale note) and row (register), D minor pentatonic by default with key and scale
@@ -131,7 +131,17 @@ residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
 | Screenshots of the cue and the scrolling Controls page | Taken (cloud, offscreen); project files `milestone-2G/` |
 | Knob lights in species colours, the layout and the cue on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2G test on the Mac") |
 
-## Completed in 2F (prepared; the release candidate follows 2G)
+## Completed in 2F
+
+- Release candidate 0.3.0rc1: everything from 2A-2G and the 2G follow-up.
+- Neighbour reactions made checkable without making them louder: select an organism
+  and the screen says what its neighbours do to it ("Neighbours: darker, livelier,
+  fed"). A/B check in the release candidate checklist.
+- Ecosystem re-simulated with the neighbour reactions (ten one-hour runs at the
+  default settings): nine never went silent, one had a short gap.
+
+### Earlier 2F preparation (before 2G)
+
 
 - Endurance test `scripts/soak_test.py --autonomous`: chooses MYCELIUM with its default
   settings, plants one organism of each species and leaves it alone, as a player might
@@ -184,7 +194,7 @@ Not built, by design or left for later (Roy can ask for any of these):
 - Shared filters and saturation (§5.4). The master limiter is the safety stage.
 - Faders 6 and 7 do nothing in MYCELIUM (five species).
 
-## Test status for 2F (so far)
+## Test status for 2F
 
 | Feature | Status |
 |---------|--------|
@@ -192,6 +202,9 @@ Not built, by design or left for later (Roy can ask for any of these):
 | 60-minute autonomous run on Roy's Mac, started remotely by Claude | **Did not run:** the audio server stopped responding just after opening the MacBook microphone, even with no inputs requested; most likely macOS does not let a remotely started program use the microphone (not proven). BIOME started by Roy is not affected. Roy can run it in Terminal (TESTING.md part A) |
 | 60-minute autonomous run on Roy's Mac, started by Roy, with the 2F code (0.2.7, before 2G), 2026-12-02 | Technically sound: no errors, nothing left afterwards, DSP load under 8%, memory steady at 132 MB, 4 late messages in the first minute. **Failed** on the field: it died out after 10.5 minutes and stayed silent, the problem the 2G spores fix. To be run again with 0.2.8 |
 | 60-minute autonomous run in the cloud with the 2F code | Stopped by Claude at 22 minutes, when spores were added (it was thinning out to one species, as the simulation predicted); until then no errors, one late message, 2-10 organisms. Replaced by the 2G run |
+| Release candidate code: 10-minute autonomous run and 10-minute playing run with switching and 150 screen actions | Both **passed** (cloud, JACK dummy driver): no errors, no late messages, slowest control pass 17 ms, field alive and sounding 100% of the time, nothing left afterwards |
+| Release candidate code: whole suite with the real audio server: 208 tests pass | Tested (cloud), JACK dummy driver |
+| 60-minute autonomous run on Roy's Mac with 0.3.0rc1, started by Roy | **Needs Roy** (TESTING.md part A) |
 | Playing MYCELIUM on the Mac with both controllers | **Needs Roy's test** (TESTING.md, "Stage 2 release candidate checklist") |
 
 ## Completed in 2E
