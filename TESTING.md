@@ -102,6 +102,31 @@ Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happen
 Report the results (or just the lines that failed). Stage 1 is complete when part B
 passes and Roy approves.
 
+## Milestone 2C test on the Mac (MYCELIUM spreads and interacts)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.
+Top row of the Launch Control, left to right: growth, population limit, spread,
+mutation, lifespan, resources, harmonic attraction, Pluck density. Middle row 1 and 2:
+key and scale.
+
+- [ ] Plant three or four organisms and leave them. After a minute or so, hollow rings
+      appear next to grown ones on the screen (dotted line to the parent) and dim pads
+      on the Launchpad: seedlings. Some grow into full organisms, some fade away.
+- [ ] Over several minutes the field changes by itself. Turn spread up: it spreads
+      faster; down to zero: no new seedlings.
+- [ ] Prune: hold an organism's pad to remove it. Lower the population limit: the
+      weakest go, one a second.
+- [ ] Mutation up: seedlings are more varied (slightly out of tune, brighter or duller,
+      sometimes another species). Harmonic attraction up: they come into tune over time.
+- [ ] Resources down: crowded clusters weaken and thin out.
+- [ ] Pluck density: from sparse single plucks to busy. Is the default (0.5) right?
+- [ ] Turn every encoder slowly and quickly: values move smoothly, no jumps (lifespan
+      especially). Too slow or too sluggish? Say which.
+- [ ] Key and scale from the middle-row encoders 1 and 2.
+- [ ] Leave it running ten minutes: nothing stuck, no build-up of sound, audio load
+      steady (System page).
+- [ ] Your impression of the spreading: too fast, too slow, too regular, too random?
+
 ## Milestone 2B test on the Mac (MYCELIUM's species make sound)
 
 `cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. **Start with the

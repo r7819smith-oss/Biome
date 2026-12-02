@@ -2,9 +2,13 @@
 
 ## Current milestone
 
-**2B: MYCELIUM's three species make sound (version 0.2.2).** Implemented 2026-12-02,
-awaiting Roy's test (TESTING.md, "Milestone 2B test on the Mac") and approval.
-**2C (interactions) is not started.** 2A approved by Roy on 2026-12-02 ("tests passed").
+**2C: MYCELIUM's organisms spread and interact (version 0.2.3).** Implemented
+2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 2C test on the Mac") and approval.
+2B approved by Roy on 2026-12-02 ("all working as it is supposed to"), with feedback
+folded into 2C: Pluck too busy (Pluck density control), knobs jumpy (smoothed
+encoders), fungal spreading (Roy's idea, 2C's reproduction). Roy's wish for more sound
+types: Roy chose (2026-12-02) a new milestone after 2C, so the plan is now 2D new
+species, 2E effects and presets, 2F release candidate.
 
 Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
 recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
@@ -16,10 +20,11 @@ PR #1.
 | Milestone | Content | Status |
 |-----------|---------|--------|
 | 2A | The ecosystem without sound: organisms live, grow, age and die; plant, select, pressure, long-press removal, freeze modifier; population limit; Launchpad lights and the screen picture | Approved 2026-12-02 |
-| 2B | Three species make sound (Drone, Mist, Pluck): energy sets level and brightness, position sets pitch (column = scale note, row = register; D minor pentatonic default) and stereo; death residue; voice limits and audio load | Implemented, awaiting Roy |
-| 2C | Interactions (harmonising, crowding, attraction and repulsion, competition, reproduction and mutation); Launch Control encoders and species faders 1-3 | Not started |
-| 2D | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Not started |
-| 2E | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Not started |
+| 2B | Three species make sound (Drone, Mist, Pluck): energy sets level and brightness, position sets pitch (column = scale note, row = register; D minor pentatonic default) and stereo; death residue; voice limits and audio load | Approved 2026-12-02 |
+| 2C | Interactions: fungal spreading (Roy, 2B feedback) with mutation, harmonising, crowding; Pluck density; smoother encoders; Launch Control encoders | Implemented, awaiting Roy |
+| 2D | Two more species (Roy, 2B feedback; for example Pulse and Chime), synthesis only | Not started |
+| 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Not started |
+| 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Not started |
 
 Agreed decisions: species Drone, Mist and Pluck (synthesis only, R6); pitch from column
 (scale note) and row (register), D minor pentatonic by default with key and scale
@@ -27,6 +32,38 @@ parameters; reverb and delay built as shared effects in 2D; about eight core enc
 faders 1-3 for species levels, fader 8 stays master; freeze modifier on Pro MK3
 `left_1`. Recorded small decisions: long press 0.6 s, 20 ecosystem steps a second, 4
 residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
+
+## Completed in 2C
+
+- **Fungal spreading** (Roy's idea): a grown, healthy organism sometimes infects an
+  empty neighbouring square with a weaker, mutated copy. Seedlings show as hollow rings
+  linked to their parent; some take hold and grow, others wither ("did not take").
+  Spread (top encoder 3, default 0.7) sets how often; the population limit still caps
+  the field, and removing organisms is how the player prunes. In a simulation with four
+  starting organisms, spread 0.7 keeps a colony of about 5-12 alive for 15 minutes;
+  0.3 lets it die out within about 7 minutes.
+- **Mutation** (encoder 4): seedlings vary in vigour, tone, tuning (up to 40 cents) and
+  lifespan, and now and then change species.
+- **Harmonic attraction** (encoder 7): tuning offsets are pulled towards neighbours
+  and exact pitch, so mutated seedlings come into tune with their colony.
+- **Crowding / Resources** (encoder 6): each neighbour beyond two drains energy;
+  more resources soften it.
+- **Pluck density** (encoder 8, default 0.5 = half as busy as 2B; 0.1-2).
+- **Smoother encoders** (all instruments): finer steps (128 for the full range instead
+  of 96), each turn glides over 0.12 s instead of jumping, and a fast turn's step is
+  limited (`config/controllers/mappings/global.json`, encoders section).
+- Key and Scale on middle-row encoders 1 and 2.
+- The lifespan setting applies to newly planted organisms and seedlings (organisms
+  already living keep their own lifespan).
+
+## Test status for 2C
+
+| Feature | Status |
+|---------|--------|
+| Spreading to neighbours, weaker seedlings, some failing, limit respected, frozen organisms not spreading, species mutation, harmonising, crowding and resources, pluck density, encoder glide and step limit (unit tests) | Tested (cloud) |
+| Whole suite with the real audio server: 190 tests pass | Tested (cloud), JACK dummy driver |
+| 10-minute soak with the window, switching through every instrument: passed, 2 synths left, no errors, 1 late message, one slowest pass of 152 ms (not explained; most likely the cloud machine, not proven). The soak only visits MYCELIUM briefly; a long MYCELIUM-only run is planned for 2F | Tested (cloud), JACK dummy driver |
+| How the spreading feels and sounds, the encoders' feel on the Launch Control XL 3 | **Needs Roy's test** (TESTING.md, "Milestone 2C test on the Mac") |
 
 ## Completed in 2B
 
@@ -402,9 +439,9 @@ Roy approved the overnight recommendations (proposal in the project files,
 
 ## Known issues and limitations
 
-Stage 2 (2A-2B):
-- Organisms do not move, interact or reproduce yet (2C). Key and scale are on the screen
-  only (no encoder yet). Sound design and levels are first versions, to be tuned by ear.
+Stage 2 (2A-2C):
+- Organisms do not move (attraction and repulsion from the spec are not built; spreading
+  covers most of what Roy asked for). Sound design and levels are first versions.
 - The ecosystem starts empty again after switching to another instrument and back.
 - "All notes off" clears the MYCELIUM field.
 - The Launchpad X has no species or freeze buttons yet; use the screen.

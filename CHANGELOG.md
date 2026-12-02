@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.2.3 (milestone 2C, MYCELIUM spreads and interacts, 2026-12-02)
+
+- Fungal spreading: grown organisms sometimes infect neighbouring squares with weaker,
+  mutated copies; some take hold, others wither. The field slowly plays and changes
+  itself; prune it by removing organisms.
+- Neighbours pull each other into tune; crowded organisms weaken.
+- New controls on the Launch Control top row: spread, mutation, resources, harmonic
+  attraction and Pluck density (Plucks are sparser by default). Key and scale on the
+  middle row.
+- All encoders are smoother: finer steps, and values glide instead of jumping.
+
 ## 0.2.2 (milestone 2B, MYCELIUM's species make sound, 2026-12-02)
 
 - MYCELIUM sounds: Drone (soft growing tones), Mist (breathing filtered noise) and Pluck

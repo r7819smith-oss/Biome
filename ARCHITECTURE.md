@@ -405,6 +405,20 @@ organisms keep living and get new synths.
 *Why:* the test voice's note methods are specific to its SynthDef; a checked list of
 SynthDefs keeps the safety guarantee as more instruments arrive.
 
+### AD-27 Spreading ecosystem and smoothed encoders. Adopted 2026-12-02 (2C).
+MYCELIUM's reproduction is cell-based spreading (Roy's fungal idea after 2B) rather
+than moving organisms: a seedling appears in one of the eight neighbouring cells, so
+the grid stays the honest picture of where each sound is (spec §7.1). Interactions use
+only neighbours, so a step stays cheap (16 organisms, 20 steps a second). The spread
+probability is per second, scaled by energy, and the population limit applies to
+seedlings too, so growth is bounded by construction.
+Encoders, for every instrument: a relative turn moves the parameter's target by its
+ticks (at most `max_ticks_per_message`), and the value glides there over `glide_s`
+using the same glide as preset recall; a turn during a preset glide ends the preset
+glide. Stepped parameters still change at once. Faders are unchanged (soft takeover).
+*Why:* Roy found the knobs jumpy; gliding the control values (on top of the smoothing
+inside the SynthDefs) makes the screen and the sound move smoothly.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).
