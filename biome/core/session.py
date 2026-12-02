@@ -348,6 +348,8 @@ class PlaySession:
         self._changed[pid] = self.clock()
         if pid == "master.volume":
             self.engine.set_master_db(self.params.value(pid))
+        elif pid in ("input.gain", "input.dry"):
+            self.engine.set_input(self.params.value("input.gain"), self.params.value("input.dry"))
         else:
             self.instrument.parameter_changed(pid)
 

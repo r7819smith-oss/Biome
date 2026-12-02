@@ -86,9 +86,13 @@ class Snapshot:
     late_messages: int = 0             # bundles scsynth received too late
     loop_ms: float = 0.0               # slowest control-loop pass in the last second
     internal_errors: int = 0
+    synths: int = 0                    # synths running in the audio server
+    memory_mb: float = 0.0             # BIOME's peak memory use
 
 
 def _value_text(p) -> str:
+    if p.is_off:
+        return "off"
     v = p.value
     text = f"{v:.0f}" if abs(v) >= 100 or p.step else f"{v:.3g}"
     return f"{text} {p.unit}".strip()
@@ -227,6 +231,8 @@ class ControlThread:
         if engine is None:
             return
         engine.set_master_db(self.params.value("master.volume"))
+        if hasattr(engine, "set_input"):
+            engine.set_input(self.params.value("input.gain"), self.params.value("input.dry"))
         if muted:
             engine.set_mute(True)
 
@@ -475,9 +481,21 @@ class ControlThread:
             late_messages=int(getattr(getattr(engine, "server", None), "late_messages", 0)) if engine else 0,
             loop_ms=self._loop_ms,
             internal_errors=self._errors,
+            synths=int(getattr(engine, "synth_count", 0)) if engine else 0,
+            memory_mb=_peak_memory_mb(),
         )
         with self._snapshot_lock:
             self._snapshot = snap
+
+
+def _peak_memory_mb() -> float:
+    try:
+        import resource
+        import sys
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024
+    except (ImportError, OSError, ValueError):
+        return 0.0
 
 
 class _SilentEngine:
@@ -506,3 +524,6 @@ class _SilentEngine:
 
     def set_master_db(self, db):
         return db
+
+    def set_input(self, gain_db, dry_db):
+        pass

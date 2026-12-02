@@ -3,10 +3,13 @@
 Node tree inside scsynth (root node 0):
 
     group 100  sources   test voice (later: the active instrument)
-    group 200  output    input meter, then biome_master (always last)
+    group 200  output    biome_input (gain, meter, dry monitoring), then biome_master
+                         (always last)
 
-Sources write to a private stereo bus. Only biome_master writes to the hardware
-outputs, so every sound passes the safety chain (ARCHITECTURE.md AD-2).
+Sources write to a private stereo mix bus. Only biome_master writes to the hardware
+outputs, so every sound passes the safety chain (ARCHITECTURE.md AD-2). Hardware inputs
+1-2 pass the input gain into a second private stereo bus, the input bus, for instruments
+that listen (Stage 3 onwards); dry monitoring (off by default) adds them to the mix bus.
 """
 
 import itertools
@@ -22,6 +25,8 @@ SYNTHDEF_DIR = Path(__file__).resolve().parent.parent.parent / "sc" / "synthdefs
 SOURCES_GROUP = 100
 OUTPUT_GROUP = 200
 MASTER_DB_RANGE = (-60.0, 0.0)
+INPUT_GAIN_DB_RANGE = (-24.0, 24.0)
+DRY_DB_RANGE = (-60.0, 0.0)          # the minimum means off (silent)
 
 # Safe ranges for the Stage 0 test voice. The SynthDef clamps the same ranges again.
 TEST_VOICE_RANGES = {
@@ -51,12 +56,14 @@ class AudioEngine:
         self.client = None
         self._node_ids = itertools.count(1000)
         self.master_node: int | None = None
-        self.meter_node: int | None = None
+        self.meter_node: int | None = None      # the biome_input synth
         self.voice_node: int | None = None
         self.voice_params = {"freq": 110.0, "cutoff": 1200.0, "rq": 0.5, "amp": 0.2,
                              "mod_rate": 0.1, "mod_depth": 0.5}
         self.master_db = config["audio"]["initial_master_db"]
         self.muted = False
+        self.input_gain_db = 0.0
+        self.dry_db = DRY_DB_RANGE[0]
         self.input_levels = [0.0, 0.0]
         self.output_levels = [0.0, 0.0]
         self.failures: list[str] = []
@@ -70,6 +77,7 @@ class AudioEngine:
         audio = config["audio"]
         # First private audio bus comes after the hardware output and input buses.
         self.mix_bus = audio["output_channels"] + audio["input_channels"]
+        self.input_bus = self.mix_bus + 2
         self.latency = audio["event_latency_s"]
 
     # Lifecycle -------------------------------------------------------------
@@ -90,7 +98,9 @@ class AudioEngine:
         self.client.send("/g_new", SOURCES_GROUP, 0, 0)        # head of root
         self.client.send("/g_new", OUTPUT_GROUP, 3, SOURCES_GROUP)  # after sources
         self.meter_node = next(self._node_ids)
-        self.client.send("/s_new", "biome_input_meter", self.meter_node, 0, OUTPUT_GROUP)
+        self.client.send("/s_new", "biome_input", self.meter_node, 0, OUTPUT_GROUP,
+                         "input_bus", self.input_bus, "mix_bus", self.mix_bus,
+                         "gain", db_to_amp(self.input_gain_db), "dry", self._dry_amp())
         self.master_node = next(self._node_ids)
         audio = self.config["audio"]
         self.client.send("/s_new", "biome_master", self.master_node, 1, OUTPUT_GROUP,
@@ -119,6 +129,17 @@ class AudioEngine:
         self.master_db = clamp(db, *MASTER_DB_RANGE)
         self.client.send("/n_set", self.master_node, "gain", db_to_amp(self.master_db))
         return self.master_db
+
+    def _dry_amp(self) -> float:
+        return 0.0 if self.dry_db <= DRY_DB_RANGE[0] else db_to_amp(self.dry_db)
+
+    def set_input(self, gain_db: float, dry_db: float) -> None:
+        """Input gain (-24 to +24 dB) and dry monitoring level (-60 dB = off, up to 0 dB)."""
+        self.input_gain_db = clamp(gain_db, *INPUT_GAIN_DB_RANGE)
+        self.dry_db = clamp(dry_db, *DRY_DB_RANGE)
+        if self.client and self.meter_node is not None:
+            self.client.send("/n_set", self.meter_node, "gain", db_to_amp(self.input_gain_db),
+                             "dry", self._dry_amp())
 
     def set_mute(self, muted: bool) -> None:
         self.muted = muted

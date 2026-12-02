@@ -225,6 +225,11 @@ class TestVoice(Instrument):
         return leds
 
     def visual_state(self) -> dict:
+        root = self.mapping["pads"]["base_note"] % 12
+        if not hasattr(self, "_roots"):
+            self._roots = tuple((x, y) for y in range(8) for x in range(8)
+                                if self.pad_note(x, y) % 12 == root)
         return {"held": tuple(sorted((v.x, v.y, v.note) for v in self.voices.values()
                                      if v.device != "Screen")),
+                "roots": self._roots,
                 "screen_note": self.screen_note_on}

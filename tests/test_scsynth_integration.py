@@ -90,6 +90,20 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertEqual(self.engine.failures, [])
 
 
+    def test_input_stage_takes_gain_and_dry_level(self):
+        """1D: biome_input runs in the output group and accepts its controls."""
+        self.engine.set_input(12, -6)
+        reply = self.engine.client.request("/s_get", (self.engine.meter_node, "gain", "dry"),
+                                           "/n_set", 2.0)
+        self.assertIsNotNone(reply, "input synth missing")
+        values = dict(zip(reply[1::2], reply[2::2]))
+        self.assertAlmostEqual(values["gain"], 10 ** (12 / 20), places=3)
+        self.assertAlmostEqual(values["dry"], 10 ** (-6 / 20), places=3)
+        self.engine.set_input(0, -60)
+        reply = self.engine.client.request("/s_get", (self.engine.meter_node, "dry"), "/n_set", 2.0)
+        self.assertEqual(reply[2], 0.0, "dry monitoring off")
+        self.assertEqual(self.engine.failures, [])
+
     def test_switching_instrument_ends_every_note_within_the_fade(self):
         """1B: notes with 8-second release tails are gone soon after switching away."""
         from biome.core.parameters import build_parameters

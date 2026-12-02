@@ -172,7 +172,9 @@ class TestVoiceInstrumentTests(unittest.TestCase):
         s.handle(ControlEvent(LPP, "press", "pad", 100, 0, 7))
         s.touch("note", True)
         self.assertEqual(s.instrument.sounding, 2)
-        self.assertEqual(s.instrument.visual_state(), {"held": ((0, 7, 36),), "screen_note": True})
+        vs = s.instrument.visual_state()
+        self.assertEqual((vs["held"], vs["screen_note"]), (((0, 7, 36),), True))
+        self.assertIn((0, 7), vs["roots"])
 
     def test_engine_replaced_forgets_old_notes_without_sending(self):
         s = make_session()
@@ -199,7 +201,8 @@ class ControlThreadInstrumentTests(unittest.TestCase):
             self.assertTrue(wait_for(lambda: c.snapshot().instrument == "Test voice"))
             c.command("screen_note", True)
             self.assertTrue(wait_for(lambda: c.snapshot().visual.get("screen_note") is True))
-            self.assertEqual([p.id for p in c.snapshot().params][-1], "master.volume")
+            self.assertEqual([p.id for p in c.snapshot().params][-3:],
+                             ["master.volume", "input.gain", "input.dry"], "shared ones last")
         finally:
             c.stop()
 

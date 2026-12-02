@@ -47,6 +47,9 @@ class FakeEngine:
         self.master_db = db
         return db
 
+    def set_input(self, gain_db, dry_db):
+        self.input = (gain_db, dry_db)
+
     def stop(self, fade_s=0.5):
         self.calls.append(("stop",))
 

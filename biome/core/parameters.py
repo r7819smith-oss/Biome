@@ -20,6 +20,7 @@ class Parameter:
     curve: str = "lin"          # "lin" or "exp" (exp needs minimum > 0)
     unit: str = ""
     step: float | None = None   # e.g. 1 for whole semitones
+    off_at_minimum: bool = False  # the minimum means "off" (shown as "off")
     value: float = field(init=False)
 
     def __post_init__(self):
@@ -58,7 +59,13 @@ class Parameter:
     def set_normalized(self, position: float) -> bool:
         return self.set(self.from_normalized(position))
 
+    @property
+    def is_off(self) -> bool:
+        return self.off_at_minimum and self.value <= self.minimum
+
     def display(self) -> str:
+        if self.is_off:
+            return f"{self.name} off"
         v = self.value
         text = f"{v:.0f}" if abs(v) >= 100 or self.step else f"{v:.3g}"
         return f"{self.name} {text}{(' ' + self.unit) if self.unit else ''}"
@@ -88,12 +95,15 @@ class ParameterRegistry:
         return self._params[pid].value
 
 
-SHARED_PARAMETER_IDS = ("master.volume",)
+SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry")
 
 
 def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
     """Parameters shared by every instrument (Stage 1)."""
-    return [Parameter("master.volume", "Master volume", -60.0, 0.0, initial_master_db, "lin", "dB")]
+    return [Parameter("master.volume", "Master volume", -60.0, 0.0, initial_master_db, "lin", "dB"),
+            Parameter("input.gain", "Input gain", -24.0, 24.0, 0.0, "lin", "dB"),
+            Parameter("input.dry", "Dry monitoring", -60.0, 0.0, -60.0, "lin", "dB",
+                      off_at_minimum=True)]
 
 
 def build_parameters(instrument_cls, initial_master_db: float = -18.0) -> ParameterRegistry:
