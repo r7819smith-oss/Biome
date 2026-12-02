@@ -58,11 +58,11 @@ Modules are added when a milestone needs them, not in advance.
 | `biome/audio_check.py` | Interactive command-line test (`./run_mac.sh audio`) |
 | `sc/synthdefs/biome_master.scd` | Safety chain: `Sanitize` → `LeakDC` → lagged gain → 10 ms mute ramp → 1 s fade-in → `Limiter` at -1 dBFS → hard clip at the same ceiling; output peak meter |
 | `sc/synthdefs/biome_test_voice.scd` | Two slightly detuned saws plus a sub sine, through a resonant low-pass with slow sine modulation; every control clamped and smoothed; ASR envelope |
-| `sc/synthdefs/biome_input_meter.scd` | Peak meter on inputs 1–2; measures only, never routes input to outputs |
+| `sc/synthdefs/biome_input.scd` (1D; replaced `biome_input_meter`) | Inputs 1–2: `Sanitize` → `LeakDC` → smoothed input gain → input bus (for instruments that listen), peak meter, and dry monitoring into the mix bus (off by default) (AD-24) |
 | `scripts/build_synthdefs.sh` | Developer tool that compiles `.scd` to `.scsyndef` with `sclang` |
 
 Node tree: group 100 (sources) at the head of the root; group 200 (output) after it,
-holding the input meter and then `biome_master`. Sources write to a private stereo bus
+holding `biome_input` and then `biome_master`. Sources write to a private stereo bus
 (the first bus after the hardware outputs and inputs). `scsynth` runs with `-B 127.0.0.1`
 on UDP port 57510, `-D 0` (BIOME loads its own SynthDefs) and `-R 0` (no network
 advertising).
@@ -131,6 +131,8 @@ against what each controller was last sent and flushed at most `led_max_rate_hz`
 | `biome/core/presets.py` (1C) | `PresetStore`: factory presets (`presets/<instrument>/`, read only) and user presets (beside the settings file); versioned JSON; save, rename, duplicate, delete (AD-23) |
 | `PlaySession.apply_values()` (1C) | Recall: parameters glide to the preset's values |
 | `biome/ui/presets.py` (1C) | Presets page: list, recall, save, save as new, rename, duplicate, two-tap delete, default settings |
+| `biome/ui/picture.py` (1D) | The instrument picture: draws the snapshot's `visual` only when it changes |
+| `biome/ui/system.py` (1D) | System page: input gain, dry monitoring, picture on/off, screen update rate, diagnostics |
 
 ```
 control thread:  MIDI events --> PlaySession --(pads, pressure, touch, parameter changes)--> Instrument
@@ -338,6 +340,27 @@ written to a temporary file and renamed, so a crash never leaves half a preset. 
 file operation runs on the control thread; the window sends `preset_*` commands.
 *Why:* plain files are easy to back up, copy between computers and read; versioning
 lets later stages extend the format without misreading old presets.
+
+### AD-24 Input stage and performance screen. Adopted 2026-12-02 (1D).
+Audio input (spec §5.1): one `biome_input` synth at the head of the output group reads
+hardware inputs 1–2, removes NaN and DC, applies the input gain (-24 to +24 dB, 0.1 s
+smoothing) and writes to a private stereo **input bus** (the bus after the mix bus),
+where instruments that listen will read it from Stage 3. It reports the input level
+after the gain. **Dry monitoring** adds the inputs to the mix bus at a smoothed level
+(-60 dB = off, the default; up to 0 dB), so it passes the master limiter and ceiling
+like every other sound. Input gain and dry level are shared parameters like master
+volume: never in presets, reapplied after an audio restart, not mapped to controllers
+by default. A separate wet and dry balance waits for the first instrument that
+processes input. Feedback: BIOME cannot tell a howl from music, so dry monitoring
+starts off and the System page warns to use headphones; automatic feedback detection
+is left for SEDIMENT (Stage 3).
+Performance screen (spec §8): the instrument's picture fills most of the play page;
+its parameter bars are one tap away (Controls). With the picture turned off (System
+page) the bars are always shown and the picture is never drawn. The picture redraws
+only when the instrument's visual state changes. Screen updates can be set to 30 or
+15 a second. These screen settings last until BIOME quits (not saved yet).
+*Why:* the spec puts the visualisation first, but the test voice is played with the
+bars, so both are one tap apart.
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's

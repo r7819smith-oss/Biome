@@ -180,7 +180,7 @@ def main() -> int:
     # Every played synth must have freed itself (only master and meter remain, which are
     # in the output group; synth_count counts all synths, so 2 is the clean figure).
     ok = synths == 2 and not failures and s.internal_errors == 0
-    print(f"Synths left: {synths} (expected 2: master and input meter). Server errors: {failures or 'none'}.")
+    print(f"Synths left: {synths} (expected 2: master and input stage). Server errors: {failures or 'none'}.")
     print("SOAK TEST PASSED" if ok else "SOAK TEST FAILED")
     return 0 if ok else 1
 

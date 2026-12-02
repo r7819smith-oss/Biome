@@ -2,12 +2,13 @@
 
 ## Current milestone
 
-**1C: Presets (Stage 1). Version 0.1.3.** Implemented 2026-12-02, awaiting Roy's test
-(TESTING.md, "Milestone 1C test on the Mac") and approval. 1D (performance screen,
-diagnostics, input gain and dry monitoring) is next in the plan and **not started**.
+**1D: Performance screen, System page and audio input (Stage 1). Version 0.1.4.**
+Implemented 2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 1D test on the
+Mac") and approval. 1E (integration and Stage 1 release candidate) is next in the plan
+and **not started**.
 
-1A and 1B approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0, approved by
-Roy on 2026-12-02. All work so far is in PR #1.
+1A, 1B and 1C approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0,
+approved by Roy on 2026-12-02. All work so far is in PR #1.
 
 ## Stage 1 plan (agreed with Roy 2026-12-02)
 
@@ -15,9 +16,35 @@ Roy on 2026-12-02. All work so far is in PR #1.
 |-----------|---------|--------|
 | 1A | Instrument contract; the test voice becomes the first instrument; per-instrument parameters and mapping files | Approved 2026-12-02 |
 | 1B | Home screen with five placeholder instruments and the test voice; switching with fade out and in (spec §5.8); selector from a Launchpad Pro MK3 button above the grid | Approved 2026-12-02 |
-| 1C | Parameter presets: factory and user, versioned JSON, save, recall, restore defaults, rename, duplicate | Implemented, awaiting Roy |
-| 1D | Performance screen layout and status strip (spec §8), diagnostics page, picture on/off; input gain and dry monitoring (spec §5.1) | Not started |
+| 1C | Parameter presets: factory and user, versioned JSON, save, recall, restore defaults, rename, duplicate | Approved 2026-12-02 |
+| 1D | Performance screen layout and status strip (spec §8), diagnostics page, picture on/off; input gain and dry monitoring (spec §5.1) | Implemented, awaiting Roy |
 | 1E | Integration, soak test with switching and presets, Stage 1 release candidate | Not started |
+
+## Completed in 1D
+
+- Audio input (AD-24): new `biome_input` SynthDef replaces the input meter. Input gain
+  (-24 to +24 dB), the input meter after the gain, an input bus ready for instruments
+  that listen, and dry monitoring (off by default, up to 0 dB) through the master
+  safety chain. Shared settings: not in presets, kept through audio restarts.
+- Performance screen: the instrument's picture fills most of the play page (test voice:
+  the pads, held ones lit; placeholders: name in colour, "not built yet"). Controls
+  swaps to the bars and back.
+- System page: input gain and dry monitoring with a feedback warning, picture on/off,
+  screen updates 30 or 15 a second, and diagnostics (version, audio state and load, late
+  messages, slowest control pass, synths, peak memory, internal errors, controllers,
+  recent messages).
+- The status strip keeps the instrument, audio, controllers, load, mute, preset and
+  level meters visible on every page.
+
+## Test status for 1D
+
+| Feature | Status |
+|---------|--------|
+| 10 new tests: input settings reach the engine, start off, stay out of presets, are clamped, survive an audio restart; diagnostics in the snapshot; the picture fills over 45% of an 800 x 480 window and shows held pads; Controls swaps views; the System page input bar, picture off, update rate and diagnostics | Tested (cloud), simulated |
+| The input synth on the real audio server accepts gain and dry level; off is silence | Tested (cloud), JACK dummy driver (no real input signal) |
+| Whole suite with the real audio server: 157 tests pass | Tested (cloud) |
+| 4-minute soak with the window: passed; one slowest pass of 57 ms. Timing switches alone: under 7 ms, so such spikes look like the shared cloud machine, not BIOME (not proven) | Tested (cloud), JACK dummy driver |
+| Input gain and dry monitoring with a real signal, feedback behaviour, the picture and System page on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 1D test on the Mac") |
 
 ## Completed in 1C
 
@@ -38,7 +65,7 @@ Roy on 2026-12-02. All work so far is in PR #1.
 - Fixed: the home screen could open empty if the window started before the control
   thread's first update (found by a 1C test; never seen on Roy's Mac).
 
-## Test status for 1C
+## Test status for 1C (approved 2026-12-02)
 
 | Feature | Status |
 |---------|--------|

@@ -36,6 +36,41 @@ BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests
 On a Mac this plays a test tone at the current device, so turn monitoring down first.
 On Linux it needs a JACK server (in the cloud: `jackd -d dummy -r 48000 -p 256`).
 
+## Milestone 1D test on the Mac (performance screen, System page, input)
+
+Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low. Plug a sound
+source (or a microphone, **with headphones**) into UMC22 input 1 or 2.
+
+**Performance screen**
+1. `./run_mac.sh`: the large area shows an 8 x 8 grid; C pads are outlined. Hold pads on
+   the Launchpad: the same squares light on screen.
+2. Tap **Controls** (bottom right): the bars appear; the button now says **Picture**.
+   Tap it to go back. Everything plays as before in both views.
+3. Choose ORBITAL: the picture shows ORBITAL in blue, "not built yet".
+
+**System page**
+4. Tap **System**: the right side shows the BIOME version, audio state and load, late
+   messages, the slowest control pass, synths, memory and the controllers. Unplug a
+   controller: it is listed as not found; plug it back in.
+5. Play into the input: the In meters move. Drag **Input gain** up and down: the In
+   meters follow smoothly, without clicks.
+6. **Dry monitoring** shows "off". With headphones, drag it up: you hear the input,
+   smoothly, mixed with BIOME; mute silences it too; master volume changes it. Drag it
+   back to the far left: "off", silent.
+7. Tap **Picture: on** to turn it off, then Back: the bars are shown and Controls has
+   gone. Turn it on again.
+8. Tap **Screen updates**: 15 a second, then 30 again. The screen still follows the
+   controllers (a little less smoothly at 15).
+
+**Things that must still work**
+9. Presets, switching, mute, all off and the Launchpad selector as in 1B and 1C. Input
+   gain and dry monitoring are not changed by recalling a preset.
+10. `pkill scsynth` while dry monitoring is on: after the restart the input gain and dry
+    level are as you left them.
+
+Report anything odd, including how dry monitoring sounds (latency is that of the
+audio buffer, about 5 ms at 256 samples, plus the UMC22's own).
+
 ## Milestone 1C test on the Mac (presets)
 
 Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low. Your presets are

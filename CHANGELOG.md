@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.1.4 (milestone 1D, performance screen, System page and audio input, 2026-12-02)
+
+- The play screen now shows the instrument's picture (the test voice shows the pads you
+  hold); Controls shows the bars.
+- New System page: input gain, dry monitoring (off at first), picture on/off, screen
+  update rate and diagnostics.
+- The input meter now shows the level after the input gain.
+
 ## 0.1.3 (milestone 1C, presets, 2026-12-02)
 
 - Presets: tap Presets to recall, save, save as new, rename, duplicate or delete an

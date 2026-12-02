@@ -8,7 +8,7 @@ BIOME is developed on macOS and will later run on a Raspberry Pi 5 with a Pisoun
 touchscreen. A Novation Launchpad (Pro MK3, or X) and the Launch Control XL 3 are optional
 controllers.
 
-**Status:** Stage 0 complete (0.1.0, approved 2026-12-02). Stage 1 in progress: 1C (presets, 0.1.3). There is no instrument yet: BIOME opens a
+**Status:** Stage 0 complete (0.1.0, approved 2026-12-02). Stage 1 in progress: 1D (performance screen and input, 0.1.4). There is no instrument yet: BIOME opens a
 window with controls for a simple test tone, which the Launchpad plays and the Launch
 Control shapes. There is also an audio engine check and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
@@ -64,6 +64,11 @@ the test voice makes sound so far; the five instruments are placeholders.
 Presets: tap Presets (right of the bars) to recall, save, rename, duplicate or delete
 the instrument's settings. Your presets are saved in
 `~/Library/Application Support/BIOME/presets/` on the Mac, never in the repository.
+
+The play screen shows the instrument's picture (for the test voice, the pads you hold);
+tap Controls for the bars. System (bottom right) has input gain, dry monitoring (off
+at first; use headphones, it can feed back with speakers), picture on/off and
+diagnostics.
 
 Always `cd ~/Biome` first in a new Terminal window.
 
