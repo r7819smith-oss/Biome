@@ -570,6 +570,9 @@ class SoundTests(unittest.TestCase):
         self.assertGreater(mist.energy, before)
         v = self.s.instrument.visual_state()
         self.assertEqual(len(v["relations"]), 7)
+        self.s.instrument.selected = mist.id
+        self.assertEqual(self.s.instrument.visual_state()["near"], "brighter, more motion, fed",
+                         "Mist next to the Bloom and the Drones; named on the screen")
 
     def test_octaves_stay_in_range_and_in_the_scale(self):
         self.assertEqual(octave_shift(100.0, 1), 200.0)

@@ -266,6 +266,8 @@ class InstrumentPicture(QWidget):
                 lines += ["", name, f"Energy {energy * 100:.0f}%", f"Age {age} of {lifespan} s"]
                 if frozen:
                     lines.append("Frozen")
+                if v.get("near"):                    # what its neighbours do to it (2F)
+                    lines.append(f"Neighbours: {v['near']}")
             p.setPen(QColor(theme.TEXT_DIM))
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
             p.drawText(QRectF(info_left, top, r.right() - info_left - 8 * self.scale, cell * 8),

@@ -381,8 +381,17 @@ class Mycelium(Instrument):
         if selected is not None:
             info = (SPECIES_NAMES[selected.species], round(selected.energy, 2),
                     int(selected.age), int(selected.lifespan), selected.frozen)
+        near = ""
+        if selected is not None:                  # neighbour reactions, named (2F)
+            tone, rate, motion = self.eco.reactions(selected)
+            words = (["darker"] if tone < -0.01 else ["brighter"] if tone > 0.01 else []) + \
+                    (["livelier"] if rate > 1.01 else []) + (["more motion"] if motion > 0.01 else [])
+            if any(n.species == 0 and n.species != selected.species and not n.seedling
+                   for n in self.eco.neighbours(selected)):
+                words.append("fed")
+            near = ", ".join(words)
         return {"field": field, "residues": residues, "selected": self.selected,
-                "info": info, "species": self.species, "links": links, "relations": relations,
+                "info": info, "near": near, "species": self.species, "links": links, "relations": relations,
                 "palette": tuple(zip(SPECIES_NAMES, SPECIES_RGB)),
                 "gain": tuple(round(g, 2) for g in self.gain),
                 "paused": self.paused,
