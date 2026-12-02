@@ -122,6 +122,7 @@ class PlaySession:
         self._changed: dict[str, float] = {}   # parameter id -> time changed, for the log
         self._last_report = 0.0
         self._fader_hint: set[tuple] = set()
+        self._glide: dict[str, tuple] = {}     # pid -> (start, target 0-1, start time, length, value)
         self.takeover = SoftTakeover(mapping["faders"].get("pickup_tolerance", 0.03))
         self._use(instrument, params, mapping)
 
@@ -183,6 +184,9 @@ class PlaySession:
             self._next = (registry, mapping)
             return True
         self.log(f"Switching to {cls.name}...")
+        for pid, glide in list(self._glide.items()):   # a recall still gliding lands now,
+            self._set(pid, glide[4], gliding=True)     # so the instrument's values are kept
+        self._glide.clear()
         old = self.instrument
         old.deactivate()
         self._leaving = (old, self.clock() + self.switch_fade_s)
@@ -203,6 +207,7 @@ class PlaySession:
             self.takeover.release_parameter(pid)
         self._fader_hint.clear()
         self._changed = {pid: t for pid, t in self._changed.items() if pid in SHARED_PARAMETER_IDS}
+        self._glide.clear()
         self._use(cls, registry, mapping)
         self.log(f"{cls.name}" + ("" if cls.available else " (not built yet: no sound)"))
 
@@ -300,7 +305,44 @@ class PlaySession:
 
     # Parameters ---------------------------------------------------------------
 
-    def _set(self, pid: str, value: float) -> None:
+    def instrument_values(self) -> dict[str, float]:
+        """The active instrument's own parameter values (what a preset saves). A value
+        still gliding after a recall counts as already at its target."""
+        return {pid: self._glide[pid][4] if pid in self._glide else self.params.value(pid)
+                for pid in self.params.ids() if pid not in SHARED_PARAMETER_IDS}
+
+    def apply_values(self, values: dict[str, float], glide_s: float = 0.0) -> None:
+        """Recall a preset (1C): every instrument parameter moves to its value in
+        `values`, or to its default if the preset does not mention it. Values glide over
+        `glide_s` seconds instead of jumping; stepped parameters (transpose) change at
+        once. Shared parameters (master volume) are never touched. Faders must pick the
+        new values up again (soft takeover)."""
+        now = self.clock()
+        for pid in self.params.ids():
+            if pid in SHARED_PARAMETER_IDS:
+                continue
+            p = self.params[pid]
+            target = p._clean(float(values.get(pid, p.default)))
+            self.takeover.release_parameter(pid)
+            self._glide.pop(pid, None)
+            if glide_s <= 0 or p.step or target == p.value:
+                self._set(pid, target, gliding=True)
+            else:
+                self._glide[pid] = (p.normalized(), p.normalized(target), now, glide_s, target)
+
+    def _advance_glides(self, now: float) -> None:
+        for pid, (start, target, t0, length, exact) in list(self._glide.items()):
+            f = min(1.0, (now - t0) / length)
+            p = self.params[pid]
+            if f >= 1.0:
+                del self._glide[pid]
+                self._set(pid, exact, gliding=True)
+            else:
+                self._set(pid, p.from_normalized(start + (target - start) * f), gliding=True)
+
+    def _set(self, pid: str, value: float, gliding: bool = False) -> None:
+        if not gliding:
+            self._glide.pop(pid, None)           # a hand on the control ends a preset glide
         if not self.params[pid].set(value):
             return
         self._changed[pid] = self.clock()
@@ -334,6 +376,8 @@ class PlaySession:
                 self._finish_switch()
             else:
                 old.update(now)                  # it may still be fading itself out
+        if self._glide and not self.switching:
+            self._advance_glides(now)
         if not self.switching:
             self.instrument.update(now)
         if now - self._last_led_flush >= self.led_interval:

@@ -25,6 +25,10 @@
     "default": "test_voice",
     "switch_fade_s": 1.0
   },
+  "presets": {
+    "glide_s": 0.3,
+    "user_dir": null
+  },
   "ui": {
     "fullscreen": false,
     "max_fps": 30
