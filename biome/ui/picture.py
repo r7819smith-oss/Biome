@@ -10,6 +10,8 @@ will get its own picture in its own stage; in Stage 1:
   larger with more energy, fading in old age, ringed when frozen, outlined when
   selected; residues are faint rings. Tapping the field plants, selects and (held)
   removes, like the pads; buttons at the side choose the species and freeze.
+  From 2C, seedlings spread from a parent show as hollow rings joined to it by a
+  dotted line until they take hold.
 
 No decorative animation (spec §8). It can be turned off on the System page.
 """
@@ -131,13 +133,22 @@ class InstrumentPicture(QWidget):
             p.setPen(QPen(c, max(1.0, 2 * self.scale)))
             p.setBrush(Qt.NoBrush)
             p.drawEllipse(centre(x, y), cell * 0.3, cell * 0.3)
-        for oid, species, x, y, energy, life, frozen in v.get("field", ()):
+        for ax, ay, bx, by, species in v.get("links", ()):     # spreading (2C)
+            c = QColor(*SPECIES_RGB[species])
+            c.setAlpha(110)
+            p.setPen(QPen(c, max(1.0, 1.5 * self.scale), Qt.DotLine))
+            p.drawLine(centre(ax, ay), centre(bx, by))
+        for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
             c = QColor(*SPECIES_RGB[species])
             fade = 1.0 if life < 0.8 else max(0.25, 1.0 - (life - 0.8) / 0.2 * 0.75)
             c.setAlpha(int(255 * fade))
             radius = cell * (0.14 + 0.3 * energy)
-            p.setPen(Qt.NoPen)
-            p.setBrush(c)
+            if seedling:                     # spread, not yet taken hold: a hollow ring
+                p.setPen(QPen(c, max(1.0, 2 * self.scale)))
+                p.setBrush(Qt.NoBrush)
+            else:
+                p.setPen(Qt.NoPen)
+                p.setBrush(c)
             p.drawEllipse(centre(x, y), radius, radius)
             if frozen:
                 p.setPen(QPen(QColor(230, 235, 255), max(1.5, 2.5 * self.scale)))

@@ -139,7 +139,9 @@ class MyceliumTests(unittest.TestCase):
         self.assertIs(INSTRUMENTS["mycelium"], Mycelium)
         self.assertTrue(Mycelium.available)
         params = {a["parameter"] for a in self.s.mapping["encoders"]["assign"]}
-        self.assertEqual(params, {"mycelium.growth", "mycelium.population", "mycelium.lifespan"})
+        self.assertEqual(params, {"mycelium." + n for n in (
+            "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
+            "pluck_density", "key", "scale")})
 
     def test_press_plants_and_selects_and_harder_press_gives_more_energy(self):
         self.pad(1, 1, value=127)
@@ -227,12 +229,96 @@ class MyceliumTests(unittest.TestCase):
 
     def test_ecosystem_runs_on_its_own(self):
         self.s.set_from_screen("mycelium.lifespan", 20)
+        self.s.set_from_screen("mycelium.spread", 0)
         for x in range(5):
             self.pad(x, 7)
             self.pad(x, 7, "release")
         self.advance(40, dt=0.02)
         self.assertEqual(self.m.eco.organisms, {}, "they all lived and died")
         self.assertEqual(self.m.eco.died, 5)
+
+
+class InteractionTests(unittest.TestCase):
+    """2C: spreading (Roy's fungal idea), mutation, harmonising, crowding."""
+
+    def grown(self, eco, cell, species=0):
+        o = eco.plant(cell, species, 0.9, 1000)
+        o.age, o.energy = o.lifespan * 0.4, 0.95
+        return o
+
+    def test_a_grown_organism_spreads_weaker_copies_to_its_neighbours(self):
+        eco = Ecosystem(random.Random(4))
+        parent = self.grown(eco, (3, 3))
+        for _ in range(int(120 / 0.05)):
+            parent.energy = 0.95                         # keep the parent healthy
+            eco.step(0.05, spread=1.0, mutation=0.3)
+        self.assertGreater(eco.spread_count, 2)
+        for o in eco.organisms.values():
+            if o is not parent and o.parent == parent.id:
+                x, y = o.cell
+                self.assertLessEqual(max(abs(x - 3), abs(y - 3)), 2)
+        first = [o for o in eco.organisms.values() if o.parent == parent.id]
+        self.assertTrue(first, "children nearby")
+
+    def test_seedlings_start_weak_and_some_fail(self):
+        eco = Ecosystem(random.Random(5))
+        parent = self.grown(eco, (0, 0))
+        parent.frozen = True                             # stays as it is throughout
+        taken = failed = 0
+        for i in range(200):
+            child = eco._seed(parent, (4, 4), 0.8, 40)
+            self.assertLess(child.energy, parent.energy)
+            self.assertTrue(child.seedling)
+            parent.energy = 0.95
+            while child.id in eco.organisms and child.seedling:
+                eco.step(0.25)
+            if child.id in eco.organisms:
+                taken += 1
+                eco.remove(child.id, residue=False)
+            else:
+                failed += 1
+        self.assertGreater(taken, 20)
+        self.assertGreater(failed, 10, "some seedlings do not take hold")
+
+    def test_spreading_respects_the_limit_frozen_and_species_mutation(self):
+        eco = Ecosystem(random.Random(6))
+        a = self.grown(eco, (1, 1))
+        b = self.grown(eco, (6, 6))
+        b.frozen = True
+        for _ in range(int(300 / 0.05)):
+            for o in (a, b):
+                o.energy = 0.95
+            eco.step(0.05, spread=1.0, mutation=1.0, limit=6)
+            self.assertLessEqual(len(eco.organisms), 6)
+        self.assertFalse([o for o in eco.organisms.values() if o.parent == b.id],
+                         "a frozen organism does not spread")
+        eco2 = Ecosystem(random.Random(7))
+        p = self.grown(eco2, (0, 0))
+        species = {eco2._seed(p, (1, 1), 1.0, 40).species for _ in range(200)
+                   if not eco2.organisms.pop(eco2._next_id - 1, None) is None or True}
+        self.assertGreater(len(species), 1, "high mutation sometimes changes species")
+
+    def test_harmony_pulls_tuning_in(self):
+        eco = Ecosystem(random.Random(8))
+        a, b = self.grown(eco, (2, 2)), self.grown(eco, (3, 2))
+        a.detune, b.detune = 30.0, -20.0
+        for _ in range(int(60 / 0.05)):
+            eco.step(0.05, harmony=1.0)
+            a.energy = b.energy = 0.9
+        self.assertLess(abs(a.detune), 5)
+        self.assertLess(abs(b.detune), 5)
+
+    def test_crowding_drains_and_resources_soften_it(self):
+        def run(resources):
+            eco = Ecosystem(random.Random(9))
+            for x in range(3):
+                for y in range(3):
+                    self.grown(eco, (x, y))
+            centre = eco.at((1, 1))
+            for _ in range(int(10 / 0.05)):
+                eco.step(0.05, resources=resources)
+            return centre.energy
+        self.assertLess(run(0.0), run(1.0))
 
 
 class SoundTests(unittest.TestCase):
@@ -322,6 +408,27 @@ class SoundTests(unittest.TestCase):
         self.assertEqual(len(self.engine.of("synth_on")), 3, "no new synths while fading out")
         self.m.release_resources()
         self.assertEqual(len(self.engine.of("synth_kill")), 3)
+
+    def test_pluck_density_scales_pluck_rate(self):
+        self.s.set_from_screen("mycelium.species", 2)
+        self.tap(4, 4)
+        self.advance(0.2)
+        rate = self.engine.of("synth_on")[-1][3]["rate"]
+        self.s.set_from_screen("mycelium.pluck_density", 2.0)
+        self.advance(0.2)
+        new = [c[2]["rate"] for c in self.engine.of("synth_set") if "rate" in c[2]][-1]
+        self.assertGreater(new, rate * 3)
+
+    def test_encoders_glide_and_fast_turns_are_limited(self):
+        p = self.s.params["mycelium.lifespan"]
+        before = p.normalized()
+        self.s.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 3, 4, 0))
+        self.assertAlmostEqual(p.normalized(), before, msg="not yet: it glides")
+        self.advance(0.2)
+        self.assertAlmostEqual(p.normalized(), before + 3 / 128, places=4)
+        self.s.handle(ControlEvent("Launch Control XL 3", "turn", "encoder", 60, 4, 0))
+        self.advance(0.2)
+        self.assertAlmostEqual(p.normalized(), before + 7 / 128, places=4, msg="limited to 4")
 
     def test_after_an_audio_restart_the_organisms_sound_again(self):
         self.tap(6, 6)

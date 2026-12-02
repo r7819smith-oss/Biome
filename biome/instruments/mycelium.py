@@ -69,6 +69,12 @@ class Mycelium(Instrument):
             Parameter("mycelium.key", "Key", 0, 11, 2, step=1, labels=KEY_NAMES),
             Parameter("mycelium.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
                       labels=SCALE_NAMES),
+            # Interactions (2C)
+            Parameter("mycelium.spread", "Spread", 0.0, 1.0, 0.7),
+            Parameter("mycelium.mutation", "Mutation", 0.0, 1.0, 0.3),
+            Parameter("mycelium.resources", "Resources", 0.0, 1.0, 0.5),
+            Parameter("mycelium.harmony", "Harmonic attraction", 0.0, 1.0, 0.5),
+            Parameter("mycelium.pluck_density", "Pluck density", 0.1, 2.0, 0.5, "exp", "x"),
             *[Parameter(f"mycelium.level_{s}", f"{n} level", 0.0, 1.0, 0.7)
               for s, n in zip(SPECIES, SPECIES_NAMES)],
         ]
@@ -205,7 +211,8 @@ class Mycelium(Instrument):
         self.voices.forget()
 
     def parameter_changed(self, pid: str) -> None:
-        if pid in ("mycelium.key", "mycelium.scale") or pid.startswith("mycelium.level_"):
+        if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density") or \
+                pid.startswith("mycelium.level_"):
             self._resend = True
 
     # Time -------------------------------------------------------------------------
@@ -221,8 +228,11 @@ class Mycelium(Instrument):
         if now - self._last_step < STEP_S:
             return
         dt, self._last_step = now - self._last_step, now
-        self.eco.step(dt, self.params.value("mycelium.growth"),
-                      int(self.params.value("mycelium.population")))
+        v = self.params.value
+        self.eco.step(dt, v("mycelium.growth"), int(v("mycelium.population")),
+                      spread=v("mycelium.spread"), mutation=v("mycelium.mutation"),
+                      resources=v("mycelium.resources"), harmony=v("mycelium.harmony"),
+                      lifespan=v("mycelium.lifespan"))
         if self.selected not in self.eco.organisms:
             self.selected = None
         self.voices.sync(now, force=self._resend)
@@ -260,7 +270,10 @@ class Mycelium(Instrument):
 
     def visual_state(self) -> dict:
         field = tuple((o.id, o.species, round(o.x, 2), round(o.y, 2), round(o.energy, 2),
-                       round(o.life, 2), o.frozen) for o in self.eco.organisms.values())
+                       round(o.life, 2), o.frozen, o.seedling)
+                      for o in self.eco.organisms.values())
+        links = tuple((round(a.x, 2), round(a.y, 2), round(b.x, 2), round(b.y, 2), b.species)
+                      for a, b in self.eco.links())
         residues = tuple((round(r.x, 2), round(r.y, 2), r.species, round(r.strength, 2))
                          for r in self.eco.residues)
         selected = self.eco.organisms.get(self.selected)
@@ -269,7 +282,7 @@ class Mycelium(Instrument):
             info = (SPECIES_NAMES[selected.species], round(selected.energy, 2),
                     int(selected.age), int(selected.lifespan), selected.frozen)
         return {"field": field, "residues": residues, "selected": self.selected,
-                "info": info, "species": self.species,
+                "info": info, "species": self.species, "links": links,
                 "population": len(self.eco.organisms),
                 "limit": int(self.params.value("mycelium.population"))}
 

@@ -20,7 +20,22 @@ voices): at most MAX_ORGANISMS living organisms, and at most MAX_RESIDUES residu
 the population limit is turned down below the number alive, the weakest unfrozen
 organism withers, one every CULL_INTERVAL seconds, so nothing vanishes all at once.
 
-Interactions between organisms, movement, reproduction and mutation arrive in 2C.
+Interactions (milestone 2C, with Roy's fungal spreading idea, 2026-12-02):
+
+- **Spreading:** a healthy, grown organism sometimes infects an empty neighbouring cell
+  (one of the eight around it) with a weaker, slightly mutated copy of itself, at a
+  rate set by `spread`. The seedling starts weak and with its own vigour: some take hold
+  and grow, others wither before they mature ("did not take"). The parent pays a little
+  energy for each seedling. The population limit still applies, so the field can never
+  fill beyond it; the player prunes by removing organisms.
+- **Mutation:** a seedling's vigour, tone (brightness offset), tuning offset and
+  lifespan vary from its parent's by an amount set by `mutation`; now and then (more
+  with higher mutation) it turns into another species.
+- **Harmonising:** an organism's tuning offset (in cents) is pulled towards its
+  neighbours' and towards exact pitch at a rate set by `harmony`, so mutated seedlings
+  slowly come into tune with the colony around them.
+- **Crowding:** each neighbour beyond two drains energy; `resources` (0-1) softens it.
+  Crowded colonies thin themselves out, leaving gaps that later spread fills again.
 """
 
 from __future__ import annotations
@@ -39,6 +54,14 @@ YOUTH = 0.25                # fraction of life spent growing
 OLD_AGE = 0.8               # fraction of life after which old age drains energy
 DEATH_ENERGY = 0.03         # below this an organism dies
 LIFESPAN_SPREAD = 0.25      # each organism lives within +/- this fraction of the setting
+SEED_ENERGY = 0.2           # a seedling starts with this fraction of its parent's energy
+SEED_COST = 0.08            # energy the parent gives up for each seedling
+SPREAD_PER_S = 0.06         # chance per second of spreading at spread 1 and full energy
+TAKE_HOLD = 0.15            # a seedling below this energy when its youth ends withers
+WEAK_VIGOUR = 0.7          # a seedling less vigorous than this fades instead of growing
+MAX_DETUNE = 40.0           # cents
+LINK_S = 12.0               # how long a seedling is shown linked to its parent
+NEIGHBOURS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
 
 
 @dataclass
@@ -53,6 +76,11 @@ class Organism:
     frozen: bool = False
     feed: float = 0.0       # pressure on its pad, 0-1, applied each step
     phase: float = field(default=0.0)   # for the pulsing of its lights, 0-1
+    vigour: float = 1.0     # how strongly it grows while young (seedlings vary, 2C)
+    tone: float = 0.0       # brightness offset, -0.3 to 0.3 (mutation)
+    detune: float = 0.0     # tuning offset in cents (mutation; harmonising pulls it to 0)
+    parent: int | None = None   # the organism it spread from, if any
+    seedling: bool = False  # spread rather than planted: may fail to take hold
 
     @property
     def cell(self) -> tuple[int, int]:
@@ -85,6 +113,7 @@ class Ecosystem:
         self._cull_wait = 0.0
         self.born = 0           # counters, for diagnostics and tests
         self.died = 0
+        self.spread_count = 0
 
     # Changes from the player ----------------------------------------------------
 
@@ -128,11 +157,22 @@ class Ecosystem:
 
     # Time -------------------------------------------------------------------------
 
-    def step(self, dt: float, growth: float = 1.0, limit: int = MAX_ORGANISMS) -> list[int]:
-        """Advance by `dt` seconds. `growth` scales how fast energy changes (1 = normal).
-        Returns the ids of organisms that died in this step."""
+    def neighbours(self, o: Organism) -> list[Organism]:
+        x, y = o.cell
+        cells = {(x + dx, y + dy) for dx, dy in NEIGHBOURS}
+        return [n for n in self.organisms.values() if n.cell in cells]
+
+    def step(self, dt: float, growth: float = 1.0, limit: int = MAX_ORGANISMS,
+             spread: float = 0.0, mutation: float = 0.0, resources: float = 1.0,
+             harmony: float = 0.0, lifespan: float | None = None) -> list[int]:
+        """Advance by `dt` seconds. `growth` scales how fast energy changes (1 = normal);
+        `spread` (0-1+), `mutation` (0-1), `resources` (0-1) and `harmony` (0-1) shape the
+        interactions (2C); `lifespan` is the setting seedlings start from. Returns the ids
+        of organisms that died in this step."""
         dt = max(0.0, min(0.5, dt))       # a long stall must not age everything at once
         dead = []
+        limit = max(1, min(MAX_ORGANISMS, int(limit)))
+        crowd = {o.id: len(self.neighbours(o)) for o in self.organisms.values()}
         for o in self.organisms.values():
             o.phase = (o.phase + dt * (0.15 + 0.6 * o.energy)) % 1.0
             if o.frozen:
@@ -141,19 +181,29 @@ class Ecosystem:
             life = o.life
             if life < YOUTH:
                 # reaches about 95% of full energy by the end of youth at growth 1
-                change = growth * 3.0 / (YOUTH * o.lifespan) * (1.0 - o.energy)
+                change = growth * o.vigour * 3.0 / (YOUTH * o.lifespan) * (1.0 - o.energy)
+                if o.seedling and o.vigour < WEAK_VIGOUR:
+                    change = -0.01 * growth      # a weak seedling fades instead
             elif life < OLD_AGE:
                 change = -0.004 * growth
             else:
                 change = -(0.02 + 0.2 * o.energy) * growth
+            crowded = max(0, crowd[o.id] - 2)
+            change -= crowded * 0.012 * (1.0 - 0.8 * max(0.0, min(1.0, resources)))
             change += 0.35 * o.feed
             o.energy = max(0.0, min(1.0, o.energy + change * dt))
-            if o.age >= o.lifespan or (life >= YOUTH and o.energy < DEATH_ENERGY):
+            failed = o.seedling and life >= YOUTH and o.energy < TAKE_HOLD
+            if o.age >= o.lifespan or failed or (life >= YOUTH and o.energy < DEATH_ENERGY):
                 dead.append(o.id)
+            elif life >= YOUTH:
+                o.seedling = False               # it took hold
         for oid in dead:
             self.remove(oid)
+        if harmony > 0:
+            self._harmonise(dt, harmony)
+        if spread > 0:
+            self._spread(dt, spread, mutation, limit, lifespan)
         # Over the population limit (it was turned down): the weakest withers.
-        limit = max(1, min(MAX_ORGANISMS, int(limit)))
         self._cull_wait = max(0.0, self._cull_wait - dt)
         if len(self.organisms) > limit and self._cull_wait == 0.0:
             unfrozen = [o for o in self.organisms.values() if not o.frozen]
@@ -167,12 +217,73 @@ class Ecosystem:
         self.residues = [r for r in self.residues if r.left > 0]
         return dead
 
+    def _harmonise(self, dt: float, harmony: float) -> None:
+        targets = {}
+        for o in self.organisms.values():
+            near = self.neighbours(o)
+            # towards the neighbours' average, which itself drifts towards exact pitch
+            mean = sum(n.detune for n in near) / len(near) if near else 0.0
+            targets[o.id] = 0.5 * mean
+        rate = min(1.0, 0.15 * harmony * dt)
+        for o in self.organisms.values():
+            if not o.frozen:
+                o.detune += (targets[o.id] - o.detune) * rate
+
+    def _spread(self, dt: float, spread: float, mutation: float, limit: int,
+                lifespan: float | None) -> None:
+        for o in list(self.organisms.values()):
+            if len(self.organisms) >= limit:
+                return
+            if o.frozen or o.seedling or not (YOUTH <= o.life < OLD_AGE) or o.energy < 0.5:
+                continue
+            if self.rng.random() >= SPREAD_PER_S * spread * o.energy * dt:
+                continue
+            x, y = o.cell
+            free = [(x + dx, y + dy) for dx, dy in NEIGHBOURS
+                    if 0 <= x + dx < 8 and 0 <= y + dy < 8 and self.at((x + dx, y + dy)) is None]
+            if not free:
+                continue
+            self._seed(o, self.rng.choice(free), mutation, lifespan)
+
+    def _seed(self, parent: Organism, cell: tuple[int, int], mutation: float,
+              lifespan: float | None) -> Organism:
+        m = max(0.0, min(1.0, mutation))
+        r = self.rng
+        species = parent.species
+        if r.random() < 0.15 * m:
+            species = r.randrange(len(SPECIES))
+        base = (lifespan or parent.lifespan) * (1 + r.uniform(-LIFESPAN_SPREAD, LIFESPAN_SPREAD))
+        child = Organism(self._next_id, species, float(cell[0]), float(cell[1]),
+                         max(0.05, parent.energy * SEED_ENERGY), max(1.0, base),
+                         phase=r.random(), parent=parent.id, seedling=True,
+                         vigour=max(0.2, min(1.4, 0.85 + r.gauss(0, 0.15 + 0.35 * m))),
+                         tone=max(-0.3, min(0.3, parent.tone + r.gauss(0, 0.12 * m))),
+                         detune=max(-MAX_DETUNE, min(MAX_DETUNE,
+                                                     parent.detune + r.gauss(0, 25 * m))))
+        self._next_id += 1
+        self.organisms[child.id] = child
+        parent.energy = max(0.0, parent.energy - SEED_COST)
+        self.born += 1
+        self.spread_count += 1
+        return child
+
+    def links(self) -> list[tuple[Organism, Organism]]:
+        """Young seedlings and the organisms they spread from (for the picture)."""
+        out = []
+        for o in self.organisms.values():
+            p = self.organisms.get(o.parent) if o.parent else None
+            if p is not None and o.age < LINK_S:
+                out.append((p, o))
+        return out
+
     # State ------------------------------------------------------------------------
 
     def save(self) -> dict:
         return {"organisms": [{"species": o.species, "x": o.x, "y": o.y,
                                "energy": round(o.energy, 4), "lifespan": round(o.lifespan, 2),
-                               "age": round(o.age, 2), "frozen": o.frozen}
+                               "age": round(o.age, 2), "frozen": o.frozen,
+                               "vigour": round(o.vigour, 3), "tone": round(o.tone, 3),
+                               "detune": round(o.detune, 2)}
                               for o in self.organisms.values()]}
 
     def restore(self, state: dict) -> None:
@@ -185,7 +296,10 @@ class Ecosystem:
                              max(0.0, min(1.0, float(item["energy"]))),
                              max(1.0, float(item["lifespan"])),
                              max(0.0, float(item.get("age", 0.0))),
-                             bool(item.get("frozen", False)), phase=self.rng.random())
+                             bool(item.get("frozen", False)), phase=self.rng.random(),
+                             vigour=max(0.2, min(1.4, float(item.get("vigour", 1.0)))),
+                             tone=max(-0.3, min(0.3, float(item.get("tone", 0.0)))),
+                             detune=max(-MAX_DETUNE, min(MAX_DETUNE, float(item.get("detune", 0.0)))))
             except (KeyError, TypeError, ValueError):
                 continue
             if self.at(o.cell) is None:
