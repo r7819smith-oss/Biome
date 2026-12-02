@@ -74,6 +74,7 @@ class AudioEngine:
         self.synth_count = 0
         self.status_time = 0.0       # time.monotonic() of the last reply
         self._note_starts: dict[int, float] = {}   # node -> scheduled start (time.time())
+        self._synth_defs: dict[int, str] = {}      # instrument synth node -> SynthDef (2B)
         audio = config["audio"]
         # First private audio bus comes after the hardware output and input buses.
         self.mix_bus = audio["output_channels"] + audio["input_channels"]
@@ -218,6 +219,65 @@ class AudioEngine:
     def note_kill(self, node: int, fade_s: float = 0.25) -> None:
         """End a releasing note early without a click: its level control is smoothed
         (0.2 s lag in the SynthDef), so set it to zero, then free the synth."""
+        self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
+        self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
+
+    # Instrument synths (2B) ----------------------------------------------------
+    # Instruments other than the test voice start their own SynthDefs through these
+    # methods. Only SynthDefs listed in INSTRUMENT_SYNTHS can be started, and every value
+    # is clamped here to the range that SynthDef accepts (the SynthDef clamps again).
+
+    INSTRUMENT_SYNTHS = {
+        name: {"freq": (30.0, 2000.0), "amp": (0.0, 0.25), "bright": (0.0, 1.0),
+               "pan": (-1.0, 1.0), "rate": (0.05, 8.0), "attack": (0.05, 8.0),
+               "release": (0.1, 10.0)}
+        for name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_pluck")
+    }
+
+    def _synth_args(self, synthdef: str, params: dict) -> list:
+        ranges = self.INSTRUMENT_SYNTHS[synthdef]
+        args = []
+        for name, value in params.items():
+            low, high = ranges[name]
+            args += [name, clamp(float(value), low, high)]
+        return args
+
+    def synth_on(self, synthdef: str, params: dict) -> int:
+        """Start one of the instrument SynthDefs in the sources group, writing to the mix
+        bus. Returns its node id."""
+        args = self._synth_args(synthdef, params)
+        node = next(self._node_ids)
+        self._note_starts[node] = time.time() + self.latency
+        if len(self._note_starts) > 256:
+            for old in list(self._note_starts)[:128]:
+                del self._note_starts[old]
+        self._synth_defs[node] = synthdef
+        if len(self._synth_defs) > 256:
+            for old in list(self._synth_defs)[:128]:
+                del self._synth_defs[old]
+        self.client.send_bundle(self.latency, [
+            ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus, *args)])
+        return node
+
+    def synth_set(self, node: int, params: dict) -> None:
+        synthdef = self._synth_defs.get(node)
+        if synthdef:
+            self.client.send_bundle(self.latency, [("/n_set", node, *self._synth_args(synthdef, params))])
+
+    def synth_release(self, node: int, release: float) -> None:
+        """Close the gate: the synth fades over `release` seconds, then frees itself."""
+        synthdef = self._synth_defs.pop(node, None)
+        if synthdef is None:
+            return
+        start = self._note_starts.pop(node, 0.0)
+        delay = max(self.latency, start + self.MIN_NOTE_S - time.time())
+        self.client.send_bundle(delay, [
+            ("/n_set", node, *self._synth_args(synthdef, {"release": release}), "gate", 0)])
+
+    def synth_kill(self, node: int, fade_s: float = 0.25) -> None:
+        """End a synth (usually one already releasing) quickly without a click."""
+        self._synth_defs.pop(node, None)
+        self._note_starts.pop(node, None)
         self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
         self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
 

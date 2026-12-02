@@ -529,6 +529,19 @@ class _SilentEngine:
     def note_kill(self, node):
         pass
 
+    def synth_on(self, synthdef, params):
+        self._next += 1
+        return self._next
+
+    def synth_set(self, node, params):
+        pass
+
+    def synth_release(self, node, release):
+        pass
+
+    def synth_kill(self, node, fade_s=0.25):
+        pass
+
     def set_mute(self, muted):
         self.muted = muted
 

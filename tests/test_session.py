@@ -40,6 +40,20 @@ class FakeEngine:
     def note_kill(self, node):
         self.calls.append(("kill", node))
 
+    def synth_on(self, synthdef, params):
+        self._next += 1
+        self.calls.append(("synth_on", self._next, synthdef, dict(params)))
+        return self._next
+
+    def synth_set(self, node, params):
+        self.calls.append(("synth_set", node, dict(params)))
+
+    def synth_release(self, node, release):
+        self.calls.append(("synth_release", node, release))
+
+    def synth_kill(self, node, fade_s=0.25):
+        self.calls.append(("synth_kill", node))
+
     def set_mute(self, muted):
         self.muted = muted
 
