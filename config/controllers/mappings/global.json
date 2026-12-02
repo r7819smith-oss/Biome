@@ -1,32 +1,116 @@
 {
   "_note": "Controls that work the same in every instrument (Stage 1, milestones 1A-1B): emergency mute, all notes off, master volume and the instrument selector. Each instrument adds its own mapping file (pads, encoders, faders) on top of this one; an instrument file may not reuse a control assigned here. Devices are named as in config/controllers/*.json; strips and rows count from 1.",
   "encoders": {
-    "ticks_for_full_range": 96,
+    "_note": "Encoders turn in relative steps. ticks_for_full_range: steps from minimum to maximum (more = finer). A continuous value glides to its new position over glide_s seconds instead of jumping (2C); a fast turn's step is limited to max_ticks_per_message.",
+    "ticks_for_full_range": 128,
+    "glide_s": 0.12,
+    "max_ticks_per_message": 4,
     "assign": []
   },
   "faders": {
     "_note": "Faders use soft takeover: a fader changes its parameter only after it has been moved to (or past) the parameter's current value.",
     "pickup_tolerance": 0.03,
     "assign": [
-      {"device": "Launch Control XL 3", "strip": 8, "parameter": "master.volume"}
+      {
+        "device": "Launch Control XL 3",
+        "strip": 8,
+        "parameter": "master.volume"
+      }
     ]
   },
   "buttons": {
     "_note": "Actions: mute (toggles emergency mute), all_off (releases every sounding pad), selector (opens or closes the instrument selector). Controls are named as in the MIDI monitor; button rows also give a strip. Launchpad Pro MK3 top_1 is the leftmost button in the row above the grid.",
     "assign": [
-      {"device": "Launch Control XL 3", "control": "button_lower", "strip": 8, "action": "mute", "colour": [127, 0, 0]},
-      {"device": "Launch Control XL 3", "control": "button_lower", "strip": 7, "action": "all_off", "colour": [127, 50, 0]},
-      {"device": "Launchpad Pro MK3", "control": "right_8", "action": "mute", "colour": [127, 0, 0]},
-      {"device": "Launchpad Pro MK3", "control": "right_7", "action": "all_off", "colour": [127, 50, 0]},
-      {"device": "Launchpad X", "control": "scene_8", "action": "mute", "colour": [127, 0, 0]},
-      {"device": "Launchpad X", "control": "scene_7", "action": "all_off", "colour": [127, 50, 0]},
-      {"device": "Launchpad Pro MK3", "control": "top_1", "action": "selector", "colour": [100, 110, 100]},
-      {"device": "Launchpad X", "control": "session", "action": "selector", "colour": [100, 110, 100]}
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 8,
+        "action": "mute",
+        "colour": [
+          127,
+          0,
+          0
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 7,
+        "action": "all_off",
+        "colour": [
+          127,
+          50,
+          0
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "right_8",
+        "action": "mute",
+        "colour": [
+          127,
+          0,
+          0
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "right_7",
+        "action": "all_off",
+        "colour": [
+          127,
+          50,
+          0
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "scene_8",
+        "action": "mute",
+        "colour": [
+          127,
+          0,
+          0
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "scene_7",
+        "action": "all_off",
+        "colour": [
+          127,
+          50,
+          0
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "top_1",
+        "action": "selector",
+        "colour": [
+          100,
+          110,
+          100
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "session",
+        "action": "selector",
+        "colour": [
+          100,
+          110,
+          100
+        ]
+      }
     ]
   },
   "selector": {
     "_note": "While the selector is open, the instruments appear on the pads of this row (1 = top), left to right in home-screen order, in their own colours; the current one is brightest. Press a pad to switch, or the selector button again to close it without switching.",
-    "devices": ["Launchpad Pro MK3", "Launchpad X"],
+    "devices": [
+      "Launchpad Pro MK3",
+      "Launchpad X"
+    ],
     "row": 1
   }
 }

@@ -128,6 +128,7 @@ class PlaySession:
         self._last_report = 0.0
         self._fader_hint: set[tuple] = set()
         self._glide: dict[str, tuple] = {}     # pid -> (start, target 0-1, start time, length, value)
+        self._turning: set[str] = set()        # glides that come from encoder turns (2C)
         self.takeover = SoftTakeover(mapping["faders"].get("pickup_tolerance", 0.03))
         self._use(instrument, params, mapping)
 
@@ -147,6 +148,8 @@ class PlaySession:
             if a["parameter"] not in params:
                 raise ValueError(f"mapping names an unknown parameter: {a['parameter']}")
         self.ticks_full = float(mapping["encoders"]["ticks_for_full_range"])
+        self.encoder_glide_s = float(mapping["encoders"].get("glide_s", 0.0))
+        self.max_ticks = int(mapping["encoders"].get("max_ticks_per_message", 64))
         self.instrument = instrument_cls(self)
         self.instrument.activate()
 
@@ -249,8 +252,7 @@ class PlaySession:
         if e.control == "encoder":
             a = self.encoder_map.get((e.device, e.y, e.x))
             if a and e.kind == "turn":
-                p = self.params[a["parameter"]]
-                self._set(p.id, p.from_normalized(p.normalized() + e.value / self.ticks_full))
+                self._turn(a["parameter"], e.value)
             elif a and e.kind == "position":     # encoder in absolute mode: treat as a fader
                 self._absolute(("enc", e.device, a["parameter"], e.x, e.y), a["parameter"], e.value)
             return
@@ -267,6 +269,24 @@ class PlaySession:
                     self._action(a["action"])
             elif a and not self.switching:       # the instrument's own button (2A)
                 self.instrument.handle_button(a["action"], e.kind == "press")
+
+    def _turn(self, pid: str, ticks: int) -> None:
+        """A relative encoder step (2C, Roy: "all knobs could be smoothed a bit"). A
+        fast turn's large steps are limited, and a continuous value glides to its new
+        position over encoder_glide_s instead of jumping; further turns during the glide
+        add to where it is heading."""
+        p = self.params[pid]
+        ticks = max(-self.max_ticks, min(self.max_ticks, int(ticks)))
+        glide = self._glide.get(pid) if pid in self._turning else None
+        heading = glide[1] if glide else p.normalized()      # a preset glide is ended
+        target = max(0.0, min(1.0, heading + ticks / self.ticks_full))
+        if p.step or self.encoder_glide_s <= 0:
+            self._set(pid, p.from_normalized(target))
+            return
+        self._glide[pid] = (p.normalized(), target, self.clock(), self.encoder_glide_s,
+                            p._clean(p.from_normalized(target)))
+        self._turning.add(pid)
+        self._changed[pid] = self.clock()
 
     def _absolute(self, key: tuple, pid: str, value: float) -> None:
         p = self.params[pid]
@@ -333,6 +353,7 @@ class PlaySession:
             target = p._clean(float(values.get(pid, p.default)))
             self.takeover.release_parameter(pid)
             self._glide.pop(pid, None)
+            self._turning.discard(pid)
             if glide_s <= 0 or p.step or target == p.value:
                 self._set(pid, target, gliding=True)
             else:
@@ -344,6 +365,7 @@ class PlaySession:
             p = self.params[pid]
             if f >= 1.0:
                 del self._glide[pid]
+                self._turning.discard(pid)
                 self._set(pid, exact, gliding=True)
             else:
                 self._set(pid, p.from_normalized(start + (target - start) * f), gliding=True)
@@ -351,6 +373,7 @@ class PlaySession:
     def _set(self, pid: str, value: float, gliding: bool = False) -> None:
         if not gliding:
             self._glide.pop(pid, None)           # a hand on the control ends a preset glide
+            self._turning.discard(pid)
         if not self.params[pid].set(value):
             return
         self._changed[pid] = self.clock()

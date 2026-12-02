@@ -146,7 +146,9 @@ class RecallTests(unittest.TestCase):
         self.s.apply_values({"voice.cutoff": 8000.0}, glide_s=1.0)
         self.advance(0.1)
         self.s.handle(ControlEvent(LCX, "turn", "encoder", 4, 0, 0))
+        self.advance(0.2)                  # the turn's own short glide (2C)
         held = self.s.params.value("voice.cutoff")
+        self.assertLess(held, 4000, "the preset glide stopped, the turn moved on from there")
         self.advance(1.0)
         self.assertEqual(self.s.params.value("voice.cutoff"), held)
 

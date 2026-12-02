@@ -103,7 +103,7 @@ class MappingMergeTests(unittest.TestCase):
         self.assertIn((LPP, "all_off"), actions)
         faders = {a["parameter"] for a in mapping["faders"]["assign"]}
         self.assertEqual(faders, {"master.volume", "voice.level"})
-        self.assertEqual(mapping["encoders"]["ticks_for_full_range"], 96)
+        self.assertEqual(mapping["encoders"]["ticks_for_full_range"], 128)
         self.assertEqual(len(mapping["encoders"]["assign"]), 8)
 
     def test_a_control_assigned_twice_is_refused(self):
@@ -122,6 +122,7 @@ class MappingMergeTests(unittest.TestCase):
 class ContractTests(unittest.TestCase):
     def setUp(self):
         self.s = make_session(Recorder)
+        self.s.encoder_glide_s = 0
         self.inst = self.s.instrument
 
     def test_activated_on_start(self):

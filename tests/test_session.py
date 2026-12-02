@@ -176,6 +176,7 @@ class PlaySessionTests(unittest.TestCase):
         self.log = []
         self.s = PlaySession(self.engine, self.midi, build_parameters(TestVoice, -18.0), load_mapping(),
                              TestVoice, log=self.log.append, clock=lambda: self.now)
+        self.s.encoder_glide_s = 0        # values change at once here; glides: test_mycelium
         self.voice = self.s.instrument
         for e in self.midi.drain():
             self.s.handle(e)
@@ -249,6 +250,9 @@ class PlaySessionTests(unittest.TestCase):
         self.assertGreater(after, before)
         self.assertEqual(self.engine.of("set")[-1][2], {"cutoff": after})
         self.s.handle(ev(LCX, "turn", "encoder", -1000, 0, 0))
+        self.assertGreater(self.s.params.value("voice.cutoff"), 1000, "a huge step is limited (2C)")
+        for _ in range(200):
+            self.s.handle(ev(LCX, "turn", "encoder", -63, 0, 0))
         self.assertEqual(self.s.params.value("voice.cutoff"), 40.0, "clamped, never beyond range")
 
     def test_master_fader_soft_takeover(self):
