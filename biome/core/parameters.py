@@ -116,7 +116,28 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
                       off_at_minimum=True)]
 
 
+#: Shared effects (2E): framework parameters an instrument gets when it sets
+#: `Instrument.effects` (its default values). They belong to that instrument, so they are
+#: saved in its presets and kept when switching, unlike master volume.
+EFFECT_IDS = {"fx.reverb": "reverb", "fx.delay": "delay", "fx.reverb_size": "size",
+              "fx.delay_time": "time", "fx.delay_feedback": "feedback"}
+
+
+def effect_parameters(defaults: dict) -> list[Parameter]:
+    d = {"fx.reverb": 0.0, "fx.delay": 0.0, "fx.reverb_size": 0.75, "fx.delay_time": 0.45,
+         "fx.delay_feedback": 0.4, **defaults}
+    return [Parameter("fx.reverb", "Reverb send", 0.0, 1.0, d["fx.reverb"]),
+            Parameter("fx.delay", "Delay send", 0.0, 1.0, d["fx.delay"]),
+            Parameter("fx.reverb_size", "Reverb size", 0.0, 1.0, d["fx.reverb_size"]),
+            Parameter("fx.delay_time", "Delay time", 0.05, 2.0, d["fx.delay_time"], "exp", "s"),
+            Parameter("fx.delay_feedback", "Delay feedback", 0.0, 0.85, d["fx.delay_feedback"])]
+
+
 def build_parameters(instrument_cls, initial_master_db: float = -18.0) -> ParameterRegistry:
     """The registry the framework uses while `instrument_cls` is played: the instrument's
-    own parameters first (in its order), then the shared ones."""
-    return ParameterRegistry(list(instrument_cls.parameters()) + global_parameters(initial_master_db))
+    own parameters first (in its order), its shared-effect sends if it uses them (2E),
+    then the shared ones."""
+    effects = getattr(instrument_cls, "effects", None)
+    extra = effect_parameters(effects) if effects is not None else []
+    return ParameterRegistry(list(instrument_cls.parameters()) + extra +
+                             global_parameters(initial_master_db))

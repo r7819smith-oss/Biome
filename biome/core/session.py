@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 
 from ..hal.events import ControlEvent
-from .parameters import SHARED_PARAMETER_IDS, ParameterRegistry
+from .parameters import EFFECT_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
 
@@ -152,6 +152,7 @@ class PlaySession:
         self.encoder_glide_s = float(mapping["encoders"].get("glide_s", 0.0))
         self.max_ticks = int(mapping["encoders"].get("max_ticks_per_message", 64))
         self.instrument = instrument_cls(self)
+        self.apply_effects()
         self.instrument.activate()
 
     # Switching instruments (1B) ---------------------------------------------------
@@ -165,7 +166,9 @@ class PlaySession:
         are the same objects in every registry."""
         reg = self._registries.get(instrument_cls.id)
         if reg is None:
-            reg = ParameterRegistry(list(instrument_cls.parameters()) + self._shared)
+            effects = getattr(instrument_cls, "effects", None)
+            extra = effect_parameters(effects) if effects is not None else []
+            reg = ParameterRegistry(list(instrument_cls.parameters()) + extra + self._shared)
             self._registries[instrument_cls.id] = reg
         return reg
 
@@ -400,14 +403,27 @@ class PlaySession:
             self.engine.set_master_db(self.params.value(pid))
         elif pid in ("input.gain", "input.dry"):
             self.engine.set_input(self.params.value("input.gain"), self.params.value("input.dry"))
+        elif pid in EFFECT_IDS:
+            self.apply_effects()
         else:
             self.instrument.parameter_changed(pid)
 
     # Engine and controllers -----------------------------------------------------
 
+    def apply_effects(self) -> None:
+        """Send the active instrument's effect settings to the engine (2E); an instrument
+        without effects sets both sends to zero. A switch keeps the old instrument's
+        effects until its fade has ended, so its tail is not cut."""
+        if not hasattr(self.engine, "set_effects"):
+            return
+        values = {name: self.params.value(pid) for pid, name in EFFECT_IDS.items()
+                  if pid in self.params}
+        self.engine.set_effects({"reverb": 0.0, "delay": 0.0, **values})
+
     def engine_replaced(self, engine) -> None:
         """The audio server restarted (or stopped): the instrument's synths are gone."""
         self.engine = engine
+        self.apply_effects()
         self.instrument.engine_replaced()
         if self._leaving:
             self._leaving[0].engine_replaced()

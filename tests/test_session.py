@@ -61,6 +61,9 @@ class FakeEngine:
         self.master_db = db
         return db
 
+    def set_effects(self, values):
+        self.effects = dict(values)
+
     def set_input(self, gain_db, dry_db):
         self.input = (gain_db, dry_db)
 

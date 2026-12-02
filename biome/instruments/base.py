@@ -39,6 +39,9 @@ class Instrument:
     available: bool = True
     #: What `sounding` counts, for the screen ("3 voices sounding").
     sounding_word: str = "voice"
+    #: Shared reverb and delay (2E): None = not used (sends stay at zero); otherwise the
+    #: default values of the effect parameters, e.g. {"fx.reverb": 0.3}.
+    effects: dict | None = None
 
     def __init__(self, host):
         """`host` is the play session. Use `self.engine`, `self.params`, `self.mapping`,

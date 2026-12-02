@@ -548,5 +548,8 @@ class _SilentEngine:
     def set_master_db(self, db):
         return db
 
+    def set_effects(self, values):
+        pass
+
     def set_input(self, gain_db, dry_db):
         pass

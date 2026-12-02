@@ -191,6 +191,39 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertEqual(self.engine.failures, [])
 
 
+    def test_shared_effects_add_a_tail_and_stay_bounded(self):
+        """2E: with reverb and delay up, a short sound leaves a tail; with maximum delay
+        feedback the echoes die away instead of building up; dry is unchanged at zero."""
+        ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
+        self.engine.set_master_db(0)
+
+        def tail_after_short_note():
+            node = self.engine.synth_on("biome_myc_pluck", {"freq": 330, "amp": 0.2, "bright": 1,
+                                                            "rate": 8, "attack": 0.05})
+            time.sleep(0.5)
+            self.engine.synth_kill(node, fade_s=0.05)
+            time.sleep(0.6)
+            return max(self.engine.output_levels)
+
+        self.engine.set_effects({"reverb": 0, "delay": 0})
+        time.sleep(0.5)
+        dry_tail = tail_after_short_note()
+        time.sleep(3)
+        self.engine.set_effects({"reverb": 1, "delay": 1, "feedback": 0.85, "time": 0.3, "size": 1})
+        time.sleep(0.5)
+        wet_tail = tail_after_short_note()
+        self.assertGreater(wet_tail, dry_tail + 0.005, "effects leave a tail")
+        loudest, end = 0.0, time.monotonic() + 3
+        while time.monotonic() < end:
+            loudest = max(loudest, *self.engine.output_levels)
+            time.sleep(0.05)
+        self.assertLessEqual(loudest, ceiling + 1e-3)
+        time.sleep(12)
+        self.assertLess(max(self.engine.output_levels), max(0.01, wet_tail),
+                        "maximum feedback dies away")
+        self.assertEqual(self.engine.failures, [])
+
+
 @unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run against a real scsynth")
 class ControlThreadRecoveryTests(unittest.TestCase):
     """0F: the real audio server is killed while BIOME runs; BIOME restarts it."""
