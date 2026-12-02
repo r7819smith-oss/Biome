@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.2.2 (milestone 2B, MYCELIUM's species make sound, 2026-12-02)
+
+- MYCELIUM sounds: Drone (soft growing tones), Mist (breathing filtered noise) and Pluck
+  (resonant plucks now and then). Each organism plays the note of its pad (column =
+  scale note, rows go up in register) and sits left to right in the stereo field.
+- Organisms fade in as they grow and fade out as they weaken; a dying one leaves a
+  four-second fading tail.
+- Launch Control faders 1-3 set the Drone, Mist and Pluck levels. Key and scale (minor
+  pentatonic, major pentatonic, Dorian, harmonic series) are on the screen.
+
 ## 0.2.1 (milestone 2A, MYCELIUM's ecosystem without sound, 2026-12-02)
 
 - MYCELIUM is no longer a placeholder: plant organisms on the Launchpad or the screen

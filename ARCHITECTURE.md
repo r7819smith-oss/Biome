@@ -388,6 +388,23 @@ voice's notes); keeping it is left for 2E if Roy wants it.
 *Why:* the separate simulation keeps the musical behaviour testable without sound or
 hardware; the button and touch hooks avoid hard-coding any instrument in the framework.
 
+### AD-26 Instrument synths and MYCELIUM's sound. Adopted 2026-12-02 (2B).
+Instruments start their own SynthDefs through the engine's `synth_on`, `synth_set`,
+`synth_release` and `synth_kill`. Only SynthDefs listed in
+`AudioEngine.INSTRUMENT_SYNTHS` can be started, each with a table of allowed values
+that the engine clamps before sending (the SynthDef clamps again), so an instrument
+cannot start an unknown synth or send an unsafe value. Instrument synths go into the
+sources group and write to the mix bus, so they pass the safety master like the test
+voice (AD-2). Each control is smoothed inside the SynthDef.
+MYCELIUM keeps one synth per living organism (`mycelium_sound.py`) and sends a change
+only when a value really changed, at most every 0.15 s per organism (at most about 100
+messages a second for a full field). A death closes the gate with a 4 s release; at
+most 16 synths may be fading at once (the oldest is ended quickly beyond that), so the
+worst case is 32 synths plus master and input. After an audio server restart the
+organisms keep living and get new synths.
+*Why:* the test voice's note methods are specific to its SynthDef; a checked list of
+SynthDefs keeps the safety guarantee as more instruments arrive.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

@@ -102,6 +102,31 @@ Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happen
 Report the results (or just the lines that failed). Stage 1 is complete when part B
 passes and Roy approves.
 
+## Milestone 2B test on the Mac (MYCELIUM's species make sound)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. **Start with the
+monitoring or headphones low**: this is the first time these sounds are heard. Tick each
+line, or say what happened (and what you would like different: this is a first sound).
+
+- [ ] Plant one Drone (green) low on the grid: a soft tone fades in over a few seconds
+      and grows richer as the organism grows. Then a Mist (blue): breathing noise around
+      its note. Then a Pluck (amber): plucked notes at random moments.
+- [ ] Higher pads sound higher; pads to the left are heard on the left, to the right on
+      the right.
+- [ ] An organism that dies (or that you remove by holding its pad) fades away over a
+      few seconds, with no click.
+- [ ] Faders 1, 2 and 3 change the Drone, Mist and Pluck levels (move each to its
+      current position first: soft takeover). Fader 8 is still master volume.
+- [ ] On the screen (Controls), change Key and Scale while organisms sound: every note
+      glides to its new pitch, still consonant.
+- [ ] Fill the field (population limit up to 16): no distortion, no clicks or dropouts;
+      the System page's audio load stays moderate (say what it shows).
+- [ ] Mute and All notes off work; switching to the test voice fades MYCELIUM out
+      within about a second; nothing keeps sounding.
+- [ ] Leave a few organisms living for five minutes: nothing stuck or growing louder.
+- [ ] Your impression: which species work, which need changing, the balance between
+      them, and the overall level.
+
 ## Milestone 2A test on the Mac (MYCELIUM's ecosystem, no sound yet)
 
 Start with `cd ~/Biome`, `./update_mac.sh`, then `./run_mac.sh`. Tap the instrument name

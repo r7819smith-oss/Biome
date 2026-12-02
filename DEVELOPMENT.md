@@ -2,9 +2,9 @@
 
 ## Current milestone
 
-**2A: MYCELIUM's ecosystem without sound (version 0.2.1).** Implemented 2026-12-02,
-awaiting Roy's test (TESTING.md, "Milestone 2A test on the Mac") and approval.
-**2B (sound) is not started and not authorised.**
+**2B: MYCELIUM's three species make sound (version 0.2.2).** Implemented 2026-12-02,
+awaiting Roy's test (TESTING.md, "Milestone 2B test on the Mac") and approval.
+**2C (interactions) is not started.** 2A approved by Roy on 2026-12-02 ("tests passed").
 
 Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
 recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
@@ -15,8 +15,8 @@ PR #1.
 
 | Milestone | Content | Status |
 |-----------|---------|--------|
-| 2A | The ecosystem without sound: organisms live, grow, age and die; plant, select, pressure, long-press removal, freeze modifier; population limit; Launchpad lights and the screen picture | Implemented, awaiting Roy |
-| 2B | Three species make sound (Drone, Mist, Pluck): energy sets level and brightness, position sets pitch (column = scale note, row = register; D minor pentatonic default) and stereo; death residue; voice limits and audio load | Not started |
+| 2A | The ecosystem without sound: organisms live, grow, age and die; plant, select, pressure, long-press removal, freeze modifier; population limit; Launchpad lights and the screen picture | Approved 2026-12-02 |
+| 2B | Three species make sound (Drone, Mist, Pluck): energy sets level and brightness, position sets pitch (column = scale note, row = register; D minor pentatonic default) and stereo; death residue; voice limits and audio load | Implemented, awaiting Roy |
 | 2C | Interactions (harmonising, crowding, attraction and repulsion, competition, reproduction and mutation); Launch Control encoders and species faders 1-3 | Not started |
 | 2D | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Not started |
 | 2E | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Not started |
@@ -27,6 +27,38 @@ parameters; reverb and delay built as shared effects in 2D; about eight core enc
 faders 1-3 for species levels, fader 8 stays master; freeze modifier on Pro MK3
 `left_1`. Recorded small decisions: long press 0.6 s, 20 ecosystem steps a second, 4
 residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
+
+## Completed in 2B
+
+- Three new SynthDefs (`sc/synthdefs/biome_myc_drone/mist/pluck.scd`): Drone (soft
+  sines whose upper partials grow with energy, slow drift), Mist (breathing filtered
+  noise centred on the organism's pitch) and Pluck (resonant plucks at random moments,
+  more often with energy). All clamped and smoothed; they write to the mix bus only.
+- `biome/instruments/mycelium_sound.py`: one synth per living organism. Pitch from the
+  cell (column = scale note, each row up = two scale notes higher; bottom-left = the
+  key's note at C2-B2), energy sets level and brightness, column sets stereo, energy
+  sets each species' movement rate. Death closes the gate with a 4-second release
+  (the residue). Updates are sent only when a value changes, at most every 0.15 s.
+- New parameters: Key (default D), Scale (minor pentatonic, major pentatonic, Dorian,
+  harmonic series) and the three species levels (faders 1-3, default 70%). Key and
+  scale are on the screen bars; changing them glides every organism to its new note.
+- Engine: `synth_on`, `synth_set`, `synth_release` and `synth_kill` for instrument
+  SynthDefs, limited to a list of known SynthDefs with clamped ranges (AD-26).
+- Bounds: 16 living synths plus at most 16 fading ones; switching away fades every
+  organism over 1 s; after an audio server restart the organisms sound again.
+- Levels balanced by measurement: each species alone at full energy peaks around
+  0.1 (-20 dB) at 0 dB master, similar to the test voice. A full field of 16 at 0 dB
+  master stays below the ceiling.
+
+## Test status for 2B
+
+| Feature | Status |
+|---------|--------|
+| Pitch mapping, synth per organism, species SynthDefs, pan, energy updates and their rate limit, residue release, bounded tails, key change, switching fade, audio restart (fake engine) | Tested (cloud) |
+| 16 organisms of all species at full energy and level, 0 dB master, real audio server: sound present, below the ceiling, no server errors, nothing left after all off; audio load about 5% | Tested (cloud), JACK dummy driver, not real-time hardware |
+| Whole suite with the real audio server: 183 tests pass | Tested (cloud), JACK dummy driver |
+| 10-minute soak with the window, switching through every instrument including MYCELIUM. The first run **failed**: switching away from MYCELIUM left its organisms' synths running (93 left at the end). Fixed (the field is emptied when MYCELIUM is switched away; test added). Second run passed: 2 synths left, no errors, 1 late message, slowest pass 56 ms | Tested (cloud), JACK dummy driver |
+| How it sounds, levels, balance between species, clicks, audio load on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2B test on the Mac") |
 
 ## Completed in 2A
 
@@ -370,8 +402,9 @@ Roy approved the overnight recommendations (proposal in the project files,
 
 ## Known issues and limitations
 
-Stage 2 (2A):
-- MYCELIUM makes no sound yet (2B). Organisms do not move, interact or reproduce yet (2C).
+Stage 2 (2A-2B):
+- Organisms do not move, interact or reproduce yet (2C). Key and scale are on the screen
+  only (no encoder yet). Sound design and levels are first versions, to be tuned by ear.
 - The ecosystem starts empty again after switching to another instrument and back.
 - "All notes off" clears the MYCELIUM field.
 - The Launchpad X has no species or freeze buttons yet; use the screen.
