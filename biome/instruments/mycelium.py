@@ -78,6 +78,7 @@ class Mycelium(Instrument):
             Parameter("mycelium.harmony", "Harmonic attraction", 0.0, 1.0, 0.5),
             Parameter("mycelium.pluck_density", "Pluck density", 0.1, 2.0, 0.5, "exp", "x"),
             Parameter("mycelium.tempo", "Pulse tempo", 40.0, 160.0, 72.0, unit="bpm", step=1),
+            Parameter("mycelium.pulse_chaos", "Pulse chaos", 0.0, 1.0, 0.5),
             *[Parameter(f"mycelium.level_{s}", f"{n} level", 0.0, 1.0, 0.7)
               for s, n in zip(SPECIES, SPECIES_NAMES)],
         ]
@@ -215,7 +216,7 @@ class Mycelium(Instrument):
 
     def parameter_changed(self, pid: str) -> None:
         if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density",
-                   "mycelium.tempo") or \
+                   "mycelium.tempo", "mycelium.pulse_chaos") or \
                 pid.startswith("mycelium.level_"):
             self._resend = True
 

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.2.6 (milestone 2D follow-up, bouncing Pulses, 2026-12-02)
+
+- Pulse chaos (Launch Control middle row, knob 4): at zero the Pulses stay in time
+  with each other; turned up they bounce like dropped balls, with shrinking gaps,
+  pauses and looser timing, so colonies make shifting patterns.
+
 ## 0.2.5 (milestone 2D, two more MYCELIUM species, 2026-12-02)
 
 - New species Pulse (rose): soft rhythmic pulses of the organism's note, all in time

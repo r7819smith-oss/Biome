@@ -16,7 +16,9 @@ changes; every value is smoothed in the SynthDef, so nothing clicks.
 - **Activity:** each species' movement rate rises with energy (a Drone drifts, a Mist
   breathes, a Pluck fires more often).
 - **Death** closes the synth's gate with a RESIDUE_S release: the "fading sonic residue".
-- **Species levels** (faders 1-3) scale each species; **Pluck density** scales how
+- **Pulse chaos** (2D follow-up): 0 keeps every Pulse locked to the shared clock;
+  above 0 each Pulse bounces like a dropped ball, with irregular gaps and pauses.
+- **Species levels** (faders 1-5) scale each species; **Pluck density** scales how
   often Plucks fire (2C, Roy found them busy).
 - **Mutation** (2C): a seedling's tuning offset bends its pitch by up to 40 cents and
   its tone shifts its brightness; harmonic attraction pulls the tuning back in.
@@ -95,11 +97,15 @@ class SpeciesVoices:
             rate *= p("mycelium.pluck_density")          # Roy, 2B: Pluck can get too busy
         freq = pitch_hz(x, y, int(p("mycelium.key")), int(p("mycelium.scale")))
         freq *= 2 ** (o.detune / 1200)                    # mutation, pulled in by harmony (2C)
-        return {"freq": round(min(2000.0, freq), 3),
-                "amp": round(LEVEL[o.species] * level * o.energy ** 1.3, 5),
-                "bright": round(max(0.0, min(1.0, o.energy + o.tone)), 3),
-                "pan": round(pan_for(o.x), 3),
-                "rate": round(max(0.05, rate), 3)}
+        values = {"freq": round(min(2000.0, freq), 3),
+                  "amp": round(LEVEL[o.species] * level * o.energy ** 1.3, 5),
+                  "bright": round(max(0.0, min(1.0, o.energy + o.tone)), 3),
+                  "pan": round(pan_for(o.x), 3),
+                  "rate": round(max(0.05, rate), 3)}
+        if SPECIES[o.species] == "pulse":                # bouncing Pulses (Roy, 2D)
+            values["tempo"] = p("mycelium.tempo")
+            values["chaos"] = round(p("mycelium.pulse_chaos"), 3)
+        return values
 
     def sync(self, now: float, force: bool = False) -> None:
         """Start synths for new organisms, update changed ones, release the dead."""

@@ -141,7 +141,7 @@ class MyceliumTests(unittest.TestCase):
         params = {a["parameter"] for a in self.s.mapping["encoders"]["assign"]}
         self.assertEqual(params, {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
-            "pluck_density", "key", "scale", "tempo")})
+            "pluck_density", "key", "scale", "tempo", "pulse_chaos")})
 
     def test_press_plants_and_selects_and_harder_press_gives_more_energy(self):
         self.pad(1, 1, value=127)
@@ -459,6 +459,13 @@ class SoundTests(unittest.TestCase):
         self.assertEqual(defs.count("biome_myc_clock"), 1, "one clock for every Pulse")
         self.assertEqual(defs.count("biome_myc_pulse"), 2)
         self.assertEqual(defs.count("biome_myc_bloom"), 1)
+        pulse = next(c for c in self.engine.of("synth_on") if c[2] == "biome_myc_pulse")
+        self.assertEqual(pulse[3]["chaos"], 0.5, "Pulses bounce by default (Roy, 2D)")
+        self.s.set_from_screen("mycelium.pulse_chaos", 0)
+        self.advance(0.1)
+        self.assertTrue([c for c in self.engine.of("synth_set")
+                         if c[1] == pulse[1] and c[2].get("chaos") == 0.0],
+                        "chaos 0: locked to the clock")
         clock = next(c[1] for c in self.engine.of("synth_on") if c[2] == "biome_myc_clock")
         self.s.set_from_screen("mycelium.tempo", 120)
         self.advance(0.1)

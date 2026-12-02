@@ -1,5 +1,5 @@
 {
-  "_note": "MYCELIUM mapping (Stage 2, milestones 2A-2D). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Top encoder row follows DESIGN_SPEC.md 7.1 where it can: growth rate, population limit, spread (the spec's reproduction), mutation, lifespan, resources, harmonic attraction, and pluck density in place of activity (Roy, 2B). Middle row 1-3: key, scale and Pulse tempo. Faders 1-5: species levels. Pro MK3 left column: freeze modifier, then the five species.",
+  "_note": "MYCELIUM mapping (Stage 2, milestones 2A-2D). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Top encoder row follows DESIGN_SPEC.md 7.1 where it can: growth rate, population limit, spread (the spec's reproduction), mutation, lifespan, resources, harmonic attraction, and pluck density in place of activity (Roy, 2B). Middle row 1-4: key, scale, Pulse tempo and Pulse chaos. Faders 1-5: species levels. Pro MK3 left column: freeze modifier, then the five species.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -124,6 +124,17 @@
         "row": 2,
         "strip": 3,
         "parameter": "mycelium.tempo",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 4,
+        "parameter": "mycelium.pulse_chaos",
         "colour": [
           120,
           15,

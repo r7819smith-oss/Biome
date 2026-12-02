@@ -2,9 +2,9 @@
 
 ## Current milestone
 
-**2D: two more MYCELIUM species, Pulse and Bloom (version 0.2.5).** Implemented
-2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 2D test on the Mac") and
-approval. 2C approved by Roy on 2026-12-02 ("all working, test passed"), after the
+**2D: two more MYCELIUM species, Pulse and Bloom (version 0.2.6).** Roy tested 2D on
+2026-12-02 ("they sit well") and asked for Pulses that bounce irregularly instead of
+always staying in time: added as Pulse chaos (0.2.6), awaiting Roy's quick test. 2C approved by Roy on 2026-12-02 ("all working, test passed"), after the
 stepped-encoder fix (0.2.4). Roy chose (2026-12-02) to add more sound types as this new
 milestone after 2C; effects and presets are now 2E, the release candidate 2F.
 
@@ -48,6 +48,13 @@ residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
 - Levels measured on the real server and balanced with the first three (each about 0.1
   peak at full energy, 0 dB master; Bloom a little quieter, by its nature).
 - The clock stops itself after the last Pulse has faded.
+- Follow-up (0.2.6, Roy): **Pulse chaos** (middle-row encoder 4, 0-1, default 0.5).
+  At 0 every Pulse is locked to the shared clock, as before. Above 0 each Pulse bounces
+  like a dropped ball: a few pulses with shrinking gaps, then a pause, and again; more
+  chaos gives faster-shrinking gaps, more bounces, longer and more varied pauses and
+  looser timing, and shorter gaps sound softer. The timing runs inside the audio
+  server (demand-rate sequence in `biome_myc_pulse.scd`). Measured on the real server
+  at tempo 72: chaos 0 gave a steady 0.85 s; chaos 1 gave gaps from 0.09 s to 4.4 s.
 
 ## Test status for 2D
 
@@ -57,6 +64,7 @@ residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
 | 16 organisms of all five species at full energy, 0 dB master, real server: sound present, below ceiling, every SynthDef found, nothing left afterwards (including the clock) | Tested (cloud), JACK dummy driver |
 | Whole suite with the real audio server: 192 tests pass | Tested (cloud), JACK dummy driver |
 | Two 10-minute soaks with the window, switching through every instrument. Both passed: 2 synths left, no errors. The first had **one burst of 47 late messages** at about 6 minutes, at the same time as the dummy audio driver reported stalls (xruns) of the cloud machine; the second (another random seed) had none, slowest pass 28 ms. Most likely the cloud machine, not proven | Tested (cloud), JACK dummy driver |
+| Pulse chaos reaching the Pulses, chaos 0 locked (fake engine); bouncing gaps on the real server (rough measurement from the output meter) | Tested (cloud) |
 | How Pulse and Bloom sound, in time and balanced, on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2D test on the Mac") |
 
 ## Completed in 2C

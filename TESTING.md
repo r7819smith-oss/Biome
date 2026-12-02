@@ -120,6 +120,9 @@ passes and Roy approves.
 - [ ] When the last Pulse dies, nothing keeps ticking; switching instruments leaves
       nothing sounding.
 - [ ] Your impression: do Pulse and Bloom fit with Drone, Mist and Pluck? Balance?
+- [ ] (0.2.6) Middle-row knob 4, Pulse chaos: at zero all Pulses are in time; turning
+      it up, each Pulse bounces (a few quickening pulses, then a pause), more irregular
+      the higher it goes. Is the default (halfway) a good starting point?
 
 ## Milestone 2C test on the Mac (MYCELIUM spreads and interacts)
 
