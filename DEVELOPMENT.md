@@ -149,6 +149,19 @@ fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
 - Performance computer: Raspberry Pi 5 or the 2014 Mac mini (HARDWARE.md). Not needed
   for Stage 0; needed before buying Stage 8 hardware.
 
+## Agreed with Roy for Stage 1 (2026-12-02, plan only; coding waits for Stage 0 approval)
+
+Roy approved the overnight recommendations (proposal in the project files,
+`overnight/stage1-proposal.md`):
+- Stage 1 is the shared framework (milestones 1A–1E); MYCELIUM follows as Stage 2.
+- The instrument selector opens from a Launchpad Pro MK3 button above the grid, set in
+  the mapping file.
+- Input gain and dry monitoring are built in Stage 1; global effects wait for MYCELIUM.
+- Home screen tiles are static in Stage 1; animated previews arrive with each instrument.
+- Performance computer: test the Mac mini (after a Monterey upgrade) before deciding.
+- Open idea from Roy: an iPhone or iPad as BIOME's screen (screen sharing or a browser
+  page over Wi-Fi). Not decided; would be an architecture change.
+
 ## Known issues and limitations
 
 - Roy's first 0C run (2026-12-01): his Launchpad is a Pro MK3, which BIOME did not yet
