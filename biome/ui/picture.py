@@ -199,6 +199,9 @@ class InstrumentPicture(QWidget):
         for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
             c = QColor(*colours[species])
             fade = 1.0 if life < 0.8 else max(0.25, 1.0 - (life - 0.8) / 0.2 * 0.75)
+            gains = v.get("gain", ())                # a species faded from its button (2G)
+            if species < len(gains):
+                fade *= 0.25 + 0.75 * gains[species]
             c.setAlpha(int(255 * fade))
             radius = cell * (0.14 + 0.3 * energy)
             if seedling:                     # spread, not yet taken hold: a hollow ring

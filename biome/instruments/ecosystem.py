@@ -267,6 +267,29 @@ class Ecosystem:
         self.spread_count += 1
         return child
 
+    def seed_species(self, species: int, mutation: float, limit: int,
+                     lifespan: float | None, energy: float = 0.3) -> Organism | None:
+        """A seed on request (2G, Roy: a button "to prompt a seed or mutation"): the
+        strongest grown organism of the species spreads a mutated seedling into a free
+        neighbouring square at once; with none that can, a young organism of the
+        species appears in a random empty square. None if the field is full."""
+        if len(self.organisms) >= max(1, min(MAX_ORGANISMS, int(limit))):
+            return None
+        parents = sorted((o for o in self.organisms.values()
+                          if o.species == species and not o.seedling),
+                         key=lambda o: -o.energy)
+        for o in parents:
+            x, y = o.cell
+            free = [(x + dx, y + dy) for dx, dy in NEIGHBOURS
+                    if 0 <= x + dx < 8 and 0 <= y + dy < 8 and self.at((x + dx, y + dy)) is None]
+            if free:
+                return self._seed(o, self.rng.choice(free), mutation, lifespan)
+        empty = [(x, y) for x in range(8) for y in range(8) if self.at((x, y)) is None]
+        if not empty:
+            return None
+        return self.plant(self.rng.choice(empty), species, energy,
+                          lifespan or 120.0, limit)
+
     def links(self) -> list[tuple[Organism, Organism]]:
         """Young seedlings and the organisms they spread from (for the picture)."""
         out = []

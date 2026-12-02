@@ -317,7 +317,7 @@
     ]
   },
   "buttons": {
-    "_note": "modifier: hold it and press an organism to freeze or unfreeze it. species_*: choose what an empty pad plants. Launchpad Pro MK3 left_1-8 are the left column, top to bottom. The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control upper buttons 1-5 (2G): choose the species to plant, like the Launchpad side buttons.",
+    "_note": "modifier: hold it and press an organism to freeze or unfreeze it. species_*: choose what an empty pad plants. Launchpad Pro MK3 left_1-8 are the left column, top to bottom. The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control buttons under strips 1-5 (2G, Roy): upper fades that species out over 4 s, press again to fade it back in (bright while sounding, dim when faded); lower prompts a seed of that species (flashes when it seeds). Lower 7-8 stay all off and mute (global.json).",
     "assign": [
       {
         "device": "Launchpad Pro MK3",
@@ -383,7 +383,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 1,
-        "action": "species_drone",
+        "action": "fade_drone",
         "colour": [
           60,
           110,
@@ -394,7 +394,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 2,
-        "action": "species_mist",
+        "action": "fade_mist",
         "colour": [
           40,
           70,
@@ -405,7 +405,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 3,
-        "action": "species_pluck",
+        "action": "fade_pluck",
         "colour": [
           127,
           60,
@@ -416,7 +416,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 4,
-        "action": "species_pulse",
+        "action": "fade_pulse",
         "colour": [
           120,
           15,
@@ -427,7 +427,62 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 5,
-        "action": "species_bloom",
+        "action": "fade_bloom",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 1,
+        "action": "seed_drone",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 2,
+        "action": "seed_mist",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 3,
+        "action": "seed_pluck",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 4,
+        "action": "seed_pulse",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 5,
+        "action": "seed_bloom",
         "colour": [
           70,
           120,

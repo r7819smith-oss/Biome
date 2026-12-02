@@ -104,6 +104,12 @@ class SpeciesVoices:
     def engine(self):
         return self.inst.engine
 
+    def _gain(self, species: int) -> float:
+        """The species' fade from its Launch Control button (2G); squared, so the fade
+        sounds even."""
+        gain = getattr(self.inst, "gain", None)
+        return gain[species] ** 2 if gain else 1.0
+
     def _values(self, o) -> dict:
         p = self.inst.params.value
         level = p(f"mycelium.level_{SPECIES[o.species]}")
@@ -120,7 +126,7 @@ class SpeciesVoices:
         freq = octave_shift(freq, int(p(f"mycelium.octave_{name}")))
         bright = o.energy + o.tone + 0.5 * p(f"mycelium.tone_{name}")
         values = {"freq": round(freq, 3),
-                  "amp": round(LEVEL[o.species] * level * o.energy ** 1.3, 5),
+                  "amp": round(LEVEL[o.species] * level * self._gain(o.species) * o.energy ** 1.3, 5),
                   "bright": round(max(0.0, min(1.0, bright)), 3),
                   "pan": round(pan_for(o.x), 3),
                   "rate": round(max(0.05, rate), 3)}
@@ -201,6 +207,6 @@ class SpeciesVoices:
 def _differs(name: str, new: float, old: float) -> bool:
     if name == "freq":
         return abs(new - old) > old * 0.001
-    if name == "amp":
-        return abs(new - old) > max(0.0005, old * 0.03)
+    if name == "amp":                       # reaching silence is always sent (2G fades)
+        return abs(new - old) > max(0.0005, old * 0.03) or (new == 0) != (old == 0)
     return abs(new - old) > 0.01

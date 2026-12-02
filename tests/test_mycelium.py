@@ -533,11 +533,43 @@ class SoundTests(unittest.TestCase):
         for octaves in (-2, -1, 0, 1, 2):
             self.assertTrue(40.0 <= octave_shift(41.0, octaves) <= 2000.0)
 
-    def test_launch_control_buttons_choose_the_species(self):
+    def test_strip_buttons_fade_a_species_gradually(self):
+        """2G (Roy): the upper button under a strip mutes its species, never suddenly."""
         LCX = "Launch Control XL 3"
-        self.s.handle(ControlEvent(LCX, "press", "button_upper", 127, 3))
-        self.s.handle(ControlEvent(LCX, "release", "button_upper", 0, 3))
-        self.assertEqual(self.s.params.value("mycelium.species"), 3, "Pulse")
+        self.tap(2, 3)                                   # a Drone
+        self.advance(2.0)
+        def amp():
+            values = dict(self.engine.of("synth_on")[-1][3])
+            for c in self.engine.of("synth_set"):
+                values.update(c[2])
+            return values["amp"]
+        loud = amp()
+        self.s.handle(ControlEvent(LCX, "press", "button_upper", 127, 0))
+        self.s.handle(ControlEvent(LCX, "release", "button_upper", 0, 0))
+        self.advance(1.0)
+        self.assertTrue(0 < amp() < loud, "fading, not cut")
+        self.advance(3.5)
+        self.assertEqual(amp(), 0.0)
+        self.assertEqual(len(self.s.instrument.eco.organisms), 1, "it lives on, silent")
+        self.s.handle(ControlEvent(LCX, "press", "button_upper", 127, 0))
+        self.advance(4.5)
+        self.assertGreater(amp(), loud * 0.5, "back in")
+
+    def test_strip_buttons_prompt_a_seed(self):
+        """2G (Roy): the lower button prompts a seed of that species."""
+        LCX = "Launch Control XL 3"
+        eco = self.s.instrument.eco
+        self.s.handle(ControlEvent(LCX, "press", "button_lower", 127, 3))     # no Pulse yet
+        self.assertEqual([o.species for o in eco.organisms.values()], [3], "a new Pulse")
+        parent = next(iter(eco.organisms.values()))
+        parent.seedling = False
+        self.s.handle(ControlEvent(LCX, "press", "button_lower", 127, 3))
+        child = [o for o in eco.organisms.values() if o.id != parent.id][0]
+        self.assertEqual(child.parent, parent.id, "spread from the Pulse")
+        self.assertTrue(max(abs(child.x - parent.x), abs(child.y - parent.y)) <= 1)
+        for _ in range(40):
+            self.s.handle(ControlEvent(LCX, "press", "button_lower", 127, 3))
+        self.assertLessEqual(len(eco.organisms), int(self.s.params.value("mycelium.population")))
 
     def test_the_screen_shows_the_control_being_moved(self):
         """2G (Roy): a cue on the picture instead of swapping to the Controls page."""
