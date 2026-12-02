@@ -133,6 +133,15 @@ residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
 | Stable long-duration operation | 60-minute autonomous run: see the test status below |
 | Sufficiently enjoyable to play | Roy's judgement in the playing session |
 
+Planned for later, Roy wants these (2026-12-02): **organism movement** (attraction and
+repulsion) and **species from sound files** (granular, field recording, sample-based;
+needs the shared sample library, §5.2, first). The 2G layout does not rule them out:
+movement needs one or two controls (a knob freed from the ecosystem strips, such as
+key moving to the screen like scale, or a second layer on the Launch Control's Shift
+button once its message is checked on Roy's unit), and sound-file species can take a
+strip by choosing which five species the strips hold. To be planned as a MYCELIUM
+milestone after Stage 2, with Roy.
+
 Not built, by design or left for later (Roy can ask for any of these):
 - Organism movement, attraction and repulsion; spread covers growth into new places.
 - Species that need sound files (granular, field recording, sample-based): they wait
