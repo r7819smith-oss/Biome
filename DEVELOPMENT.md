@@ -2,22 +2,50 @@
 
 ## Current milestone
 
-**1B: Home screen and instrument switching (Stage 1). Version 0.1.2.** Implemented
-2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 1B test on the Mac") and
-approval. 1C (presets) is next in the plan and **not started**.
+**1C: Presets (Stage 1). Version 0.1.3.** Implemented 2026-12-02, awaiting Roy's test
+(TESTING.md, "Milestone 1C test on the Mac") and approval. 1D (performance screen,
+diagnostics, input gain and dry monitoring) is next in the plan and **not started**.
 
-1A approved by Roy on 2026-12-02 ("1a tests passed"). Stage 0 is complete: version
-0.1.0, approved by Roy on 2026-12-02. All work so far is in PR #1.
+1A and 1B approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0, approved by
+Roy on 2026-12-02. All work so far is in PR #1.
 
 ## Stage 1 plan (agreed with Roy 2026-12-02)
 
 | Milestone | Content | Status |
 |-----------|---------|--------|
 | 1A | Instrument contract; the test voice becomes the first instrument; per-instrument parameters and mapping files | Approved 2026-12-02 |
-| 1B | Home screen with five placeholder instruments and the test voice; switching with fade out and in (spec §5.8); selector from a Launchpad Pro MK3 button above the grid | Implemented, awaiting Roy |
-| 1C | Parameter presets: factory and user, versioned JSON, save, recall, restore defaults, rename, duplicate | Not started |
+| 1B | Home screen with five placeholder instruments and the test voice; switching with fade out and in (spec §5.8); selector from a Launchpad Pro MK3 button above the grid | Approved 2026-12-02 |
+| 1C | Parameter presets: factory and user, versioned JSON, save, recall, restore defaults, rename, duplicate | Implemented, awaiting Roy |
 | 1D | Performance screen layout and status strip (spec §8), diagnostics page, picture on/off; input gain and dry monitoring (spec §5.1) | Not started |
 | 1E | Integration, soak test with switching and presets, Stage 1 release candidate | Not started |
+
+## Completed in 1C
+
+- Presets (AD-23, `biome/core/presets.py`): one JSON file per preset with a format
+  version. Factory presets in the repository (`presets/test_voice/`: Soft swell, Bright
+  pluck, Low drone; provisional examples, not a musical design), your presets beside the
+  settings file, so updates never touch them.
+- Recall glides continuous parameters over 0.3 s (`presets.glide_s`); transpose changes
+  at once; touching a control ends its glide; faders pick up again afterwards. Master
+  volume and mute are never saved or recalled.
+- Save, Save as new (automatic name if none typed), Rename, Duplicate, Delete (two taps),
+  Default settings. Factory presets cannot be changed, only duplicated.
+- Presets page in the window; the current preset shows under the meters, with
+  "(changed)" once anything differs. Each instrument keeps its current preset when
+  switching.
+- Damaged, newer-format or wrong-instrument files are listed as "cannot load" and never
+  stop BIOME.
+- Fixed: the home screen could open empty if the window started before the control
+  thread's first update (found by a 1C test; never seen on Roy's Mac).
+
+## Test status for 1C
+
+| Feature | Status |
+|---------|--------|
+| 14 new tests: factory presets load and stay in range, save and load, names (duplicates, empty, too long), overwrite, rename, duplicate, delete, factory read only, damaged and newer files, glide timing and exact landing, saving during a glide, master volume never recalled, a control ends a glide, faders pick up again, control thread commands and messages, presets kept per instrument across switches, presets page (tap to recall, save as new, two-tap delete) | Tested (cloud), simulated |
+| Whole suite with the real audio server: 147 tests pass | Tested (cloud), JACK dummy driver |
+| 3-minute soak with the window: passed | Tested (cloud), JACK dummy driver |
+| How a recall sounds, typing names, files on the Mac surviving a restart | **Needs Roy's test** (TESTING.md, "Milestone 1C test on the Mac") |
 
 ## Completed in 1B
 
@@ -36,7 +64,7 @@ approval. 1C (presets) is next in the plan and **not started**.
 - The soak test now switches instruments now and then.
 - Screenshots at 800 x 480: project files, `milestone-1B/`.
 
-## Test status for 1B
+## Test status for 1B (approved 2026-12-02)
 
 | Feature | Status |
 |---------|--------|

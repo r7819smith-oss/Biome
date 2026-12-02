@@ -128,6 +128,9 @@ against what each controller was last sent and flushed at most `led_max_rate_hz`
 | `biome/instruments/placeholders.py` (1B) | MYCELIUM, SEDIMENT, ORBITAL, PRISM, RESONANCE as silent placeholders with their spec colours; each has a near-empty mapping file |
 | `PlaySession.select()` (1B) | Instrument switching (AD-22) and the Launchpad selector |
 | `biome/ui/home.py` (1B) | Home screen: one static tile per instrument |
+| `biome/core/presets.py` (1C) | `PresetStore`: factory presets (`presets/<instrument>/`, read only) and user presets (beside the settings file); versioned JSON; save, rename, duplicate, delete (AD-23) |
+| `PlaySession.apply_values()` (1C) | Recall: parameters glide to the preset's values |
+| `biome/ui/presets.py` (1C) | Presets page: list, recall, save, save as new, rename, duplicate, two-tap delete, default settings |
 
 ```
 control thread:  MIDI events --> PlaySession --(pads, pressure, touch, parameter changes)--> Instrument
@@ -318,6 +321,23 @@ Launchpad X `session`); while open, the instruments appear on the top pad row in
 colours and a press switches. BIOME starts in `instruments.default` (the test voice).
 *Why:* a fixed, short fade keeps switching predictable on stage, and no new SynthDef or
 bus is needed until an instrument needs one.
+
+### AD-23 Parameter presets. Adopted 2026-12-02 (1C).
+A preset is one JSON file per preset holding one instrument's own parameter values,
+with `"format": "biome-preset"` and an integer `"version"` (1). Factory presets live
+in the repository (`presets/<instrument id>/`) and are read only; user presets live
+beside the settings file (`presets/<instrument id>/`, or `presets.user_dir`, or
+`BIOME_PRESETS`), outside the repository so updates never touch them. Master volume and
+mute are never saved or recalled (safety), and instrument living state is not a preset:
+it will be a separate snapshot (spec §5.5, Stage 2). Recall sets every instrument
+parameter (missing ones to their defaults, values clamped) and glides continuous ones
+over `presets.glide_s` (0.3 s); stepped ones (transpose) change at once; touching a
+control ends its glide; faders must pick up again. Unknown parameters are ignored, a
+damaged or newer-format file is listed with the reason and not loaded. Files are
+written to a temporary file and renamed, so a crash never leaves half a preset. Every
+file operation runs on the control thread; the window sends `preset_*` commands.
+*Why:* plain files are easy to back up, copy between computers and read; versioning
+lets later stages extend the format without misreading old presets.
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's

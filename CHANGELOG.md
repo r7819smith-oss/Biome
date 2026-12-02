@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.1.3 (milestone 1C, presets, 2026-12-02)
+
+- Presets: tap Presets to recall, save, save as new, rename, duplicate or delete an
+  instrument's settings, or go back to the default settings. Three factory examples for
+  the test voice. Your presets are kept outside the repository.
+- Recalling a preset glides the sound to its new settings instead of jumping. Master
+  volume is never part of a preset.
+- Fixed: the home screen could occasionally open without its tiles.
+
 ## 0.1.2 (milestone 1B, home screen and instrument switching, 2026-12-02)
 
 - Home screen with six instruments: the test voice and placeholders for MYCELIUM,

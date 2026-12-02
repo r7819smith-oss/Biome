@@ -36,6 +36,31 @@ BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests
 On a Mac this plays a test tone at the current device, so turn monitoring down first.
 On Linux it needs a JACK server (in the cloud: `jackd -d dummy -r 48000 -p 256`).
 
+## Milestone 1C test on the Mac (presets)
+
+Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low. Your presets are
+saved in `~/Library/Application Support/BIOME/presets/test_voice/`.
+
+1. `./run_mac.sh`. Under the meters it says "No preset". Tap **Presets**: three factory
+   presets are listed (Bright pluck, Low drone, Soft swell).
+2. Hold a pad and tap **Low drone**: the sound glides (about a third of a second) to the
+   new settings without clicks; the bars follow. Transpose changes at once (one octave
+   down, for the next notes). Master volume does not change.
+3. Turn an encoder: the status line says "changed, not saved". Save is greyed out for a
+   factory preset.
+4. Type a name in the field (for example "My drone") and tap **Save as new**: it appears
+   in the list, highlighted. Change something, tap **Save**: "changed" disappears.
+5. **Rename** (type a new name first), **Duplicate** ("... copy" appears) and **Delete**
+   (tap twice: the first tap asks "Tap again to delete") all work on your presets.
+6. **Default settings** returns every bar to its Stage 0 value.
+7. Quit and start again: your presets are still listed; tap one and it sounds as saved.
+8. A fader that was picked up before a recall must be picked up again afterwards: it
+   never jumps.
+9. Switch to MYCELIUM and back: the preset you had is still shown and the bars are as
+   you left them.
+
+Report anything odd, including how the glide sounds.
+
 ## Milestone 1B test on the Mac (home screen and switching)
 
 Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low.
