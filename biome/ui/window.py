@@ -1,4 +1,5 @@
-"""BIOME's main window (milestone 0E): sound controls, live feedback, status, mute.
+"""BIOME's main window (milestones 0E, 1B): sound controls, live feedback, status, mute,
+and the home screen for choosing an instrument.
 
 The window only reads `ControlThread.snapshot()` on a timer and sends requests with
 `ControlThread.command()`. It never talks to the audio server or the controllers, so
@@ -7,12 +8,15 @@ dragging, resizing or a slow redraw cannot disturb sound (AD-3).
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QPalette, QShortcut
-from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout,
+                               QWidget)
 
 from . import theme
+from .home import HomePage
 from .widgets import LevelMeter, ParamSlider, StatusLight, TouchButton, _font
 
-# Order on screen: two columns, sound shaping on the left, envelope and pitch on the right.
+# Test voice order on screen: two columns, sound shaping on the left, envelope and pitch
+# on the right. Other instruments fill two columns in their parameter order.
 LAYOUT = [
     ("voice.cutoff", 0, 0), ("voice.rq", 1, 0), ("voice.mod_rate", 2, 0),
     ("voice.mod_depth", 3, 0), ("voice.pressure_depth", 4, 0),
@@ -37,8 +41,11 @@ class MainWindow(QWidget):
         self.setPalette(pal)
         self.setAutoFillBackground(True)
 
-        # Top bar: name, status lights, mute.
+        # Top bar: name, instrument, status lights, mute.
         self.title = QLabel("BIOME")
+        # The current instrument's name; tapping it opens the home screen.
+        self.home_button = TouchButton("Instruments", theme.ACCENT)
+        self.home_button.clicked.connect(lambda: self.control.command("selector", True))
         self.audio_light = StatusLight("Audio starting")
         self.retry = TouchButton("Retry audio", theme.WARN)
         self.retry.clicked.connect(lambda: self.control.command("restart_audio"))
@@ -50,6 +57,7 @@ class MainWindow(QWidget):
         self.mute.toggled.connect(lambda on: self.control.command("mute", on))
         top = QHBoxLayout()
         top.addWidget(self.title)
+        top.addWidget(self.home_button)
         top.addSpacing(12)
         top.addWidget(self.audio_light)
         top.addWidget(self.retry)
@@ -59,17 +67,14 @@ class MainWindow(QWidget):
         top.addWidget(self.mute, 0)
         self.top = top
 
-        # Parameters.
+        # Parameters: rebuilt whenever the instrument changes.
         self.sliders: dict[str, ParamSlider] = {}
-        grid = QGridLayout()
-        names = {v.id: v.name for v in control.snapshot().params}
-        for pid, row, col in LAYOUT:
-            if pid in names:
-                s = ParamSlider(pid, names[pid])
-                s.moved.connect(lambda p, pos: self.control.command("set_position", p, pos))
-                self.sliders[pid] = s
-                grid.addWidget(s, row, col)
-        self.grid = grid
+        self.grid = QGridLayout()
+        self.notice = QLabel("")
+        self.notice.setWordWrap(True)
+        self.notice.hide()
+        self._instrument_id = None
+        self._param_ids: tuple = ()
 
         # Right column: meters and play buttons.
         self.meters = [LevelMeter("In L"), LevelMeter("In R"), LevelMeter("Out L"), LevelMeter("Out R")]
@@ -88,24 +93,38 @@ class MainWindow(QWidget):
         side.addWidget(self.all_off)
         self.side = side
 
+        params_box = QVBoxLayout()
+        params_box.addWidget(self.notice)
+        params_box.addLayout(self.grid)
+        params_box.addStretch(1)
         middle = QHBoxLayout()
-        middle.addLayout(grid, 1)
+        middle.addLayout(params_box, 1)
         middle.addLayout(side, 0)
         self.middle = middle
+        self.play_page = QWidget()
+        self.play_page.setLayout(middle)
+
+        # Home screen (1B): one tile per instrument.
+        self.home = HomePage(control.snapshot().instruments or ())
+        self.home.chosen.connect(lambda iid: self.control.command("select_instrument", iid))
+        self.home.back.connect(lambda: self.control.command("selector", False))
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self.play_page)
+        self.pages.addWidget(self.home)
 
         self.message = QLabel("")
         self.message.setTextInteractionFlags(Qt.NoTextInteraction)
 
         outer = QVBoxLayout(self)
         outer.addLayout(top)
-        outer.addLayout(middle, 1)
+        outer.addWidget(self.pages, 1)
         outer.addWidget(self.message)
         self.outer = outer
 
         # Keyboard: M mute, F fullscreen, Escape leaves fullscreen.
         QShortcut(QKeySequence("M"), self, activated=lambda: self.control.command("toggle_mute"))
         QShortcut(QKeySequence("F"), self, activated=self.toggle_fullscreen)
-        QShortcut(QKeySequence("Escape"), self, activated=lambda: self.isFullScreen() and self.showNormal())
+        QShortcut(QKeySequence("Escape"), self, activated=self._escape)
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
@@ -115,6 +134,34 @@ class MainWindow(QWidget):
         self.refresh()
 
     # Layout ------------------------------------------------------------------
+
+    def _escape(self) -> None:
+        """Esc closes the home screen, otherwise leaves full screen."""
+        if self.pages.currentWidget() is self.home:
+            self.control.command("selector", False)
+        elif self.isFullScreen():
+            self.showNormal()
+
+    def _build_sliders(self, snap) -> None:
+        """One bar per parameter of the active instrument (and master volume)."""
+        for slider in self.sliders.values():
+            self.grid.removeWidget(slider)
+            slider.hide()
+            slider.setParent(None)
+        self.sliders = {}
+        ids = [v.id for v in snap.params]
+        names = {v.id: v.name for v in snap.params}
+        placed = [(pid, row, col) for pid, row, col in LAYOUT if pid in names]
+        if len(placed) != len(ids):              # not the test voice: two columns in order
+            half = (len(ids) + 1) // 2
+            placed = [(pid, i % half, i // half) for i, pid in enumerate(ids)]
+        for pid, row, col in placed:
+            slider = ParamSlider(pid, names[pid])
+            slider.moved.connect(lambda p, pos: self.control.command("set_position", p, pos))
+            slider.set_scale(self.scale)
+            self.sliders[pid] = slider
+            self.grid.addWidget(slider, row, col)
+        self._param_ids = tuple(ids)
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
@@ -133,6 +180,11 @@ class MainWindow(QWidget):
         self.outer.setContentsMargins(gap * 2, gap * 2, gap * 2, gap)
         self.title.setFont(_font(theme.BASE_FONT * 1.6 * scale, bold=True))
         self.title.setStyleSheet(f"color: {theme.ACCENT}; letter-spacing: {int(3 * scale)}px;")
+        self.home_button.set_scale(scale, 0.8)
+        self.home_button.setFixedWidth(int(130 * scale))
+        self.notice.setFont(_font(theme.BASE_FONT * 1.1 * scale))
+        self.notice.setStyleSheet(f"color: {theme.TEXT_DIM};")
+        self.home.set_scale(scale)
         for label in (self.voices, self.message):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -153,6 +205,19 @@ class MainWindow(QWidget):
 
     def refresh(self) -> None:
         snap = self.control.snapshot()
+        if snap.instrument_id != self._instrument_id or \
+                tuple(v.id for v in snap.params) != self._param_ids:
+            self._instrument_id = snap.instrument_id
+            self._build_sliders(snap)
+            self.home_button.text = self.home_button.on_text = snap.instrument or "Instruments"
+            self.home_button.update()
+            self.home.set_current(snap.instrument_id)
+            placeholder = bool(snap.visual.get("placeholder"))
+            self.notice.setText(f"{snap.instrument} is not built yet, so it makes no sound. "
+                                "Tap its name at the top to choose another." if placeholder else "")
+            self.notice.setVisible(placeholder)
+        self.note.setVisible("screen_note" in snap.visual)
+        self.pages.setCurrentWidget(self.home if snap.selector_open else self.play_page)
         for view in snap.params:
             slider = self.sliders.get(view.id)
             if slider:
@@ -176,7 +241,8 @@ class MainWindow(QWidget):
         self._update_load(snap)
         self._update_midi(snap)
         self.voices.setText(f"{snap.voices} voice{'s' if snap.voices != 1 else ''} sounding")
-        self.message.setText(snap.messages[-1] if snap.messages else
+        self.message.setText("Switching instrument..." if snap.switching else
+                             snap.messages[-1] if snap.messages else
                              snap.midi_error if snap.midi_error else
                              "Drag a bar to change it. Hold the play button, or play the Launchpad.")
 
