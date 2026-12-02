@@ -207,10 +207,10 @@ def main() -> int:
     print(f"\nScreen actions: {screen_actions}.")
     print(f"Worst control-loop pass {worst_loop:.1f} ms, worst DSP peak {worst_peak:.1f}%, "
           f"late messages {s.late_messages}, internal errors {s.internal_errors}.")
-    # Every played synth must have freed itself (only master and meter remain, which are
-    # in the output group; synth_count counts all synths, so 2 is the clean figure).
-    ok = synths == 2 and not failures and s.internal_errors == 0
-    print(f"Synths left: {synths} (expected 2: master and input stage). Server errors: {failures or 'none'}.")
+    # Every played synth must have freed itself: only the output group's own synths
+    # remain (shared effects, input stage and master since 2E, so 3 is the clean figure).
+    ok = synths == 3 and not failures and s.internal_errors == 0
+    print(f"Synths left: {synths} (expected 3: effects, input stage and master). Server errors: {failures or 'none'}.")
     print("SOAK TEST PASSED" if ok else "SOAK TEST FAILED")
     return 0 if ok else 1
 
