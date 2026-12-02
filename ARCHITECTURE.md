@@ -1,6 +1,6 @@
 # ARCHITECTURE.md: BIOME technical architecture
 
-Current state: **milestone 0F, Stage 0 release candidate 0.1.0rc1**. The audio engine (`biome/engine/`, `sc/synthdefs/`),
+Current state: **Stage 0 complete (0.1.0); Stage 1 in progress**. The audio engine (`biome/engine/`, `sc/synthdefs/`),
 MIDI input and LED output (`biome/hal/`), the application framework (`biome/core/`)
 and the first window (`biome/ui/`) exist. `./run_mac.sh` opens the window; the
 controllers and the screen play and shape the Stage 0 test voice. This

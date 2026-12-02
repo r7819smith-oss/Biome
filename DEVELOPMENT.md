@@ -2,14 +2,13 @@
 
 ## Current milestone
 
-**0F: Integration and stability. Stage 0 release candidate 0.1.0rc1.** Implemented
-2026-12-01, awaiting Roy's release-candidate checklist (TESTING.md, "Stage 0 release
-candidate checklist") and his approval of the Stage 0 prototype.
-**Stage 1 and the five instruments are not started and not authorised.**
+**Stage 0 is complete: version 0.1.0, approved by Roy on 2026-12-02** after he reported
+every line of the release candidate checklist passed (TESTING.md).
+**Stage 1 authorised by Roy (2026-12-02): "let's do stage 1".** Milestones follow the
+agreed plan below, one at a time with a stop after each. Now: **1A, the instrument
+contract.**
 
-Completed: 0A (repository and architecture), 0B (audio engine), 0C (MIDI input),
-0D (controllers play the test voice) and 0E (window), all tested on Roy's Mac on
-2026-12-01. All work so far is in PR #1.
+Completed: 0A–0F (Stage 0), all tested on Roy's Mac. All work so far is in PR #1.
 
 ## Completed in 0F
 
@@ -145,11 +144,10 @@ fallback all confirmed by Roy on 2026-12-01 (after the AD-13 sample-rate fix).
 
 ## Outstanding decisions for Roy
 
-- Approval of the Stage 0 prototype (release candidate 0.1.0rc1) before Stage 1.
 - Performance computer: Raspberry Pi 5 or the 2014 Mac mini (HARDWARE.md). Not needed
   for Stage 0; needed before buying Stage 8 hardware.
 
-## Agreed with Roy for Stage 1 (2026-12-02, plan only; coding waits for Stage 0 approval)
+## Agreed with Roy for Stage 1 (2026-12-02)
 
 Roy approved the overnight recommendations (proposal in the project files,
 `overnight/stage1-proposal.md`):

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.1.0 (Stage 0 approved by Roy, 2026-12-02)
+
+- Release candidate 0.1.0rc1 approved unchanged after Roy reported every line of the
+  release candidate checklist passed on his Mac.
+
 ## 0.1.0rc1 (milestone 0F, Stage 0 release candidate, 2026-12-01)
 
 - Only one BIOME runs at a time; a second copy explains and stops.
