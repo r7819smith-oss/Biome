@@ -90,7 +90,7 @@ class Mycelium(Instrument):
     def describe_controls(cls, mapping: dict) -> str:
         return ("Launchpad pads: press an empty pad to plant an organism, press one to "
                 "select it, hold to remove it, pressure feeds it. Hold the top-left side "
-                "button and press an organism to freeze it. The next three side buttons "
+                "button and press an organism to freeze it. The next five side buttons "
                 "choose Drone, Mist, Pluck, Pulse or Bloom. Faders 1-5: the species levels.")
 
     def __init__(self, host, rng: random.Random | None = None):
