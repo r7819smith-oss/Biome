@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.2.9 (milestone 2G follow-up, Motion and neighbour reactions, 2026-12-02)
+
+- The top knob on the Drone, Mist and Bloom strips is now Motion: how much the sound
+  moves (Drone wobbles and swells, Mist breathes and sweeps, Bloom opens, closes and
+  shimmers). Pluck keeps activity, Pulse keeps chaos.
+- Neighbours of different species react subtly: Drones feed, Mists darken, Blooms
+  brighten, Plucks and Pulses excite. Faint lines on the screen show who reacts.
+
 ## 0.2.8 (milestone 2G, MYCELIUM performance layout, 2026-12-02)
 
 - The Launch Control now has one strip per MYCELIUM species, lit in its colour: top

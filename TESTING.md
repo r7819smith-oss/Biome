@@ -102,6 +102,20 @@ Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happen
 Report the results (or just the lines that failed). Stage 1 is complete when part B
 passes and Roy approves.
 
+## Milestone 2G follow-up test (Motion and neighbour reactions, 0.2.9)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low.
+
+- [ ] Plant one Drone and leave it alone. Turn the top knob of strip 1 (Drone motion)
+      from zero to full: from a still tone to a clear wobble and slow swell.
+- [ ] The same on strip 2 with a Mist (breathing deepens, the hiss sweeps up and down)
+      and strip 5 with a Bloom (the chord opens and closes faster and shimmers, moving
+      left and right).
+- [ ] Plant a Mist right next to a Bloom: a faint line joins them on the screen. Plant
+      a few different species side by side and listen: neighbours colour each other a
+      little (darker next to Mist, brighter next to Bloom, livelier next to Pluck or
+      Pulse). Subtle on purpose: is it too little, too much, or right?
+
 ## Milestone 2G test on the Mac (performance layout)
 
 `cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM, both controllers

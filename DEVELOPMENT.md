@@ -2,14 +2,14 @@
 
 ## Current milestone
 
-**2G: MYCELIUM performance layout (version 0.2.8).** Implemented, awaiting Roy's test
-(TESTING.md, "Milestone 2G test on the Mac"). Roy asked on 2026-12-02, while 2F was
-starting, for a more logical Launch Control layout with colour-matched controls and
-for the picture to show what is being adjusted; he chose one strip per species. The
-release candidate (2F) follows once 2G is approved: its autonomous endurance test,
-review and checklist are ready (below). 2E approved by Roy on 2026-12-02 ("I approve
-this"). Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in
-Terminal: audio started remotely does not start there (see test status for 2F).
+**2G follow-up (version 0.2.9): Motion and neighbour reactions.** Awaiting Roy's quick
+test (TESTING.md, "Milestone 2G follow-up test"). 2G approved by Roy on 2026-12-02
+("that's working and the layout is much easier to use", "otherwise test passed"),
+with two notes: Activity did little on Drone, Mist and Bloom, and he would like subtle
+reactions between neighbouring species. The release candidate (2F) follows: its
+autonomous endurance test, review and checklist are ready (below). Long runs go on
+Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio started
+remotely does not start there (see test status for 2F).
 
 Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
 recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
@@ -25,7 +25,7 @@ PR #1.
 | 2C | Interactions: fungal spreading (Roy, 2B feedback) with mutation, harmonising, crowding; Pluck density; smoother encoders; Launch Control encoders | Approved 2026-12-02 |
 | 2D | Two more species (Roy, 2B feedback): Pulse and Bloom, synthesis only; Pulse chaos | Approved 2026-12-02 |
 | 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Approved 2026-12-02 |
-| 2G | Performance layout (Roy, 2E feedback): one Launch Control strip per species, colour-matched; on-screen cue for the control being moved. Done before 2F | Implemented, awaiting Roy |
+| 2G | Performance layout (Roy, 2E feedback): one Launch Control strip per species, colour-matched; on-screen cue for the control being moved. Done before 2F | Approved 2026-12-02; follow-up 0.2.9 awaiting Roy |
 | 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Prepared; release candidate after 2G |
 
 Agreed decisions: species Drone, Mist and Pluck (synthesis only, R6); pitch from column
@@ -34,6 +34,36 @@ parameters; reverb and delay built as shared effects in 2D; about eight core enc
 faders 1-3 for species levels, fader 8 stays master; freeze modifier on Pro MK3
 `left_1`. Recorded small decisions: long press 0.6 s, 20 ecosystem steps a second, 4
 residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
+
+## Completed in the 2G follow-up (0.2.9)
+
+- **Motion** replaces Activity on Drone, Mist and Bloom (top knob of strips 1, 2, 5;
+  0-1, default 0.3). Measured on the real server, the activity knob changed these
+  voices' movement too little to hear clearly. Motion works inside each sound:
+  - Drone: deeper and faster pitch wobble, wider beating, a slow swell;
+  - Mist: deeper, faster breathing and a filter that sweeps around the note (up to
+    about an octave either way);
+  - Bloom: the chord opens and closes faster, its partials shimmer and drift across
+    the stereo field.
+  Measured with no effects (level variation over 12 s, motion 0 then 1): Drone 18% to
+  34%, Mist 28% to 46%, Bloom 16% to 43%. Bloom at full motion peaks higher (0.18 at
+  0 dB master, the others about 0.1), still within the safety stage. Pluck keeps
+  activity, Pulse keeps chaos. Presets saved with 0.2.8 lose their activity values
+  for these three (they load at the default motion).
+- **Neighbour reactions** (Roy's idea): each neighbour of another species touches an
+  organism a little: a Drone feeds it (a slow trickle of energy), a Mist hazes it
+  (darker), a Bloom makes it shimmer (brighter, more motion), a Pluck or Pulse excites
+  it (more active). At most three of each kind count. On the screen, reacting
+  neighbours are joined by a faint solid line in their mixed colours.
+
+## Test status for the 2G follow-up
+
+| Feature | Status |
+|---------|--------|
+| Motion reaches the three SynthDefs; reactions (darker, brighter, more active, more motion, Drone feeding), pairs counted once, shown in the picture (fake engine) | Tested (cloud) |
+| Motion changes the movement of each sound (level-variation measurement above) | Tested (cloud), JACK dummy driver; how it sounds needs Roy |
+| Whole suite with the real audio server: 208 tests pass | Tested (cloud), JACK dummy driver |
+| How Motion and the reactions sound on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2G follow-up test") |
 
 ## Completed in 2G
 
