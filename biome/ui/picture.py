@@ -5,12 +5,16 @@ It draws the active instrument's `visual_state()` from the snapshot and redraws 
 when that state changes, so it costs nothing while nothing happens. Each instrument
 will get its own picture in its own stage; in Stage 1:
 - the test voice shows the 8 x 8 pads, held pads lit, C notes outlined;
-- a placeholder shows the instrument's name in its colour and says it is not built yet.
+- a placeholder shows the instrument's name in its colour and says it is not built yet;
+- MYCELIUM (2A) shows its living field: each organism a circle in its species colour,
+  larger with more energy, fading in old age, ringed when frozen, outlined when
+  selected; residues are faint rings. Tapping the field plants, selects and (held)
+  removes, like the pads; buttons at the side choose the species and freeze.
 
 No decorative animation (spec §8). It can be turned off on the System page.
 """
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -19,7 +23,15 @@ from .home import rgb
 from .widgets import _font
 
 
+SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40))   # as biome/instruments/mycelium.py
+SPECIES_NAMES = ("Drone", "Mist", "Pluck")
+
+
 class InstrumentPicture(QWidget):
+    #: (name, value) for the instrument: ("pad", (x, y, pressed)), ("freeze", True),
+    #: ("species", index). The window passes them on to the control thread.
+    touched = Signal(str, object)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.scale = 1.0
@@ -28,6 +40,8 @@ class InstrumentPicture(QWidget):
         self.visual: dict = {}
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMinimumHeight(int(theme.MIN_TOUCH * 3))
+        self._pressed_cell = None
+        self._chips: dict = {}              # name -> QRectF, from the last drawing
 
     def set_scale(self, scale: float) -> None:
         self.scale = scale
@@ -47,6 +61,8 @@ class InstrumentPicture(QWidget):
         p.drawRoundedRect(r, 8 * self.scale, 8 * self.scale)
         if self.visual.get("placeholder"):
             self._placeholder(p, r)
+        elif "field" in self.visual:
+            self._field(p, r)
         elif "held" in self.visual:
             self._pads(p, r)
         else:
@@ -87,3 +103,114 @@ class InstrumentPicture(QWidget):
                                   max(1.0, 1.5 * self.scale)))
                     p.setBrush(QColor(theme.TRACK))
                 p.drawRoundedRect(c, cell * 0.12, cell * 0.12)
+
+    # MYCELIUM (2A) ------------------------------------------------------------------
+
+    def _grid(self, r: QRectF) -> tuple[float, float, float]:
+        side = min(r.width(), r.height()) * 0.9
+        return r.center().x() - side / 2, r.center().y() - side / 2, side / 8
+
+    def _field(self, p: QPainter, r: QRectF) -> None:
+        v = self.visual
+        left, top, cell = self._grid(r)
+        population, limit = v.get("population", 0), max(1, v.get("limit", 16))
+        # Background: the field darkens a little as it fills (environmental conditions).
+        ground = QColor(18, 26 - min(8, population // 2), 16)
+        p.setPen(Qt.NoPen)
+        p.setBrush(ground)
+        p.drawRoundedRect(QRectF(left, top, cell * 8, cell * 8), cell * 0.2, cell * 0.2)
+        p.setPen(QPen(QColor(40, 52, 38), max(1.0, self.scale)))
+        for i in range(9):
+            p.drawLine(QPointF(left + i * cell, top), QPointF(left + i * cell, top + 8 * cell))
+            p.drawLine(QPointF(left, top + i * cell), QPointF(left + 8 * cell, top + i * cell))
+        def centre(x, y):
+            return QPointF(left + (x + 0.5) * cell, top + (y + 0.5) * cell)
+        for x, y, species, strength in v.get("residues", ()):
+            c = QColor(*SPECIES_RGB[species])
+            c.setAlpha(int(140 * strength))
+            p.setPen(QPen(c, max(1.0, 2 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(centre(x, y), cell * 0.3, cell * 0.3)
+        for oid, species, x, y, energy, life, frozen in v.get("field", ()):
+            c = QColor(*SPECIES_RGB[species])
+            fade = 1.0 if life < 0.8 else max(0.25, 1.0 - (life - 0.8) / 0.2 * 0.75)
+            c.setAlpha(int(255 * fade))
+            radius = cell * (0.14 + 0.3 * energy)
+            p.setPen(Qt.NoPen)
+            p.setBrush(c)
+            p.drawEllipse(centre(x, y), radius, radius)
+            if frozen:
+                p.setPen(QPen(QColor(230, 235, 255), max(1.5, 2.5 * self.scale)))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(centre(x, y), cell * 0.44, cell * 0.44)
+            if oid == v.get("selected"):
+                p.setPen(QPen(QColor(theme.TEXT), max(1.0, 1.5 * self.scale), Qt.DashLine))
+                p.setBrush(Qt.NoBrush)
+                p.drawRect(QRectF(left + round(x) * cell, top + round(y) * cell, cell, cell)
+                           .adjusted(2, 2, -2, -2))
+        # Side buttons: species to plant, and freeze; information on the right.
+        self._chips = {}
+        width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
+        if width > 60 * self.scale:
+            height = min(cell * 1.1, 52 * self.scale)
+            y0 = top
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            for i, name in enumerate(SPECIES_NAMES):
+                rect = QRectF(r.left() + 8 * self.scale, y0 + i * (height + 6 * self.scale), width, height)
+                on = i == v.get("species")
+                colour = QColor(*SPECIES_RGB[i])
+                p.setPen(QPen(colour, max(1.0, 2 * self.scale)))
+                p.setBrush(colour if on else QColor(theme.TRACK))
+                p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
+                p.setPen(QColor(theme.PANEL) if on else colour)
+                p.drawText(rect, Qt.AlignCenter, name)
+                self._chips[("species", i)] = rect
+            rect = QRectF(r.left() + 8 * self.scale, y0 + 3 * (height + 6 * self.scale) + 10 * self.scale,
+                          width, height)
+            enabled = v.get("info") is not None
+            p.setPen(QPen(QColor(theme.TEXT if enabled else theme.BORDER), max(1.0, 2 * self.scale)))
+            p.setBrush(QColor(theme.TRACK))
+            p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
+            p.setPen(QColor(theme.TEXT if enabled else theme.TEXT_DIM))
+            frozen = enabled and v["info"][4]
+            p.drawText(rect, Qt.AlignCenter, "Unfreeze" if frozen else "Freeze")
+            if enabled:
+                self._chips[("freeze", True)] = rect
+        info_left = left + 8 * cell + 12 * self.scale
+        if r.right() - info_left > 60 * self.scale:
+            lines = [f"{population} of {limit} organisms"]
+            if v.get("info"):
+                name, energy, age, lifespan, frozen = v["info"]
+                lines += ["", name, f"Energy {energy * 100:.0f}%", f"Age {age} of {lifespan} s"]
+                if frozen:
+                    lines.append("Frozen")
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            p.drawText(QRectF(info_left, top, r.right() - info_left - 8 * self.scale, cell * 8),
+                       Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, "\n".join(lines))
+
+    def _cell_at(self, pos) -> tuple[int, int] | None:
+        left, top, cell = self._grid(QRectF(self.rect()).adjusted(1, 1, -1, -1))
+        x, y = int((pos.x() - left) // cell), int((pos.y() - top) // cell)
+        return (x, y) if 0 <= x < 8 and 0 <= y < 8 else None
+
+    def mousePressEvent(self, e):
+        if "field" not in self.visual:
+            return super().mousePressEvent(e)
+        pos = e.position()
+        for (name, value), rect in self._chips.items():
+            if rect.contains(pos):
+                self.touched.emit(name, value)
+                return
+        cell = self._cell_at(pos)
+        if cell is not None:
+            self._pressed_cell = cell
+            self.touched.emit("pad", (cell[0], cell[1], True))
+
+    def mouseReleaseEvent(self, e):
+        if self._pressed_cell is not None:
+            x, y = self._pressed_cell
+            self._pressed_cell = None
+            self.touched.emit("pad", (x, y, False))
+        else:
+            super().mouseReleaseEvent(e)

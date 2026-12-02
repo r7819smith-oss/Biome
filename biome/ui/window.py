@@ -114,6 +114,7 @@ class MainWindow(QWidget):
         # Performance screen (1D): the instrument's picture takes most of the screen; the
         # bars are one tap away ("Controls"), or always shown with the picture off.
         self.picture = InstrumentPicture()
+        self.picture.touched.connect(self._picture_touched)
         self.view = QStackedWidget()
         self.view.addWidget(self.picture)
         self.view.addWidget(self.controls_page)
@@ -190,6 +191,12 @@ class MainWindow(QWidget):
         """Swap the picture and the bars (only while the picture is on)."""
         self.show_controls = not self.show_controls
         self._update_view()
+
+    def _picture_touched(self, name: str, value) -> None:
+        if name == "species":           # the species to plant is a parameter
+            self.control.command("set", "mycelium.species", value)
+        else:
+            self.control.command("touch", name, value)
 
     def _picture_chosen(self, enabled: bool) -> None:
         self.set_picture_enabled(enabled)
@@ -344,7 +351,9 @@ class MainWindow(QWidget):
         self.retry.setVisible(snap.audio == "failed")
         self._update_load(snap)
         self._update_midi(snap)
-        self.voices.setText(f"{snap.voices} voice{'s' if snap.voices != 1 else ''} sounding")
+        word = snap.voices_word
+        alive = "alive" if word == "organism" else "sounding"
+        self.voices.setText(f"{snap.voices} {word}{'s' if snap.voices != 1 else ''} {alive}")
         self.message.setText("Switching instrument..." if snap.switching else
                              snap.messages[-1] if snap.messages else
                              snap.midi_error if snap.midi_error else
