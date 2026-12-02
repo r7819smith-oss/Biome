@@ -20,12 +20,13 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from ..config import find_scsynth
+from ..config import find_scsynth, user_settings_path
 from ..engine.engine import AudioEngine
 from ..engine.server import ScsynthServer, ServerError
 from ..hal.midi import MidiManager
 from ..instruments import INSTRUMENTS, instrument_class
 from .parameters import build_parameters
+from .presets import PresetError, PresetStore, user_preset_dir
 from .session import PlaySession, load_mapping
 
 
@@ -48,6 +49,13 @@ class InstrumentView:
 
 
 @dataclass(frozen=True)
+class PresetView:
+    name: str
+    kind: str           # "factory" or "user"
+    problem: str = ""   # why it cannot be loaded, else ""
+
+
+@dataclass(frozen=True)
 class Snapshot:
     audio: str = "starting"            # starting, running, failed, stopped
     audio_detail: str = ""
@@ -61,6 +69,10 @@ class Snapshot:
     instruments: tuple = ()            # InstrumentView, home-screen order
     selector_open: bool = False        # the instrument selector is showing
     switching: bool = False            # fading from one instrument to another
+    presets: tuple = ()                # PresetView for the active instrument
+    preset: str = ""                   # name of the preset last recalled or saved, or ""
+    preset_kind: str = ""              # its kind
+    preset_modified: bool = False      # parameters changed since then
     visual: dict = field(default_factory=dict)   # the instrument's visual_state(); read only
     controllers: tuple = ()            # names of connected controllers
     expected: tuple = ()               # names of the controllers BIOME looks for
@@ -100,13 +112,22 @@ class ControlThread:
         self._start_cls = instrument_class(settings.get("default"))
         self._start_mapping = load_mapping(self._start_cls.id)
         self._start_params = build_parameters(self._start_cls, config["audio"]["initial_master_db"])
+        presets = config.get("presets", {})
+        self._glide_s = float(presets.get("glide_s", 0.3))
+        user_dir = presets.get("user_dir") or user_preset_dir(
+            user_settings_path(config.get("platform", "macos")))
+        self.presets = PresetStore(user_dir)
+        self._current: dict[str, tuple] = {}     # instrument id -> (PresetInfo, values)
+        self._preset_views: tuple = ()
+        self._presets_for = None
         self._instrument_views = tuple(
             InstrumentView(c.id, c.name, c.concept, tuple(c.palette[0]), c.available)
             for c in self._choices)
         self.session: PlaySession | None = None
         self.engine = None
         self._commands: queue.Queue = queue.Queue()
-        self._snapshot = Snapshot(params=self._param_views())
+        self._snapshot = Snapshot(params=self._param_views(), instruments=self._instrument_views,
+                                  instrument=self._start_cls.name, instrument_id=self._start_cls.id)
         self._snapshot_lock = threading.Lock()
         self._snapshot_interval = 1.0 / snapshot_hz
         self._stop = threading.Event()
@@ -323,6 +344,8 @@ class ControlThread:
                     session.select(str(args[0]))
                 elif name == "selector":                # True / False: open or close it
                     session.open_selector(bool(args[0]))
+                elif name.startswith("preset_"):
+                    self._preset_command(session, name[7:], args)
                 elif name == "restart_audio":           # retry after a failed start
                     if self.engine is None and self._restart_at is None:
                         self._restarts.clear()
@@ -331,11 +354,97 @@ class ControlThread:
             except (KeyError, IndexError, ValueError, TypeError):
                 pass   # a malformed request from the GUI never stops the control thread
 
+    # Presets (1C) ----------------------------------------------------------------
+
+    def _preset_command(self, session: PlaySession, action: str, args: tuple) -> None:
+        iid = type(session.instrument).id
+        current = self._current.get(iid)
+        try:
+            if action == "recall":                      # name, kind
+                info = self.presets.find(iid, args[0], args[1] if len(args) > 1 else None)
+                if info.problem:
+                    raise PresetError(f"{info.name} cannot be loaded: {info.problem}.")
+                self._recall(session, info, self.presets.load(info, iid))
+                self.log(f"Preset: {info.name}")
+            elif action == "defaults":
+                self._recall(session, None, {})
+                self.log("Default settings")
+            elif action == "save_new":                  # optional name
+                name = args[0] if args and args[0] else \
+                    self.presets.next_name(iid, type(session.instrument).name)
+                info = self.presets.save(iid, name, session.instrument_values())
+                self._remember(session, info)
+                self.log(f"Saved as {info.name}")
+            elif action == "save":                      # overwrite the current user preset
+                if current is None:
+                    raise PresetError("No preset is selected: use Save as new.")
+                info = self.presets.save(iid, current[0].name, session.instrument_values(),
+                                         replace=current[0])
+                self._remember(session, info)
+                self.log(f"Saved {info.name}")
+            elif action == "rename":                    # new name
+                if current is None:
+                    raise PresetError("Choose a preset to rename first.")
+                info = self.presets.rename(current[0], iid, args[0])
+                self._current[iid] = (info, current[1])
+                self.log(f"Renamed to {info.name}")
+            elif action == "duplicate":
+                if current is None:
+                    raise PresetError("Choose a preset to duplicate first.")
+                info = self.presets.duplicate(current[0], iid)
+                self._remember(session, info)
+                self.log(f"Duplicated as {info.name}")
+            elif action == "delete":
+                if current is None:
+                    raise PresetError("Choose a preset to delete first.")
+                self.presets.delete(current[0])
+                self._current.pop(iid, None)
+                self.log(f"Deleted {current[0].name}")
+        except PresetError as exc:
+            self.log(str(exc))
+        self._presets_for = None                        # re-read the list
+
+    def _recall(self, session: PlaySession, info, values: dict) -> None:
+        session.apply_values(values, self._glide_s)
+        iid = type(session.instrument).id
+        if info is None:
+            self._current.pop(iid, None)
+        else:
+            self._current[iid] = (info, self._targets(session, values))
+
+    def _remember(self, session: PlaySession, info) -> None:
+        self._current[type(session.instrument).id] = (info, session.instrument_values())
+
+    @staticmethod
+    def _targets(session: PlaySession, values: dict) -> dict:
+        out = {}
+        for pid in session.instrument_values():
+            p = session.params[pid]
+            out[pid] = p._clean(float(values.get(pid, p.default)))
+        return out
+
+    def _preset_state(self, session) -> tuple:
+        if session is None:
+            return (), "", "", False
+        iid = type(session.instrument).id
+        if self._presets_for != iid:
+            self._presets_for = iid
+            self._preset_views = tuple(PresetView(p.name, p.kind, p.problem)
+                                       for p in self.presets.list(iid))
+        current = self._current.get(iid)
+        if current is None:
+            return self._preset_views, "", "", False
+        info, values = current
+        modified = not session._glide and any(
+            abs(session.params.value(pid) - v) > 1e-6 * max(1.0, abs(v)) for pid, v in values.items())
+        return self._preset_views, info.name, info.kind, modified
+
     def _param_views(self) -> tuple:
         return tuple(ParamView(p.id, p.name, p.value, p.normalized(), _value_text(p))
                      for p in (self.params[pid] for pid in self.params.ids()))
 
     def _publish(self, session, midi, engine) -> None:
+        presets, preset, preset_kind, modified = self._preset_state(session)
         visual = {}
         if session is not None:
             visual = dict(session.instrument.visual_state())
@@ -353,6 +462,7 @@ class ControlThread:
             instruments=self._instrument_views,
             selector_open=bool(session.selector_open) if session else False,
             switching=bool(session.switching) if session else False,
+            presets=presets, preset=preset, preset_kind=preset_kind, preset_modified=modified,
             visual=visual,
             controllers=tuple(sorted({c.driver.name for c in midi.connections.values()})),
             expected=tuple(p["name"] for p in midi.profiles if not p.get("optional")),
