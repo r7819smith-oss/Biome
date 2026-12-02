@@ -6,7 +6,9 @@ simulated playing for a number of minutes.
 Simulated Launchpad and Launch Control messages arrive from a separate thread, as real
 MIDI does, and press pads, apply pressure, turn encoders, move faders, toggle mute and
 (since 1B) now and then switch instrument with the Launchpad selector, mostly back to the
-test voice.
+test voice. Since 1E the "screen" also acts every few seconds, as the window would:
+recalling presets, default settings, input gain, the hold-to-play note and switching
+instrument from the home screen.
 Every 30 seconds it prints the audio load, late messages, control-loop delay, memory
 and the number of synths in the server. At the end it releases everything and checks
 that no synths are left over and the server reported no errors.
@@ -139,6 +141,27 @@ def main() -> int:
         window = MainWindow(control)
         window.show()
 
+    screen_rng = random.Random(args.seed + 1000)
+    factory = [p.name for p in control.presets.list("test_voice") if p.kind == "factory"]
+    next_screen = time.monotonic() + 3
+    screen_actions = 0
+
+    def screen_action():
+        r = screen_rng.random()
+        if r < 0.45:
+            control.command("preset_recall", screen_rng.choice(factory), "factory")
+        elif r < 0.55:
+            control.command("preset_defaults")
+        elif r < 0.7:
+            control.command("set", "input.gain", screen_rng.uniform(-12, 12))
+        elif r < 0.85:
+            control.command("screen_note", True)
+            control.command("screen_note", False)
+        elif r < 0.95:
+            control.command("select_instrument", screen_rng.choice(["mycelium", "prism"]))
+        else:
+            control.command("select_instrument", "test_voice")
+
     end = time.monotonic() + args.minutes * 60
     next_report = 0.0
     worst_loop = worst_peak = 0.0
@@ -160,6 +183,12 @@ def main() -> int:
                   flush=True)
         if s.audio != "running":
             print("Audio state changed to", s.audio, s.audio_detail)
+        if time.monotonic() >= next_screen:
+            next_screen = time.monotonic() + screen_rng.uniform(2, 6)
+            screen_action()
+            screen_actions += 1
+            if s.instrument_id != "test_voice" and screen_rng.random() < 0.5:
+                control.command("select_instrument", "test_voice")
         time.sleep(0.02)
 
     stop.set()
@@ -175,7 +204,8 @@ def main() -> int:
     if window:
         window.close()
     control.stop()
-    print(f"\nWorst control-loop pass {worst_loop:.1f} ms, worst DSP peak {worst_peak:.1f}%, "
+    print(f"\nScreen actions: {screen_actions}.")
+    print(f"Worst control-loop pass {worst_loop:.1f} ms, worst DSP peak {worst_peak:.1f}%, "
           f"late messages {s.late_messages}, internal errors {s.internal_errors}.")
     # Every played synth must have freed itself (only master and meter remain, which are
     # in the output group; synth_count counts all synths, so 2 is the clean figure).
