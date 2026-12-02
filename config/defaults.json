@@ -21,6 +21,10 @@
     "poll_interval_s": 1.0,
     "led_max_rate_hz": 30
   },
+  "instruments": {
+    "default": "test_voice",
+    "switch_fade_s": 1.0
+  },
   "ui": {
     "fullscreen": false,
     "max_fps": 30

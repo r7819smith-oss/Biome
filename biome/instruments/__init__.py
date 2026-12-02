@@ -2,16 +2,19 @@
 `biome.instruments.base.Instrument` with its own mapping file in
 config/controllers/mappings/<id>.json.
 
-To add an instrument: write its module here and add its class to `INSTRUMENTS`. Nothing
-else in the core needs to change (DESIGN_SPEC.md §4).
+To add an instrument: write its module here and add its class to `INSTRUMENTS` (or
+replace its placeholder). Nothing else in the core needs to change (DESIGN_SPEC.md §4).
+The order here is the order on the home screen and the Launchpad selector.
 """
 
 from .base import Instrument
+from .placeholders import PLACEHOLDERS
 from .test_voice import TestVoice
 
-INSTRUMENTS: dict[str, type[Instrument]] = {cls.id: cls for cls in (TestVoice,)}
+INSTRUMENTS: dict[str, type[Instrument]] = {cls.id: cls for cls in (TestVoice, *PLACEHOLDERS)}
 DEFAULT_INSTRUMENT = TestVoice.id
 
 
 def instrument_class(instrument_id: str | None = None) -> type[Instrument]:
-    return INSTRUMENTS[instrument_id or DEFAULT_INSTRUMENT]
+    """The instrument with this id; the default one if the id is empty or unknown."""
+    return INSTRUMENTS.get(instrument_id or DEFAULT_INSTRUMENT, INSTRUMENTS[DEFAULT_INSTRUMENT])

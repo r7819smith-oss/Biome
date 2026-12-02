@@ -90,6 +90,39 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertEqual(self.engine.failures, [])
 
 
+    def test_switching_instrument_ends_every_note_within_the_fade(self):
+        """1B: notes with 8-second release tails are gone soon after switching away."""
+        from biome.core.parameters import build_parameters
+        from biome.core.session import PlaySession, load_mapping
+        from biome.hal.controllers import load_profiles
+        from biome.hal.events import ControlEvent
+        from biome.hal.midi import MidiManager
+        from biome.instruments import INSTRUMENTS
+        from biome.instruments.test_voice import TestVoice
+        from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        session = PlaySession(self.engine, midi, build_parameters(TestVoice, -18), load_mapping(),
+                              TestVoice, choices=list(INSTRUMENTS.values()), switch_fade_s=1.0)
+        for e in midi.drain():
+            session.handle(e)
+        session.set_from_screen("voice.release", 8.0)
+        for x in range(4):
+            session.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 110, x, 7))
+        session.tick()
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.01), "no sound")
+        session.select("mycelium")
+        end = time.monotonic() + 2.0
+        while time.monotonic() < end:
+            session.tick()
+            time.sleep(0.01)
+        self.assertEqual(session.instrument.id, "mycelium")
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=2), "still sounding")
+        reply = self.engine.client.request("/g_queryTree", (100, 0), "/g_queryTree.reply", 2.0)
+        self.assertEqual(reply[2], 0, "no synths left in the sources group")
+        self.assertEqual(self.engine.failures, [])
+
+
 @unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run against a real scsynth")
 class ControlThreadRecoveryTests(unittest.TestCase):
     """0F: the real audio server is killed while BIOME runs; BIOME restarts it."""

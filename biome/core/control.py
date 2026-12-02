@@ -24,7 +24,7 @@ from ..config import find_scsynth
 from ..engine.engine import AudioEngine
 from ..engine.server import ScsynthServer, ServerError
 from ..hal.midi import MidiManager
-from ..instruments import instrument_class
+from ..instruments import INSTRUMENTS, instrument_class
 from .parameters import build_parameters
 from .session import PlaySession, load_mapping
 
@@ -39,6 +39,15 @@ class ParamView:
 
 
 @dataclass(frozen=True)
+class InstrumentView:
+    id: str
+    name: str
+    concept: str
+    colour: tuple       # main palette colour, RGB 0-255
+    available: bool     # False: placeholder, not built yet
+
+
+@dataclass(frozen=True)
 class Snapshot:
     audio: str = "starting"            # starting, running, failed, stopped
     audio_detail: str = ""
@@ -48,6 +57,10 @@ class Snapshot:
     input_levels: tuple = (0.0, 0.0)
     output_levels: tuple = (0.0, 0.0)
     instrument: str = ""               # name of the active instrument
+    instrument_id: str = ""
+    instruments: tuple = ()            # InstrumentView, home-screen order
+    selector_open: bool = False        # the instrument selector is showing
+    switching: bool = False            # fading from one instrument to another
     visual: dict = field(default_factory=dict)   # the instrument's visual_state(); read only
     controllers: tuple = ()            # names of connected controllers
     expected: tuple = ()               # names of the controllers BIOME looks for
@@ -81,9 +94,15 @@ class ControlThread:
         self._given_engine = engine     # tests may pass a fake engine
         self._engine_factory = engine_factory or self._real_engine
         self._midi = midi
-        self.instrument_cls = instrument_class(config.get("instrument"))
-        self.mapping = load_mapping(self.instrument_cls.id)
-        self.params = build_parameters(self.instrument_cls, config["audio"]["initial_master_db"])
+        settings = config.get("instruments", {})
+        self._choices = list(INSTRUMENTS.values())
+        self._switch_fade_s = float(settings.get("switch_fade_s", 1.0))
+        self._start_cls = instrument_class(settings.get("default"))
+        self._start_mapping = load_mapping(self._start_cls.id)
+        self._start_params = build_parameters(self._start_cls, config["audio"]["initial_master_db"])
+        self._instrument_views = tuple(
+            InstrumentView(c.id, c.name, c.concept, tuple(c.palette[0]), c.available)
+            for c in self._choices)
         self.session: PlaySession | None = None
         self.engine = None
         self._commands: queue.Queue = queue.Queue()
@@ -102,6 +121,22 @@ class ControlThread:
         self._errors = 0
         self._last_error = ""
         self._loop_ms = 0.0
+
+    # The active instrument's class, parameters and mapping. Before the control thread
+    # has started they are the starting instrument's; afterwards they change only on the
+    # control thread (read them elsewhere only for display, e.g. `play`'s control list).
+
+    @property
+    def instrument_cls(self):
+        return type(self.session.instrument) if self.session else self._start_cls
+
+    @property
+    def params(self):
+        return self.session.params if self.session else self._start_params
+
+    @property
+    def mapping(self) -> dict:
+        return self.session.mapping if self.session else self._start_mapping
 
     # Public API (any thread) --------------------------------------------------
 
@@ -205,9 +240,10 @@ class ControlThread:
     def _run(self) -> None:
         midi = self._midi or MidiManager(poll_interval=self.config["midi"]["poll_interval_s"],
                                          log=lambda text: None)
-        session = PlaySession(_SilentEngine(), midi, self.params, self.mapping,
-                              self.instrument_cls, led_max_rate_hz=self.config["midi"]["led_max_rate_hz"],
-                              log=self.log)
+        session = PlaySession(_SilentEngine(), midi, self._start_params, self._start_mapping,
+                              self._start_cls, led_max_rate_hz=self.config["midi"]["led_max_rate_hz"],
+                              log=self.log, choices=self._choices,
+                              switch_fade_s=self._switch_fade_s)
         self.session = session
         self._use_engine(session, self._start_audio())
         last_snapshot = last_status = 0.0
@@ -283,6 +319,10 @@ class ControlThread:
                     session.touch("note", bool(args[0]))
                 elif name == "all_off":
                     session.all_off()
+                elif name == "select_instrument":       # instrument id
+                    session.select(str(args[0]))
+                elif name == "selector":                # True / False: open or close it
+                    session.open_selector(bool(args[0]))
                 elif name == "restart_audio":           # retry after a failed start
                     if self.engine is None and self._restart_at is None:
                         self._restarts.clear()
@@ -309,6 +349,10 @@ class ControlThread:
             input_levels=tuple(getattr(engine, "input_levels", (0.0, 0.0))) if engine else (0.0, 0.0),
             output_levels=tuple(getattr(engine, "output_levels", (0.0, 0.0))) if engine else (0.0, 0.0),
             instrument=self.instrument_cls.name,
+            instrument_id=self.instrument_cls.id,
+            instruments=self._instrument_views,
+            selector_open=bool(session.selector_open) if session else False,
+            switching=bool(session.switching) if session else False,
             visual=visual,
             controllers=tuple(sorted({c.driver.name for c in midi.connections.values()})),
             expected=tuple(p["name"] for p in midi.profiles if not p.get("optional")),

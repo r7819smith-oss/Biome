@@ -88,6 +88,9 @@ class ParameterRegistry:
         return self._params[pid].value
 
 
+SHARED_PARAMETER_IDS = ("master.volume",)
+
+
 def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
     """Parameters shared by every instrument (Stage 1)."""
     return [Parameter("master.volume", "Master volume", -60.0, 0.0, initial_master_db, "lin", "dB")]

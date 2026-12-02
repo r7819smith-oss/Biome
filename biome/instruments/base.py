@@ -30,8 +30,13 @@ class Instrument:
     id: str = ""
     #: Name shown to the player.
     name: str = ""
-    #: Colours for this instrument's screens (DESIGN_SPEC.md §8), as RGB 0-255.
-    palette: tuple = ()
+    #: One line on what the instrument is (DESIGN_SPEC.md §1), shown on the home screen.
+    concept: str = ""
+    #: Colours for this instrument's screens and selector pad (DESIGN_SPEC.md §8), as RGB
+    #: 0-255; the first is its main colour.
+    palette: tuple = ((120, 120, 120),)
+    #: False for instruments not built yet: they can be chosen but make no sound.
+    available: bool = True
 
     def __init__(self, host):
         """`host` is the play session. Use `self.engine`, `self.params`, `self.mapping`,
@@ -75,7 +80,9 @@ class Instrument:
     # Life cycle -------------------------------------------------------------------
 
     def activate(self) -> None:
-        """The instrument becomes the one being played. Sound may start from here on."""
+        """The instrument becomes the one being played. Sound may start from here on.
+        An instrument that sounds by itself (for example MYCELIUM) should bring its
+        sound in gradually here: the framework does not fade the new instrument in."""
 
     def deactivate(self) -> None:
         """The instrument stops being played: release (fade out) everything it sounds."""
@@ -86,7 +93,9 @@ class Instrument:
         self.release_all()
 
     def release_resources(self) -> None:
-        """Free anything still held (buffers, synths, files). Called after deactivate()."""
+        """Free anything still held (buffers, synths, files). Called after deactivate(),
+        once the switch fade time has passed: anything still sounding must end now,
+        quickly but without a click."""
 
     def engine_replaced(self) -> None:
         """The audio server restarted: every synth the instrument had is gone. Forget

@@ -37,7 +37,8 @@ class Voice:
 class TestVoice(Instrument):
     id = "test_voice"
     name = "Test voice"
-    palette = ((90, 110, 140), (200, 210, 225))
+    concept = "The Stage 0 test sound"
+    palette = ((95, 158, 150), (200, 210, 205))
 
     SCREEN_KEY = ("Screen", 3, 4)     # a held "pad" for the window's test-note button
     KILL_LATENCY = 0.03     # matches the engine's event latency
@@ -130,6 +131,10 @@ class TestVoice(Instrument):
     def release_all(self) -> None:
         for key in list(self.voices):
             self._release(key)
+
+    def release_resources(self) -> None:
+        """End any note still fading out (0.25 s fade), for instrument switching."""
+        self._limit_tails(0)
 
     def engine_replaced(self) -> None:
         self.voices.clear()            # old notes died with the old server

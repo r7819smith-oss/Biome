@@ -142,7 +142,7 @@ class MappingFileTests(unittest.TestCase):
         for a in mapping["faders"]["assign"]:
             self.assertIn(a["parameter"], params)
         for a in mapping["buttons"]["assign"]:
-            self.assertIn(a["action"], ("mute", "all_off"))
+            self.assertIn(a["action"], ("mute", "all_off", "selector"))
             strip = a["strip"] - 1 if "strip" in a else None
             self.assertIsNotNone(profiles[a["device"]].led_index(a["control"], strip), a)
         for name in mapping["pads"]["devices"]:
@@ -273,7 +273,7 @@ class PlaySessionTests(unittest.TestCase):
         first = out.sent[start:]
         self.assertTrue(first and all(m.type == "sysex" for m in first))
         specs = sum((len(m.data) - 6) // 5 for m in first)
-        self.assertEqual(specs, 64 + 2, "64 pads plus the mute and all-off buttons")
+        self.assertEqual(specs, 64 + 3, "64 pads plus the mute, all-off and selector buttons")
         self.now += 1
         self.s.tick()
         self.assertEqual(len(out.sent), start + len(first), "nothing changed, nothing sent")
@@ -310,7 +310,7 @@ class PlaySessionTests(unittest.TestCase):
         self.s.tick()
         sent = [m for m in self.backend.opened_out[LPP_PORT].sent if m.type == "sysex"
                 and m.data[5] == 0x03]
-        self.assertEqual(sum((len(m.data) - 6) // 5 for m in sent), 66)
+        self.assertEqual(sum((len(m.data) - 6) // 5 for m in sent), 67)
 
 
 if __name__ == "__main__":

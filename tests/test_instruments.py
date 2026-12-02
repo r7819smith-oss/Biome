@@ -80,7 +80,8 @@ class RegistryTests(unittest.TestCase):
                 ids = [p.id for p in cls.parameters()]
                 self.assertNotIn("master.volume", ids, "master volume is shared")
                 self.assertEqual(len(ids), len(set(ids)))
-                self.assertIsNot(cls.parameters()[0], cls.parameters()[0], "fresh objects")
+                if ids:
+                    self.assertIsNot(cls.parameters()[0], cls.parameters()[0], "fresh objects")
                 mapping = load_mapping(iid)                 # its own file exists and merges
                 params = build_parameters(cls)
                 for section in ("encoders", "faders"):

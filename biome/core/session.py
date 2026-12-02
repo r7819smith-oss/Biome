@@ -15,6 +15,10 @@ the instrument (biome/instruments/base.py):
   only, at most `led_max_rate_hz` times a second.
 - A disconnected controller makes the instrument release what it held; a reconnected
   controller gets its LEDs again. Audio carries on either way.
+- Switching instruments (1B, spec §5.8): the old instrument fades out for
+  `switch_fade_s`, then frees its resources; the new one is created and activated with
+  its own parameters (kept between switches) and mapping. The instrument selector on the
+  Launchpad shows the instruments on one pad row.
 """
 
 import json
@@ -22,7 +26,7 @@ import time
 from pathlib import Path
 
 from ..hal.events import ControlEvent
-from .parameters import ParameterRegistry
+from .parameters import SHARED_PARAMETER_IDS, ParameterRegistry
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
 
@@ -40,7 +44,8 @@ def load_mapping(instrument: str = "test_voice") -> dict:
     Encoder, fader and button assignments from both files are combined (the
     instrument's first); the same physical control may not be assigned twice."""
     shared, own = _read("global"), _read(instrument)
-    merged = {"pads": own.get("pads", {"devices": []})}
+    merged = {"pads": own.get("pads", {"devices": []}),
+              "selector": shared.get("selector", {"devices": [], "row": 1})}
     for section in ("encoders", "faders", "buttons"):
         combined = dict(shared.get(section, {}))
         combined.update({k: v for k, v in own.get(section, {}).items() if k != "assign"})
@@ -92,16 +97,41 @@ class SoftTakeover:
 
 class PlaySession:
     def __init__(self, engine, midi, params: ParameterRegistry, mapping: dict, instrument,
-                 led_max_rate_hz: float = 30.0, log=None, clock=time.monotonic):
-        """`instrument` is an Instrument subclass; the session creates and activates it."""
+                 led_max_rate_hz: float = 30.0, log=None, clock=time.monotonic,
+                 choices=None, switch_fade_s: float = 1.0, mapping_loader=None):
+        """`instrument` is an Instrument subclass; the session creates and activates it.
+        `choices` are the instrument classes that can be switched to (home-screen order);
+        `mapping_loader(id)` reads an instrument's mapping (default: load_mapping)."""
         self.engine = engine
         self.midi = midi
-        self.params = params
-        self.mapping = mapping
         self.log = log or (lambda text: None)
         self.clock = clock
-        self.pad_devices = set(mapping["pads"]["devices"])
+        self.choices = list(choices or [instrument])
+        if instrument not in self.choices:
+            self.choices.insert(0, instrument)
+        self.switch_fade_s = float(switch_fade_s)
+        self._mapping_loader = mapping_loader or load_mapping
+        self._registries: dict[str, ParameterRegistry] = {instrument.id: params}
+        self._shared = [params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS]
+        self.selector_open = False
+        self._leaving = None                 # (old instrument, time its fade ends)
+        self._pending = None                 # instrument class waiting for the fade to end
+        self.led_interval = 1.0 / max(1.0, led_max_rate_hz)
+        self._led_sent: dict[str, dict[int, tuple]] = {}
+        self._last_led_flush = 0.0
+        self._changed: dict[str, float] = {}   # parameter id -> time changed, for the log
+        self._last_report = 0.0
+        self._fader_hint: set[tuple] = set()
         self.takeover = SoftTakeover(mapping["faders"].get("pickup_tolerance", 0.03))
+        self._use(instrument, params, mapping)
+
+    def _use(self, instrument_cls, params: ParameterRegistry, mapping: dict) -> None:
+        """Make `instrument_cls` the active instrument with this registry and mapping."""
+        self.params = params
+        self.mapping = mapping
+        self.pad_devices = set(mapping["pads"]["devices"])
+        self.selector_devices = set(mapping.get("selector", {}).get("devices", []))
+        self.selector_row = int(mapping.get("selector", {}).get("row", 1)) - 1
         self.encoder_map = {(a["device"], a["row"] - 1, a["strip"] - 1): a
                             for a in mapping["encoders"]["assign"]}
         self.fader_map = {(a["device"], a["strip"] - 1): a for a in mapping["faders"]["assign"]}
@@ -111,14 +141,78 @@ class PlaySession:
             if a["parameter"] not in params:
                 raise ValueError(f"mapping names an unknown parameter: {a['parameter']}")
         self.ticks_full = float(mapping["encoders"]["ticks_for_full_range"])
-        self.led_interval = 1.0 / max(1.0, led_max_rate_hz)
-        self._led_sent: dict[str, dict[int, tuple]] = {}
-        self._last_led_flush = 0.0
-        self._changed: dict[str, float] = {}   # parameter id -> time changed, for the log
-        self._last_report = 0.0
-        self._fader_hint: set[tuple] = set()
-        self.instrument = instrument(self)
+        self.instrument = instrument_cls(self)
         self.instrument.activate()
+
+    # Switching instruments (1B) ---------------------------------------------------
+
+    @property
+    def switching(self) -> bool:
+        return self._pending is not None
+
+    def registry_for(self, instrument_cls) -> ParameterRegistry:
+        """The instrument's parameters, kept between switches; shared ones (master volume)
+        are the same objects in every registry."""
+        reg = self._registries.get(instrument_cls.id)
+        if reg is None:
+            reg = ParameterRegistry(list(instrument_cls.parameters()) + self._shared)
+            self._registries[instrument_cls.id] = reg
+        return reg
+
+    def select(self, instrument_id: str) -> bool:
+        """Switch to another instrument: fade the current one out, then start the new one.
+        Returns False for an unknown id. Choosing the current instrument just closes the
+        selector."""
+        cls = next((c for c in self.choices if c.id == instrument_id), None)
+        if cls is None:
+            return False
+        self.selector_open = False
+        if self._pending is None and cls is type(self.instrument):
+            return True
+        if self._pending is not None and cls is type(self.instrument):
+            mapping, registry = self.mapping, self.params     # back to the one leaving
+        else:
+            try:                                    # read before anything stops: a bad
+                mapping = self._mapping_loader(cls.id)   # file leaves the current one playing
+            except (OSError, ValueError, KeyError) as exc:
+                self.log(f"Cannot switch to {cls.name}: its mapping file could not be read ({exc})")
+                return False
+            registry = self.registry_for(cls)
+        if self._pending is not None:
+            self._pending = cls                # a later choice during the fade wins
+            self._next = (registry, mapping)
+            return True
+        self.log(f"Switching to {cls.name}...")
+        old = self.instrument
+        old.deactivate()
+        self._leaving = (old, self.clock() + self.switch_fade_s)
+        self._pending = cls
+        self._next = (registry, mapping)
+        return True
+
+    def _finish_switch(self) -> None:
+        old, _ = self._leaving
+        try:
+            old.release_resources()
+        finally:
+            self._leaving = None
+        cls, self._pending = self._pending, None
+        registry, mapping = self._next
+        old_ids = [pid for pid in self.params.ids() if pid not in SHARED_PARAMETER_IDS]
+        for pid in old_ids:                      # faders must pick up the new parameters
+            self.takeover.release_parameter(pid)
+        self._fader_hint.clear()
+        self._changed = {pid: t for pid, t in self._changed.items() if pid in SHARED_PARAMETER_IDS}
+        self._use(cls, registry, mapping)
+        self.log(f"{cls.name}" + ("" if cls.available else " (not built yet: no sound)"))
+
+    def open_selector(self, open_: bool = True) -> None:
+        self.selector_open = bool(open_)
+
+    def _on_selector_pad(self, e: ControlEvent) -> None:
+        if e.kind == "press" and e.control == "pad" and e.y == self.selector_row \
+                and e.x is not None and e.x < len(self.choices):
+            self.select(self.choices[e.x].id)
 
     # Events -----------------------------------------------------------------
 
@@ -128,6 +222,13 @@ class PlaySession:
             return
         if e.kind == "disconnected":
             self._on_disconnect(e.device)
+            return
+        if e.control in ("pad", "pads") and (self.selector_open or self.switching) \
+                and e.device in (self.selector_devices | self.pad_devices):
+            if e.kind == "press" and self.selector_open and e.device in self.selector_devices:
+                self._on_selector_pad(e)
+            elif e.kind == "release" and not self.switching and e.device in self.pad_devices:
+                self.instrument.handle_pad(e)    # a pad held before the selector opened
             return
         if e.device in self.pad_devices and e.control in ("pad", "pads"):
             if e.kind == "pressure":
@@ -170,6 +271,8 @@ class PlaySession:
             self.toggle_mute()
         elif action == "all_off":
             self.all_off()
+        elif action == "selector":
+            self.open_selector(not self.selector_open)
 
     # Requests from the screen (via the control thread) --------------------------
 
@@ -192,7 +295,8 @@ class PlaySession:
 
     def touch(self, name: str, value) -> None:
         """A screen request for the instrument (for example "note": hold to play)."""
-        self.instrument.handle_touch(name, value)
+        if not self.switching:
+            self.instrument.handle_touch(name, value)
 
     # Parameters ---------------------------------------------------------------
 
@@ -211,6 +315,8 @@ class PlaySession:
         """The audio server restarted (or stopped): the instrument's synths are gone."""
         self.engine = engine
         self.instrument.engine_replaced()
+        if self._leaving:
+            self._leaving[0].engine_replaced()
 
     def _on_disconnect(self, device: str) -> None:
         self.instrument.device_disconnected(device)
@@ -222,7 +328,14 @@ class PlaySession:
 
     def tick(self) -> None:
         now = self.clock()
-        self.instrument.update(now)
+        if self._leaving:
+            old, ends = self._leaving
+            if now >= ends:
+                self._finish_switch()
+            else:
+                old.update(now)                  # it may still be fading itself out
+        if not self.switching:
+            self.instrument.update(now)
         if now - self._last_led_flush >= self.led_interval:
             self._last_led_flush = now
             self.flush_leds()
@@ -234,9 +347,16 @@ class PlaySession:
     def close(self) -> None:
         """Shutdown: the instrument fades out what it sounds and frees its resources."""
         try:
-            self.instrument.deactivate()
+            if self._leaving:
+                self._leaving[0].release_resources()
+                self._leaving = None
         finally:
-            self.instrument.release_resources()
+            if not self.switching:
+                try:
+                    self.instrument.deactivate()
+                finally:
+                    self.instrument.release_resources()
+            self._pending = None
 
     # LEDs ---------------------------------------------------------------------
 
@@ -245,7 +365,11 @@ class PlaySession:
         if driver is None:
             return {}
         leds: dict[int, tuple] = {}
-        if device in self.pad_devices:
+        if self.selector_open and device in self.selector_devices:
+            leds.update(self._selector_leds(driver))
+        elif self.switching and device in self.pad_devices:   # dark while changing over
+            leds.update({driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)})
+        elif device in self.pad_devices:
             leds.update(self.instrument.led_state(device, driver))
         for (dev, row, strip), a in self.encoder_map.items():
             if dev == device:
@@ -257,9 +381,21 @@ class PlaySession:
                 index = driver.led_index(control, strip, None)
                 if index is not None:
                     colour = tuple(a.get("colour", OFF))
-                    if a["action"] == "mute" and not self.engine.muted:
-                        colour = tuple(c // 6 for c in colour)    # dim until muted
+                    if (a["action"] == "mute" and not self.engine.muted) or \
+                            (a["action"] == "selector" and not self.selector_open):
+                        colour = tuple(c // 6 for c in colour)    # dim until active
                     leds[index] = colour
+        return leds
+
+    def _selector_leds(self, driver) -> dict[int, tuple]:
+        """The selector: every instrument on one pad row in its own colour, the current
+        (or the one being switched to) brightest, instruments not built yet dimmest."""
+        current = self._pending or type(self.instrument)
+        leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
+        for x, cls in enumerate(self.choices[:8]):
+            r, g, b = (c // 2 for c in cls.palette[0])       # 0-255 to 0-127
+            div = 1 if cls is current else (3 if cls.available else 6)
+            leds[driver.led_index("pad", x, self.selector_row)] = (r // div, g // div, b // div)
         return leds
 
     def flush_leds(self) -> None:
@@ -267,6 +403,9 @@ class PlaySession:
             driver = self.midi.driver(device)
             desired = self.desired_leds(device)
             sent = self._led_sent.get(device)
+            if sent:                              # LEDs nobody wants any more go dark
+                for index in sent:                # (after a switch or the selector)
+                    desired.setdefault(index, OFF)
             if sent is None:
                 changes = desired
             else:
