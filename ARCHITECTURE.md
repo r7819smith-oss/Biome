@@ -432,6 +432,21 @@ transport (§5.7), which waits for the first instrument that needs to share temp
 *Why:* timing that matters musically must happen in scsynth (AD-1), not in the
 control loop.
 
+### AD-29 Shared effects with per-instrument sends. Adopted 2026-12-02 (2E).
+One effects synth, `biome_fx`, runs for the whole life of the audio server at the head
+of the output group (200): it reads the stereo mix bus and replaces it with dry plus
+delay plus reverb (`ReplaceOut`). The input monitor (`biome_input`) is added after it,
+so the microphone stays dry, and the master and safety synth stays last. Send amounts
+and effect settings are ordinary parameters (`fx.reverb`, `fx.delay`,
+`fx.reverb_size`, `fx.delay_time`, `fx.delay_feedback`) that an instrument gets only
+if it declares `effects` defaults; an instrument without them gets zero sends. The
+session sends the current instrument's values whenever it starts, changes, loads a
+preset or the server restarts (`AudioEngine.set_effects`, which clamps each value).
+Delay feedback is limited to 0.85 and its path is low-passed, DC-blocked and
+saturated. *Why:* the spec asks for shared effects (§5.6) with bounded feedback (§9);
+one synth keeps the load fixed, and per-instrument values mean switching instruments
+also switches their space.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

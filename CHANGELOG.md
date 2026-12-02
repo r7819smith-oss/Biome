@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.2.7 (milestone 2E, shared effects, finished picture, presets, 2026-12-02)
+
+- Shared reverb and delay with sends for each instrument, kept in presets. MYCELIUM:
+  Launch Control middle row 6-8 (reverb size, delay time, delay feedback) and bottom
+  row 7-8 (delay and reverb sends). The test voice and the input monitor stay dry.
+- The MYCELIUM field's ground follows the resources setting; a soft halo shows the
+  reverb.
+- Five MYCELIUM factory presets: Sparse dew, Dense mat, Pulse colony, Glass garden,
+  Still pond.
+
 ## 0.2.6 (milestone 2D follow-up, bouncing Pulses, 2026-12-02)
 
 - Pulse chaos (Launch Control middle row, knob 4): at zero the Pulses stay in time

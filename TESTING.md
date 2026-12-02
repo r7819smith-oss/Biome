@@ -102,6 +102,26 @@ Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happen
 Report the results (or just the lines that failed). Stage 1 is complete when part B
 passes and Roy approves.
 
+## Milestone 2E test on the Mac (reverb, delay, picture, presets)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.
+
+- [ ] MYCELIUM now has reverb and a little delay from the start. Plant a few Plucks:
+      each has a tail and soft echoes.
+- [ ] Launch Control bottom row, knob 8 (reverb send) and knob 7 (delay send): from
+      dry to wet. The halo round each organism on the screen grows with the reverb.
+- [ ] Middle row 6 (reverb size), 7 (delay time, glides rather than clicks) and 8
+      (delay feedback): even at full feedback the echoes die away and never build up.
+- [ ] Top-row knob 6 (resources): the field's ground turns from dry brown to deep
+      green.
+- [ ] Presets: load each factory preset (Sparse dew, Dense mat, Pulse colony, Glass
+      garden, Still pond), plant a few organisms, listen. Save one of your own with
+      changed effects and load it again: the effects come back.
+- [ ] Switch to the test voice: it is dry (no reverb or delay). Switch back: MYCELIUM's
+      space returns. The microphone/line monitor is dry too.
+- [ ] Your impression: is the space right for MYCELIUM? Are the presets useful starting
+      points?
+
 ## Milestone 2D test on the Mac (Pulse and Bloom)
 
 `cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.

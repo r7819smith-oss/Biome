@@ -2,11 +2,11 @@
 
 ## Current milestone
 
-**2D: two more MYCELIUM species, Pulse and Bloom (version 0.2.6).** Roy tested 2D on
-2026-12-02 ("they sit well") and asked for Pulses that bounce irregularly instead of
-always staying in time: added as Pulse chaos (0.2.6), awaiting Roy's quick test. 2C approved by Roy on 2026-12-02 ("all working, test passed"), after the
-stepped-encoder fix (0.2.4). Roy chose (2026-12-02) to add more sound types as this new
-milestone after 2C; effects and presets are now 2E, the release candidate 2F.
+**2E: shared reverb and delay, finished MYCELIUM picture, factory presets (version
+0.2.7).** Implemented, awaiting Roy's test. 2D approved by Roy on 2026-12-02 ("working
+nicely now"), including the Pulse chaos follow-up (0.2.6). 2C approved 2026-12-02.
+Roy chose (2026-12-02) to add more sound types as milestone 2D; effects and presets
+moved to 2E, the release candidate to 2F.
 
 Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
 recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
@@ -20,8 +20,8 @@ PR #1.
 | 2A | The ecosystem without sound: organisms live, grow, age and die; plant, select, pressure, long-press removal, freeze modifier; population limit; Launchpad lights and the screen picture | Approved 2026-12-02 |
 | 2B | Three species make sound (Drone, Mist, Pluck): energy sets level and brightness, position sets pitch (column = scale note, row = register; D minor pentatonic default) and stereo; death residue; voice limits and audio load | Approved 2026-12-02 |
 | 2C | Interactions: fungal spreading (Roy, 2B feedback) with mutation, harmonising, crowding; Pluck density; smoother encoders; Launch Control encoders | Approved 2026-12-02 |
-| 2D | Two more species (Roy, 2B feedback): Pulse and Bloom, synthesis only | Implemented, awaiting Roy |
-| 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Not started |
+| 2D | Two more species (Roy, 2B feedback): Pulse and Bloom, synthesis only; Pulse chaos | Approved 2026-12-02 |
+| 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Implemented, awaiting Roy |
 | 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Not started |
 
 Agreed decisions: species Drone, Mist and Pluck (synthesis only, R6); pitch from column
@@ -30,6 +30,37 @@ parameters; reverb and delay built as shared effects in 2D; about eight core enc
 faders 1-3 for species levels, fader 8 stays master; freeze modifier on Pro MK3
 `left_1`. Recorded small decisions: long press 0.6 s, 20 ecosystem steps a second, 4
 residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
+
+## Completed in 2E
+
+- **Shared reverb and delay** (spec §5.6, AD-29): one effects synth (`biome_fx`) for
+  the whole instrument, on the mix just before the master and safety stage. Every
+  instrument has its own send amounts and effect settings, which are saved in its
+  presets. An instrument that does not ask for effects (the test voice) gets none, and
+  the microphone/line monitor bypasses them, so both stay dry.
+- Safety: delay feedback is limited to 0.85 and the feedback path is filtered, cleaned
+  of DC and gently saturated, so it cannot build up; every effect value is clamped by
+  the engine and smoothed in the synth (a delay time change glides). The safety synth
+  still comes last.
+- MYCELIUM controls on the Launch Control: middle row 6-8 reverb size, delay time and
+  delay feedback; bottom row 7 delay send and 8 reverb send. Defaults: reverb 0.35,
+  delay 0.15, size 0.8, time 0.6 s, feedback 0.45.
+- **Finished picture:** the ground of the field follows the resources setting (deep
+  green when rich, dry brown when scarce) and darkens as the field fills; a soft halo
+  round each organism grows with the reverb send.
+- **Five factory presets** for MYCELIUM: Sparse dew, Dense mat, Pulse colony, Glass
+  garden and Still pond. A preset sets the controls, not the organisms.
+
+## Test status for 2E
+
+| Feature | Status |
+|---------|--------|
+| Effect parameters, sends per instrument, test voice dry, values reaching the engine, kept in presets, clamped (fake engine) | Tested (cloud) |
+| Real server: effects add a tail after a note stops, output stays bounded with full feedback and sends | Tested (cloud), JACK dummy driver |
+| Five factory presets load and set every MYCELIUM control | Tested (cloud) |
+| Whole suite with the real audio server: 198 tests pass | Tested (cloud), JACK dummy driver |
+| Two 10-minute soaks with the window, switching through every instrument: no errors, nothing left playing, 0 and 1 late messages. The first was marked failed only because the check still expected the old count of permanent synths (the effects synth is now one of them); check corrected | Tested (cloud), JACK dummy driver |
+| How the reverb, delay and presets sound, and the picture, on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2E test on the Mac") |
 
 ## Completed in 2D
 
@@ -477,7 +508,9 @@ Roy approved the overnight recommendations (proposal in the project files,
 
 ## Known issues and limitations
 
-Stage 2 (2A-2D):
+Stage 2 (2A-2E):
+- The effects are one shared reverb and one delay (no per-instrument effect chains).
+  Their sound is a first version, judged so far only from measurements.
 - Organisms do not move (attraction and repulsion from the spec are not built; spreading
   covers most of what Roy asked for). Sound design and levels are first versions.
 - The ecosystem starts empty again after switching to another instrument and back.
