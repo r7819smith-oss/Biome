@@ -160,6 +160,7 @@ Not built, by design or left for later (Roy can ask for any of these):
 |---------|--------|
 | Autonomous run, 1.5 minutes (cloud): field alive and sounding 100% of the time, at most 11 organisms and 15 synths, passed | Tested (cloud), JACK dummy driver |
 | 60-minute autonomous run on Roy's Mac, started remotely by Claude | **Did not run:** the audio server stopped responding just after opening the MacBook microphone, even with no inputs requested; most likely macOS does not let a remotely started program use the microphone (not proven). BIOME started by Roy is not affected. Roy can run it in Terminal (TESTING.md part A) |
+| 60-minute autonomous run on Roy's Mac, started by Roy, with the 2F code (0.2.7, before 2G), 2026-12-02 | Technically sound: no errors, nothing left afterwards, DSP load under 8%, memory steady at 132 MB, 4 late messages in the first minute. **Failed** on the field: it died out after 10.5 minutes and stayed silent, the problem the 2G spores fix. To be run again with 0.2.8 |
 | 60-minute autonomous run in the cloud with the 2F code | Stopped by Claude at 22 minutes, when spores were added (it was thinning out to one species, as the simulation predicted); until then no errors, one late message, 2-10 organisms. Replaced by the 2G run |
 | Playing MYCELIUM on the Mac with both controllers | **Needs Roy's test** (TESTING.md, "Stage 2 release candidate checklist") |
 
