@@ -137,6 +137,59 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertEqual(self.engine.failures, [])
 
 
+    def test_mycelium_full_field_sounds_stays_safe_and_ends_cleanly(self):
+        """2B: sixteen organisms of all three species at full energy and full species
+        levels, at 0 dB master: they sound, stay below the ceiling, raise no server
+        errors, and all synths are gone after "all off" and the residues."""
+        from biome.core.parameters import build_parameters
+        from biome.core.session import PlaySession, load_mapping
+        from biome.hal.controllers import load_profiles
+        from biome.hal.events import ControlEvent
+        from biome.hal.midi import MidiManager
+        from biome.instruments.ecosystem import RESIDUE_S
+        from biome.instruments.mycelium import Mycelium
+        from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+        ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
+        self.engine.set_master_db(0)
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        session = PlaySession(self.engine, midi, build_parameters(Mycelium, 0), load_mapping("mycelium"),
+                              Mycelium)
+        for e in midi.drain():
+            session.handle(e)
+        for s in ("drone", "mist", "pluck"):
+            session.set_from_screen(f"mycelium.level_{s}", 1.0)
+        session.set_from_screen("mycelium.population", 16)
+        for i in range(16):
+            session.set_from_screen("mycelium.species", i % 3)
+            x, y = i % 8, 2 + 3 * (i // 8)
+            session.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 127, x, y))
+            session.handle(ControlEvent("Launchpad Pro MK3", "release", "pad", 0, x, y))
+        for o in session.instrument.eco.organisms.values():
+            o.energy, o.frozen = 1.0, True
+        loudest, end = 0.0, time.monotonic() + 6.0
+        while time.monotonic() < end:
+            session.tick()
+            loudest = max(loudest, *self.engine.output_levels)
+            time.sleep(0.01)
+        self.assertEqual(len(session.instrument.eco.organisms), 16)
+        self.assertGreater(loudest, 0.01, "no sound")
+        self.assertLessEqual(loudest, ceiling + 1e-3)
+        self.engine.request_status()
+        time.sleep(0.3)
+        self.assertGreaterEqual(self.engine.synth_count, 18, "16 organisms plus master and input")
+        print(f"\n  MYCELIUM, 16 organisms: peak output {loudest:.3f}, "
+              f"audio load {self.engine.dsp_avg:.1f}% average, {self.engine.dsp_peak:.1f}% peak")
+        session.all_off()
+        end = time.monotonic() + RESIDUE_S + 1.0
+        while time.monotonic() < end:
+            session.tick()
+            time.sleep(0.01)
+        reply = self.engine.client.request("/g_queryTree", (100, 0), "/g_queryTree.reply", 2.0)
+        self.assertEqual(reply[2], 0, "no synths left in the sources group")
+        self.assertEqual(self.engine.failures, [])
+
+
 @unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run against a real scsynth")
 class ControlThreadRecoveryTests(unittest.TestCase):
     """0F: the real audio server is killed while BIOME runs; BIOME restarts it."""

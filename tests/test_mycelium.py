@@ -153,7 +153,6 @@ class MyceliumTests(unittest.TestCase):
         self.pad(1, 1, "release")
         self.assertEqual(self.m.selected, strong.id, "press an organism to select it")
         self.assertEqual(self.m.sounding, 2)
-        self.assertEqual(self.engine.calls, [], "no sound in 2A")
 
     def test_long_press_removes_but_planting_press_does_not(self):
         self.pad(4, 4)
@@ -234,6 +233,105 @@ class MyceliumTests(unittest.TestCase):
         self.advance(40, dt=0.02)
         self.assertEqual(self.m.eco.organisms, {}, "they all lived and died")
         self.assertEqual(self.m.eco.died, 5)
+
+
+class SoundTests(unittest.TestCase):
+    """2B: one synth per organism, following the ecosystem."""
+
+    setUp = MyceliumTests.setUp
+    pad = MyceliumTests.pad
+    advance = MyceliumTests.advance
+
+    def tap(self, x, y, value=100):
+        self.pad(x, y, value=value)
+        self.pad(x, y, "release")
+
+    def test_pitch_from_column_and_row(self):
+        from biome.instruments.mycelium_sound import note_to_hz, pitch_hz
+        d2 = note_to_hz(38)
+        self.assertAlmostEqual(pitch_hz(0, 7, 2, 0), d2)                 # bottom-left: D2
+        self.assertAlmostEqual(pitch_hz(1, 7, 2, 0), note_to_hz(41))     # F, minor pentatonic
+        self.assertAlmostEqual(pitch_hz(5, 7, 2, 0), note_to_hz(50))     # D an octave up
+        self.assertAlmostEqual(pitch_hz(0, 6, 2, 0), note_to_hz(43))     # one row up: 2 notes
+        self.assertAlmostEqual(pitch_hz(0, 7, 2, 3), note_to_hz(26) * 2)  # harmonic series
+        for x in range(8):
+            for y in range(8):
+                for scale in range(4):
+                    self.assertLessEqual(pitch_hz(x, y, 11, scale), 2000.0)
+
+    def test_each_organism_gets_a_synth_of_its_species(self):
+        self.tap(0, 7)
+        self.s.set_from_screen("mycelium.species", 2)
+        self.tap(7, 0)
+        self.advance(0.2)
+        on = self.engine.of("synth_on")
+        self.assertEqual([c[2] for c in on], ["biome_myc_drone", "biome_myc_pluck"])
+        left, right = on[0][3], on[1][3]
+        self.assertLess(left["pan"], 0)
+        self.assertGreater(right["pan"], 0)
+        self.assertLess(left["freq"], right["freq"])
+        self.assertGreater(left["attack"], right["attack"], "drones fade in slowly")
+
+    def test_energy_changes_reach_the_synth_but_not_too_often(self):
+        self.tap(3, 3, value=20)
+        self.advance(10)
+        sets = [c for c in self.engine.of("synth_set")]
+        self.assertTrue(sets, "growing changes level and brightness")
+        self.assertLessEqual(len(sets), 10 / 0.15 + 1)
+        amps = [c[2]["amp"] for c in sets if "amp" in c[2]]
+        self.assertGreater(amps[-1], amps[0], "louder as it grows")
+
+    def test_death_releases_with_a_residue_and_tails_are_bounded(self):
+        from biome.instruments.ecosystem import RESIDUE_S
+        self.tap(2, 2)
+        self.advance(0.2)
+        self.pad(2, 2)
+        self.advance(LONG_PRESS_S + 0.1)
+        self.pad(2, 2, "release")
+        self.assertEqual(self.engine.of("synth_release")[-1][2], RESIDUE_S)
+        self.s.set_from_screen("mycelium.population", 16)
+        for round_ in range(3):                             # many deaths in a short time
+            for i in range(16):
+                self.tap(i % 8, i // 8)
+            self.advance(0.1)
+            self.s.all_off()
+            self.advance(0.1)
+        self.assertLessEqual(len(self.m.voices.releasing), 16)
+        self.assertLessEqual(self.m.voices.synths, 32, "16 living plus 16 fading at most")
+        self.assertTrue(self.engine.of("synth_kill"), "the oldest tails were ended")
+
+    def test_key_change_glides_every_organism(self):
+        self.tap(1, 1)
+        self.tap(4, 4)
+        self.advance(0.2)
+        before = len(self.engine.of("synth_set"))
+        self.s.set_from_screen("mycelium.key", 7)
+        self.advance(0.1)
+        freqs = [c for c in self.engine.of("synth_set")[before:] if "freq" in c[2]]
+        self.assertEqual(len(freqs), 2)
+
+    def test_switching_away_fades_out_and_ends_everything(self):
+        from biome.instruments.mycelium_sound import SWITCH_RELEASE_S
+        for x in range(3):
+            self.tap(x, 5)
+        self.advance(0.2)
+        self.m.deactivate()
+        releases = self.engine.of("synth_release")
+        self.assertEqual([c[2] for c in releases], [SWITCH_RELEASE_S] * 3)
+        self.advance(0.5)                     # the framework still updates it during the fade
+        self.assertEqual(len(self.engine.of("synth_on")), 3, "no new synths while fading out")
+        self.m.release_resources()
+        self.assertEqual(len(self.engine.of("synth_kill")), 3)
+
+    def test_after_an_audio_restart_the_organisms_sound_again(self):
+        self.tap(6, 6)
+        self.advance(0.2)
+        new = FakeEngine()
+        self.s.engine_replaced(new)
+        self.advance(0.2)
+        self.assertEqual(len(new.of("synth_on")), 1)
+        self.assertFalse([c for c in new.calls if c[0] != "synth_on"
+                          and c[0] != "synth_set"], "nothing sent about the old synths")
 
 
 @unittest.skipUnless(HAVE_QT, "PySide6 is not installed")

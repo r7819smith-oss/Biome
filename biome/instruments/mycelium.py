@@ -1,8 +1,9 @@
 """MYCELIUM: a living ecosystem of sound organisms (Stage 2; DESIGN_SPEC.md §7.1).
 
-Milestone 2A: the ecosystem without sound. Organisms are planted, live, grow, age and
-die (ecosystem.py); this module connects them to the Launchpad, the Launch Control and
-the screen. Sound arrives in 2B, interactions between organisms in 2C.
+Organisms are planted, live, grow, age and die (ecosystem.py, milestone 2A); this module
+connects them to the Launchpad, the Launch Control and the screen, and (2B) to their
+sound (mycelium_sound.py: one synth per organism, Drone, Mist or Pluck). Interactions
+between organisms arrive in 2C.
 
 Playing (spec §7.1 "Launchpad interaction", agreed with Roy 2026-12-02):
 - Press an empty pad: plant an organism of the current species. A harder press gives it
@@ -31,6 +32,7 @@ import random
 from ..core.parameters import Parameter
 from .base import Instrument
 from .ecosystem import MAX_ORGANISMS, SPECIES, SPECIES_NAMES, Ecosystem
+from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SWITCH_RELEASE_S, SpeciesVoices
 
 STEP_S = 0.05               # the ecosystem advances 20 times a second
 LONG_PRESS_S = 0.6          # holding an organism this long removes it
@@ -63,6 +65,12 @@ class Mycelium(Instrument):
             Parameter("mycelium.growth", "Growth rate", 0.25, 4.0, 1.0, "exp", "x"),
             Parameter("mycelium.population", "Population limit", 1, MAX_ORGANISMS, 12, step=1),
             Parameter("mycelium.lifespan", "Lifespan", 20.0, 600.0, 120.0, "exp", "s"),
+            # Sound (2B)
+            Parameter("mycelium.key", "Key", 0, 11, 2, step=1, labels=KEY_NAMES),
+            Parameter("mycelium.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
+                      labels=SCALE_NAMES),
+            *[Parameter(f"mycelium.level_{s}", f"{n} level", 0.0, 1.0, 0.7)
+              for s, n in zip(SPECIES, SPECIES_NAMES)],
         ]
 
     @classmethod
@@ -70,7 +78,7 @@ class Mycelium(Instrument):
         return ("Launchpad pads: press an empty pad to plant an organism, press one to "
                 "select it, hold to remove it, pressure feeds it. Hold the top-left side "
                 "button and press an organism to freeze it. The next three side buttons "
-                "choose Drone, Mist or Pluck. No sound yet (milestone 2A).")
+                "choose Drone, Mist or Pluck. Faders 1-3: the species levels.")
 
     def __init__(self, host, rng: random.Random | None = None):
         super().__init__(host)
@@ -79,6 +87,8 @@ class Mycelium(Instrument):
         self.modifier = False
         self._held: dict[tuple, tuple] = {}     # (device, x, y) -> (press time, organism id, removable)
         self._last_step: float | None = None
+        self.voices = SpeciesVoices(self)
+        self._resend = False
 
     # Parameters -------------------------------------------------------------------
 
@@ -168,11 +178,35 @@ class Mycelium(Instrument):
         self.eco.clear()
         self.selected = None
         self._held.clear()
+        self.voices.sync(self.clock())
 
     def reset(self) -> None:
         self.eco.clear(residue=False)
         self.selected = None
         self._held.clear()
+        self.voices.release_all(SWITCH_RELEASE_S, self.clock())
+
+    def deactivate(self) -> None:
+        """Switching away: fade every organism out over the switch fade. The field itself
+        is not kept (AD-25), so it is emptied here: the framework keeps calling update()
+        during the fade, and living organisms would otherwise get new synths."""
+        self.voices.release_all(SWITCH_RELEASE_S, self.clock())
+        self.eco.clear(residue=False)
+        self.selected = None
+        self._held.clear()
+
+    def release_resources(self) -> None:
+        now = self.clock()
+        self.voices.release_all(0.1, now)          # nothing should be left; be sure
+        self.voices.end_tails(now)
+
+    def engine_replaced(self) -> None:
+        # The organisms live on; their synths are started again on the new server.
+        self.voices.forget()
+
+    def parameter_changed(self, pid: str) -> None:
+        if pid in ("mycelium.key", "mycelium.scale") or pid.startswith("mycelium.level_"):
+            self._resend = True
 
     # Time -------------------------------------------------------------------------
 
@@ -191,6 +225,8 @@ class Mycelium(Instrument):
                       int(self.params.value("mycelium.population")))
         if self.selected not in self.eco.organisms:
             self.selected = None
+        self.voices.sync(now, force=self._resend)
+        self._resend = False
 
     # Output -----------------------------------------------------------------------
 

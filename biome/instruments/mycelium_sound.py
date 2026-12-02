@@ -1,0 +1,150 @@
+"""MYCELIUM's sound (Stage 2, milestone 2B; DESIGN_SPEC.md §7.1, agreed with Roy
+2026-12-02).
+
+Each living organism is one synth in the audio server, of its species' SynthDef
+(sc/synthdefs/biome_myc_*.scd). Python only follows the ecosystem and sends gentle
+changes; every value is smoothed in the SynthDef, so nothing clicks.
+
+- **Pitch** comes from where the organism sits: its column chooses a note of the scale
+  (left to right) and its row the register (each row up is two scale notes higher, so
+  the bottom-left pad is lowest). The key and scale are parameters; the default is
+  D minor pentatonic, which sounds consonant whatever grows where. A key or scale
+  change glides every organism to its new note.
+- **Energy** sets level and brightness: a young organism fades in as it grows, an old
+  one fades out as it weakens.
+- **Stereo** comes from the column (left to right, not quite to the edges).
+- **Activity:** each species' movement rate rises with energy (a Drone drifts, a Mist
+  breathes, a Pluck fires more often).
+- **Death** closes the synth's gate with a RESIDUE_S release: the "fading sonic residue".
+- **Species levels** (faders 1-3) scale each species.
+
+Bounds (spec §9): at most 16 living synths (one per organism) plus at most
+MAX_RELEASING fading ones; beyond that the oldest fading synth is ended quickly.
+Updates to a synth are sent only when a value has really changed, and at most
+SET_INTERVAL_S apart per organism.
+"""
+
+from __future__ import annotations
+
+from .ecosystem import MAX_ORGANISMS, RESIDUE_S, SPECIES
+
+SYNTHDEFS = tuple(f"biome_myc_{s}" for s in SPECIES)
+SCALE_NAMES = ("Minor pentatonic", "Major pentatonic", "Dorian", "Harmonic series")
+SCALES = ((0, 3, 5, 7, 10), (0, 2, 4, 7, 9), (0, 2, 3, 5, 7, 9, 10), None)
+KEY_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+LOWEST_NOTE = 36            # C2: the bottom-left pad plays the key's note from here up
+ROW_DEGREES = 2             # each row up is this many scale notes higher
+
+#: Per species: loudest level (SynthDef amp at full energy and level 1), fade-in time,
+#: and movement rate at no energy and at full energy.
+LEVEL = (0.18, 0.2, 0.19)
+ATTACK = (3.0, 2.0, 0.3)
+RATE = ((0.2, 1.2), (0.15, 0.9), (0.12, 2.5))
+
+MAX_RELEASING = MAX_ORGANISMS
+SET_INTERVAL_S = 0.15
+SWITCH_RELEASE_S = 1.0      # fade when switching away (matches the switch fade)
+
+
+def note_to_hz(note: float) -> float:
+    return 440.0 * 2 ** ((note - 69) / 12)
+
+
+def pitch_hz(x: int, y: int, key: int, scale: int) -> float:
+    """The frequency for a field cell (x 0-7 left to right, y 0-7 top to bottom)."""
+    degree = x + ROW_DEGREES * (7 - y)
+    root = LOWEST_NOTE + key
+    steps = SCALES[scale] if 0 <= scale < len(SCALES) else SCALES[0]
+    if steps is None:                       # harmonic series of the root an octave down
+        return min(2000.0, note_to_hz(root - 12) * (degree + 2))
+    octave, index = divmod(degree, len(steps))
+    return min(2000.0, note_to_hz(root + 12 * octave + steps[index]))
+
+
+def pan_for(x: float) -> float:
+    return max(-0.8, min(0.8, (x - 3.5) / 3.5 * 0.8))
+
+
+class SpeciesVoices:
+    """Keeps one synth per living organism in step with the ecosystem."""
+
+    def __init__(self, instrument):
+        self.inst = instrument
+        self.nodes: dict[int, int] = {}              # organism id -> node
+        self.sent: dict[int, tuple[float, dict]] = {}  # organism id -> (time, last values)
+        self.releasing: list[tuple[float, int]] = []  # (expected end, node), oldest first
+
+    @property
+    def engine(self):
+        return self.inst.engine
+
+    def _values(self, o) -> dict:
+        p = self.inst.params.value
+        level = p(f"mycelium.level_{SPECIES[o.species]}")
+        low, high = RATE[o.species]
+        x, y = o.cell
+        return {"freq": round(pitch_hz(x, y, int(p("mycelium.key")), int(p("mycelium.scale"))), 3),
+                "amp": round(LEVEL[o.species] * level * o.energy ** 1.3, 5),
+                "bright": round(o.energy, 3),
+                "pan": round(pan_for(o.x), 3),
+                "rate": round(low + (high - low) * o.energy, 3)}
+
+    def sync(self, now: float, force: bool = False) -> None:
+        """Start synths for new organisms, update changed ones, release the dead."""
+        organisms = self.inst.eco.organisms
+        self.releasing = [(end, node) for end, node in self.releasing if end > now]
+        for oid in [oid for oid in self.nodes if oid not in organisms]:
+            self._release(oid, RESIDUE_S, now)
+        for oid, o in organisms.items():
+            values = self._values(o)
+            if oid not in self.nodes:
+                self.nodes[oid] = self.engine.synth_on(
+                    SYNTHDEFS[o.species], dict(values, attack=ATTACK[o.species]))
+                self.sent[oid] = (now, values)
+                continue
+            last_time, last = self.sent[oid]
+            if not force and now - last_time < SET_INTERVAL_S:
+                continue
+            changes = {k: v for k, v in values.items() if _differs(k, v, last[k])}
+            if changes:
+                self.engine.synth_set(self.nodes[oid], changes)
+                self.sent[oid] = (now, dict(last, **changes))
+
+    def _release(self, oid: int, release: float, now: float) -> None:
+        node = self.nodes.pop(oid)
+        self.sent.pop(oid, None)
+        self.engine.synth_release(node, release)
+        self._limit_tails(MAX_RELEASING - 1, now)
+        self.releasing.append((now + release + 0.05, node))
+
+    def release_all(self, release: float, now: float) -> None:
+        for oid in list(self.nodes):
+            self._release(oid, release, now)
+
+    def _limit_tails(self, allowed: int, now: float) -> None:
+        self.releasing = [(end, node) for end, node in self.releasing if end > now]
+        while len(self.releasing) > max(0, allowed):
+            end, node = self.releasing.pop(0)
+            if end - now > 0.5:
+                self.engine.synth_kill(node)
+
+    def end_tails(self, now: float) -> None:
+        self._limit_tails(0, now)
+
+    def forget(self) -> None:
+        """The audio server restarted: every synth is gone."""
+        self.nodes.clear()
+        self.sent.clear()
+        self.releasing.clear()
+
+    @property
+    def synths(self) -> int:
+        return len(self.nodes) + len(self.releasing)
+
+
+def _differs(name: str, new: float, old: float) -> bool:
+    if name == "freq":
+        return abs(new - old) > old * 0.001
+    if name == "amp":
+        return abs(new - old) > max(0.0005, old * 0.03)
+    return abs(new - old) > 0.01
