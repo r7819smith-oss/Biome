@@ -96,8 +96,8 @@ residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
 | Feature | Status |
 |---------|--------|
 | Every species strip maps to that species and is lit in its colour; faders as above; activity, tone and octave reach the synths; octave folding; the cue (name, value, species, takeover, gone after 2.5 s); the fade button fades gradually to silence and back, organisms live on; the seed button seeds from the strongest of the species or plants one, within the limit; pause, scale arrows, field fade, thin out, the Launchpad's fade and seed rows, page buttons stepping through presets and wrapping (fake engine; page buttons through the simulated Launch Control) | Tested (cloud) |
-| Whole suite with the real audio server: 205 tests pass (before the spare buttons) | Tested (cloud), JACK dummy driver |
-| 60-minute autonomous run with the 2G code | SOAK2G |
+| Whole suite with the real audio server: 207 tests pass | Tested (cloud), JACK dummy driver |
+| 60-minute autonomous run with the final 2G code (MYCELIUM planted with one of each species, then left alone, window open) | **Passed** (cloud, JACK dummy driver): field alive 100% and sounding 99% of the time, 1-12 organisms, at most 17 synths (limit 36), memory steady at 64-66 MB, no errors, nothing left afterwards; 2 late messages and one slow control pass of 246 ms, most likely the shared cloud machine (not proven). Observation for Roy: left alone, the field tends to drift to one species (mostly Pluck by the end); the seed buttons bring others back |
 | Screenshots of the cue and the scrolling Controls page | Taken (cloud, offscreen); project files `milestone-2G/` |
 | Knob lights in species colours, the layout and the cue on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2G test on the Mac") |
 
