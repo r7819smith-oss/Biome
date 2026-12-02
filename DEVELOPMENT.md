@@ -2,13 +2,11 @@
 
 ## Current milestone
 
-**2C: MYCELIUM's organisms spread and interact (version 0.2.4).** Implemented
-2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 2C test on the Mac") and approval.
-2B approved by Roy on 2026-12-02 ("all working as it is supposed to"), with feedback
-folded into 2C: Pluck too busy (Pluck density control), knobs jumpy (smoothed
-encoders), fungal spreading (Roy's idea, 2C's reproduction). Roy's wish for more sound
-types: Roy chose (2026-12-02) a new milestone after 2C, so the plan is now 2D new
-species, 2E effects and presets, 2F release candidate.
+**2D: two more MYCELIUM species, Pulse and Bloom (version 0.2.5).** Implemented
+2026-12-02, awaiting Roy's test (TESTING.md, "Milestone 2D test on the Mac") and
+approval. 2C approved by Roy on 2026-12-02 ("all working, test passed"), after the
+stepped-encoder fix (0.2.4). Roy chose (2026-12-02) to add more sound types as this new
+milestone after 2C; effects and presets are now 2E, the release candidate 2F.
 
 Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
 recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
@@ -21,8 +19,8 @@ PR #1.
 |-----------|---------|--------|
 | 2A | The ecosystem without sound: organisms live, grow, age and die; plant, select, pressure, long-press removal, freeze modifier; population limit; Launchpad lights and the screen picture | Approved 2026-12-02 |
 | 2B | Three species make sound (Drone, Mist, Pluck): energy sets level and brightness, position sets pitch (column = scale note, row = register; D minor pentatonic default) and stereo; death residue; voice limits and audio load | Approved 2026-12-02 |
-| 2C | Interactions: fungal spreading (Roy, 2B feedback) with mutation, harmonising, crowding; Pluck density; smoother encoders; Launch Control encoders | Implemented, awaiting Roy |
-| 2D | Two more species (Roy, 2B feedback; for example Pulse and Chime), synthesis only | Not started |
+| 2C | Interactions: fungal spreading (Roy, 2B feedback) with mutation, harmonising, crowding; Pluck density; smoother encoders; Launch Control encoders | Approved 2026-12-02 |
+| 2D | Two more species (Roy, 2B feedback): Pulse and Bloom, synthesis only | Implemented, awaiting Roy |
 | 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Not started |
 | 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Not started |
 
@@ -32,6 +30,34 @@ parameters; reverb and delay built as shared effects in 2D; about eight core enc
 faders 1-3 for species levels, fader 8 stays master; freeze modifier on Pro MK3
 `left_1`. Recorded small decisions: long press 0.6 s, 20 ecosystem steps a second, 4
 residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
+
+## Completed in 2D
+
+- **Pulse** (spec species 7, pulsing rhythmic organisms): soft rounded pulses of the
+  organism's note. Pulses stay in time with each other through a silent shared clock
+  synth (`biome_myc_clock`), so changing the tempo keeps them together. Each Pulse
+  starts at a random sixteenth, so a colony makes interlocking patterns; energetic
+  ones pulse more often (half notes to eighths). New parameter: Pulse tempo (40-160
+  bpm, default 72), middle-row encoder 3. Chosen instead of the proposal's "Chime"
+  because Pluck already covers struck sounds.
+- **Bloom** (spec species 5, slowly evolving harmonic organisms): a glassy cluster of
+  slightly stretched partials, each swelling and fading on its own slow cycle.
+- Five species buttons on the Pro MK3 left column (`left_2`-`left_6`), five species
+  faders (1-5; fader 8 stays master), five species buttons on the screen. Species
+  mutation can now produce any of the five.
+- Levels measured on the real server and balanced with the first three (each about 0.1
+  peak at full energy, 0 dB master; Bloom a little quieter, by its nature).
+- The clock stops itself after the last Pulse has faded.
+
+## Test status for 2D
+
+| Feature | Status |
+|---------|--------|
+| Pulse and Bloom planted from buttons, one clock for all Pulses, tempo reaching the clock, clock fading with the Pulses and ending (fake engine) | Tested (cloud) |
+| 16 organisms of all five species at full energy, 0 dB master, real server: sound present, below ceiling, every SynthDef found, nothing left afterwards (including the clock) | Tested (cloud), JACK dummy driver |
+| Whole suite with the real audio server: 192 tests pass | Tested (cloud), JACK dummy driver |
+| Two 10-minute soaks with the window, switching through every instrument. Both passed: 2 synths left, no errors. The first had **one burst of 47 late messages** at about 6 minutes, at the same time as the dummy audio driver reported stalls (xruns) of the cloud machine; the second (another random seed) had none, slowest pass 28 ms. Most likely the cloud machine, not proven | Tested (cloud), JACK dummy driver |
+| How Pulse and Bloom sound, in time and balanced, on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2D test on the Mac") |
 
 ## Completed in 2C
 
@@ -443,7 +469,7 @@ Roy approved the overnight recommendations (proposal in the project files,
 
 ## Known issues and limitations
 
-Stage 2 (2A-2C):
+Stage 2 (2A-2D):
 - Organisms do not move (attraction and repulsion from the spec are not built; spreading
   covers most of what Roy asked for). Sound design and levels are first versions.
 - The ecosystem starts empty again after switching to another instrument and back.

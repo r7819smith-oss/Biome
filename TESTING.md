@@ -102,6 +102,25 @@ Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happen
 Report the results (or just the lines that failed). Stage 1 is complete when part B
 passes and Roy approves.
 
+## Milestone 2D test on the Mac (Pulse and Bloom)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.
+
+- [ ] The Launchpad's left column, under the freeze button: green, blue, amber, rose
+      and pale teal (Drone, Mist, Pluck, Pulse, Bloom). The screen shows five species
+      buttons.
+- [ ] Plant a Pulse (rose): soft rhythmic pulses of its note. Plant three or four
+      more: they pulse in time with each other, in interlocking patterns.
+- [ ] Middle-row knob 3 (Pulse tempo): all Pulses speed up or slow down together and
+      stay in time.
+- [ ] Plant a Bloom (pale teal): a glassy chord inside the note that slowly opens and
+      closes. Higher energy lets more upper partials through.
+- [ ] Faders 4 and 5 set the Pulse and Bloom levels (soft takeover); 1-3 as before.
+- [ ] With spreading on, Pulse and Bloom colonies spread and mutate like the others.
+- [ ] When the last Pulse dies, nothing keeps ticking; switching instruments leaves
+      nothing sounding.
+- [ ] Your impression: do Pulse and Bloom fit with Drone, Mist and Pluck? Balance?
+
 ## Milestone 2C test on the Mac (MYCELIUM spreads and interacts)
 
 `cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.

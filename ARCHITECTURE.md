@@ -419,6 +419,19 @@ glide. Stepped parameters still change at once. Faders are unchanged (soft takeo
 *Why:* Roy found the knobs jumpy; gliding the control values (on top of the smoothing
 inside the SynthDefs) makes the screen and the sound move smoothly.
 
+### AD-28 Shared pulse clock for MYCELIUM. Adopted 2026-12-02 (2D).
+Pulse organisms keep time with each other through one silent clock synth
+(`biome_myc_clock`) that writes a trigger every sixteenth note to control bus 64
+(`AudioEngine.CLOCK_BUS`, passed to every instrument synth as `clock_bus`). Each Pulse
+divides those ticks itself (`PulseDivider`), so timing is sample-accurate inside the
+audio server and never depends on Python's timing. The clock starts with the first
+Pulse, follows the Pulse tempo parameter, and is released after the last Pulse fades
+(it keeps ticking during the fade). It uses `ReplaceOut`, so a new clock and one still
+fading never double the ticks. This is MYCELIUM's own clock, not the spec's shared
+transport (§5.7), which waits for the first instrument that needs to share tempo.
+*Why:* timing that matters musically must happen in scsynth (AD-1), not in the
+control loop.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

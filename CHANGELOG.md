@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.2.5 (milestone 2D, two more MYCELIUM species, 2026-12-02)
+
+- New species Pulse (rose): soft rhythmic pulses of the organism's note, all in time
+  with each other; Pulse tempo on the Launch Control middle row, knob 3.
+- New species Bloom (pale teal): slowly evolving glassy harmonics.
+- The left column of the Launchpad Pro now chooses five species; faders 1-5 set their
+  levels.
+
 ## 0.2.4 (milestone 2C fix, 2026-12-02)
 
 - Fixed: knobs for whole-number settings (population limit, key, scale, and the test
