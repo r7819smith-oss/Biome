@@ -3,7 +3,8 @@
 Node tree inside scsynth (root node 0):
 
     group 100  sources   test voice (later: the active instrument)
-    group 200  output    biome_input (gain, meter, dry monitoring), then biome_master
+    group 200  output    biome_fx (shared reverb and delay, 2E), biome_input (gain,
+                         meter, dry monitoring), then biome_master
                          (always last)
 
 Sources write to a private stereo mix bus. Only biome_master writes to the hardware
@@ -58,6 +59,8 @@ class AudioEngine:
         self.master_node: int | None = None
         self.meter_node: int | None = None      # the biome_input synth
         self.voice_node: int | None = None
+        self.fx_node: int | None = None
+        self.fx = {"reverb": 0.0, "delay": 0.0, "size": 0.75, "time": 0.45, "feedback": 0.4}
         self.voice_params = {"freq": 110.0, "cutoff": 1200.0, "rq": 0.5, "amp": 0.2,
                              "mod_rate": 0.1, "mod_depth": 0.5}
         self.master_db = config["audio"]["initial_master_db"]
@@ -102,6 +105,11 @@ class AudioEngine:
         self.client.send("/s_new", "biome_input", self.meter_node, 0, OUTPUT_GROUP,
                          "input_bus", self.input_bus, "mix_bus", self.mix_bus,
                          "gain", db_to_amp(self.input_gain_db), "dry", self._dry_amp())
+        # Shared effects (2E): at the head of the output group, before the input stage,
+        # so dry monitoring stays dry; master stays last.
+        self.fx_node = next(self._node_ids)
+        self.client.send("/s_new", "biome_fx", self.fx_node, 0, OUTPUT_GROUP,
+                         "bus", self.mix_bus, *self._fx_args())
         self.master_node = next(self._node_ids)
         audio = self.config["audio"]
         self.client.send("/s_new", "biome_master", self.master_node, 1, OUTPUT_GROUP,
@@ -141,6 +149,23 @@ class AudioEngine:
         if self.client and self.meter_node is not None:
             self.client.send("/n_set", self.meter_node, "gain", db_to_amp(self.input_gain_db),
                              "dry", self._dry_amp())
+
+    FX_RANGES = {"reverb": (0.0, 1.0), "delay": (0.0, 1.0), "size": (0.0, 1.0),
+                 "time": (0.05, 2.0), "feedback": (0.0, 0.85)}
+
+    def _fx_args(self) -> list:
+        args = []
+        for name, value in self.fx.items():
+            low, high = self.FX_RANGES[name]
+            args += [name, clamp(float(value), low, high)]
+        return args
+
+    def set_effects(self, values: dict) -> None:
+        """Shared reverb and delay (2E): any of reverb, delay (send levels 0-1), size,
+        time (s) and feedback. Values are clamped; the SynthDef smooths them."""
+        self.fx.update({k: float(v) for k, v in values.items() if k in self.FX_RANGES})
+        if self.client and self.fx_node is not None:
+            self.client.send("/n_set", self.fx_node, *self._fx_args())
 
     def set_mute(self, muted: bool) -> None:
         self.muted = muted
