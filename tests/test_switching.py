@@ -82,7 +82,7 @@ class SwitchingTests(unittest.TestCase):
         self.assertFalse(self.s.switching)
         self.assertEqual(self.s.instrument.id, "mycelium")
         self.assertEqual(len(self.engine.of("kill")), 2, "long release tails ended after the fade")
-        self.assertEqual(self.s.params.ids(), ["master.volume"])
+        self.assertEqual(self.s.params.ids(), ["master.volume", "input.gain", "input.dry"])
         self.assertEqual(len(set(self.pad_leds().values())), 1, "placeholder shows one dim colour")
         self.assertNotEqual(set(self.pad_leds().values()), {(0, 0, 0)})
 
@@ -202,7 +202,7 @@ class ControlThreadSwitchTests(unittest.TestCase):
             self.assertTrue(wait_for(lambda: c.snapshot().instrument == "RESONANCE"))
             snap = c.snapshot()
             self.assertFalse(snap.selector_open or snap.switching)
-            self.assertEqual([p.id for p in snap.params], ["master.volume"])
+            self.assertEqual([p.id for p in snap.params], ["master.volume", "input.gain", "input.dry"])
             self.assertTrue(snap.visual.get("placeholder"))
         finally:
             c.stop()
@@ -253,8 +253,11 @@ class HomeScreenTests(unittest.TestCase):
         QTest.mouseClick(w.home.tiles["mycelium"], Qt.LeftButton)
         self.assertTrue(self.until(lambda: w.home_button.text == "MYCELIUM"
                                    and w.pages.currentWidget() is w.play_page))
-        self.assertEqual(list(w.sliders), ["master.volume"])
+        self.assertEqual(list(w.sliders), ["master.volume"], "input bars are on the System page")
+        self.assertTrue(self.until(lambda: w.picture.visual.get("placeholder")), "picture says so")
+        w.toggle_controls()
         self.assertTrue(w.notice.isVisibleTo(w))
+        w.toggle_controls()
         self.assertFalse(w.note.isVisibleTo(w), "no hold-to-play note for a placeholder")
         QTest.mouseClick(w.home_button, Qt.LeftButton)
         self.assertTrue(self.until(lambda: w.pages.currentWidget() is w.home))

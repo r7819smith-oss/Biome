@@ -13,7 +13,9 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QStackedWidget,
 
 from . import theme
 from .home import HomePage
+from .picture import InstrumentPicture
 from .presets import PresetPage
+from .system import INPUT_IDS, SystemPage
 from .widgets import LevelMeter, ParamSlider, StatusLight, TouchButton, _font
 
 # Test voice order on screen: two columns, sound shaping on the left, envelope and pitch
@@ -89,7 +91,7 @@ class MainWindow(QWidget):
         self.voices = QLabel("")
         self.preset_label = QLabel("")
         self.presets_button = TouchButton("Presets", theme.ACCENT)
-        self.presets_button.clicked.connect(lambda: self._show_presets(True))
+        self.presets_button.clicked.connect(lambda: self._show_page("presets"))
         side = QVBoxLayout()
         side.addLayout(meters, 1)
         side.addWidget(self.voices)
@@ -103,8 +105,18 @@ class MainWindow(QWidget):
         params_box.addWidget(self.notice)
         params_box.addLayout(self.grid)
         params_box.addStretch(1)
+        self.controls_page = QWidget()
+        self.controls_page.setLayout(params_box)
+        # Performance screen (1D): the instrument's picture takes most of the screen; the
+        # bars are one tap away ("Controls"), or always shown with the picture off.
+        self.picture = InstrumentPicture()
+        self.view = QStackedWidget()
+        self.view.addWidget(self.picture)
+        self.view.addWidget(self.controls_page)
+        self.picture_enabled = True
+        self.show_controls = False
         middle = QHBoxLayout()
-        middle.addLayout(params_box, 1)
+        middle.addWidget(self.view, 1)
         middle.addLayout(side, 0)
         self.middle = middle
         self.play_page = QWidget()
@@ -114,22 +126,36 @@ class MainWindow(QWidget):
         self.home = HomePage(control.snapshot().instruments or ())
         self.home.chosen.connect(lambda iid: self.control.command("select_instrument", iid))
         self.home.back.connect(lambda: self.control.command("selector", False))
-        # Presets page (1C).
+        # Presets page (1C) and System page (1D).
         self.presets = PresetPage(control)
-        self.presets.back.connect(lambda: self._show_presets(False))
-        self._presets_open = False
+        self.presets.back.connect(lambda: self._show_page(None))
+        self.system = SystemPage(control)
+        self.system.back.connect(lambda: self._show_page(None))
+        self.system.picture_changed.connect(self.set_picture_enabled)
+        self.system.rate_changed.connect(lambda fps: self.timer.setInterval(int(1000 / fps)))
+        self._page = None               # None (performance), "presets" or "system"
         self.pages = QStackedWidget()
         self.pages.addWidget(self.play_page)
         self.pages.addWidget(self.home)
         self.pages.addWidget(self.presets)
+        self.pages.addWidget(self.system)
 
         self.message = QLabel("")
         self.message.setTextInteractionFlags(Qt.NoTextInteraction)
+        self.controls_button = TouchButton("Controls", theme.ACCENT)
+        self.controls_button.clicked.connect(self.toggle_controls)
+        self.system_button = TouchButton("System", theme.ACCENT)
+        self.system_button.clicked.connect(lambda: self._show_page("system"))
+        bottom = QHBoxLayout()
+        bottom.addWidget(self.message, 1)
+        bottom.addWidget(self.controls_button, 0)
+        bottom.addWidget(self.system_button, 0)
+        self.bottom = bottom
 
         outer = QVBoxLayout(self)
         outer.addLayout(top)
         outer.addWidget(self.pages, 1)
-        outer.addWidget(self.message)
+        outer.addLayout(bottom)
         self.outer = outer
 
         # Keyboard: M mute, F fullscreen, Escape leaves fullscreen.
@@ -140,22 +166,43 @@ class MainWindow(QWidget):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(int(1000 / max(1, min(60, max_fps))))
+        self._update_view()
         self.apply_scale(1.0)
         self.resize(*theme.REFERENCE_SIZE)
         self.refresh()
 
     # Layout ------------------------------------------------------------------
 
-    def _show_presets(self, show: bool) -> None:
-        self._presets_open = show
+    def _show_page(self, page) -> None:
+        self._page = page
         self.refresh()
+
+    def _show_presets(self, show: bool) -> None:
+        self._show_page("presets" if show else None)
+
+    def toggle_controls(self) -> None:
+        """Swap the picture and the bars (only while the picture is on)."""
+        self.show_controls = not self.show_controls
+        self._update_view()
+
+    def set_picture_enabled(self, enabled: bool) -> None:
+        """Picture off: the bars are always shown and the picture is never drawn."""
+        self.picture_enabled = bool(enabled)
+        self._update_view()
+
+    def _update_view(self) -> None:
+        bars = self.show_controls or not self.picture_enabled
+        self.view.setCurrentWidget(self.controls_page if bars else self.picture)
+        self.controls_button.setVisible(self.picture_enabled)
+        self.controls_button.text = self.controls_button.on_text = "Picture" if bars else "Controls"
+        self.controls_button.update()
 
     def _escape(self) -> None:
         """Esc closes the home screen or presets page, otherwise leaves full screen."""
         if self.pages.currentWidget() is self.home:
             self.control.command("selector", False)
-        elif self.pages.currentWidget() is self.presets:
-            self._show_presets(False)
+        elif self.pages.currentWidget() in (self.presets, self.system):
+            self._show_page(None)
         elif self.isFullScreen():
             self.showNormal()
 
@@ -166,7 +213,7 @@ class MainWindow(QWidget):
             slider.hide()
             slider.setParent(None)
         self.sliders = {}
-        ids = [v.id for v in snap.params]
+        ids = [v.id for v in snap.params if v.id not in INPUT_IDS]   # input: System page
         names = {v.id: v.name for v in snap.params}
         placed = [(pid, row, col) for pid, row, col in LAYOUT if pid in names]
         if len(placed) != len(ids):              # not the test voice: two columns in order
@@ -178,7 +225,7 @@ class MainWindow(QWidget):
             slider.set_scale(self.scale)
             self.sliders[pid] = slider
             self.grid.addWidget(slider, row, col)
-        self._param_ids = tuple(ids)
+        self._param_ids = tuple(v.id for v in snap.params)
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()
@@ -202,6 +249,12 @@ class MainWindow(QWidget):
         self.notice.setFont(_font(theme.BASE_FONT * 1.1 * scale))
         self.notice.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.home.set_scale(scale)
+        self.bottom.setSpacing(gap)
+        for b in (self.controls_button, self.system_button):
+            b.set_scale(scale, 0.8)
+            b.setFixedWidth(int(110 * scale))
+        self.picture.set_scale(scale)
+        self.system.set_scale(scale)
         for label in (self.voices, self.message, self.preset_label):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -238,11 +291,17 @@ class MainWindow(QWidget):
             self.notice.setVisible(placeholder)
         self.note.setVisible("screen_note" in snap.visual)
         page = self.home if snap.selector_open else \
-            self.presets if self._presets_open else self.play_page
+            {"presets": self.presets, "system": self.system}.get(self._page, self.play_page)
         if self.pages.currentWidget() is not page:
             self.pages.setCurrentWidget(page)
         if page is self.presets:
             self.presets.show_snapshot(snap)
+        elif page is self.system:
+            self.system.show_snapshot(snap)
+        elif self.view.currentWidget() is self.picture:
+            colour = next((v.colour for v in snap.instruments if v.id == snap.instrument_id),
+                          (120, 120, 120))
+            self.picture.show_state(snap.instrument, colour, snap.visual)
         placeholder_now = bool(snap.visual.get("placeholder"))
         self.presets_button.setVisible(not placeholder_now)
         self.preset_label.setText((snap.preset + (" (changed)" if snap.preset_modified else ""))

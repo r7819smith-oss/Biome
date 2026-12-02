@@ -1,0 +1,128 @@
+"""The System page (Stage 1, milestone 1D): audio input, screen settings and
+diagnostics, so problems can be looked at without the Terminal.
+
+- Input gain and dry monitoring (DESIGN_SPEC.md §5.1). Dry monitoring is off by
+  default: with speakers it can feed back, so use headphones when turning it up.
+- Picture on or off (spec §8: BIOME stays usable without the visualisation), and the
+  screen update rate (30 or 15 times a second).
+- Diagnostics: version, audio server state and load, late messages, the slowest
+  control-loop pass, synths, memory, controllers and recent messages.
+"""
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+
+from .. import __version__
+from . import theme
+from .widgets import ParamSlider, TouchButton, _font
+
+INPUT_IDS = ("input.gain", "input.dry")
+
+
+class SystemPage(QWidget):
+    back = Signal()
+    picture_changed = Signal(bool)
+    rate_changed = Signal(int)
+
+    def __init__(self, control, parent=None):
+        super().__init__(parent)
+        self.control = control
+        self.heading = QLabel("System")
+        self.back_button = TouchButton("Back", theme.ACCENT)
+        self.back_button.clicked.connect(self.back.emit)
+        head = QHBoxLayout()
+        head.addWidget(self.heading, 1)
+        head.addWidget(self.back_button, 0)
+
+        names = {v.id: v.name for v in control.snapshot().params}
+        self.sliders = {}
+        for pid in INPUT_IDS:
+            slider = ParamSlider(pid, names.get(pid, pid))
+            slider.moved.connect(lambda p, pos: self.control.command("set_position", p, pos))
+            self.sliders[pid] = slider
+        self.input_note = QLabel("Dry monitoring sends the inputs straight to the outputs. "
+                                 "With speakers this can feed back: use headphones.")
+        self.input_note.setWordWrap(True)
+
+        self.picture = TouchButton("Picture: on", theme.ACCENT, checkable=True, on_text="Picture: on")
+        self.picture.text = "Picture: off"
+        self.picture.set_checked(True)
+        self.picture.toggled.connect(self.picture_changed.emit)
+        self.rate = TouchButton("Screen updates: 30 a second", theme.ACCENT)
+        self._rate = 30
+        self.rate.clicked.connect(self._toggle_rate)
+
+        left = QVBoxLayout()
+        for slider in self.sliders.values():
+            left.addWidget(slider)
+        left.addWidget(self.input_note)
+        left.addWidget(self.picture)
+        left.addWidget(self.rate)
+        left.addStretch(1)
+
+        self.info = QLabel("")
+        self.info.setWordWrap(True)
+        self.log = QLabel("")
+        self.log.setWordWrap(True)
+        right = QVBoxLayout()
+        right.addWidget(self.info)
+        right.addWidget(self.log)
+        right.addStretch(1)
+
+        body = QGridLayout()
+        body.addLayout(left, 0, 0)
+        body.addLayout(right, 0, 1)
+        body.setColumnStretch(0, 1)
+        body.setColumnStretch(1, 1)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addLayout(head)
+        outer.addLayout(body, 1)
+        self.head, self.left, self.right, self.body, self.outer = head, left, right, body, outer
+
+    def _toggle_rate(self) -> None:
+        self._rate = 15 if self._rate == 30 else 30
+        self.rate.text = self.rate.on_text = f"Screen updates: {self._rate} a second"
+        self.rate.update()
+        self.rate_changed.emit(self._rate)
+
+    def set_scale(self, scale: float) -> None:
+        gap = int(8 * scale)
+        for layout in (self.head, self.left, self.right, self.body, self.outer):
+            layout.setSpacing(gap)
+        self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
+        self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
+        for label in (self.input_note, self.info, self.log):
+            label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
+            label.setStyleSheet(f"color: {theme.TEXT_DIM};")
+        self.info.setStyleSheet(f"color: {theme.TEXT};")
+        self.back_button.set_scale(scale)
+        self.back_button.setFixedWidth(int(120 * scale))
+        for w in (*self.sliders.values(),):
+            w.set_scale(scale)
+        self.picture.set_scale(scale)
+        self.rate.set_scale(scale)
+
+    def show_snapshot(self, snap) -> None:
+        for view in snap.params:
+            if view.id in self.sliders:
+                self.sliders[view.id].show_value(view.position, view.text)
+        rate = f"{snap.sample_rate / 1000:.1f} kHz" if snap.sample_rate else "no sample rate"
+        audio = snap.audio + (f" ({snap.audio_detail})" if snap.audio_detail else "")
+        connected = ", ".join(snap.controllers) or "none"
+        missing = [n for n in snap.expected if n not in snap.controllers]
+        lines = [
+            f"BIOME {__version__}",
+            f"Audio: {audio}, {rate}",
+            f"Audio load: {snap.dsp_avg:.1f}% average, {snap.dsp_peak:.1f}% peak",
+            f"Late messages: {snap.late_messages}",
+            f"Slowest control pass: {snap.loop_ms:.1f} ms",
+            f"Synths running: {snap.synths}",
+            f"Memory (peak): {snap.memory_mb:.0f} MB",
+            f"Internal errors: {snap.internal_errors}",
+            f"Controllers: {connected}" + (f"; not found: {', '.join(missing)}" if missing else ""),
+        ]
+        if snap.midi_error:
+            lines.append(f"MIDI: {snap.midi_error}")
+        self.info.setText("\n".join(lines))
+        self.log.setText("Recent:\n" + "\n".join(snap.messages[-5:]) if snap.messages else "")
