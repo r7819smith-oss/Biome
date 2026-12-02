@@ -6,6 +6,12 @@
   knob activity, middle tone, bottom octave, fader level. Under each fader, the upper
   button fades that species out (and back in) over 4 seconds; the lower one prompts a
   seed of it. Strips 6-8 control the ecosystem; faders 6 and 7 are delay and reverb.
+- Spare buttons: Play pauses the ecosystem; the track arrows change the scale; the
+  page arrows step through presets; under strip 6, fade the whole field or thin it
+  out. On the Launchpad Pro the row under the grid fades each species and the bottom
+  row seeds it.
+- A field left alone no longer dies out: natural deaths leave spores that regrow
+  while few organisms live (more with more resources).
 - While you move a knob or fader, the picture shows its name and value in its colour
   and rings the organisms it affects.
 - The Controls page scrolls; MYCELIUM's controls are grouped by species.

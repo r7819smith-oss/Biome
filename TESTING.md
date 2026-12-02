@@ -121,6 +121,15 @@ plugged in. Volume low to start.
       (darker to brighter), bottom knob octave (down two to up two), fader level.
 - [ ] Strips 6-8: growth, spread, lifespan; population, mutation, harmony; resources,
       Pulse tempo, key. Fader 6 delay, fader 7 reverb, fader 8 master.
+- [ ] Play button: the field pauses (nothing grows or dies, "Paused" on screen, sound
+      goes on); press again to resume. Track arrows: previous and next scale. Page
+      arrows: previous and next preset (also on the test voice).
+- [ ] Under strip 6: the upper button fades the whole field out and back in; the
+      lower one removes the weakest organism.
+- [ ] Launchpad Pro: the row directly under the grid fades each species, the outer
+      bottom row seeds it, lit in the species colours.
+- [ ] Leave the field alone for 20 minutes or more: when it gets sparse, seedlings
+      sometimes sprout where organisms died, so it does not simply die out.
 - [ ] Stay on the picture and move any knob or fader: its name and value appear over
       the field in its colour, the organisms it affects are ringed, and it fades
       after a couple of seconds. A fader far from its value says "move to take over".

@@ -60,6 +60,23 @@ residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
   in a band over the field for 2.5 s, in the species' colour when it belongs to one,
   and rings that species' organisms; "move to take over" while a fader has not yet
   picked up the value. Works for every instrument.
+- **Spare buttons** (Roy asked for clear uses, 2026-12-02; suggested and built
+  together, see the card in the thread):
+  - Launch Control Play: pauses or resumes the ecosystem. Nothing grows, spreads or
+    dies, the sound goes on; the button is lit while the field grows and the picture
+    says "Paused".
+  - Track left and right: previous and next scale (wrapping round).
+  - Page up and down: previous and next preset of the current instrument (factory,
+    then user, wrapping round), gliding like a recall from the screen. For every
+    instrument (global.json).
+  - Upper button 6: fades the whole field out and back in (4 s). Lower button 6:
+    thins out the weakest unfrozen organism.
+  - Launchpad Pro: the row directly under the grid (track select 1-5) fades each
+    species, the outer bottom row (1-5) seeds it, lit in the species colours, so the
+    Launchpad alone can do everything.
+  - Left dark on purpose: Launch Control upper 7-8, Record (kept for recording, spec
+    §5.6), Solo/Arm, Mute/Select, the DAW button; Launchpad top row except the
+    selector, right column 1-6, left 7-8.
 - **Spores** (small decision, made and recorded here; easy to undo): simulating the
   default settings for an hour, ten times, the field always died out, after 7 to 39
   minutes. Now each natural death leaves a spore; while fewer than three organisms
@@ -78,8 +95,8 @@ residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
 
 | Feature | Status |
 |---------|--------|
-| Every species strip maps to that species and is lit in its colour; faders as above; activity, tone and octave reach the synths; octave folding; the cue (name, value, species, takeover, gone after 2.5 s); the fade button fades gradually to silence and back, organisms live on; the seed button seeds from the strongest of the species or plants one, within the limit (fake engine) | Tested (cloud) |
-| Whole suite with the real audio server: 205 tests pass | Tested (cloud), JACK dummy driver |
+| Every species strip maps to that species and is lit in its colour; faders as above; activity, tone and octave reach the synths; octave folding; the cue (name, value, species, takeover, gone after 2.5 s); the fade button fades gradually to silence and back, organisms live on; the seed button seeds from the strongest of the species or plants one, within the limit; pause, scale arrows, field fade, thin out, the Launchpad's fade and seed rows, page buttons stepping through presets and wrapping (fake engine; page buttons through the simulated Launch Control) | Tested (cloud) |
+| Whole suite with the real audio server: 205 tests pass (before the spare buttons) | Tested (cloud), JACK dummy driver |
 | 60-minute autonomous run with the 2G code | SOAK2G |
 | Screenshots of the cue and the scrolling Controls page | Taken (cloud, offscreen); project files `milestone-2G/` |
 | Knob lights in species colours, the layout and the cue on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2G test on the Mac") |
