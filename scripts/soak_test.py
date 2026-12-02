@@ -13,6 +13,11 @@ Every 30 seconds it prints the audio load, late messages, control-loop delay, me
 and the number of synths in the server. At the end it releases everything and checks
 that no synths are left over and the server reported no errors.
 
+Since 2F, `--autonomous` instead chooses MYCELIUM, plants one organism of each species
+and then leaves it alone (no MIDI, no screen), as Roy might leave it growing for an
+hour. It also reports the population and output level, and checks that the field stays
+within its limits, keeps living and keeps sounding.
+
 Plays sound at a low level (master -30 dB): turn monitoring down. Real controllers are
 not used, so it can run while they are unplugged.
 """
@@ -111,11 +116,68 @@ def player(backend, stop, rng):
         backend.inputs[LPP].callback(mido.Message("note_on", note=note, velocity=0))
 
 
+def plant_mycelium(control) -> None:
+    """Choose MYCELIUM with its default settings and plant one organism of each species,
+    spread over the field, as from the screen (short presses)."""
+    control.command("select_instrument", "mycelium")
+    time.sleep(2.0)                                   # the switching fade
+    control.command("preset_defaults")
+    for species, (x, y) in enumerate(((1, 6), (3, 4), (5, 5), (6, 2), (2, 1))):
+        control.command("set", "mycelium.species", species)
+        control.command("touch", "pad", (x, y, True))
+        control.command("touch", "pad", (x, y, False))
+        time.sleep(0.2)
+
+
+class FieldWatch:
+    """Follows MYCELIUM while it plays itself (2F)."""
+
+    MAX_SYNTHS = 3 + 16 + 16 + 1        # output group, living, fading, the pulse clock
+
+    def __init__(self):
+        self.samples = 0
+        self.alive = 0                  # samples with at least one organism
+        self.sounding = 0               # samples with output above -90 dB
+        self.most = self.most_synths = 0
+        self.over_limit = 0
+        self.last_report = 0.0
+        self.first_rss = None
+
+    def watch(self, s, synths: int) -> None:
+        now = time.monotonic()
+        if now - self.last_report < 1.0:
+            return
+        self.last_report = now
+        v = s.visual or {}
+        population = len(v.get("field", ()))
+        limit = int({p.id: p.value for p in s.params}.get("mycelium.population", 16))
+        self.samples += 1
+        self.alive += population > 0
+        self.sounding += max(s.output_levels) > 10 ** (-90 / 20)
+        self.most = max(self.most, population)
+        self.most_synths = max(self.most_synths, synths)
+        self.over_limit += population > limit or synths > self.MAX_SYNTHS
+        if self.samples % 30 == 0:
+            species = sorted({f[1] for f in v.get("field", ())})
+            print(f"      field: {population} organisms, species {species}, "
+                  f"output peak {max(s.output_levels):.4f}", flush=True)
+
+    def report(self) -> bool:
+        alive = self.alive / max(1, self.samples)
+        sounding = self.sounding / max(1, self.samples)
+        print(f"Field: alive {alive:.0%} of the time, sounding {sounding:.0%}, most organisms "
+              f"{self.most}, most synths {self.most_synths} (limit {self.MAX_SYNTHS}), "
+              f"over a limit {self.over_limit} times.")
+        return self.over_limit == 0 and alive > 0.95 and sounding > 0.9
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=float, default=5)
     ap.add_argument("--window", action="store_true", help="also run the window (offscreen is fine)")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--autonomous", action="store_true",
+                    help="MYCELIUM left alone after planting (2F) instead of simulated playing")
     args = ap.parse_args()
 
     config = load_config()
@@ -131,7 +193,12 @@ def main() -> int:
         return 1
 
     stop = threading.Event()
-    threading.Thread(target=player, args=(backend, stop, random.Random(args.seed)), daemon=True).start()
+    if args.autonomous:
+        random.seed(args.seed)
+        plant_mycelium(control)
+    else:
+        threading.Thread(target=player, args=(backend, stop, random.Random(args.seed)),
+                         daemon=True).start()
 
     app = window = None
     if args.window:
@@ -166,6 +233,7 @@ def main() -> int:
     next_report = 0.0
     worst_loop = worst_peak = 0.0
     print(" min   DSP avg/peak  late  loop ms  voices  synths  RSS MB  errors  instrument")
+    field = FieldWatch() if args.autonomous else None
     while time.monotonic() < end:
         if app:
             app.processEvents()
@@ -183,6 +251,10 @@ def main() -> int:
                   flush=True)
         if s.audio != "running":
             print("Audio state changed to", s.audio, s.audio_detail)
+        if field:
+            field.watch(s, control.engine.synth_count if control.engine else -1)
+            time.sleep(0.02)
+            continue
         if time.monotonic() >= next_screen:
             next_screen = time.monotonic() + screen_rng.uniform(2, 6)
             screen_action()
@@ -210,6 +282,8 @@ def main() -> int:
     # Every played synth must have freed itself: only the output group's own synths
     # remain (shared effects, input stage and master since 2E, so 3 is the clean figure).
     ok = synths == 3 and not failures and s.internal_errors == 0
+    if field:
+        ok = field.report() and ok
     print(f"Synths left: {synths} (expected 3: effects, input stage and master). Server errors: {failures or 'none'}.")
     print("SOAK TEST PASSED" if ok else "SOAK TEST FAILED")
     return 0 if ok else 1
