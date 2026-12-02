@@ -1,0 +1,23 @@
+// MYCELIUM Bloom organism (milestone 2D; spec species 5, "slowly evolving harmonic
+// organisms"): a glassy cluster of slightly stretched partials, each swelling and
+// fading on its own slow cycle, so the chord inside the note keeps opening and closing.
+// `rate` sets how fast it evolves; `bright` lets the upper partials through.
+// Writes to the private mix bus only; clamped and smoothed.
+SynthDef(\biome_myc_bloom, { |out = 0, gate = 1, freq = 220, amp = 0.05, bright = 0.5,
+		pan = 0, rate = 0.3, attack = 4.0, release = 4.0|
+	var f, b, speed, ratios, sig, env;
+	f = VarLag.kr(freq.clip(30, 2000), 2.0);
+	b = Lag.kr(bright.clip(0, 1), 1.5);
+	speed = Lag.kr(rate.clip(0.05, 8), 2) * 0.15;
+	ratios = [1, 2.003, 3.01, 4.04, 5.07, 6.12];
+	sig = Mix.fill(ratios.size, { |i|
+		var swell = LFNoise2.kr(speed * Rand(0.6, 1.4)).range(0, 1).squared;
+		var weight = if(i == 0, 1, b ** (i * 0.7));
+		SinOsc.ar((f * ratios[i]).clip(20, 16000), Rand(0, 2pi)) * swell * weight / (i + 1).sqrt
+	});
+	sig = sig * 0.6;
+	env = EnvGen.kr(Env.asr(attack.clip(0.05, 8), 1, release.clip(0.1, 10), [2, -3]), gate,
+		doneAction: Done.freeSelf);
+	Out.ar(out, Pan2.ar(sig * env * Lag.kr(amp.clip(0, 0.25), 0.5),
+		Lag.kr(pan.clip(-1, 1), 1.0) + (LFNoise2.kr(0.07) * 0.08)));
+})
