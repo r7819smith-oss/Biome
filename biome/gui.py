@@ -26,7 +26,8 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     app.setApplicationName("BIOME")
     control = ControlThread(config, device, log=lambda text: print(text, flush=True))
     control.start()
-    window = MainWindow(control, max_fps=config["ui"]["max_fps"])
+    window = MainWindow(control, max_fps=config["ui"]["max_fps"],
+                        show_picture=config["ui"].get("show_picture", True), remember=True)
     if fullscreen if fullscreen is not None else config["ui"]["fullscreen"]:
         window.showFullScreen()
     else:

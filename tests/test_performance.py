@@ -193,6 +193,27 @@ class PerformanceScreenTests(unittest.TestCase):
         QTest.mouseClick(page.rate, Qt.LeftButton)
         self.assertEqual(w.timer.interval(), 33)
 
+    def test_screen_choices_are_remembered_in_the_settings(self):
+        import json
+        from unittest import mock
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from biome.ui.window import MainWindow
+        settings = os.path.join(self.tmp.name, "settings.json")
+        with mock.patch.dict(os.environ, {"BIOME_SETTINGS": settings}):
+            w = MainWindow(self.control, remember=True)
+            QTest.mouseClick(w.system.picture, Qt.LeftButton)      # off
+            QTest.mouseClick(w.system.rate, Qt.LeftButton)         # 15 a second
+            self.assertTrue(wait_for(lambda: os.path.exists(settings) and
+                                     json.load(open(settings)).get("ui", {}).get("max_fps") == 15))
+            self.assertEqual(json.load(open(settings))["ui"]["show_picture"], False)
+            w.close()
+        w2 = MainWindow(self.control, max_fps=15, show_picture=False)
+        self.assertIs(w2.view.currentWidget(), w2.controls_page)
+        self.assertFalse(w2.system.picture.checked)
+        self.assertIn("15", w2.system.rate.text)
+        w2.close()
+
 
 if __name__ == "__main__":
     unittest.main()

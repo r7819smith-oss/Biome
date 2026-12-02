@@ -48,16 +48,24 @@ class SystemPage(QWidget):
         self.picture.text = "Picture: off"
         self.picture.set_checked(True)
         self.picture.toggled.connect(self.picture_changed.emit)
+        self.picture_note = QLabel("The picture is the large instrument display on the play "
+                                   "screen. Off shows the bars instead and saves processing.")
         self.rate = TouchButton("Screen updates: 30 a second", theme.ACCENT)
         self._rate = 30
         self.rate.clicked.connect(self._toggle_rate)
+        self.rate_note = QLabel("How often the screen redraws. 15 a second uses less "
+                                "processing; the sound is not affected either way.")
+        for note in (self.picture_note, self.rate_note):
+            note.setWordWrap(True)
 
         left = QVBoxLayout()
         for slider in self.sliders.values():
             left.addWidget(slider)
         left.addWidget(self.input_note)
         left.addWidget(self.picture)
+        left.addWidget(self.picture_note)
         left.addWidget(self.rate)
+        left.addWidget(self.rate_note)
         left.addStretch(1)
 
         self.info = QLabel("")
@@ -80,6 +88,13 @@ class SystemPage(QWidget):
         outer.addLayout(body, 1)
         self.head, self.left, self.right, self.body, self.outer = head, left, right, body, outer
 
+    def show_settings(self, picture: bool, fps: int) -> None:
+        """Show the settings the window started with (without emitting changes)."""
+        self.picture.set_checked(bool(picture))
+        self._rate = 15 if fps <= 15 else 30
+        self.rate.text = self.rate.on_text = f"Screen updates: {self._rate} a second"
+        self.rate.update()
+
     def _toggle_rate(self) -> None:
         self._rate = 15 if self._rate == 30 else 30
         self.rate.text = self.rate.on_text = f"Screen updates: {self._rate} a second"
@@ -92,7 +107,7 @@ class SystemPage(QWidget):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
-        for label in (self.input_note, self.info, self.log):
+        for label in (self.input_note, self.picture_note, self.rate_note, self.info, self.log):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.info.setStyleSheet(f"color: {theme.TEXT};")

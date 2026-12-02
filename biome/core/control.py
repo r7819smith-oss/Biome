@@ -350,6 +350,8 @@ class ControlThread:
                     session.select(str(args[0]))
                 elif name == "selector":                # True / False: open or close it
                     session.open_selector(bool(args[0]))
+                elif name == "save_settings":           # nested dict for the user settings
+                    self._save_settings(args[0])
                 elif name.startswith("preset_"):
                     self._preset_command(session, name[7:], args)
                 elif name == "restart_audio":           # retry after a failed start
@@ -359,6 +361,14 @@ class ControlThread:
                         self._audio = "restarting"
             except (KeyError, IndexError, ValueError, TypeError):
                 pass   # a malformed request from the GUI never stops the control thread
+
+    def _save_settings(self, updates: dict) -> None:
+        """Remember a screen choice in the user settings file (1E)."""
+        from ..config import save_user_settings
+        try:
+            save_user_settings(updates, self.config.get("platform"))
+        except (OSError, ValueError) as exc:
+            self.log(f"The setting could not be saved ({exc}); it lasts until BIOME quits.")
 
     # Presets (1C) ----------------------------------------------------------------
 

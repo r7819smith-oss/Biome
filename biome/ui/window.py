@@ -32,9 +32,13 @@ SHORT_NAMES = {"Launch Control XL 3": "Launch Control", "Launchpad Pro MK3": "La
 
 
 class MainWindow(QWidget):
-    def __init__(self, control, max_fps: int = 30):
+    def __init__(self, control, max_fps: int = 30, show_picture: bool = True,
+                 remember: bool = False):
+        """`remember`: save picture and screen-update choices in the user settings (the
+        real window does; tests do not)."""
         super().__init__()
         self.control = control
+        self.remember = remember
         self.scale = 1.0
         self.setWindowTitle("BIOME")
         self.setMinimumSize(int(theme.REFERENCE_SIZE[0] * 0.75), int(theme.REFERENCE_SIZE[1] * 0.75))
@@ -113,7 +117,7 @@ class MainWindow(QWidget):
         self.view = QStackedWidget()
         self.view.addWidget(self.picture)
         self.view.addWidget(self.controls_page)
-        self.picture_enabled = True
+        self.picture_enabled = bool(show_picture)
         self.show_controls = False
         middle = QHBoxLayout()
         middle.addWidget(self.view, 1)
@@ -131,8 +135,8 @@ class MainWindow(QWidget):
         self.presets.back.connect(lambda: self._show_page(None))
         self.system = SystemPage(control)
         self.system.back.connect(lambda: self._show_page(None))
-        self.system.picture_changed.connect(self.set_picture_enabled)
-        self.system.rate_changed.connect(lambda fps: self.timer.setInterval(int(1000 / fps)))
+        self.system.picture_changed.connect(self._picture_chosen)
+        self.system.rate_changed.connect(self._rate_chosen)
         self._page = None               # None (performance), "presets" or "system"
         self.pages = QStackedWidget()
         self.pages.addWidget(self.play_page)
@@ -165,7 +169,9 @@ class MainWindow(QWidget):
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
-        self.timer.start(int(1000 / max(1, min(60, max_fps))))
+        fps = max(1, min(60, max_fps))
+        self.timer.start(int(1000 / fps))
+        self.system.show_settings(self.picture_enabled, fps)
         self._update_view()
         self.apply_scale(1.0)
         self.resize(*theme.REFERENCE_SIZE)
@@ -184,6 +190,16 @@ class MainWindow(QWidget):
         """Swap the picture and the bars (only while the picture is on)."""
         self.show_controls = not self.show_controls
         self._update_view()
+
+    def _picture_chosen(self, enabled: bool) -> None:
+        self.set_picture_enabled(enabled)
+        if self.remember:
+            self.control.command("save_settings", {"ui": {"show_picture": bool(enabled)}})
+
+    def _rate_chosen(self, fps: int) -> None:
+        self.timer.setInterval(int(1000 / fps))
+        if self.remember:
+            self.control.command("save_settings", {"ui": {"max_fps": int(fps)}})
 
     def set_picture_enabled(self, enabled: bool) -> None:
         """Picture off: the bars are always shown and the picture is never drawn."""
