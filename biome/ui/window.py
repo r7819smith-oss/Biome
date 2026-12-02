@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QStackedWidget,
 
 from . import theme
 from .home import HomePage
+from .presets import PresetPage
 from .widgets import LevelMeter, ParamSlider, StatusLight, TouchButton, _font
 
 # Test voice order on screen: two columns, sound shaping on the left, envelope and pitch
@@ -86,9 +87,14 @@ class MainWindow(QWidget):
         self.all_off = TouchButton("All notes off", theme.WARN)
         self.all_off.clicked.connect(lambda: self.control.command("all_off"))
         self.voices = QLabel("")
+        self.preset_label = QLabel("")
+        self.presets_button = TouchButton("Presets", theme.ACCENT)
+        self.presets_button.clicked.connect(lambda: self._show_presets(True))
         side = QVBoxLayout()
         side.addLayout(meters, 1)
         side.addWidget(self.voices)
+        side.addWidget(self.preset_label)
+        side.addWidget(self.presets_button)
         side.addWidget(self.note)
         side.addWidget(self.all_off)
         self.side = side
@@ -108,9 +114,14 @@ class MainWindow(QWidget):
         self.home = HomePage(control.snapshot().instruments or ())
         self.home.chosen.connect(lambda iid: self.control.command("select_instrument", iid))
         self.home.back.connect(lambda: self.control.command("selector", False))
+        # Presets page (1C).
+        self.presets = PresetPage(control)
+        self.presets.back.connect(lambda: self._show_presets(False))
+        self._presets_open = False
         self.pages = QStackedWidget()
         self.pages.addWidget(self.play_page)
         self.pages.addWidget(self.home)
+        self.pages.addWidget(self.presets)
 
         self.message = QLabel("")
         self.message.setTextInteractionFlags(Qt.NoTextInteraction)
@@ -135,10 +146,16 @@ class MainWindow(QWidget):
 
     # Layout ------------------------------------------------------------------
 
+    def _show_presets(self, show: bool) -> None:
+        self._presets_open = show
+        self.refresh()
+
     def _escape(self) -> None:
-        """Esc closes the home screen, otherwise leaves full screen."""
+        """Esc closes the home screen or presets page, otherwise leaves full screen."""
         if self.pages.currentWidget() is self.home:
             self.control.command("selector", False)
+        elif self.pages.currentWidget() is self.presets:
+            self._show_presets(False)
         elif self.isFullScreen():
             self.showNormal()
 
@@ -185,7 +202,7 @@ class MainWindow(QWidget):
         self.notice.setFont(_font(theme.BASE_FONT * 1.1 * scale))
         self.notice.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.home.set_scale(scale)
-        for label in (self.voices, self.message):
+        for label in (self.voices, self.message, self.preset_label):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.mute.set_scale(scale, 1.1)
@@ -197,6 +214,9 @@ class MainWindow(QWidget):
         self.retry.setFixedWidth(int(110 * scale))
         self.note.set_scale(scale, 1.4)
         self.all_off.set_scale(scale)
+        self.presets_button.set_scale(scale)
+        self.presets_button.setFixedWidth(int(170 * scale))
+        self.presets.set_scale(scale)
         side_width = int(170 * scale)
         self.note.setFixedWidth(side_width)
         self.all_off.setFixedWidth(side_width)
@@ -217,7 +237,16 @@ class MainWindow(QWidget):
                                 "Tap its name at the top to choose another." if placeholder else "")
             self.notice.setVisible(placeholder)
         self.note.setVisible("screen_note" in snap.visual)
-        self.pages.setCurrentWidget(self.home if snap.selector_open else self.play_page)
+        page = self.home if snap.selector_open else \
+            self.presets if self._presets_open else self.play_page
+        if self.pages.currentWidget() is not page:
+            self.pages.setCurrentWidget(page)
+        if page is self.presets:
+            self.presets.show_snapshot(snap)
+        placeholder_now = bool(snap.visual.get("placeholder"))
+        self.presets_button.setVisible(not placeholder_now)
+        self.preset_label.setText((snap.preset + (" (changed)" if snap.preset_modified else ""))
+                                  if snap.preset else "No preset")
         for view in snap.params:
             slider = self.sliders.get(view.id)
             if slider:

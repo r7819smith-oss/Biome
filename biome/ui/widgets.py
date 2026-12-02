@@ -226,7 +226,7 @@ class TouchButton(QWidget):
         p.setPen(QColor(self.on_colour if on or self.pressed else theme.BORDER))
         p.setBrush(QColor(self.on_colour if on else theme.PANEL))
         p.drawRoundedRect(r, radius, radius)
-        p.setPen(QColor("#ffffff" if on else theme.TEXT))
+        p.setPen(QColor("#ffffff" if on else theme.TEXT if self.isEnabled() else theme.BORDER))
         p.setFont(_font(theme.BASE_FONT * 1.1 * self.scale, bold=on))
         p.drawText(r, Qt.AlignCenter, self.on_text if on else self.text)
         p.end()
