@@ -4,7 +4,9 @@ simulated playing for a number of minutes.
     .venv/bin/python scripts/soak_test.py --minutes 30 [--window]
 
 Simulated Launchpad and Launch Control messages arrive from a separate thread, as real
-MIDI does, and press pads, apply pressure, turn encoders, move faders and toggle mute.
+MIDI does, and press pads, apply pressure, turn encoders, move faders, toggle mute and
+(since 1B) now and then switch instrument with the Launchpad selector, mostly back to the
+test voice.
 Every 30 seconds it prints the audio load, late messages, control-loop delay, memory
 and the number of synths in the server. At the end it releases everything and checks
 that no synths are left over and the server reported no errors.
@@ -85,12 +87,21 @@ def player(backend, stop, rng):
             cc = 77 + rng.randrange(8)                      # relative top-row encoders
             lcx.callback(mido.Message("control_change", channel=15, control=cc,
                                       value=64 + rng.choice((-3, -1, 1, 3))))
-        elif r < 0.995:
+        elif r < 0.993:
             lcx.callback(mido.Message("control_change", channel=15, control=5,   # fader 1
                                       value=rng.randrange(128)))
-        else:
+        elif r < 0.996:
             for value in (127, 0):                           # mute button press and release
                 lcx.callback(mido.Message("control_change", channel=0, control=52, value=value))
+        else:                                                # selector (top_1, CC 91), then
+            for note in held:                                # a top-row pad
+                lpp.callback(mido.Message("note_on", note=note, velocity=0))
+            held.clear()
+            lpp.callback(mido.Message("control_change", control=91, value=127))
+            lpp.callback(mido.Message("control_change", control=91, value=0))
+            x = 0 if rng.random() < 0.6 else rng.randrange(6)
+            lpp.callback(mido.Message("note_on", note=81 + x, velocity=100))
+            lpp.callback(mido.Message("note_on", note=81 + x, velocity=0))
         while len(held) > 10:
             lpp.callback(mido.Message("note_on", note=held.pop(0), velocity=0))
         time.sleep(rng.uniform(0.005, 0.05))
@@ -131,7 +142,7 @@ def main() -> int:
     end = time.monotonic() + args.minutes * 60
     next_report = 0.0
     worst_loop = worst_peak = 0.0
-    print(" min   DSP avg/peak  late  loop ms  voices  synths  RSS MB  errors")
+    print(" min   DSP avg/peak  late  loop ms  voices  synths  RSS MB  errors  instrument")
     while time.monotonic() < end:
         if app:
             app.processEvents()
@@ -144,7 +155,8 @@ def main() -> int:
             synths = control.engine.synth_count if control.engine else -1
             elapsed = args.minutes - (end - time.monotonic()) / 60
             print(f"{elapsed:4.1f}  {s.dsp_avg:5.1f}/{s.dsp_peak:5.1f}  {s.late_messages:4d}  "
-                  f"{s.loop_ms:7.1f}  {s.voices:6d}  {synths:6d}  {rss_mb:6.1f}  {s.internal_errors:6d}",
+                  f"{s.loop_ms:7.1f}  {s.voices:6d}  {synths:6d}  {rss_mb:6.1f}  {s.internal_errors:6d}  "
+                  f"{s.instrument}",
                   flush=True)
         if s.audio != "running":
             print("Audio state changed to", s.audio, s.audio_detail)
@@ -152,6 +164,7 @@ def main() -> int:
 
     stop.set()
     time.sleep(0.3)
+    control.command("select_instrument", "test_voice")
     control.command("mute", False)
     control.command("all_off")
     time.sleep(8 + 2.5)              # the longest possible release (8 s), then a fresh count
