@@ -36,6 +36,17 @@ Interactions (milestone 2C, with Roy's fungal spreading idea, 2026-12-02):
   slowly come into tune with the colony around them.
 - **Crowding:** each neighbour beyond two drains energy; `resources` (0-1) softens it.
   Crowded colonies thin themselves out, leaving gaps that later spread fills again.
+
+Spores (2G, found by the 60-minute autonomous test: at the default settings a field
+left alone always died out, after 7 to 39 minutes in ten simulated hours):
+
+- Each natural death leaves a spore where it died (the last SPORE_BANK are kept;
+  organisms the player removes leave none, so pruning stays pruning).
+- While fewer than SPORE_LOW organisms live, a spore sometimes sprouts into a young
+  seedling of its species at its square (or next to it), at a rate set by
+  `resources`; at resources 0 nothing sprouts and a field can still die out.
+- All notes off, switching away and planting nothing leave no spores: an empty field
+  stays empty until something is planted.
 """
 
 from __future__ import annotations
@@ -58,6 +69,10 @@ SEED_ENERGY = 0.2           # a seedling starts with this fraction of its parent
 SEED_COST = 0.08            # energy the parent gives up for each seedling
 SPREAD_PER_S = 0.06         # chance per second of spreading at spread 1 and full energy
 TAKE_HOLD = 0.15            # a seedling below this energy when its youth ends withers
+SPORE_BANK = 8              # natural deaths remembered as spores (2G)
+SPORE_LOW = 3               # spores sprout only while fewer than this many organisms live
+SPORE_PER_S = 0.1           # chance per second of a sprout at resources 1
+SPORE_ENERGY = 0.15
 WEAK_VIGOUR = 0.7          # a seedling less vigorous than this fades instead of growing
 MAX_DETUNE = 40.0           # cents
 LINK_S = 12.0               # how long a seedling is shown linked to its parent
@@ -109,6 +124,8 @@ class Ecosystem:
         self.rng = rng or random.Random()
         self.organisms: dict[int, Organism] = {}
         self.residues: list[Residue] = []
+        self.spores: list[tuple[int, int, int]] = []   # (x, y, species) of natural deaths
+        self.sprouted = 0
         self._next_id = 1
         self._cull_wait = 0.0
         self.born = 0           # counters, for diagnostics and tests
@@ -154,6 +171,7 @@ class Ecosystem:
             self.remove(oid, residue)
         if not residue:
             self.residues.clear()
+        self.spores.clear()                      # an emptied field stays empty
 
     # Time -------------------------------------------------------------------------
 
@@ -198,7 +216,12 @@ class Ecosystem:
             elif life >= YOUTH:
                 o.seedling = False               # it took hold
         for oid in dead:
+            o = self.organisms[oid]
+            self.spores.append((*o.cell, o.species))
             self.remove(oid)
+        del self.spores[:-SPORE_BANK]
+        if len(self.organisms) < min(SPORE_LOW, limit) and self.spores:
+            self._sprout(dt, resources, lifespan)
         if harmony > 0:
             self._harmonise(dt, harmony)
         if spread > 0:
@@ -216,6 +239,19 @@ class Ecosystem:
             r.left -= dt
         self.residues = [r for r in self.residues if r.left > 0]
         return dead
+
+    def _sprout(self, dt: float, resources: float, lifespan: float | None) -> None:
+        if self.rng.random() >= SPORE_PER_S * max(0.0, min(1.0, resources)) * dt:
+            return
+        x, y, species = self.spores.pop(self.rng.randrange(len(self.spores)))
+        cells = [(x, y)] + [(x + dx, y + dy) for dx, dy in NEIGHBOURS]
+        free = [c for c in cells if 0 <= c[0] < 8 and 0 <= c[1] < 8 and self.at(c) is None]
+        if not free:
+            return
+        o = self.plant(free[0], species, SPORE_ENERGY, lifespan or 120.0)
+        if o is not None:
+            o.seedling = True                    # shown as a hollow ring until it takes hold
+            self.sprouted += 1
 
     def _harmonise(self, dt: float, harmony: float) -> None:
         targets = {}

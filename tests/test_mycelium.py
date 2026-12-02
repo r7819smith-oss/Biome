@@ -43,6 +43,26 @@ class EcosystemTests(unittest.TestCase):
         for _ in range(int(seconds / dt)):
             self.eco.step(dt, **kw)
 
+    def test_spores_regrow_a_field_that_is_dying_out(self):
+        """2G: left alone, a field must not simply die out (60-minute autonomous test)."""
+        self.eco.plant((3, 3), 2, 0.6, 20.0)
+        self.run_for(30, resources=0.0, lifespan=20.0)   # it lives and dies naturally
+        self.assertEqual(len(self.eco.spores), 1)
+        self.run_for(120, resources=1.0, lifespan=20.0)
+        self.assertGreater(self.eco.sprouted, 0)
+        self.assertTrue(all(o.species == 2 for o in self.eco.organisms.values()))
+
+    def test_no_spores_without_resources_or_after_pruning_or_all_off(self):
+        self.eco.plant((3, 3), 2, 0.6, 20.0)
+        self.run_for(30, resources=0.0, lifespan=20.0)
+        self.run_for(120, resources=0.0, lifespan=20.0)
+        self.assertEqual(self.eco.sprouted, 0, "resources 0: nothing sprouts")
+        o = self.eco.plant((5, 5), 0, 0.6, 60.0)
+        self.eco.remove(o.id)                            # removed by the player
+        self.assertEqual(len(self.eco.spores), 1, "pruning leaves no spore")
+        self.eco.clear()
+        self.assertEqual(self.eco.spores, [], "all notes off: the field stays empty")
+
     def test_an_organism_grows_ages_and_dies_leaving_a_residue(self):
         o = self.eco.plant((3, 4), 0, 0.4, 60)
         self.run_for(o.lifespan * 0.25)
