@@ -2,12 +2,11 @@
 
 ## Current milestone
 
-**1E: Stage 1 integration. Stage 1 release candidate 0.2.0rc1.** Implemented
-2026-12-02, awaiting Roy's release candidate checklist (TESTING.md, "Stage 1 release
-candidate checklist") and his approval of Stage 1.
-**Stage 2 (MYCELIUM) is not started and not authorised.**
+**Stage 1 complete: version 0.2.0.** Roy ran the Stage 1 release candidate checklist on
+his Mac on 2026-12-02 and reported that all tests passed; 0.2.0rc1 became 0.2.0 unchanged.
+**Stage 2 (MYCELIUM) is not started and not authorised** until Roy says to begin it.
 
-1A–1D approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0, approved by Roy
+1A–1E approved by Roy on 2026-12-02. Stage 0 is complete: version 0.1.0, approved by Roy
 on 2026-12-02. All work so far is in PR #1.
 
 ## Stage 1 against the spec (DESIGN_SPEC.md §10, Stage 1)
@@ -36,7 +35,7 @@ on 2026-12-02. All work so far is in PR #1.
 | 1B | Home screen with five placeholder instruments and the test voice; switching with fade out and in (spec §5.8); selector from a Launchpad Pro MK3 button above the grid | Approved 2026-12-02 |
 | 1C | Parameter presets: factory and user, versioned JSON, save, recall, restore defaults, rename, duplicate | Approved 2026-12-02 |
 | 1D | Performance screen layout and status strip (spec §8), diagnostics page, picture on/off; input gain and dry monitoring (spec §5.1) | Approved 2026-12-02 |
-| 1E | Integration, soak test with switching and presets, Stage 1 release candidate | Implemented, awaiting Roy |
+| 1E | Integration, soak test with switching and presets, Stage 1 release candidate | Approved 2026-12-02 |
 
 ## Completed in 1E
 

@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.2.0 (Stage 1 approved by Roy, 2026-12-02)
+
+- Release candidate 0.2.0rc1 approved unchanged after Roy reported the Stage 1 release
+  candidate checklist passed on his Mac.
+
 ## 0.2.0rc1 (milestone 1E, Stage 1 release candidate, 2026-12-02)
 
 - The System page explains Picture and Screen updates, and BIOME remembers both.
