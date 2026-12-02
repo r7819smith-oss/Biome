@@ -79,6 +79,7 @@ class Snapshot:
     midi_error: str = ""
     voices: int = 0
     voices_word: str = "voice"   # what the instrument counts ("organism" for MYCELIUM)
+    adjusting: tuple = ()        # the control last moved by hand: (name, value, species, waiting)
     screen_note: bool = False
     messages: tuple = field(default=())   # recent status lines, newest last
     # Resource monitoring (0F)
@@ -484,6 +485,7 @@ class ControlThread:
             midi_error=midi.error or "",
             voices=session.instrument.sounding if session else 0,
             voices_word=session.instrument.sounding_word if session else "voice",
+            adjusting=session.adjusting() if session else (),
             screen_note=self._screen_note,
             messages=tuple(self._messages),
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,

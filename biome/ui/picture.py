@@ -13,6 +13,9 @@ will get its own picture in its own stage; in Stage 1:
   From 2C, seedlings spread from a parent show as hollow rings joined to it by a
   dotted line until they take hold. From 2E the ground colour follows the resources
   setting and a soft halo round each organism shows the reverb send.
+- From 2G, for every instrument: while a knob or fader is moved, a band along the
+  bottom of the picture names it and shows its value, in its species' colour when it
+  belongs to one species; in MYCELIUM the organisms of that species are ringed.
 
 No decorative animation (spec §8). It can be turned off on the System page.
 """
@@ -39,6 +42,7 @@ class InstrumentPicture(QWidget):
         self.name = ""
         self.colour = (120, 120, 120)
         self.visual: dict = {}
+        self.adjusting: tuple = ()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMinimumHeight(int(theme.MIN_TOUCH * 3))
         self._pressed_cell = None
@@ -48,9 +52,11 @@ class InstrumentPicture(QWidget):
         self.scale = scale
         self.update()
 
-    def show_state(self, name: str, colour: tuple, visual: dict) -> None:
-        if (name, colour, visual) != (self.name, self.colour, self.visual):
+    def show_state(self, name: str, colour: tuple, visual: dict, adjusting: tuple = ()) -> None:
+        adjusting = tuple(adjusting)
+        if (name, colour, visual, adjusting) != (self.name, self.colour, self.visual, self.adjusting):
             self.name, self.colour, self.visual = name, colour, dict(visual)
+            self.adjusting = adjusting
             self.update()
 
     def paintEvent(self, _e):
@@ -70,7 +76,38 @@ class InstrumentPicture(QWidget):
             p.setPen(QColor(theme.TEXT_DIM))
             p.setFont(_font(theme.BASE_FONT * 1.2 * self.scale))
             p.drawText(r, Qt.AlignCenter, self.name)
+        if self.adjusting:
+            self._cue(p, r)
         p.end()
+
+    def adjusting_colour(self) -> QColor:
+        species = self.adjusting[2] if len(self.adjusting) > 2 else None
+        palette = self.visual.get("palette", ())
+        if species is not None and 0 <= species < len(palette):
+            return QColor(*palette[species][1])
+        return QColor(theme.TEXT)
+
+    def _cue(self, p: QPainter, r: QRectF) -> None:
+        """The control being moved (2G): its name and value, in its colour."""
+        name, value = self.adjusting[0], self.adjusting[1]
+        waiting = len(self.adjusting) > 3 and self.adjusting[3]
+        colour = self.adjusting_colour()
+        h = theme.BASE_FONT * 2.6 * self.scale
+        if "field" in self.visual:              # over the bottom of the field, clear of the buttons
+            left, top, cell = self._grid(r)
+            band = QRectF(left + cell * 0.25, top + cell * 8 - h - cell * 0.25, cell * 7.5, h)
+        else:
+            band = QRectF(r.left() + r.width() * 0.2, r.bottom() - h - 10 * self.scale,
+                          r.width() * 0.6, h)
+        back = QColor(theme.PANEL)
+        back.setAlpha(230)
+        p.setPen(QPen(colour, max(1.0, 2 * self.scale)))
+        p.setBrush(back)
+        p.drawRoundedRect(band, 8 * self.scale, 8 * self.scale)
+        p.setPen(colour)
+        p.setFont(_font(theme.BASE_FONT * 1.25 * self.scale, bold=True))
+        text = f"{name}   {value}" + ("   (move to take over)" if waiting else "")
+        p.drawText(band, Qt.AlignCenter, text)
 
     def _placeholder(self, p: QPainter, r: QRectF) -> None:
         colour = rgb(self.colour)
@@ -152,6 +189,13 @@ class InstrumentPicture(QWidget):
                 p.setPen(Qt.NoPen)
                 p.setBrush(c)
                 p.drawEllipse(centre(x, y), cell * (0.45 + 0.5 * space), cell * (0.45 + 0.5 * space))
+        cue_species = self.adjusting[2] if len(self.adjusting) > 2 else None
+        if cue_species is not None:              # the species being adjusted (2G)
+            for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
+                if species == cue_species:
+                    p.setPen(QPen(QColor(*colours[species]), max(1.5, 2.5 * self.scale)))
+                    p.setBrush(Qt.NoBrush)
+                    p.drawEllipse(centre(x, y), cell * 0.47, cell * 0.47)
         for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
             c = QColor(*colours[species])
             fade = 1.0 if life < 0.8 else max(0.25, 1.0 - (life - 0.8) / 0.2 * 0.75)

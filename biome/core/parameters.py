@@ -72,7 +72,12 @@ class Parameter:
         if self.labels:
             index = int(round((v - self.minimum) / (self.step or 1)))
             return self.labels[max(0, min(len(self.labels) - 1, index))]
-        text = f"{v:.0f}" if abs(v) >= 100 or self.step else f"{v:.3g}"
+        if abs(v) >= 100 or self.step:
+            text = f"{v:.0f}"
+        elif self.minimum < 0 < self.maximum and not self.unit:   # centred (tone, 2G): +0.25
+            text = f"{v:+.2f}" if abs(v) >= 0.005 else "0"
+        else:
+            text = f"{v:.3g}"
         return f"{text} {self.unit}".strip()
 
     def display(self) -> str:

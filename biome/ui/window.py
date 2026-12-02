@@ -8,8 +8,8 @@ dragging, resizing or a slow redraw cannot disturb sound (AD-3).
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QPalette, QShortcut
-from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QScrollArea, QStackedWidget,
+                               QVBoxLayout, QWidget)
 
 from . import theme
 from .home import HomePage
@@ -109,8 +109,15 @@ class MainWindow(QWidget):
         params_box.addWidget(self.notice)
         params_box.addLayout(self.grid)
         params_box.addStretch(1)
-        self.controls_page = QWidget()
-        self.controls_page.setLayout(params_box)
+        inner = QWidget()
+        inner.setLayout(params_box)
+        # Scrolls when an instrument has more controls than fit (MYCELIUM from 2G); a
+        # visible bar, so dragging a control never scrolls the page by mistake.
+        self.controls_page = QScrollArea()
+        self.controls_page.setWidget(inner)
+        self.controls_page.setWidgetResizable(True)
+        self.controls_page.setFrameShape(QScrollArea.NoFrame)
+        self.controls_page.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         # Performance screen (1D): the instrument's picture takes most of the screen; the
         # bars are one tap away ("Controls"), or always shown with the picture off.
         self.picture = InstrumentPicture()
@@ -324,7 +331,7 @@ class MainWindow(QWidget):
         elif self.view.currentWidget() is self.picture:
             colour = next((v.colour for v in snap.instruments if v.id == snap.instrument_id),
                           (120, 120, 120))
-            self.picture.show_state(snap.instrument, colour, snap.visual)
+            self.picture.show_state(snap.instrument, colour, snap.visual, snap.adjusting)
         placeholder_now = bool(snap.visual.get("placeholder"))
         self.presets_button.setVisible(not placeholder_now)
         self.preset_label.setText((snap.preset + (" (changed)" if snap.preset_modified else ""))

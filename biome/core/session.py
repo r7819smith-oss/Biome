@@ -125,6 +125,7 @@ class PlaySession:
         self._led_sent: dict[str, dict[int, tuple]] = {}
         self._last_led_flush = 0.0
         self._changed: dict[str, float] = {}   # parameter id -> time changed, for the log
+        self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
         self._last_report = 0.0
         self._fader_hint: set[tuple] = set()
         self._glide: dict[str, tuple] = {}     # pid -> (start, target 0-1, start time, length, value)
@@ -255,6 +256,8 @@ class PlaySession:
             return
         if e.control == "encoder":
             a = self.encoder_map.get((e.device, e.y, e.x))
+            if a:
+                self._adjusting = (a["parameter"], self.clock())
             if a and e.kind == "turn":
                 self._turn(a["parameter"], e.value)
             elif a and e.kind == "position":     # encoder in absolute mode: treat as a fader
@@ -263,6 +266,7 @@ class PlaySession:
         if e.control == "fader":
             a = self.fader_map.get((e.device, e.x))
             if a:
+                self._adjusting = (a["parameter"], self.clock())
                 self._absolute((e.device, e.x, a["parameter"]), a["parameter"], e.value)
             return
         if e.kind in ("press", "release"):
@@ -320,6 +324,21 @@ class PlaySession:
             self._fader_hint.add(key)
             self.log(f"{p.display()}: move the control to about {p.normalized() * 100:.0f}% "
                      f"of its travel to take over")
+
+    ADJUST_SHOW_S = 2.5         # how long the screen shows the control last moved (2G)
+
+    def adjusting(self) -> tuple:
+        """(name, value text, species index or None, waiting for takeover) for the
+        knob or fader last moved by hand, while it is recent; else (). The picture
+        shows it, so Roy need not switch to the Controls page (2G)."""
+        if not self._adjusting:
+            return ()
+        pid, t = self._adjusting
+        if self.clock() - t > self.ADJUST_SHOW_S or pid not in self.params:
+            return ()
+        p = self.params[pid]
+        waiting = any(k[-1] == pid or (len(k) > 2 and k[2] == pid) for k in self._fader_hint)
+        return (p.name, p.value_text(), self.instrument.control_species(pid), waiting)
 
     def _action(self, action: str) -> None:
         if action == "mute":

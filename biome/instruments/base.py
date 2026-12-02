@@ -131,6 +131,11 @@ class Instrument:
         """A button that this instrument's mapping file gives an action of its own (any
         action except the shared mute, all_off and selector), pressed or released."""
 
+    def control_species(self, pid: str) -> int | None:
+        """Which of the instrument's voices or species a parameter belongs to, for the
+        screen's cue and colour (2G); None if it is not one voice's."""
+        return None
+
     def button_colour(self, action: str, colour: tuple) -> tuple:
         """The LED colour for this instrument's button `action`; `colour` is the one in
         the mapping file. Return it changed to show a state (for example dimmed)."""
