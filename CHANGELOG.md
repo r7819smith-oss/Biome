@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.2.8 (milestone 2G, MYCELIUM performance layout, 2026-12-02)
+
+- The Launch Control now has one strip per MYCELIUM species, lit in its colour: top
+  knob activity, middle tone, bottom octave, fader level. Under each fader, the upper
+  button fades that species out (and back in) over 4 seconds; the lower one prompts a
+  seed of it. Strips 6-8 control the ecosystem; faders 6 and 7 are delay and reverb.
+- While you move a knob or fader, the picture shows its name and value in its colour
+  and rings the organisms it affects.
+- The Controls page scrolls; MYCELIUM's controls are grouped by species.
+- New endurance test that leaves MYCELIUM growing on its own (`--autonomous`), for the
+  release candidate.
+- Fixed: the Controls page text said three species buttons; there are five.
+
 ## 0.2.7 (milestone 2E, shared effects, finished picture, presets, 2026-12-02)
 
 - Shared reverb and delay with sends for each instrument, kept in presets. MYCELIUM:

@@ -2,11 +2,14 @@
 
 ## Current milestone
 
-**2E: shared reverb and delay, finished MYCELIUM picture, factory presets (version
-0.2.7).** Implemented, awaiting Roy's test. 2D approved by Roy on 2026-12-02 ("working
-nicely now"), including the Pulse chaos follow-up (0.2.6). 2C approved 2026-12-02.
-Roy chose (2026-12-02) to add more sound types as milestone 2D; effects and presets
-moved to 2E, the release candidate to 2F.
+**2G: MYCELIUM performance layout (version 0.2.8).** Implemented, awaiting Roy's test
+(TESTING.md, "Milestone 2G test on the Mac"). Roy asked on 2026-12-02, while 2F was
+starting, for a more logical Launch Control layout with colour-matched controls and
+for the picture to show what is being adjusted; he chose one strip per species. The
+release candidate (2F) follows once 2G is approved: its autonomous endurance test,
+review and checklist are ready (below). 2E approved by Roy on 2026-12-02 ("I approve
+this"). Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in
+Terminal: audio started remotely does not start there (see test status for 2F).
 
 Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
 recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
@@ -21,8 +24,9 @@ PR #1.
 | 2B | Three species make sound (Drone, Mist, Pluck): energy sets level and brightness, position sets pitch (column = scale note, row = register; D minor pentatonic default) and stereo; death residue; voice limits and audio load | Approved 2026-12-02 |
 | 2C | Interactions: fungal spreading (Roy, 2B feedback) with mutation, harmonising, crowding; Pluck density; smoother encoders; Launch Control encoders | Approved 2026-12-02 |
 | 2D | Two more species (Roy, 2B feedback): Pulse and Bloom, synthesis only; Pulse chaos | Approved 2026-12-02 |
-| 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Implemented, awaiting Roy |
-| 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Not started |
+| 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Approved 2026-12-02 |
+| 2G | Performance layout (Roy, 2E feedback): one Launch Control strip per species, colour-matched; on-screen cue for the control being moved. Done before 2F | Implemented, awaiting Roy |
+| 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Prepared; release candidate after 2G |
 
 Agreed decisions: species Drone, Mist and Pluck (synthesis only, R6); pitch from column
 (scale note) and row (register), D minor pentatonic by default with key and scale
@@ -31,9 +35,109 @@ faders 1-3 for species levels, fader 8 stays master; freeze modifier on Pro MK3
 `left_1`. Recorded small decisions: long press 0.6 s, 20 ecosystem steps a second, 4
 residues, typical life 1-3 minutes at the default lifespan (120 s +/- 25%).
 
+## Completed in 2G
+
+- **One Launch Control strip per species** (chosen by Roy 2026-12-02). Strips 1-5 are
+  Drone, Mist, Pluck, Pulse and Bloom, the order of the Launchpad side buttons, and
+  their knob lights are the species colours (RGB SysEx, Programmer's Reference Guide
+  p.12; already used since 0C). On each strip: top knob activity (how often it moves
+  or fires; Pluck's is the former Pluck density, Pulse's is Pulse chaos), middle knob
+  tone (-1 darker to +1 brighter), bottom knob octave (-2 to +2) and fader level.
+- **Buttons under each species strip** (Roy's follow-up idea, 2026-12-02): the upper
+  one fades the species out over 4 seconds, and a second press fades it back in;
+  nothing is cut, the organisms live on silently and show faded on the screen, and
+  the button dims as the species fades. The lower one prompts a seed: the strongest
+  grown organism of that species spreads a mutated seedling (with a little extra
+  mutation) into a free neighbouring square at once, or, with none, a young organism
+  of the species appears in a random empty square; the button flashes when it seeds.
+  The population limit still applies. Lower buttons 7 and 8 stay all off and mute.
+- Strips 6-8, the ecosystem (earth-brown lights): top growth, spread, lifespan;
+  middle population, mutation, harmonic attraction; bottom resources, Pulse tempo
+  (rose), key (white). Fader 6 delay send, fader 7 reverb send, fader 8 master.
+- Scale, reverb size, delay time and delay feedback are now only on the screen and in
+  presets (set-and-forget).
+- **On-screen cue:** while a knob or fader moves, the picture shows its name and value
+  in a band over the field for 2.5 s, in the species' colour when it belongs to one,
+  and rings that species' organisms; "move to take over" while a fader has not yet
+  picked up the value. Works for every instrument.
+- **Spores** (small decision, made and recorded here; easy to undo): simulating the
+  default settings for an hour, ten times, the field always died out, after 7 to 39
+  minutes. Now each natural death leaves a spore; while fewer than three organisms
+  live, a spore sometimes sprouts a seedling of its species where it died (more often
+  with more resources; never at resources 0). Pruned organisms leave no spores, and
+  all notes off empties the field for good. With spores, 8 of 10 simulated hours never
+  went silent and the other two had only short gaps.
+- Octaves fold back into 40 Hz-2 kHz a whole octave at a time, so they stay in the
+  scale.
+- The Controls page scrolls (MYCELIUM now has 35 controls), and each species'
+  controls are listed together. Centred values show a sign (+0.25).
+- Factory presets name the new controls; presets saved before 2G load with the new
+  controls at their defaults.
+
+## Test status for 2G
+
+| Feature | Status |
+|---------|--------|
+| Every species strip maps to that species and is lit in its colour; faders as above; activity, tone and octave reach the synths; octave folding; the cue (name, value, species, takeover, gone after 2.5 s); the fade button fades gradually to silence and back, organisms live on; the seed button seeds from the strongest of the species or plants one, within the limit (fake engine) | Tested (cloud) |
+| Whole suite with the real audio server: 205 tests pass | Tested (cloud), JACK dummy driver |
+| 60-minute autonomous run with the 2G code | SOAK2G |
+| Screenshots of the cue and the scrolling Controls page | Taken (cloud, offscreen); project files `milestone-2G/` |
+| Knob lights in species colours, the layout and the cue on the Mac | **Needs Roy's test** (TESTING.md, "Milestone 2G test on the Mac") |
+
+## Completed in 2F (prepared; the release candidate follows 2G)
+
+- Endurance test `scripts/soak_test.py --autonomous`: chooses MYCELIUM with its default
+  settings, plants one organism of each species and leaves it alone, as a player might
+  leave it growing. Besides the usual checks it follows the field every second and
+  passes only if the population and synths stay within their limits, something is
+  alive more than 95% of the time and sound is present more than 90% of the time.
+- Fixed: the MYCELIUM help text on the Controls page still said three species buttons.
+- Stage 2 release candidate checklist in TESTING.md (part A automated, part B Roy's
+  playing session on the Mac).
+- Review of Stage 2 against the spec (below).
+
+### Stage 2 against the spec (DESIGN_SPEC.md §7.1 minimum viable version, §10 Stage 2)
+
+| Spec item | State |
+|-----------|-------|
+| 8 x 8 spatial field | Built (2A) |
+| Three organism species | Five built: Drone, Mist, Pluck (2B), Pulse, Bloom (2D) |
+| Maximum 16 active organisms | Built; population limit 1-16 |
+| Growth and decay | Built (2A, sound 2B), with a fading residue at death |
+| Neighbour influence | Built (2C): harmonising, crowding |
+| Basic reproduction and mutation | Built (2C) as fungal spreading, with mutated seedlings |
+| Stereo spatialisation | Built (2B): from the column |
+| Launchpad LED feedback | Built (2A): species colour, energy, selection, freeze |
+| Launch Control parameter mapping | Built, with the layout agreed with Roy rather than the spec's table (below) |
+| Touchscreen-equivalent interaction | Built (2A): plant, select, hold to remove, freeze, species |
+| Visualisation: size, colour, connections, fading, background | Built (2A, 2C, 2E) |
+| Shared reverb and delay (§5.4) | Built (2E) |
+| Presets | Built (1C framework; 5 MYCELIUM factory presets, 2E) |
+| Stable long-duration operation | 60-minute autonomous run: see the test status below |
+| Sufficiently enjoyable to play | Roy's judgement in the playing session |
+
+Not built, by design or left for later (Roy can ask for any of these):
+- Organism movement, attraction and repulsion; spread covers growth into new places.
+- Species that need sound files (granular, field recording, sample-based): they wait
+  for the sample library (§5.2), not part of Stage 2.
+- The spec's middle and bottom encoder ideas (movement, attraction, brightness,
+  resonance, grain size, noise, filtering and so on). Built instead: key, scale, Pulse
+  tempo and chaos, effect size, time and feedback, delay and reverb sends.
+- Shared filters and saturation (§5.4). The master limiter is the safety stage.
+- Faders 6 and 7 do nothing in MYCELIUM (five species).
+
+## Test status for 2F (so far)
+
+| Feature | Status |
+|---------|--------|
+| Autonomous run, 1.5 minutes (cloud): field alive and sounding 100% of the time, at most 11 organisms and 15 synths, passed | Tested (cloud), JACK dummy driver |
+| 60-minute autonomous run on Roy's Mac, started remotely by Claude | **Did not run:** the audio server stopped responding just after opening the MacBook microphone, even with no inputs requested; most likely macOS does not let a remotely started program use the microphone (not proven). BIOME started by Roy is not affected. Roy can run it in Terminal (TESTING.md part A) |
+| 60-minute autonomous run in the cloud with the 2F code | Stopped by Claude at 22 minutes, when spores were added (it was thinning out to one species, as the simulation predicted); until then no errors, one late message, 2-10 organisms. Replaced by the 2G run |
+| Playing MYCELIUM on the Mac with both controllers | **Needs Roy's test** (TESTING.md, "Stage 2 release candidate checklist") |
+
 ## Completed in 2E
 
-- **Shared reverb and delay** (spec §5.6, AD-29): one effects synth (`biome_fx`) for
+- **Shared reverb and delay** (spec §5.4, AD-29): one effects synth (`biome_fx`) for
   the whole instrument, on the mix just before the master and safety stage. Every
   instrument has its own send amounts and effect settings, which are saved in its
   presets. An instrument that does not ask for effects (the test voice) gets none, and
@@ -508,7 +612,7 @@ Roy approved the overnight recommendations (proposal in the project files,
 
 ## Known issues and limitations
 
-Stage 2 (2A-2E):
+Stage 2 (2A-2F):
 - The effects are one shared reverb and one delay (no per-instrument effect chains).
   Their sound is a first version, judged so far only from measurements.
 - Organisms do not move (attraction and repulsion from the spec are not built; spreading

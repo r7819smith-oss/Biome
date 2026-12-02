@@ -102,6 +102,88 @@ Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happen
 Report the results (or just the lines that failed). Stage 1 is complete when part B
 passes and Roy approves.
 
+## Milestone 2G test on the Mac (performance layout)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM, both controllers
+plugged in. Volume low to start.
+
+- [ ] Launch Control knob lights: strips 1-5 green, blue, amber, rose, pale teal (Drone,
+      Mist, Pluck, Pulse, Bloom, as on the Launchpad); strips 6-8 earth-brown, except
+      bottom 7 rose (Pulse tempo) and bottom 8 white (key). Are the colours clear?
+- [ ] Upper buttons 1-5 (under the faders): press one while its species sounds, it
+      fades out over about 4 seconds (no click), the button dims and the organisms
+      look faded on the screen but keep living; press again, it fades back in.
+- [ ] Lower buttons 1-5: each press grows a new seedling of that species next to its
+      strongest organism (or a new one somewhere, if there is none); the button
+      flashes. Does this feel useful in performance?
+- [ ] On a species strip: top knob activity (Drone, Mist, Bloom move faster or slower;
+      Pluck fires more or less often; Pulse gets more chaotic), middle knob tone
+      (darker to brighter), bottom knob octave (down two to up two), fader level.
+- [ ] Strips 6-8: growth, spread, lifespan; population, mutation, harmony; resources,
+      Pulse tempo, key. Fader 6 delay, fader 7 reverb, fader 8 master.
+- [ ] Stay on the picture and move any knob or fader: its name and value appear over
+      the field in its colour, the organisms it affects are ringed, and it fades
+      after a couple of seconds. A fader far from its value says "move to take over".
+- [ ] Controls page: scrolls, controls grouped by species.
+- [ ] Load a preset you saved before this update: it loads, the new controls at their
+      middle settings.
+- [ ] Your impression: is the layout easy to follow in performance? Anything to move?
+
+## Stage 2 release candidate checklist (2F)
+
+This checklist decides whether Stage 2 (MYCELIUM) is finished. Part A is automated;
+part B is Roy's playing session with the Mac, the UMC22, headphones or monitors and both
+controllers. The spec says Stage 3 waits until MYCELIUM is enjoyable to play, so your
+impression matters as much as the ticks. Allow about an hour, plus the endurance run.
+
+### A. Automated tests
+
+| Command | Covers |
+|---------|--------|
+| `.venv/bin/python -m unittest discover -s tests` | Everything from Stages 0 and 1, plus the ecosystem, spreading, MYCELIUM's sound, controls, effects, presets and screen (headless) |
+| `BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests` | The same plus tests against a real audio server, including all five species and the effects. **Makes sound: monitoring right down** |
+| `.venv/bin/python scripts/soak_test.py --minutes 60 --window --autonomous` | An hour of MYCELIUM growing on its own; ends with PASSED or FAILED. Controllers may be unplugged. **Quiet sound (-30 dB)** |
+| `.venv/bin/python scripts/soak_test.py --minutes 30 --window` | Half an hour of simulated playing and switching |
+
+### B. Playing session on the Mac (Roy)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.
+Tick each line, or say what happened.
+
+**Building an ecosystem**
+- [ ] Plant a few organisms of different species, from the Launchpad and from the
+      screen. Pressure feeds them; holding removes them; the modifier freezes them.
+- [ ] Leave it for ten minutes without touching anything: it keeps living, spreading,
+      changing and sounding, and never runs away (no build-up, no crackle).
+- [ ] Prune it: remove organisms and watch the field change direction.
+
+**Sparse and dense**
+- [ ] A sparse, almost silent field (for example Sparse dew or Still pond, a few
+      organisms) and a dense, evolving texture (Dense mat or Pulse colony).
+
+**Controls**
+- [ ] Every knob, fader and the buttons under strips 1-5 do what the Controls page says,
+      smoothly (layout: "Milestone 2G test on the Mac").
+- [ ] Key and scale changes glide every organism to its new note.
+
+**Presets and switching**
+- [ ] Recall each factory preset; save one of your own, quit and restart, load it.
+- [ ] Switch to another instrument and back while MYCELIUM sounds: it fades out
+      cleanly, nothing keeps sounding. (The field starts empty again: known.)
+
+**Connections**
+- [ ] Unplug and replug a controller while the field plays: it carries on; LEDs come
+      back.
+
+**Endurance and feel**
+- [ ] Leave it running for an hour, playing now and then: no crackle, the window stays
+      responsive, quitting is clean.
+- [ ] Your verdict: is MYCELIUM enjoyable enough to call Stage 2 finished? What would you
+      change first?
+
+Report the results (or just the lines that failed). Stage 2 is complete when part B
+passes and Roy approves.
+
 ## Milestone 2E test on the Mac (reverb, delay, picture, presets)
 
 `cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.

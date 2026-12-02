@@ -443,9 +443,18 @@ if it declares `effects` defaults; an instrument without them gets zero sends. T
 session sends the current instrument's values whenever it starts, changes, loads a
 preset or the server restarts (`AudioEngine.set_effects`, which clamps each value).
 Delay feedback is limited to 0.85 and its path is low-passed, DC-blocked and
-saturated. *Why:* the spec asks for shared effects (§5.6) with bounded feedback (§9);
+saturated. *Why:* the spec asks for shared effects (§5.4) with bounded feedback (§9);
 one synth keeps the load fixed, and per-instrument values mean switching instruments
 also switches their space.
+
+### AD-30 Screen cue for the control being moved. Adopted 2026-12-02 (2G).
+The session remembers the parameter of the knob or fader last moved by hand and, for
+2.5 s, puts (name, value, species, waiting for takeover) in the snapshot
+(`Snapshot.adjusting`). An instrument says which of its voices a parameter belongs to
+with `Instrument.control_species()`; the picture draws the cue in that colour and,
+for MYCELIUM, rings that species. Screen changes and preset glides do not show it.
+*Why:* Roy wants to see what he is adjusting without leaving the picture; the
+information comes from the control thread like every other screen state (AD-3).
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
