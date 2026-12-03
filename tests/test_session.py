@@ -307,7 +307,22 @@ class PlaySessionTests(unittest.TestCase):
         [msg] = out.sent[start + len(first):]
         self.assertEqual(list(msg.data[6:]), [0x03, 11, 127, 127, 110])
         lcx_sent = [m for m in self.backend.opened_out[LCX_OUT].sent if m.type == "sysex"]
-        self.assertEqual(len(lcx_sent), 8 + 4, "8 mapped encoders plus 4 buttons (2 preset, 2G)")
+        self.assertEqual(len(lcx_sent), 8 + 5, "8 mapped encoders plus 5 buttons (2 preset 2G, record SL-D)")
+
+    def test_launch_control_record_button_toggles_recording_and_lights(self):
+        recording = []
+        self.s.record_toggle = lambda: recording.append(not (recording and recording[-1]))
+        self.s.recording = lambda: bool(recording and recording[-1])
+        dim = self.s.desired_leds(LCX)
+        self.s.handle(ev(LCX, "press", "record", 127))
+        self.s.handle(ev(LCX, "release", "record", 0))
+        self.assertEqual(recording, [True])
+        lit = self.s.desired_leds(LCX)
+        changed = [k for k in lit if lit[k] != dim[k]]
+        self.assertEqual(len(changed), 1, "only the Record button brightens")
+        self.assertGreater(sum(lit[changed[0]]), sum(dim[changed[0]]))
+        self.s.handle(ev(LCX, "press", "record", 127))
+        self.assertEqual(recording, [True, False])
 
     def test_led_rate_limit(self):
         self.s.tick()

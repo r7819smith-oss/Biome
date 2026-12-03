@@ -129,6 +129,43 @@ class SamplesPageTests(unittest.TestCase):
         self.assertTrue(self.until(lambda: settings.exists() and '"audition_db": -9.0' in
                                    settings.read_text()))
 
+    def test_record_and_import_buttons(self):
+        page = self.window.samples
+        self.window._show_page("samples")
+        sent = []
+        real = self.control.command
+        self.control.command = lambda *a: (sent.append(a), real(*a))
+        page.record.clicked.emit()
+        self.assertEqual(sent[-1], ("record",))
+        # The test engine cannot record, and BIOME says why.
+        self.assertTrue(self.until(lambda: any("Cannot record" in m for m in
+                                               self.control.snapshot().messages)))
+        snap = self.control.snapshot()
+        page.show_snapshot(type(snap)(**{**snap.__dict__,
+                                         "recording": (True, 75.0, "Recording x.wav")}))
+        self.assertTrue(page.record.checked)
+        self.assertEqual(page.record.on_text, "Stop 1:15")
+        self.assertIn("Recording line in: Recording x.wav (1:15)", page.status.text())
+        src = wav(self.tmp / "Desktop" / "drum.wav", 1, 48000, 4800)
+        with mock.patch("biome.ui.samples.QFileDialog.getOpenFileNames",
+                        return_value=([str(src)], "")):
+            page.import_button.clicked.emit()
+        self.assertEqual(sent[-1], ("samples_import", [str(src)]))
+        self.assertTrue(self.until(lambda: "Imported/drum.wav" in page.sound_rows))
+
+    def test_dropping_files_on_the_window_imports_them(self):
+        from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+        from PySide6.QtGui import QDropEvent
+        src = wav(self.tmp / "Desktop" / "bell.wav", 1, 48000, 4800)
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(src))])
+        drop = QDropEvent(QPointF(10, 10), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+        self.window.dropEvent(drop)
+        self.assertTrue(drop.isAccepted())
+        self.assertIs(self.window.pages.currentWidget(), self.window.samples)
+        self.assertTrue(self.until(lambda: self.control.snapshot().samples.count == 4))
+        self.assertTrue((self.tmp / "BIOME Samples" / "Imported" / "bell.wav").exists())
+
     def test_empty_library_says_where_to_put_sounds(self):
         from biome.core.samples import FolderStatus, SamplesView
         from biome.ui.samples import SamplesPage
