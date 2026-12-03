@@ -123,6 +123,10 @@ respond in time". Measured on the mini with scsynth started by hand:
 
 | USB Audio CODEC (UMC22) named with `-H` | 2 | Stops at once: macOS shows the UMC22 as two devices with the same name (`USB Audio CODEC `, with a trailing space), and scsynth takes the output half for both |
 
+Input and output must run at the **same sample rate** (set both to 48 kHz in Audio MIDI
+Setup). The built-in pair works too, once something is plugged into the line-in socket
+(then "Built-in Input" appears).
+
 BIOME needs two inputs (its input stage reads hardware inputs 1-2), so the mini plays
 through the **Behringer UMC22**, as the MacBook does, and the same way: as the Mac's
 **default input and output** (System Preferences > Sound, both set to USB Audio CODEC;
@@ -139,6 +143,8 @@ bus.
 | `biome --check` (0.3.0 and 0.3.3): Python, SuperCollider, PySide6 6.9.3, MIDI and OSC libraries, sound definitions all OK | Tested on the mini |
 | Tests with the real audio server on the HDMI output: 11 fail, the server never answers (see above) | Tested on the mini |
 | Tests with the real audio server on the UMC22 (default input and output, 48 kHz): 246 run, all pass, in 71 s | Tested on the mini 2026-12-03 (quiet sound; nobody listened) |
+| Built-in output (44.1 kHz) with the UMC22 input (48 kHz): scsynth refuses to start ("Input sample rate is 48000, but output is 44100"); 11 tests fail | Tested on the mini 2026-12-03 |
+| Built-in line-in (Roy's FM1 plugged in) and built-in output (internal speaker), both 48 kHz in Audio MIDI Setup: 246 run, all pass | Tested on the mini 2026-12-03 |
 | 5-minute autonomous soak with the window (`soak 5 --window --autonomous`): PASSED. Audio load 3-5% average, worst peak 43%; 1 late message; worst control-loop pass 132 ms (at start-up, then 2-7 ms); up to 12 organisms and 16 synths; BIOME about 81 MB, scsynth 28 MB; whole computer about 37% busy with Screen Sharing on | Tested on the mini 2026-12-03 |
 | Hearing it, controllers and LEDs on the mini, window feel, latency, the hour-long soak, endurance | **Needs Roy** (TESTING.md Stage 2 checklist, part B, on the mini) |
 
