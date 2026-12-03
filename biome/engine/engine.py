@@ -15,6 +15,7 @@ that listen (Stage 3 onwards); dry monitoring (off by default) adds them to the 
 
 import itertools
 import math
+import queue
 import threading
 import time
 from pathlib import Path
@@ -78,6 +79,10 @@ class AudioEngine:
         self.status_time = 0.0       # time.monotonic() of the last reply
         self._note_starts: dict[int, float] = {}   # node -> scheduled start (time.time())
         self._synth_defs: dict[int, str] = {}      # instrument synth node -> SynthDef (2B)
+        # Sample buffers and players (SL-B): replies from the server, in arrival order,
+        # for the control thread to take in (SampleBank.poll). Filled by the OSC thread.
+        self.sample_events: queue.SimpleQueue = queue.SimpleQueue()
+        self._sample_nodes: set[int] = set()
         audio = config["audio"]
         # First private audio bus comes after the hardware output and input buses.
         self.mix_bus = audio["output_channels"] + audio["input_channels"]
@@ -92,6 +97,8 @@ class AudioEngine:
         self.client.add_handler("/biome/output", self._on_output_level)
         self.client.add_handler("/fail", self._on_fail)
         self.client.add_handler("/status.reply", self._on_status)
+        self.client.add_handler("/done", self._on_done)
+        self.client.add_handler("/n_end", self._on_node_end)
         if self.client.request("/notify", (1,), "/done", 2.0,
                                match=lambda p: p and p[0] == "/notify") is None:
             raise RuntimeError("The audio server did not accept BIOME as a client.")
@@ -315,6 +322,88 @@ class AudioEngine:
         self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
         self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
 
+    # Sample buffers and players (SL-B) -----------------------------------------
+    # Buffer numbers are chosen by the control thread's SampleBank. Every command here
+    # is asynchronous in scsynth: its result arrives as an event in `sample_events`
+    # ("done", command, buffer), ("fail", command, buffer, text) or ("end", node), so the
+    # control thread never waits for a disk. Commands: SuperCollider Server Command
+    # Reference (/b_allocRead, /b_allocReadChannel, /b_alloc, /b_read, /b_readChannel,
+    # /b_close, /b_free); the players are biome_sample_play1/2 (PlayBuf) and
+    # biome_sample_stream1/2 (VDiskIn).
+
+    STREAM_FRAMES = 131072          # VDiskIn cue buffer: a power of two, as its help asks
+    SAMPLE_SYNTHS = ("biome_sample_play1", "biome_sample_play2",
+                     "biome_sample_stream1", "biome_sample_stream2")
+    SAMPLE_RANGES = {"amp": (0.0, 0.5), "rate": (0.125, 8.0), "pan": (-1.0, 1.0),
+                     "loop": (0.0, 1.0), "attack": (0.005, 8.0), "release": (0.02, 10.0)}
+
+    def buffer_load(self, buf: int, path: str, channels: list | None = None) -> None:
+        """Read a whole file into buffer `buf`; `channels` picks file channels (e.g. [0]
+        for mono, [0, 1] for the first two), None reads them all."""
+        if channels is None:
+            self.client.send("/b_allocRead", int(buf), str(path), 0, 0)
+        else:
+            self.client.send("/b_allocReadChannel", int(buf), str(path), 0, 0,
+                             *[int(c) for c in channels])
+
+    def buffer_cue(self, buf: int, path: str, channels: int, file_channels: list | None = None,
+                   start: int = 0) -> None:
+        """Prepare buffer `buf` to stream a file from disk: allocate a cue buffer and read
+        its first part, leaving the file open (DiskIn/VDiskIn help). The server runs
+        these in the order sent, so the read follows the allocation."""
+        frames = self.STREAM_FRAMES
+        self.client.send("/b_alloc", int(buf), frames, int(channels))
+        if file_channels is None:
+            self.client.send("/b_read", int(buf), str(path), int(start), frames, 0, 1)
+        else:
+            self.client.send("/b_readChannel", int(buf), str(path), int(start), frames, 0, 1,
+                             *[int(c) for c in file_channels])
+
+    def buffer_free(self, buf: int, close: bool = False) -> None:
+        """Release a buffer; `close` first closes the file a streaming buffer holds open.
+        Sent a little after any player stop already scheduled (`latency` + 0.25 s), so a
+        buffer is never freed under a player that is still fading out."""
+        messages = [("/b_close", int(buf))] if close else []
+        messages.append(("/b_free", int(buf)))
+        self.client.send_bundle(self.latency + 0.25, messages)
+
+    def sample_on(self, synthdef: str, buf: int, params: dict) -> int:
+        """Start a sample player on a loaded buffer, writing to the mix bus."""
+        if synthdef not in self.SAMPLE_SYNTHS:
+            raise ValueError(f"not a sample player: {synthdef}")
+        args = []
+        for name, value in params.items():
+            low, high = self.SAMPLE_RANGES[name]
+            args += [name, clamp(float(value), low, high)]
+        node = next(self._node_ids)
+        self._sample_nodes.add(node)
+        self.client.send_bundle(self.latency, [
+            ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus, "buf", int(buf),
+             *args)])
+        return node
+
+    def sample_release(self, node: int, release: float = 0.3) -> None:
+        """Fade a sample player out; it frees itself and an ("end", node) event follows."""
+        if node in self._sample_nodes:
+            low, high = self.SAMPLE_RANGES["release"]
+            self.client.send_bundle(self.latency, [
+                ("/n_set", node, "release", clamp(float(release), low, high), "gate", 0)])
+
+    def sample_kill(self, node: int, fade_s: float = 0.1) -> None:
+        """End a sample player now (quick fade, then free)."""
+        if node in self._sample_nodes:
+            self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
+            self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
+
+    def _on_done(self, _address: str, params: list) -> None:
+        if len(params) >= 2 and str(params[0]).startswith("/b_"):
+            self.sample_events.put(("done", str(params[0]), int(params[1])))
+
+    def _on_node_end(self, _address: str, params: list) -> None:
+        if params and int(params[0]) in self._sample_nodes:
+            self._sample_nodes.discard(int(params[0]))
+            self.sample_events.put(("end", int(params[0])))
+
     # Replies from scsynth --------------------------------------------------
 
     def _on_input_level(self, _address: str, params: list) -> None:
@@ -339,4 +428,11 @@ class AudioEngine:
             self.status_time = time.monotonic()
 
     def _on_fail(self, _address: str, params: list) -> None:
+        if params and str(params[0]).startswith("/b_"):
+            # A buffer command that failed (a missing or unreadable file): the sample
+            # bank reports it on screen. Not an engine failure.
+            buf = next((int(p) for p in params[2:] if isinstance(p, int)), -1)
+            self.sample_events.put(("fail", str(params[0]), buf,
+                                    str(params[1]) if len(params) > 1 else ""))
+            return
         self.failures.append(" ".join(str(p) for p in params))
