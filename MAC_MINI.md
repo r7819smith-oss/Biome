@@ -137,8 +137,10 @@ bus.
 |------|--------|
 | BIOME's automated tests without sound (0.3.3): 246 run, all pass (14 skipped, needing the audio server) | Tested on the mini 2026-12-03 |
 | `biome --check` (0.3.0 and 0.3.3): Python, SuperCollider, PySide6 6.9.3, MIDI and OSC libraries, sound definitions all OK | Tested on the mini |
-| Tests with the real audio server on the default (HDMI) output: 11 fail, the server never answers (see above) | Tested on the mini; needs the UMC22 |
-| Sound, controllers, LEDs, window feel, latency, endurance | **Needs Roy** (TESTING.md Stage 2 checklist, part B, on the mini) |
+| Tests with the real audio server on the HDMI output: 11 fail, the server never answers (see above) | Tested on the mini |
+| Tests with the real audio server on the UMC22 (default input and output, 48 kHz): 246 run, all pass, in 71 s | Tested on the mini 2026-12-03 (quiet sound; nobody listened) |
+| 5-minute autonomous soak with the window (`soak 5 --window --autonomous`): PASSED. Audio load 3-5% average, worst peak 43%; 1 late message; worst control-loop pass 132 ms (at start-up, then 2-7 ms); up to 12 organisms and 16 synths; BIOME about 81 MB, scsynth 28 MB; whole computer about 37% busy with Screen Sharing on | Tested on the mini 2026-12-03 |
+| Hearing it, controllers and LEDs on the mini, window feel, latency, the hour-long soak, endurance | **Needs Roy** (TESTING.md Stage 2 checklist, part B, on the mini) |
 
 `biome --check` on the mini says "the window needs macOS 14 or later" even though the
 window works with 6.9.3: the check only looks at the macOS version. Harmless; to be
@@ -178,4 +180,5 @@ BIOME's core.
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | Mini's default sound input and output set to the UMC22 (Roy); Terminal allowed to use the microphone (Roy) |
 | 2026-12-03 | SSH key access and `biome-mini` alias; audit; SuperCollider 3.14.1, Python 3.12.10, sleep off; deploy scripts |
