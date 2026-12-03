@@ -20,6 +20,7 @@ import threading
 import time
 from pathlib import Path
 
+from .osc import build_message
 from .server import ScsynthServer
 
 SYNTHDEF_DIR = Path(__file__).resolve().parent.parent.parent / "sc" / "synthdefs"
@@ -403,6 +404,37 @@ class AudioEngine:
         if node in self._sample_nodes:
             self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
             self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
+
+    # Recording (SL-D) ------------------------------------------------------------
+    # DiskOut help: allocate a power-of-two buffer, open the file with /b_write and
+    # "leave file open", run the DiskOut synth, then stop it, /b_close (writes the
+    # header) and /b_free. The recorder starts as /b_write's completion message, so it
+    # runs only once the file is open.
+
+    RECORD_FRAMES = 262144          # DiskOut buffer: a power of two, as its help asks
+
+    def record_start(self, buf: int, path: str, sample_format: str = "int24",
+                     source: str = "input") -> int:
+        """Record two channels to a new WAV file. `source` is "input" (line in, after the
+        input gain) or "mix" (everything BIOME plays, before the master). Returns the
+        recorder's node id."""
+        if sample_format not in ("int16", "int24", "float"):
+            raise ValueError(sample_format)
+        node = next(self._node_ids)
+        bus = self.input_bus if source == "input" else self.mix_bus
+        start = build_message("/s_new", "biome_record2", node, 3, int(self.fx_node if source == "mix"
+                                                                        else self.meter_node),
+                              "in_bus", bus, "buf", int(buf))
+        self.client.send("/b_alloc", int(buf), self.RECORD_FRAMES, 2)
+        self.client.send("/b_write", int(buf), str(path), "wav", sample_format, 0, 0, 1, start)
+        return node
+
+    def record_stop(self, node: int, buf: int) -> None:
+        """Stop recording; the file's header is written and the buffer freed. A
+        ("done", "/b_close", buf) event follows when the file is complete."""
+        self.client.send("/n_free", int(node))
+        self.client.send("/b_close", int(buf))
+        self.client.send("/b_free", int(buf))
 
     def _on_done(self, _address: str, params: list) -> None:
         if len(params) >= 2 and str(params[0]).startswith("/b_"):

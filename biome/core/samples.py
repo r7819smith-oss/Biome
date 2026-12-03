@@ -397,6 +397,11 @@ class SampleLibrary:
         self._worker: threading.Thread | None = None
         self._view: SamplesView | None = None
 
+    @property
+    def user_folder(self) -> Path | None:
+        """The first user sample folder: where recordings and imports go (SL-D)."""
+        return next((Path(p) for p, kind in self.folders if kind == "user"), None)
+
     def changed(self) -> None:
         """Something the view shows changed (memory in use): rebuild it next time."""
         self._view = None

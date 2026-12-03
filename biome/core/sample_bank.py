@@ -70,7 +70,7 @@ class SampleBank:
         self._free = list(range(FIRST_BUFFER, FIRST_BUFFER + BUFFER_COUNT))
         self._resting: list = []             # (buffer, time it may be reused)
         self.problem = ""                    # why the last acquire was refused
-        self.listeners: list = []            # called with ("end", node) events
+        self.listeners: list = []            # called with every engine event
 
     # Engine ------------------------------------------------------------------
 
@@ -163,9 +163,9 @@ class SampleBank:
             events = engine.sample_events
             while not events.empty():
                 event = events.get()
+                for listener in self.listeners:      # the audition, the recorder (SL-D)
+                    listener(event)
                 if event[0] == "end":
-                    for listener in self.listeners:
-                        listener(event)
                     continue
                 kind, command, buf = event[:3]
                 loaded = self._by_buf.get(buf)
