@@ -160,7 +160,7 @@ class AuditionTests(unittest.TestCase):
         self.a.tick()
         on = [c for c in self.engine.calls if c[0] == "on"][0]
         self.assertEqual(on[1], "biome_sample_play1")
-        self.assertLessEqual(on[3]["amp"], 0.25)
+        self.assertAlmostEqual(on[3]["amp"], 10 ** (-12 / 20))      # -12 dB default
         self.assertEqual(self.a.state, "playing")
         self.engine.sample_events.put(("end", on[4]))     # it reached its end
         self.bank.poll()
