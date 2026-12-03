@@ -190,7 +190,8 @@ class Importer:
                         skipped.append((f.name, str(exc) if isinstance(exc, SampleError)
                                         else "cannot be read"))
                         continue
-                    if self.folder in f.resolve().parents:
+                    # Resolve both sides: on macOS /var is really /private/var.
+                    if self.folder.resolve() in f.resolve().parents:
                         skipped.append((f.name, "already in the library"))
                         continue
                     dest = free_name(self.folder, f.name)

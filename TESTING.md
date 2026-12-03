@@ -152,9 +152,13 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
-## Milestone SL-D test on the Mac (record and import, 0.3.4)
+## Milestone SL-D test on the Mac mini (record and import, 0.3.4)
 
-`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`. Monitoring low to start.
+On the MacBook, in `~/Biome`: `deploy/macmini/macmini.sh deploy` (until the Mac mini
+deploy work is merged into this branch: `.worktrees/macmini/deploy/macmini/macmini.sh
+deploy`). It copies this branch to the mini and restarts BIOME there; then test on the
+mini. Audio input and output must share one sample rate (48 kHz). Monitoring low to
+start.
 
 1. Samples page, category "Demo": play the five demo sounds. Are they pleasant, and at
    a sensible level next to your own?
