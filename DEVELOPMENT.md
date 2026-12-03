@@ -204,7 +204,7 @@ Not built, by design or left for later (Roy can ask for any of these):
 | 60-minute autonomous run in the cloud with the 2F code | Stopped by Claude at 22 minutes, when spores were added (it was thinning out to one species, as the simulation predicted); until then no errors, one late message, 2-10 organisms. Replaced by the 2G run |
 | Release candidate code: 10-minute autonomous run and 10-minute playing run with switching and 150 screen actions | Both **passed** (cloud, JACK dummy driver): no errors, no late messages, slowest control pass 17 ms, field alive and sounding 100% of the time, nothing left afterwards |
 | Release candidate code: whole suite with the real audio server: 208 tests pass | Tested (cloud), JACK dummy driver |
-| 60-minute autonomous run on Roy's Mac with 0.3.0rc1, started by Roy | **Needs Roy** (TESTING.md part A) |
+| 60-minute autonomous run on Roy's Mac with 0.3.0rc1, started by Roy, 2026-12-02 | **Passed** (real audio, UMC22, window open): field alive and sounding 100% of the time, at most 12 organisms and 17 synths (limit 36), never over a limit, no internal or server errors, 3 synths left as expected. Worst DSP peak 35.1%, worst control-loop pass 435.8 ms, 30 late messages over the hour (the count rose slowly through the run; nothing audible reported). Left alone, the field drifted to Bloom from about 32 minutes, by chance (simulation shows no species favoured) |
 | Playing MYCELIUM on the Mac with both controllers | **Needs Roy's test** (TESTING.md, "Stage 2 release candidate checklist") |
 
 ## Completed in 2E
