@@ -3,8 +3,8 @@
 ## Current milestone
 
 **SL-A: sample library index (version 0.3.1).** Authorised by Roy on 2026-12-03
-("yes"). Built; awaiting Roy's test on the Mac (TESTING.md, "Milestone SL-A test") and
-his answer on `soundfile` (see AD-31). Then SL-B, not yet authorised.
+("yes"). Built; awaiting Roy's test on the Mac (TESTING.md, "Milestone SL-A test").
+Roy confirmed skipping `soundfile` (AD-31). Then SL-B, not yet authorised.
 
 Stage 2 (MYCELIUM) is complete: version 0.3.0, approved by Roy on 2026-12-03 ("All
 checked and working well") after his hour-long run on the Mac passed.
@@ -33,7 +33,7 @@ started remotely does not start there (see test status for 2F).
 - `./setup_mac.sh` creates `~/Music/BIOME Samples` if it is missing (BIOME itself only
   reads the folder).
 - Small decision, recorded: BIOME reads file headers itself instead of adding
-  `soundfile`, which needs NumPy (AD-31); Roy asked to confirm.
+  `soundfile`, which needs NumPy (AD-31); confirmed by Roy 2026-12-03.
 - Measured on the real server (scsynth 3.13): a WAV whose data size is 0 (an unfinished
   recording) loads as empty, so BIOME lists it as unusable; a size that is too large
   or a RIFF size of 0 loads what is there, and BIOME counts it the same way.
