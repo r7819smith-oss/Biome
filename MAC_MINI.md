@@ -88,7 +88,7 @@ All of them are `deploy/macmini/macmini.sh <command>`, from the BIOME folder.
 | `test` | BIOME's tests without sound |
 | `test --scsynth` | The tests with the real audio server, on the mini's desktop (quiet sound) |
 | `soak 60 --window --autonomous` | The hour-long soak test, on the mini's desktop |
-| `audio-device [name]` | Lists the audio devices macOS sees, or saves the one BIOME uses on the mini (in the mini's `settings.json`) |
+| `audio-device [name]` | Lists the audio devices macOS sees, or saves one for BIOME in the mini's `settings.json` (not for the UMC22: see below) |
 | `setup` | Installs or checks SuperCollider, Python and the power setting (asks for the mini's password) |
 | `ssh` | A shell on the mini |
 
@@ -121,11 +121,15 @@ respond in time". Measured on the mini with scsynth started by hand:
 | Built-in Output | 0 | Works (44.1 kHz) |
 | Built-in Output | 2 | Stops at once: the built-in input does not exist while nothing is plugged into the line-in socket |
 
-BIOME needs two inputs (its input stage reads hardware inputs 1-2), so the mini should
-play through the **Behringer UMC22**, as the MacBook does. Plug it in, then on the
-MacBook: `macmini.sh audio-device` to see its name and `macmini.sh audio-device "<name>"`
-to save it. Setting `input_channels` to 0 instead is not safe: BIOME's input stage
-would then read its own mix bus.
+| USB Audio CODEC (UMC22) named with `-H` | 2 | Stops at once: macOS shows the UMC22 as two devices with the same name (`USB Audio CODEC `, with a trailing space), and scsynth takes the output half for both |
+
+BIOME needs two inputs (its input stage reads hardware inputs 1-2), so the mini plays
+through the **Behringer UMC22**, as the MacBook does, and the same way: as the Mac's
+**default input and output** (System Preferences > Sound, both set to USB Audio CODEC;
+Audio MIDI Setup at 48 kHz). BIOME's `audio.device` setting stays empty on the mini.
+`macmini.sh audio-device` lists what the mini sees. Setting `input_channels` to 0 to
+use the built-in output is not safe: BIOME's input stage would then read its own mix
+bus.
 
 ## Test status on the mini
 
