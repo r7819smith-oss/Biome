@@ -1,0 +1,233 @@
+#!/bin/bash
+# Runs ON THE MAC MINI (from the MacBook: `macmini.sh <command>`, which calls this over
+# SSH). Starts, stops and inspects BIOME, and chooses which release is current.
+#
+#   ~/BIOME/releases/<date>-v<version>-<commit>/   one folder per deploy, never changed
+#   ~/BIOME/current   -> the release that `start` runs
+#   ~/BIOME/previous  -> the release before the last switch (for `rollback`)
+#   ~/BIOME/stable    -> the release you marked as known good
+#   ~/BIOME/logs      BIOME's output, one file per start; latest.log is the newest
+#
+# Your samples (~/Music/BIOME Samples), presets and settings
+# (~/Library/Application Support/BIOME) are outside these folders: deploys, switches and
+# rollbacks never touch them.
+set -euo pipefail
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8  # the MacBook sends C.UTF-8, unknown on Monterey
+B="$HOME/BIOME"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PIDF="$B/run/biome.pid"
+mkdir -p "$B/releases" "$B/logs" "$B/run"
+
+die() { echo "$*" >&2; exit 1; }
+rel_name() { [[ -L "$B/$1" ]] && basename "$(readlink "$B/$1")" || echo "(none)"; }
+
+biome_pid() {  # prints the PID if BIOME is running
+  [[ -s "$PIDF" ]] || return 1
+  local pid; pid="$(cat "$PIDF")"
+  ps -p "$pid" -o command= 2>/dev/null | grep -q "biome" || { rm -f "$PIDF"; return 1; }
+  echo "$pid"
+}
+# BIOME runs as python -m biome; scsynth is its child. Find both by command line too, in
+# case BIOME was started by hand in Terminal rather than with `start`.
+python_pids() { pgrep -f -- "-m biome" || true; }
+scsynth_pids() { pgrep -x scsynth || true; }
+
+resolve_release() {  # NAME|stable|previous -> folder
+  local want="$1"
+  case "$want" in
+    stable|previous|current) [[ -L "$B/$want" ]] || die "No $want release."; readlink "$B/$want" ;;
+    *) local m; m="$(ls -d "$B/releases/"*"$want"* 2>/dev/null | head -2)"
+       [[ -n "$m" ]] || die "No release matches '$want'. See: macmini.sh list"
+       [[ "$(echo "$m" | wc -l)" -eq 1 ]] || die "'$want' matches more than one release."
+       echo "$m" ;;
+  esac
+}
+
+switch_to() {  # make FOLDER current; remember the old one as previous
+  local target="$1" old=""
+  [[ -x "$target/.venv/bin/python" ]] || die "$(basename "$target") is not installed (no Python environment)."
+  [[ -L "$B/current" ]] && old="$(readlink "$B/current")"
+  if [[ "$old" == "$target" ]]; then echo "Already current: $(basename "$target")"; return; fi
+  [[ -n "$old" ]] && ln -sfn "$old" "$B/previous"
+  ln -sfn "$target" "$B/current"
+  echo "Current release: $(basename "$target")"
+}
+
+cmd_start() {
+  if pid="$(biome_pid)"; then echo "BIOME is already running (PID $pid)."; return; fi
+  [[ -z "$(python_pids)" ]] || die "BIOME is running outside biomectl (PID $(python_pids | tr '\n' ' ')). Quit it on the mini first."
+  [[ -L "$B/current" ]] || die "Nothing deployed yet. Run: macmini.sh deploy"
+  who | grep -q console || die "Nobody is logged in on the mini's screen, so BIOME cannot use audio or show its window. Log in (Screen Sharing) and try again."
+  printf '%s\n' "$*" > "$B/run/start-args"
+  open "$HERE/start.command"
+  for _ in $(seq 1 20); do
+    sleep 1
+    if pid="$(biome_pid)"; then echo "BIOME started (PID $pid), release $(rel_name current)."; echo "Log: macmini.sh logs"; return; fi
+  done
+  die "BIOME did not start within 20 seconds. See: macmini.sh logs"
+}
+
+cmd_stop() {
+  local pid
+  if ! pid="$(biome_pid)"; then
+    [[ -z "$(python_pids)" ]] || { echo "BIOME was started by hand (PID $(python_pids | tr '\n' ' ')); asking it to quit."; pid="$(python_pids | head -1)"; }
+  fi
+  [[ -n "${pid:-}" ]] || { echo "BIOME is not running."; return; }
+  # SIGTERM: BIOME releases the voices, fades out, stops scsynth and resets the controllers.
+  kill -TERM "$pid"
+  for _ in $(seq 1 15); do
+    sleep 1
+    ps -p "$pid" >/dev/null 2>&1 || { rm -f "$PIDF"; echo "BIOME stopped."; break; }
+  done
+  ps -p "$pid" >/dev/null 2>&1 && die "BIOME is still running after 15 s (PID $pid). Use 'macmini.sh stop --force' to end it."
+  [[ -z "$(scsynth_pids)" ]] || echo "Note: an audio server is still running (PID $(scsynth_pids | tr '\n' ' '))."
+}
+
+cmd_force_stop() {
+  local p
+  for p in $(python_pids) $(scsynth_pids); do echo "Ending PID $p"; kill -KILL "$p" 2>/dev/null || true; done
+  rm -f "$PIDF"
+}
+
+cmd_status() {
+  echo "Mac mini: macOS $(sw_vers -productVersion), up $(uptime | sed 's/.*up \([^,]*\),.*/\1/')"
+  echo "current:  $(rel_name current)"
+  echo "stable:   $(rel_name stable)"
+  echo "previous: $(rel_name previous)"
+  if pid="$(biome_pid)"; then echo "BIOME:    running, PID $pid"
+  elif [[ -n "$(python_pids)" ]]; then echo "BIOME:    running (started by hand), PID $(python_pids | tr '\n' ' ')"
+  else echo "BIOME:    not running"; fi
+  local p
+  for p in $(python_pids) $(scsynth_pids); do
+    ps -p "$p" -o pid=,%cpu=,rss=,etime=,comm= | awk '{printf "          PID %s  CPU %s%%  memory %.0f MB  running %s  %s\n", $1, $2, $3/1024, $4, $5}'
+  done
+  echo "Free disk: $(df -h / | awk 'NR==2 {print $4}')"
+}
+
+cmd_list() {
+  local d mark
+  for d in "$B/releases"/*/; do
+    [[ -d "$d" ]] || continue
+    d="${d%/}"; mark=""
+    [[ "$(readlink "$B/current" 2>/dev/null)" == "$d" ]] && mark="$mark current"
+    [[ "$(readlink "$B/stable" 2>/dev/null)" == "$d" ]] && mark="$mark stable"
+    [[ "$(readlink "$B/previous" 2>/dev/null)" == "$d" ]] && mark="$mark previous"
+    printf '%-48s %s\n' "$(basename "$d")" "$mark"
+  done
+}
+
+cmd_logs() {
+  local n="${1:-80}"
+  [[ -e "$B/logs/latest.log" ]] || { echo "No BIOME log yet."; return; }
+  echo "== $(readlink "$B/logs/latest.log")"
+  tail -n "$n" "$B/logs/latest.log"
+}
+
+cmd_perf() {  # sample CPU and memory every 5 s for N seconds
+  local secs="${1:-60}" end p
+  end=$(( $(date +%s) + secs ))
+  echo "time      process   CPU%   memory MB"
+  while [[ $(date +%s) -lt $end ]]; do
+    for p in $(python_pids) $(scsynth_pids); do
+      ps -p "$p" -o %cpu=,rss=,comm= | awk -v t="$(date +%H:%M:%S)" '{n=$3; sub(".*/","",n); printf "%s  %-8s %5s   %6.0f\n", t, n, $1, $2/1024}'
+    done
+    [[ -n "$(python_pids)$(scsynth_pids)" ]] || echo "$(date +%H:%M:%S)  BIOME is not running"
+    sleep 5
+  done
+  echo "Whole computer: $(top -l 1 -n 0 | grep -E '^CPU usage|^PhysMem' | tr '\n' ' ')"
+}
+
+cmd_diag() {
+  echo "== Mac mini";  sw_vers | tr '\n' ' '; echo; sysctl -n machdep.cpu.brand_string; echo "$(( $(sysctl -n hw.memsize) / 1073741824 )) GB memory"
+  echo "== Load";      uptime; top -l 1 -n 0 | grep -E '^CPU usage|^PhysMem'
+  echo "== Disk";      df -h / | tail -1
+  echo "== Power";     pmset -g | grep -E '^ (sleep|disksleep|displaysleep|powernap) '
+  echo "== Logged in on screen"; who | grep console || echo "nobody (BIOME cannot start)"
+  echo "== BIOME";     cmd_status
+  echo "== Audio devices"
+  system_profiler SPAudioDataType | grep -E '^        [^ ].*:$|Input Channels|Output Channels|Current SampleRate|Default (Input|Output) Device: Yes' | sed 's/^ *//'
+  echo "== USB devices (controllers, audio interfaces)"
+  system_profiler SPUSBDataType 2>/dev/null | grep -E '^ {8,}[A-Za-z].*:$' | sed 's/^ *//; s/:$//' | grep -vE 'Hub|IR Receiver|Bluetooth|USB 3.0 Bus|^BRCM' || echo "none"
+  echo "== Software"
+  defaults read /Applications/SuperCollider.app/Contents/Info CFBundleShortVersionString 2>/dev/null | sed 's/^/SuperCollider /' || echo "SuperCollider not installed"
+  /Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12 -V 2>/dev/null || echo "Python 3.12 not installed"
+  if [[ -x "$B/current/.venv/bin/python" ]]; then
+    echo "== BIOME check (current release)"
+    (cd "$B/current" && .venv/bin/python -m biome --check) || true
+  fi
+  echo "== Recent crash reports"
+  ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -iE 'python|scsynth' | head -5 || true
+  echo "== Last lines of the BIOME log"; cmd_logs 30
+}
+
+run_task() {  # run a script in the desktop session and wait for it
+  local script="$1" timeout="$2"
+  who | grep -q console || die "Nobody is logged in on the mini's screen."
+  printf '%s\n' "$script" > "$B/run/task.sh"
+  rm -f "$B/run/task.rc"
+  open "$HERE/task.command"
+  local waited=0
+  while [[ ! -s "$B/run/task.rc" ]]; do
+    sleep 5; waited=$((waited + 5))
+    [[ $waited -lt $timeout ]] || die "Still running after ${timeout} s. See ~/BIOME/logs/task-latest.log on the mini."
+  done
+  sleep 1
+  cat "$B/logs/task-latest.log"
+  return "$(cat "$B/run/task.rc")"
+}
+
+cmd_test() {
+  [[ -L "$B/current" ]] || die "Nothing deployed yet."
+  if [[ "${1:-}" == "--scsynth" ]]; then
+    biome_pid >/dev/null && die "Stop BIOME first (tests use the audio server)."
+    echo "Running the tests with the real audio server, on the mini's desktop. Makes quiet sound."
+    run_task 'BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests 2>&1 | tail -25' 1800
+  else
+    cd "$B/current" && QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests 2>&1 | tail -25
+  fi
+}
+
+cmd_soak() {  # soak MINUTES [extra soak_test.py options]
+  local mins="${1:-60}"; shift || true
+  biome_pid >/dev/null && die "Stop BIOME first (the soak test runs its own audio server)."
+  echo "Soak test for $mins minutes on the mini's desktop (quiet sound, -30 dB)."
+  run_task ".venv/bin/python scripts/soak_test.py --minutes $mins $* 2>&1 | tail -40" $(( mins * 60 + 600 ))
+}
+
+usage() {
+  cat <<'EOF'
+biomectl.sh: start | stop [--force] | restart | status | list | logs [lines] | perf [seconds]
+             diag | use <release|stable|previous> | rollback | mark-stable
+             test [--scsynth] | soak [minutes] [soak options] | activate <release>
+EOF
+}
+
+c="${1:-status}"; shift || true
+case "$c" in
+  start)       cmd_start "$@" ;;
+  stop)        if [[ "${1:-}" == "--force" ]]; then cmd_force_stop; else cmd_stop; fi ;;
+  restart)     cmd_stop; cmd_start "$@" ;;
+  status)      cmd_status ;;
+  list)        cmd_list ;;
+  logs)        cmd_logs "$@" ;;
+  perf)        cmd_perf "$@" ;;
+  diag)        cmd_diag ;;
+  test)        cmd_test "$@" ;;
+  soak)        cmd_soak "$@" ;;
+  use|activate)
+               t="$(resolve_release "${1:?which release?}")"
+               running=0; biome_pid >/dev/null && running=1
+               [[ $running -eq 1 ]] && cmd_stop
+               switch_to "$t"
+               [[ $running -eq 1 ]] && cmd_start
+               true ;;
+  rollback)    t="$(resolve_release previous)"
+               running=0; biome_pid >/dev/null && running=1
+               [[ $running -eq 1 ]] && cmd_stop
+               switch_to "$t"
+               [[ $running -eq 1 ]] && cmd_start
+               true ;;
+  mark-stable) [[ -L "$B/current" ]] || die "Nothing deployed yet."
+               ln -sfn "$(readlink "$B/current")" "$B/stable"; echo "Stable release: $(rel_name stable)" ;;
+  *)           usage; exit 1 ;;
+esac

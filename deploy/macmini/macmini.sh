@@ -1,0 +1,71 @@
+#!/bin/bash
+# Runs ON THE MACBOOK. Everything for the BIOME Mac mini in one command. See MAC_MINI.md.
+#
+#   deploy/macmini/macmini.sh setup              install SuperCollider, Python, power setting (once)
+#   deploy/macmini/macmini.sh deploy [REF]       copy a commit to the mini and make it current
+#                                                (default: this checkout's HEAD; restarts BIOME
+#                                                 if it was running)
+#   deploy/macmini/macmini.sh start [ARGS]       start BIOME on the mini's screen (ARGS go to
+#                                                run_mac.sh, e.g. --fullscreen)
+#   deploy/macmini/macmini.sh stop | restart | status | list | logs [N] | perf [SECONDS] | diag
+#   deploy/macmini/macmini.sh rollback           back to the release before the last switch
+#   deploy/macmini/macmini.sh use stable|NAME    switch to the stable or a named release
+#   deploy/macmini/macmini.sh mark-stable        remember the current release as known good
+#   deploy/macmini/macmini.sh test [--scsynth]   run BIOME's tests on the mini
+#   deploy/macmini/macmini.sh soak [MIN] [OPTS]  run scripts/soak_test.py on the mini
+#   deploy/macmini/macmini.sh ssh                open a shell on the mini
+#
+# Uses the SSH alias `biome-mini` (~/.ssh/config). Never stores passwords or keys.
+set -euo pipefail
+HOST="${BIOME_MINI_HOST:-biome-mini}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/../.." && pwd)"
+SSH=(ssh -o LogLevel=ERROR "$HOST")
+
+die() { echo "$*" >&2; exit 1; }
+
+sync_tools() {  # the mini's own scripts live in ~/BIOME/bin, separate from releases
+  "${SSH[@]}" 'mkdir -p ~/BIOME/bin'
+  rsync -a --delete -e "ssh -o LogLevel=ERROR" \
+    "$HERE/mini/" "$HERE/versions.env" "$HERE/python-choices.xml" \
+    "$HERE/requirements-gui-monterey.txt" "$HOST:BIOME/bin/"
+}
+
+remote() { "${SSH[@]}" "~/BIOME/bin/biomectl.sh $(printf '%q ' "$@")"; }
+
+cmd_deploy() {
+  local ref="${1:-HEAD}" sha short version name
+  sha="$(git -C "$REPO" rev-parse --verify "$ref^{commit}")" || die "Unknown commit or branch: $ref"
+  short="${sha:0:7}"
+  version="$(git -C "$REPO" show "$sha:biome/__init__.py" | sed -n 's/^__version__ = "\(.*\)"/\1/p')"
+  [[ -n "$version" ]] || die "$ref does not look like BIOME (no biome/__init__.py version)."
+  if [[ "$ref" == "HEAD" ]] && [[ -n "$(git -C "$REPO" status --porcelain --untracked-files=no)" ]]; then
+    echo "Note: uncommitted changes are not deployed; only the last commit ($short) is."
+  fi
+  name="$(date +%Y%m%d-%H%M%S)-v$version-$short"
+  echo "Deploying BIOME $version ($short, $(git -C "$REPO" log -1 --format=%s "$sha" | cut -c1-60)) as $name"
+  sync_tools
+  "${SSH[@]}" "mkdir -p ~/BIOME/releases/$name.part"
+  git -C "$REPO" archive --format=tar "$sha" | "${SSH[@]}" "tar -x -C ~/BIOME/releases/$name.part"
+  "${SSH[@]}" "cat > ~/BIOME/releases/$name.part/DEPLOYED.txt" <<EOF
+version  $version
+commit   $sha
+ref      $ref
+subject  $(git -C "$REPO" log -1 --format=%s "$sha")
+deployed $(date '+%Y-%m-%d %H:%M:%S') from $(scutil --get LocalHostName 2>/dev/null || hostname)
+EOF
+  "${SSH[@]}" "mv ~/BIOME/releases/$name.part ~/BIOME/releases/$name && ~/BIOME/bin/install_release.sh ~/BIOME/releases/$name"
+  remote use "$name"
+  echo "Deployed. The previous release stays on the mini: 'macmini.sh rollback' returns to it."
+}
+
+c="${1:-status}"; shift || true
+case "$c" in
+  setup)   sync_tools; ssh -t -o LogLevel=ERROR "$HOST" '~/BIOME/bin/setup_platform.sh' ;;
+  deploy)  cmd_deploy "$@" ;;
+  ssh)     exec ssh "$HOST" ;;
+  start|stop|restart|status|list|logs|perf|diag|use|rollback|mark-stable|test|soak)
+           sync_tools; remote "$c" "$@" ;;
+  -h|--help|help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)       die "Unknown command '$c'. Try: deploy/macmini/macmini.sh help" ;;
+esac
