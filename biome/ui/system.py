@@ -7,8 +7,7 @@ diagnostics, so problems can be looked at without the Terminal.
   screen update rate (30 or 15 times a second).
 - Diagnostics: version, audio server state and load, late messages, the slowest
   control-loop pass, synths, memory, controllers and recent messages.
-- Trying sounds (SL-B): "Play next sound" plays the library's sounds in turn, quietly,
-  through the master and safety stage; Stop fades it out.
+- Trying sounds: on the Samples page (SL-C; SL-B had buttons here).
 - The sample library (SL-A): how many sounds were found, in which categories, which
   files cannot be used. Opening the page looks through the folders again, so new
   sounds appear without restarting BIOME.
@@ -66,11 +65,6 @@ class SystemPage(QWidget):
             note.setWordWrap(True)
         self.samples = QLabel("")
         self.samples.setWordWrap(True)
-        # Trying sounds (SL-B), until the Samples page arrives (SL-C).
-        self.play_next = TouchButton("Play next sound", theme.ACCENT)
-        self.play_next.clicked.connect(lambda: self.control.command("audition_next"))
-        self.play_stop = TouchButton("Stop", theme.ACCENT)
-        self.play_stop.clicked.connect(lambda: self.control.command("audition_stop"))
 
         left = QVBoxLayout()
         for slider in self.sliders.values():
@@ -89,11 +83,6 @@ class SystemPage(QWidget):
         right = QVBoxLayout()
         right.addWidget(self.info)
         right.addWidget(self.samples)
-        plays = QHBoxLayout()
-        plays.addWidget(self.play_next, 2)
-        plays.addWidget(self.play_stop, 1)
-        right.addLayout(plays)
-        self.plays = plays
         right.addWidget(self.log)
         right.addStretch(1)
 
@@ -127,7 +116,7 @@ class SystemPage(QWidget):
 
     def set_scale(self, scale: float) -> None:
         gap = int(8 * scale)
-        for layout in (self.head, self.left, self.right, self.body, self.outer, self.plays):
+        for layout in (self.head, self.left, self.right, self.body, self.outer):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -142,8 +131,6 @@ class SystemPage(QWidget):
             w.set_scale(scale)
         self.picture.set_scale(scale)
         self.rate.set_scale(scale)
-        self.play_next.set_scale(scale)
-        self.play_stop.set_scale(scale)
 
     def show_snapshot(self, snap) -> None:
         for view in snap.params:

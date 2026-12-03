@@ -25,6 +25,7 @@ class ParamSlider(QWidget):
     """
 
     moved = Signal(str, float)          # parameter id, new position 0-1
+    released = Signal(str)              # parameter id: the drag ended (SL-C)
 
     def __init__(self, pid: str, name: str, parent=None):
         super().__init__(parent)
@@ -66,8 +67,11 @@ class ParamSlider(QWidget):
             self.update()
 
     def mouseReleaseEvent(self, e):
+        was = self.dragging
         self.dragging = False
         self.update()
+        if was:
+            self.released.emit(self.pid)
 
     def paintEvent(self, _e):
         p = QPainter(self)

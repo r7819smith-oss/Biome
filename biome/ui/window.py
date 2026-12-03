@@ -15,6 +15,7 @@ from . import theme
 from .home import HomePage
 from .picture import InstrumentPicture
 from .presets import PresetPage
+from .samples import SamplesPage
 from .system import INPUT_IDS, SystemPage
 from .widgets import LevelMeter, ParamSlider, StatusLight, TouchButton, _font
 
@@ -145,12 +146,15 @@ class MainWindow(QWidget):
         self.system.back.connect(lambda: self._show_page(None))
         self.system.picture_changed.connect(self._picture_chosen)
         self.system.rate_changed.connect(self._rate_chosen)
-        self._page = None               # None (performance), "presets" or "system"
+        self.samples = SamplesPage(control)      # SL-C
+        self.samples.back.connect(lambda: self._show_page(None))
+        self._page = None               # None (performance), "presets", "samples" or "system"
         self.pages = QStackedWidget()
         self.pages.addWidget(self.play_page)
         self.pages.addWidget(self.home)
         self.pages.addWidget(self.presets)
         self.pages.addWidget(self.system)
+        self.pages.addWidget(self.samples)
 
         self.message = QLabel("")
         self.message.setTextInteractionFlags(Qt.NoTextInteraction)
@@ -160,7 +164,10 @@ class MainWindow(QWidget):
         self.system_button.clicked.connect(lambda: self._show_page("system"))
         bottom = QHBoxLayout()
         bottom.addWidget(self.message, 1)
+        self.samples_button = TouchButton("Samples", theme.ACCENT)
+        self.samples_button.clicked.connect(lambda: self._show_page("samples"))
         bottom.addWidget(self.controls_button, 0)
+        bottom.addWidget(self.samples_button, 0)
         bottom.addWidget(self.system_button, 0)
         self.bottom = bottom
 
@@ -231,7 +238,7 @@ class MainWindow(QWidget):
         """Esc closes the home screen or presets page, otherwise leaves full screen."""
         if self.pages.currentWidget() is self.home:
             self.control.command("selector", False)
-        elif self.pages.currentWidget() in (self.presets, self.system):
+        elif self.pages.currentWidget() in (self.presets, self.system, self.samples):
             self._show_page(None)
         elif self.isFullScreen():
             self.showNormal()
@@ -280,11 +287,12 @@ class MainWindow(QWidget):
         self.notice.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.home.set_scale(scale)
         self.bottom.setSpacing(gap)
-        for b in (self.controls_button, self.system_button):
+        for b in (self.controls_button, self.samples_button, self.system_button):
             b.set_scale(scale, 0.8)
             b.setFixedWidth(int(110 * scale))
         self.picture.set_scale(scale)
         self.system.set_scale(scale)
+        self.samples.set_scale(scale)
         for label in (self.voices, self.message, self.preset_label):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -321,13 +329,16 @@ class MainWindow(QWidget):
             self.notice.setVisible(placeholder)
         self.note.setVisible("screen_note" in snap.visual)
         page = self.home if snap.selector_open else \
-            {"presets": self.presets, "system": self.system}.get(self._page, self.play_page)
+            {"presets": self.presets, "system": self.system,
+             "samples": self.samples}.get(self._page, self.play_page)
         if self.pages.currentWidget() is not page:
             self.pages.setCurrentWidget(page)
         if page is self.presets:
             self.presets.show_snapshot(snap)
         elif page is self.system:
             self.system.show_snapshot(snap)
+        elif page is self.samples:
+            self.samples.show_snapshot(snap)
         elif self.view.currentWidget() is self.picture:
             colour = next((v.colour for v in snap.instruments if v.id == snap.instrument_id),
                           (120, 120, 120))
