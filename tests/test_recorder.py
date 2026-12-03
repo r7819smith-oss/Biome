@@ -157,6 +157,17 @@ class ImporterTests(unittest.TestCase):
         self.assertEqual([p.name for p in (self.root / IMPORTED).iterdir()], ["here.wav"])
 
 
+class DemoFolderTests(unittest.TestCase):
+    def test_demo_sounds_are_short_stereo_wavs(self):
+        demo = Path(__file__).resolve().parent.parent / "samples" / "demo"
+        sounds = sorted(demo.glob("*.wav"))
+        self.assertEqual(len(sounds), 5)
+        for path in sounds:
+            h = read_header(path)
+            self.assertEqual(h["channels"], 2, path.name)
+            self.assertTrue(3.0 < h["frames"] / h["sample_rate"] < 8.0, path.name)
+
+
 @unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run against a real scsynth")
 class RealRecordTests(unittest.TestCase):
     """Records two seconds of the (silent) input bus with a real scsynth."""

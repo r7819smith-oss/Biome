@@ -51,7 +51,8 @@ started remotely does not start there (see test status for 2F).
 
 | Test | Result |
 |------|--------|
-| Whole suite with the real audio server: 261 tests pass (15 new) | Tested (cloud), JACK dummy driver |
+| Whole suite with the real audio server: 262 tests pass (16 new) | Tested (cloud), JACK dummy driver |
+| One-minute playing soak: passed, no late messages, 3 synths left | Tested (cloud) |
 | Real server: two seconds recorded from the input bus give a readable stereo WAV of the right length, with no server errors | Tested (cloud), scsynth 3.13 |
 | End to end with the real server: Record, stop, the take appears under "Recorded"; importing a file puts it under "Imported" | Tested (cloud) |
 | Demo sounds rendered on the real server; levels checked by measurement, not by ear | Tested (cloud) |

@@ -245,7 +245,9 @@ class ControlAndScreenTests(unittest.TestCase):
         wav(root / "Textures" / "one.wav")
         env = {"BIOME_SAMPLES": str(root), "BIOME_SETTINGS": str(tmp / "s" / "settings.json")}
         with mock.patch.dict(os.environ, env):
-            c = ControlThread(load_config(), engine=FakeEngine(),
+            config = load_config()
+            config["samples"]["demo_folder"] = str(tmp / "no demo")     # just the test's sounds
+            c = ControlThread(config, engine=FakeEngine(),
                               midi=MidiManager(backend=FakeBackend([], []), poll_interval=60))
             c.start()
             try:

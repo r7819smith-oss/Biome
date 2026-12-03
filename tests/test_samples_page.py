@@ -61,6 +61,7 @@ class SamplesPageTests(unittest.TestCase):
         self.env.start()
         config = load_config()
         config["presets"]["user_dir"] = str(self.tmp / "presets")
+        config["samples"]["demo_folder"] = str(self.tmp / "no demo")    # just the test's sounds
         self.control = ControlThread(config, engine=FakeEngine(),
                                      midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
                                                       profiles=load_profiles()))
