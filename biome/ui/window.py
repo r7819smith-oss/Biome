@@ -239,6 +239,8 @@ class MainWindow(QWidget):
         """Esc closes the home screen or presets page, otherwise leaves full screen."""
         if self.pages.currentWidget() is self.home:
             self.control.command("selector", False)
+        elif self.pages.currentWidget() is self.samples and self.samples.editing:
+            self.samples.close_edit()                 # Esc cancels renaming first
         elif self.pages.currentWidget() in (self.presets, self.system, self.samples):
             self._show_page(None)
         elif self.isFullScreen():

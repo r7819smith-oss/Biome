@@ -13,9 +13,10 @@ Opening it looks through the sample folders again, so new sounds appear.
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QScrollArea, QScroller, QVBoxLayout,
+from PySide6.QtWidgets import (QFileDialog, QLineEdit, QHBoxLayout, QLabel, QScrollArea, QScroller, QVBoxLayout,
                                QWidget)
 
+from ..core.samples import DEMO
 from ..core.sample_bank import AUDITION_DB_RANGE, STREAM_SECONDS
 from . import theme
 from .widgets import ParamSlider, TouchButton, _font
@@ -23,6 +24,7 @@ from .widgets import ParamSlider, TouchButton, _font
 ALL = ""                    # the "All" category
 MAX_ROWS = 200              # rows shown at once; more are listed by category
 LEVEL_ID = "audition.level"
+HOLD_MS = 600               # hold a sound this long to rename or delete it
 
 
 def length_text(seconds: float) -> str:
@@ -120,6 +122,32 @@ class SamplesPage(QWidget):
         controls.addWidget(self.stop, 1)
         controls.addWidget(self.record, 1)
         controls.addWidget(self.import_button, 1)
+        self.controls_box = QWidget()
+        self.controls_box.setLayout(controls)
+        controls.setContentsMargins(0, 0, 0, 0)
+
+        # Rename and delete (SL-D follow-up): hold a sound to open this in place of the
+        # controls. Delete asks for a second tap and moves the file to the Trash.
+        self.editing: str | None = None              # the sound's relative path
+        self.name_edit = QLineEdit()
+        self.name_edit.setMaxLength(120)
+        self.name_edit.returnPressed.connect(self._rename)
+        self.rename_button = TouchButton("Rename", theme.ACCENT)
+        self.rename_button.clicked.connect(self._rename)
+        self.delete_button = TouchButton("Delete", theme.MUTE, on_text="Sure? Tap again")
+        self.delete_button.clicked.connect(self._delete)
+        self.cancel_button = TouchButton("Cancel", theme.ACCENT)
+        self.cancel_button.clicked.connect(self.close_edit)
+        edit = QHBoxLayout()
+        edit.setContentsMargins(0, 0, 0, 0)
+        edit.addWidget(self.name_edit, 3)
+        edit.addWidget(self.rename_button, 1)
+        edit.addWidget(self.delete_button, 1)
+        edit.addWidget(self.cancel_button, 1)
+        self.edit_box = QWidget()
+        self.edit_box.setLayout(edit)
+        self.edit_box.hide()
+        self.edit = edit
 
         body = QHBoxLayout()
         body.addWidget(self.cat_scroll, 2)
@@ -128,11 +156,16 @@ class SamplesPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addLayout(head)
         outer.addLayout(body, 1)
-        outer.addLayout(controls)
+        outer.addWidget(self.controls_box)
+        outer.addWidget(self.edit_box)
         outer.addWidget(self.status)
         self.head, self.body, self.controls, self.outer = head, body, controls, outer
         self._sounds: tuple = ()
         self._shown: tuple = (None, None)       # (sounds, category) the rows were built for
+
+    def hideEvent(self, event) -> None:
+        super().hideEvent(event)
+        self.close_edit()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -144,7 +177,7 @@ class SamplesPage(QWidget):
         self.scale = scale
         gap = int(8 * scale)
         for layout in (self.head, self.body, self.controls, self.outer, self.cat_box,
-                       self.sound_box):
+                       self.sound_box, self.edit):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -154,8 +187,15 @@ class SamplesPage(QWidget):
         self.back_button.set_scale(scale)
         self.back_button.setFixedWidth(int(120 * scale))
         self.level.set_scale(scale)
-        for b in (self.stop, self.record, self.import_button):
+        for b in (self.stop, self.record, self.import_button, self.rename_button,
+                  self.delete_button, self.cancel_button):
             b.set_scale(scale)
+        self.name_edit.setFont(_font(theme.BASE_FONT * scale))
+        self.name_edit.setFixedHeight(int(theme.MIN_TOUCH * scale))
+        self.name_edit.setStyleSheet(
+            f"QLineEdit {{ background: {theme.PANEL}; color: {theme.TEXT}; "
+            f"border: 1px solid {theme.BORDER}; border-radius: {int(6 * scale)}px; "
+            f"padding: 0 {int(10 * scale)}px; }}")
         for b in (*self.cat_rows.values(), *self.sound_rows.values()):
             b.set_scale(scale)
 
@@ -172,7 +212,7 @@ class SamplesPage(QWidget):
             row.set_checked(name == self.category)
         state, rel, how = snap.audition
         for key, row in self.sound_rows.items():
-            row.set_checked(state in ("loading", "playing") and key == rel)
+            row.set_checked((state in ("loading", "playing") and key == rel) or key == self.editing)
         self.level.show_value(level_position(snap.audition_db), f"{snap.audition_db:+.0f} dB"
                               if snap.audition_db else "0 dB")
         recording, seconds, name = snap.recording
@@ -181,7 +221,13 @@ class SamplesPage(QWidget):
         self.record.update()
         self.import_button.text = "Copying..." if snap.importing else "Import"
         self.import_button.update()
-        self.status.setText(self._status(v, snap.audition, snap.recording, snap.importing))
+        if self.editing and not any(s.rel == self.editing for s in v.sounds):
+            self.close_edit()                        # renamed, deleted or gone from Finder
+        if self.editing:
+            self.status.setText("Type a new name and press Rename, or Delete to move it "
+                                "to the Trash (you can put it back from there).")
+        else:
+            self.status.setText(self._status(v, snap.audition, snap.recording, snap.importing))
 
     def choose_files(self) -> None:
         """The computer's own file picker (GUI thread); the copying happens on the
@@ -227,6 +273,8 @@ class SamplesPage(QWidget):
             label = row_text(sound)
             row = TouchButton(label, theme.ACCENT_DIM, on_text=label)
             row.clicked.connect(lambda r=sound.rel: self._tap(r))
+            row.long_press_ms = HOLD_MS
+            row.long_pressed.connect(lambda r=sound.rel: self.open_edit(r))
             row.set_scale(self.scale)
             self.sound_rows[sound.rel] = row
             self.sound_box.insertWidget(i + 1, row)
@@ -244,6 +292,45 @@ class SamplesPage(QWidget):
             self.empty.setText("")
         self.empty.setVisible(bool(self.empty.text()))
         self._shown = (self._sounds, self.category)
+
+    # Rename and delete ---------------------------------------------------------
+
+    def open_edit(self, rel: str) -> None:
+        sound = next((s for s in self._sounds if s.rel == rel), None)
+        if sound is None:
+            return
+        if sound.category == DEMO:
+            self.status.setText(f"{sound.name} is a demo sound; demo sounds cannot be changed.")
+            return
+        self.editing = rel
+        self.name_edit.setText(sound.name)
+        self.name_edit.selectAll()
+        self.delete_button.set_checked(False)
+        self.controls_box.hide()
+        self.edit_box.show()
+        self.name_edit.setFocus()
+        for key, row in self.sound_rows.items():
+            row.set_checked(key == rel)
+
+    def close_edit(self) -> None:
+        self.editing = None
+        self.delete_button.set_checked(False)
+        self.edit_box.hide()
+        self.controls_box.show()
+
+    def _rename(self) -> None:
+        if self.editing:
+            self.control.command("sample_rename", self.editing, self.name_edit.text())
+            self.close_edit()
+
+    def _delete(self) -> None:
+        if not self.editing:
+            return
+        if not self.delete_button.checked:           # first tap: ask
+            self.delete_button.set_checked(True)
+            return
+        self.control.command("sample_delete", self.editing)
+        self.close_edit()
 
     def _tap(self, rel: str) -> None:
         row = self.sound_rows.get(rel)

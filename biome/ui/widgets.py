@@ -2,7 +2,7 @@
 
 import math
 
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -177,10 +177,14 @@ class StatusLight(QWidget):
 class TouchButton(QWidget):
     """A large button. `checkable` buttons stay on until pressed again.
 
-    `hold` buttons are on only while pressed (used for the test note)."""
+    `hold` buttons are on only while pressed (used for the test note). With
+    `long_press_ms` set, holding the button that long emits `long_pressed` instead of
+    `clicked` (a sound's rename and delete panel, SL-D follow-up); moving the finger
+    (scrolling) cancels it."""
 
     clicked = Signal()
     toggled = Signal(bool)
+    long_pressed = Signal()
 
     def __init__(self, text: str, on_colour: str = theme.ACCENT, checkable: bool = False,
                  hold: bool = False, on_text: str | None = None, parent=None):
@@ -188,6 +192,9 @@ class TouchButton(QWidget):
         self.text, self.on_text, self.on_colour = text, on_text or text, on_colour
         self.checkable, self.hold = checkable, hold
         self.checked, self.pressed, self.scale = False, False, 1.0
+        self.long_press_ms = 0
+        self._long_timer: QTimer | None = None
+        self._long_fired, self._press_at = False, None
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.set_scale(1.0)
 
@@ -201,8 +208,27 @@ class TouchButton(QWidget):
             self.checked = checked
             self.update()
 
+    def _long_fire(self) -> None:
+        if self.pressed:
+            self._long_fired = True
+            self.pressed = False
+            self.update()
+            self.long_pressed.emit()
+
+    def mouseMoveEvent(self, e):
+        if self._press_at is not None and self._long_timer is not None:
+            if (e.position() - self._press_at).manhattanLength() > 12 * self.scale:
+                self._long_timer.stop()             # a drag to scroll, not a hold
+
     def mousePressEvent(self, e):
         self.pressed = True
+        self._long_fired, self._press_at = False, e.position()
+        if self.long_press_ms:
+            if self._long_timer is None:
+                self._long_timer = QTimer(self)
+                self._long_timer.setSingleShot(True)
+                self._long_timer.timeout.connect(self._long_fire)
+            self._long_timer.start(self.long_press_ms)
         if self.hold:
             self.set_checked(True)
             self.toggled.emit(True)
@@ -211,6 +237,13 @@ class TouchButton(QWidget):
     def mouseReleaseEvent(self, e):
         inside = self.rect().contains(e.position().toPoint())
         self.pressed = False
+        self._press_at = None
+        if self._long_timer is not None:
+            self._long_timer.stop()
+        if self._long_fired:                         # the hold already did its job
+            self._long_fired = False
+            self.update()
+            return
         if self.hold:
             self.set_checked(False)
             self.toggled.emit(False)
