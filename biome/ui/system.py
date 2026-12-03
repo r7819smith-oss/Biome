@@ -7,6 +7,8 @@ diagnostics, so problems can be looked at without the Terminal.
   screen update rate (30 or 15 times a second).
 - Diagnostics: version, audio server state and load, late messages, the slowest
   control-loop pass, synths, memory, controllers and recent messages.
+- Trying sounds (SL-B): "Play next sound" plays the library's sounds in turn, quietly,
+  through the master and safety stage; Stop fades it out.
 - The sample library (SL-A): how many sounds were found, in which categories, which
   files cannot be used. Opening the page looks through the folders again, so new
   sounds appear without restarting BIOME.
@@ -64,6 +66,11 @@ class SystemPage(QWidget):
             note.setWordWrap(True)
         self.samples = QLabel("")
         self.samples.setWordWrap(True)
+        # Trying sounds (SL-B), until the Samples page arrives (SL-C).
+        self.play_next = TouchButton("Play next sound", theme.ACCENT)
+        self.play_next.clicked.connect(lambda: self.control.command("audition_next"))
+        self.play_stop = TouchButton("Stop", theme.ACCENT)
+        self.play_stop.clicked.connect(lambda: self.control.command("audition_stop"))
 
         left = QVBoxLayout()
         for slider in self.sliders.values():
@@ -82,6 +89,11 @@ class SystemPage(QWidget):
         right = QVBoxLayout()
         right.addWidget(self.info)
         right.addWidget(self.samples)
+        plays = QHBoxLayout()
+        plays.addWidget(self.play_next, 2)
+        plays.addWidget(self.play_stop, 1)
+        right.addLayout(plays)
+        self.plays = plays
         right.addWidget(self.log)
         right.addStretch(1)
 
@@ -115,7 +127,7 @@ class SystemPage(QWidget):
 
     def set_scale(self, scale: float) -> None:
         gap = int(8 * scale)
-        for layout in (self.head, self.left, self.right, self.body, self.outer):
+        for layout in (self.head, self.left, self.right, self.body, self.outer, self.plays):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -130,6 +142,8 @@ class SystemPage(QWidget):
             w.set_scale(scale)
         self.picture.set_scale(scale)
         self.rate.set_scale(scale)
+        self.play_next.set_scale(scale)
+        self.play_stop.set_scale(scale)
 
     def show_snapshot(self, snap) -> None:
         for view in snap.params:
@@ -140,20 +154,17 @@ class SystemPage(QWidget):
         connected = ", ".join(snap.controllers) or "none"
         missing = [n for n in snap.expected if n not in snap.controllers]
         lines = [
-            f"BIOME {__version__}",
-            f"Audio: {audio}, {rate}",
-            f"Audio load: {snap.dsp_avg:.1f}% average, {snap.dsp_peak:.1f}% peak",
-            f"Late messages: {snap.late_messages}",
-            f"Slowest control pass: {snap.loop_ms:.1f} ms",
-            f"Synths running: {snap.synths}",
-            f"Memory (peak): {snap.memory_mb:.0f} MB",
-            f"Internal errors: {snap.internal_errors}",
+            f"BIOME {__version__}. Audio: {audio}, {rate}",
+            f"Audio load: {snap.dsp_avg:.1f}% average, {snap.dsp_peak:.1f}% peak; "
+            f"late messages: {snap.late_messages}",
+            f"Slowest control pass: {snap.loop_ms:.1f} ms; synths running: {snap.synths}",
+            f"Memory (peak): {snap.memory_mb:.0f} MB; internal errors: {snap.internal_errors}",
             f"Controllers: {connected}" + (f"; not found: {', '.join(missing)}" if missing else ""),
         ]
         if snap.midi_error:
             lines.append(f"MIDI: {snap.midi_error}")
         self.info.setText("\n".join(lines))
-        self.samples.setText(samples_text(snap.samples))
+        self.samples.setText(samples_text(snap.samples, snap.audition))
         self.log.setText("Recent:\n" + "\n".join(snap.messages[-4:]) if snap.messages else "")
 
 
@@ -162,7 +173,7 @@ def _home(path: str) -> str:
     return "~" + path[len(home):] if path.startswith(home + "/") else path
 
 
-def samples_text(v) -> str:
+def samples_text(v, audition=None) -> str:
     """The sample library in a few lines for the System page (SL-A)."""
     if v is None:
         return ""
@@ -193,4 +204,8 @@ def samples_text(v) -> str:
         more = f" and {len(v.problems) - 2} more" if len(v.problems) > 2 else ""
         n = len(v.problems)
         lines.append(f"{n} file{'s' if n != 1 else ''} cannot be used: {shown}{more}")
+    if audition and audition[0] != "idle":
+        state, rel, how = audition
+        word = {"loading": "Loading", "playing": "Playing", "stopping": "Stopping"}.get(state, state)
+        lines.append(f"{word}: {rel} ({how})")
     return "\n".join(lines)

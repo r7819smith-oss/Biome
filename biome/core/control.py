@@ -30,6 +30,7 @@ from ..hal.midi import MidiManager
 from ..instruments import INSTRUMENTS, instrument_class
 from .parameters import build_parameters
 from .presets import PresetError, PresetStore, user_preset_dir
+from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
 from .session import PlaySession, load_mapping
 
@@ -95,6 +96,7 @@ class Snapshot:
     synths: int = 0                    # synths running in the audio server
     memory_mb: float = 0.0             # BIOME's peak memory use
     samples: SamplesView = field(default_factory=SamplesView)   # the sample library (SL-A)
+    audition: tuple = ("idle", "", "")   # (state, relative path, how) of the sound playing (SL-B)
 
 
 def _value_text(p) -> str:
@@ -151,6 +153,9 @@ class ControlThread:
         self._loop_ms = 0.0
         self.samples = sample_library(config)
         self._samples_line = ""
+        self.bank = SampleBank(self.samples.memory, on_change=self.samples.changed)
+        self.audition = Audition(self.bank, log=self.log)
+        self._audition_index = -1
 
     # The active instrument's class, parameters and mapping. Before the control thread
     # has started they are the starting instrument's; afterwards they change only on the
@@ -230,6 +235,8 @@ class ControlThread:
         """Connect the session to a (new) engine, carrying over master volume and mute."""
         muted = session.engine.muted
         self.engine = engine
+        self.audition.reset()
+        self.bank.attach(engine)              # sounds loaded before went with the old server
         # Old notes died with the old server (or there is no server): the instrument
         # forgets them.
         session.engine_replaced(engine if engine is not None else _SilentEngine(muted=muted))
@@ -321,6 +328,8 @@ class ControlThread:
                 self.log(f"{event.device} {event.kind}")
             session.handle(event)
         self._apply_commands(session)
+        self.bank.poll()
+        self.audition.tick()
         line = self.samples.poll()
         if line and line != self._samples_line:     # say it once, not on every look
             self._samples_line = line
@@ -369,6 +378,14 @@ class ControlThread:
                     self._preset_command(session, name[7:], args)
                 elif name == "samples_rescan":          # look through the sample folders again
                     self.samples.rescan()
+                elif name == "audition_next":           # play the next sound in the library
+                    self._audition_step(+1)
+                elif name == "audition":                # play one sound, by relative path
+                    sample = self.samples.find(str(args[0]))
+                    if sample is not None:
+                        self.audition.play(sample)
+                elif name == "audition_stop":
+                    self.audition.stop()
                 elif name == "restart_audio":           # retry after a failed start
                     if self.engine is None and self._restart_at is None:
                         self._restarts.clear()
@@ -376,6 +393,14 @@ class ControlThread:
                         self._audio = "restarting"
             except (KeyError, IndexError, ValueError, TypeError):
                 pass   # a malformed request from the GUI never stops the control thread
+
+    def _audition_step(self, step: int) -> None:
+        sounds = self.samples.samples
+        if not sounds:
+            self.log("No sounds in the sample library to play.")
+            return
+        self._audition_index = (self._audition_index + step) % len(sounds)
+        self.audition.play(sounds[self._audition_index])
 
     def _save_settings(self, updates: dict) -> None:
         """Remember a screen choice in the user settings file (1E)."""
@@ -526,6 +551,7 @@ class ControlThread:
             synths=int(getattr(engine, "synth_count", 0)) if engine else 0,
             memory_mb=_peak_memory_mb(),
             samples=self.samples.view(),
+            audition=self.audition.view(),
         )
         with self._snapshot_lock:
             self._snapshot = snap
