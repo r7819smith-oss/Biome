@@ -148,6 +148,7 @@ class MainWindow(QWidget):
         self.system.rate_changed.connect(self._rate_chosen)
         self.samples = SamplesPage(control)      # SL-C
         self.samples.back.connect(lambda: self._show_page(None))
+        self.setAcceptDrops(True)                # drop sound files on the window (SL-D)
         self._page = None               # None (performance), "presets", "samples" or "system"
         self.pages = QStackedWidget()
         self.pages.addWidget(self.play_page)
@@ -263,6 +264,22 @@ class MainWindow(QWidget):
             self.sliders[pid] = slider
             self.grid.addWidget(slider, row, col)
         self._param_ids = tuple(v.id for v in snap.params)
+
+    # Drag and drop (SL-D): sound files or folders dropped anywhere on the window are
+    # copied into the library's Imported folder; the Samples page opens to show them.
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls() and any(u.isLocalFile() for u in e.mimeData().urls()):
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dropEvent(self, e):
+        paths = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+        if paths:
+            e.acceptProposedAction()
+            self.control.command("samples_import", paths)
+            self._show_page("samples")
 
     def toggle_fullscreen(self) -> None:
         self.showNormal() if self.isFullScreen() else self.showFullScreen()

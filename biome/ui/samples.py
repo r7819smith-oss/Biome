@@ -13,7 +13,7 @@ Opening it looks through the sample folders again, so new sounds appear.
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QScrollArea, QScroller, QVBoxLayout,
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QScrollArea, QScroller, QVBoxLayout,
                                QWidget)
 
 from ..core.sample_bank import AUDITION_DB_RANGE, STREAM_SECONDS
@@ -30,6 +30,12 @@ def length_text(seconds: float) -> str:
     if seconds < 10:
         return f"{seconds:.1f} s"
     m, s = divmod(int(round(seconds)), 60)
+    return f"{m}:{s:02d}"
+
+
+def clock(seconds: float) -> str:
+    """Recording time as m:ss."""
+    m, s = divmod(int(max(0.0, seconds)), 60)
     return f"{m}:{s:02d}"
 
 
@@ -102,11 +108,18 @@ class SamplesPage(QWidget):
             lambda _p: self.control.command("audition_level", level_db(self.level.position), True))
         self.stop = TouchButton("Stop", theme.ACCENT)
         self.stop.clicked.connect(lambda: self.control.command("audition_stop"))
+        # Record line in, and import from the computer (SL-D).
+        self.record = TouchButton("Record", theme.MUTE, on_text="Stop recording")
+        self.record.clicked.connect(lambda: self.control.command("record"))
+        self.import_button = TouchButton("Import", theme.ACCENT)
+        self.import_button.clicked.connect(self.choose_files)
         self.status = QLabel("")
         self.status.setWordWrap(True)
         controls = QHBoxLayout()
         controls.addWidget(self.level, 3)
         controls.addWidget(self.stop, 1)
+        controls.addWidget(self.record, 1)
+        controls.addWidget(self.import_button, 1)
 
         body = QHBoxLayout()
         body.addWidget(self.cat_scroll, 2)
@@ -141,7 +154,8 @@ class SamplesPage(QWidget):
         self.back_button.set_scale(scale)
         self.back_button.setFixedWidth(int(120 * scale))
         self.level.set_scale(scale)
-        self.stop.set_scale(scale)
+        for b in (self.stop, self.record, self.import_button):
+            b.set_scale(scale)
         for b in (*self.cat_rows.values(), *self.sound_rows.values()):
             b.set_scale(scale)
 
@@ -161,7 +175,22 @@ class SamplesPage(QWidget):
             row.set_checked(state in ("loading", "playing") and key == rel)
         self.level.show_value(level_position(snap.audition_db), f"{snap.audition_db:+.0f} dB"
                               if snap.audition_db else "0 dB")
-        self.status.setText(self._status(v, snap.audition))
+        recording, seconds, name = snap.recording
+        self.record.set_checked(recording)
+        self.record.on_text = f"Stop {clock(seconds)}"
+        self.record.update()
+        self.import_button.text = "Copying..." if snap.importing else "Import"
+        self.import_button.update()
+        self.status.setText(self._status(v, snap.audition, snap.recording, snap.importing))
+
+    def choose_files(self) -> None:
+        """The computer's own file picker (GUI thread); the copying happens on the
+        control thread's worker."""
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, "Import sounds into BIOME", str(Path.home()),
+            "Sounds (*.wav *.wave *.aif *.aiff)")
+        if paths:
+            self.control.command("samples_import", list(paths))
 
     def _cats(self) -> list:
         return [(k, n) for k, n in getattr(self, "_cat_counts", ())]
@@ -206,7 +235,8 @@ class SamplesPage(QWidget):
             home = str(Path.home())
             folder = "~" + folder[len(home):] if folder.startswith(home + "/") else folder
             self.empty.setText("No sounds yet. Put WAV or AIFF files in " + (folder or
-                               "your sample folder") + "; its subfolders become categories.")
+                               "your sample folder") + " (its subfolders become categories), "
+                               "drag them onto this window, use Import, or Record.")
         elif len(sounds) > MAX_ROWS:
             self.empty.setText(f"Showing the first {MAX_ROWS} of {len(sounds)}: choose a "
                                "category on the left to see the rest.")
@@ -223,8 +253,12 @@ class SamplesPage(QWidget):
             self.control.command("audition", rel)
 
     @staticmethod
-    def _status(v, audition) -> str:
+    def _status(v, audition, recording=(False, 0.0, ""), importing=False) -> str:
         state, rel, how = audition
+        if recording[0]:
+            return f"Recording line in: {recording[2]} ({clock(recording[1])})."
+        if importing:
+            return "Copying sounds into the Imported folder..."
         if state in ("loading", "playing"):
             return f"{'Loading' if state == 'loading' else 'Playing'}: {rel} ({how})."
         if state == "stopping":
