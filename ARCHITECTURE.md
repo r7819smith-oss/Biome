@@ -478,6 +478,27 @@ reports the same frames, channels and rate. Roy confirmed this choice on 2026-12
 ("Skip it, use BIOME's reader"); if `soundfile` is ever needed, only `read_header`
 changes.
 
+### AD-32 Sounds in the audio server: sample bank and audition. Adopted 2026-12-03 (SL-B).
+`biome/core/sample_bank.py`, on the control thread. `SampleBank` owns buffer numbers
+100-899 (scsynth's default is 1024 buffers) and loads a sound whole (`/b_allocRead`, or
+`/b_allocReadChannel` for one channel or the first two of a file with more) or, for
+sounds over 20 s or too big for the memory left, streams it from disk (`/b_alloc` of a
+131072-frame cue buffer, then `/b_read` with "leave file open", as the DiskIn and
+VDiskIn help pages ask). Users are counted; the last one to let go frees the buffer
+(`/b_close` first for a stream). The free is sent 0.25 s late, after any player stop
+already scheduled, and a freed buffer number rests 1 s before reuse, so a buffer is
+never freed under a player or after a new load. Every command is asynchronous: the
+server's `/done`, `/fail` and `/n_end` replies become events that the bank takes in
+each loop pass; nothing waits. Players: `biome_sample_play1/2` (PlayBuf at
+BufRateScale, so any file rate plays at its pitch) and `biome_sample_stream1/2`
+(VDiskIn, whose rate BIOME sets to file rate over server rate). Both write only to the
+mix bus, so they pass the master and safety stage, with clamped, smoothed level and a
+gated fade. `Audition` plays one sound at a time at about -12 dB before the master; a
+new sound waits for the old one's 0.3 s fade. When the audio server restarts, the bank
+forgets everything it held. *Why:* the spec forbids loading a large library into
+memory (§5.2) and audio must never wait on the control thread (AD-3); asynchronous
+replies keep a slow disk from stalling sound or controllers.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

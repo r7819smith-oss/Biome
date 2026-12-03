@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.3.2 (milestone SL-B, load, stream and audition sounds, 2026-12-03)
+
+- The System page has "Play next sound" and "Stop": BIOME plays the sounds in your
+  sample library in turn, quietly, through the master volume and safety stage. Short
+  sounds are loaded whole; long ones (over 20 seconds) stream from disk. Each sound is
+  freed from memory when it stops.
+- Sounds at any sample rate play at their right pitch; files with more than two
+  channels play their first two.
+- Fix: a controller reconnecting while BIOME listed the MIDI ports showed "Could not
+  list MIDI ports" and briefly dropped the controllers. BIOME now tries again and keeps
+  them connected.
+- The System page's diagnostics are more compact, to make room.
+
 ## 0.3.1 (milestone SL-A, sample library index, 2026-12-03)
 
 - BIOME looks through your sample folder (`~/Music/BIOME Samples`, created by

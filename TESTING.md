@@ -152,6 +152,27 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone SL-B test on the Mac (load, stream and audition sounds, 0.3.2)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`. Monitoring low to start: auditions
+play at about -12 dB before the master volume.
+
+1. Open the System page. Press "Play next sound". The line above the buttons says
+   which sound is playing and whether it is "loaded" (short sounds) or "streamed from
+   disk" (over 20 seconds). You should hear it.
+2. Press it again a few times: each press fades the current sound out and plays the
+   next one in the list. Check sounds recorded at 44.1 kHz and 48 kHz both play at
+   their normal pitch and speed.
+3. Play one of the long recordings for a minute or so: it should play smoothly, with
+   no gaps or crackles. Press Stop: it fades out over a moment, no click.
+4. Let a short sound play to its end: the line clears by itself.
+5. While a sound plays, try MYCELIUM or the test voice: both should still sound.
+6. Rename or move a sound in Finder, then (without reopening the System page) play
+   your way to it: BIOME should say it cannot play it because the file could not be
+   opened, and carry on.
+7. Unplug and replug the Launch Control while BIOME runs: it reconnects, and no "Could
+   not list MIDI ports" message stays on the System page (the fix in this version).
+
 ## Milestone SL-A test on the Mac (sample library index, 0.3.1)
 
 `cd ~/Biome`, `./update_mac.sh` (this also creates `~/Music/BIOME Samples`), then

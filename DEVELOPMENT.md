@@ -2,9 +2,13 @@
 
 ## Current milestone
 
-**SL-A: sample library index (version 0.3.1).** Authorised by Roy on 2026-12-03
-("yes"). Built; awaiting Roy's test on the Mac (TESTING.md, "Milestone SL-A test").
-Roy confirmed skipping `soundfile` (AD-31). Then SL-B, not yet authorised.
+**SL-B: load, stream and audition sounds (version 0.3.2).** Authorised by Roy on
+2026-12-03 ("yes", after SL-A passed). Built; awaiting Roy's test on the Mac
+(TESTING.md, "Milestone SL-B test"). Then SL-C (Samples page), not yet authorised.
+
+SL-A (sample library index, 0.3.1) approved by Roy on 2026-12-03: his folder, three
+categories and a restart all gave the right count; he chose BIOME's own header reader
+over `soundfile` (AD-31).
 
 Stage 2 (MYCELIUM) is complete: version 0.3.0, approved by Roy on 2026-12-03 ("All
 checked and working well") after his hour-long run on the Mac passed.
@@ -14,6 +18,33 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SL-B (0.3.2)
+
+- **Sample bank** (AD-32, `biome/core/sample_bank.py`): sounds loaded whole or
+  streamed from disk (over 20 s, or too big for the memory left), shared between
+  users, freed when the last lets go, counted against the 256 MB limit; a load that
+  would pass it is refused with the reason. Missing or unreadable files are reported.
+- **Players** `biome_sample_play1/2` (PlayBuf) and `biome_sample_stream1/2` (VDiskIn)
+  in `sc/synthdefs`, writing to the mix bus only, with gated fades.
+- **Audition:** "Play next sound" and "Stop" on the System page (until the Samples page
+  in SL-C); one sound at a time at about -12 dB before the master; the line above the
+  buttons says what is playing and whether it is loaded or streamed.
+- **Fix** (Roy's screenshot, 2026-12-03): listing MIDI ports while a controller
+  reconnects no longer drops the controllers or leaves an error on screen.
+- Small decisions, recorded: the stream threshold (20 s), buffer numbers 100-899, the
+  audition level (amp 0.25, about -12 dB), diagnostics on the System page in four
+  lines instead of eight.
+
+## Test status for SL-B
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 240 tests pass (16 new for SL-B, 1 for the MIDI fix) | Tested (cloud), JACK dummy driver |
+| Real server: a 0.6 s stereo file, a 0.6 s mono file at 44.1 kHz and a 21 s stereo file at 44.1 kHz (streamed) each load, reach the output meter, stop with a fade and are freed (the server reports the buffers empty); an AIFF and a four-channel WAV play to the end and free themselves; a missing file is reported, not a server error | Tested (cloud), scsynth 3.13 |
+| Control thread with the real server: "play next" through three sounds and stop; synths back to 3, sample memory back to 0 | Tested (cloud) |
+| One-minute playing soak: passed, no late messages, 3 synths left | Tested (cloud) |
+| Hearing the sounds on the Mac, at the right pitch, with no clicks | **Needs Roy's test** (TESTING.md, "Milestone SL-B test") |
 
 ## Completed in SL-A (0.3.1)
 
@@ -45,7 +76,7 @@ started remotely does not start there (see test status for 2F).
 | Whole suite with the real audio server: 223 tests pass (15 new for the sample library) | Tested (cloud), JACK dummy driver |
 | Header reader against the audio server: 8 files (16/24-bit PCM, 32-bit float, extensible, AIFF, AIFF-C sowt, unfinished recordings) loaded with `/b_allocRead`; `/b_info` frames, channels and rate match the index | Tested (cloud), scsynth 3.13 |
 | System page layout at 800x480 with five sounds and one unusable file (screenshot in project files, `milestone-SL-A/`) | Checked (cloud, offscreen) |
-| Your sample folder on the Mac | **Needs Roy's test** (TESTING.md, "Milestone SL-A test") |
+| Your sample folder on the Mac | **Passed** (Roy, 2026-12-03): 5 sounds, 3 categories, same count after a restart |
 
 ## Next: shared sample library and MYCELIUM second growth (planned)
 
@@ -64,8 +95,8 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 
 | Milestone | Content | Status |
 |-----------|---------|--------|
-| SL-A | Index: background folder scan, index cache, categories, memory cap | Built 2026-12-03 (0.3.1), awaiting Roy |
-| SL-B | Load, stream, free and audition through the safety stage | |
+| SL-A | Index: background folder scan, index cache, categories, memory cap | Approved 2026-12-03 (0.3.1) |
+| SL-B | Load, stream, free and audition through the safety stage | Built 2026-12-03 (0.3.2), awaiting Roy |
 | SL-C | Samples page on the touchscreen | |
 | SL-D | Record and import; demo folder; sample paths in presets with a missing-file fallback | |
 | SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
