@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.3.1 (milestone SL-A, sample library index, 2026-12-03)
+
+- BIOME looks through your sample folder (`~/Music/BIOME Samples`, created by
+  `./setup_mac.sh`) and its own demo folder for WAV and AIFF files, in the background.
+  Subfolders become categories.
+- The System page shows how many sounds were found, their categories and total length,
+  which files cannot be used and why, and the sample memory limit (256 MB on the Mac).
+  Opening the System page looks again, so new sounds appear without restarting.
+- Nothing is loaded or played yet: that is SL-B.
+
 ## 0.3.0 (Stage 2 MYCELIUM approved by Roy, 2026-12-03)
 
 - Release candidate 0.3.0rc1 approved unchanged: Roy's hour-long run on the Mac passed

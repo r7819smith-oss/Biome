@@ -152,7 +152,27 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
-## Stage 2 release candidate checklist (2F)
+## Milestone SL-A test on the Mac (sample library index, 0.3.1)
+
+`cd ~/Biome`, `./update_mac.sh` (this also creates `~/Music/BIOME Samples`), then
+`./run_mac.sh`. Nothing plays from samples yet; this only checks BIOME finds them.
+
+1. Open the System page. It should say "Sample library: 0 sounds" and show the folder
+   `~/Music/BIOME Samples`.
+2. In Finder, open Music, then BIOME Samples. Make two folders, for example
+   `Field recordings` and `Textures`, and copy a few WAV or AIFF files into each, plus
+   one loose file directly in BIOME Samples. Long recordings are fine: nothing is
+   loaded.
+3. Go back to the play screen, then open the System page again. The count, total
+   length and categories (yours, plus "Unsorted" for the loose file) should appear
+   within a second or two. macOS may ask whether Python may use files in your Music
+   folder: allow it.
+4. Copy in something that is not a WAV or AIFF but rename it to end in `.wav`. The
+   System page should say the file cannot be used and why.
+5. Quit and start BIOME again: the same count appears straight away.
+6. Tell me anything listed wrongly, and any file you expected to see that is missing.
+
+
 
 This checklist decides whether Stage 2 (MYCELIUM) is finished. Part A is automated;
 part B is Roy's playing session with the Mac, the UMC22, headphones or monitors and both

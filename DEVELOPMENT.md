@@ -2,11 +2,12 @@
 
 ## Current milestone
 
-**None authorised.** Stage 2 (MYCELIUM) is complete: version 0.3.0, approved by Roy on
-2026-12-03 ("All checked and working well") after his hour-long run on the Mac passed.
-Next, in the order agreed with Roy: the shared sample library (SL-A to SL-D), then
-"MYCELIUM, second growth" (SG-A to SG-F). Both plans and Roy's answers to their
-decisions are below; code waits for Roy's go on SL-A.
+**SL-A: sample library index (version 0.3.1).** Authorised by Roy on 2026-12-03
+("yes"). Built; awaiting Roy's test on the Mac (TESTING.md, "Milestone SL-A test") and
+his answer on `soundfile` (see AD-31). Then SL-B, not yet authorised.
+
+Stage 2 (MYCELIUM) is complete: version 0.3.0, approved by Roy on 2026-12-03 ("All
+checked and working well") after his hour-long run on the Mac passed.
 
 Stage 1 is complete: 0.2.0, approved 2026-12-02. Stage 0 is complete: 0.1.0. All work
 so far is in PR #1.
@@ -14,7 +15,39 @@ so far is in PR #1.
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
 
-## Next: shared sample library and MYCELIUM second growth (planned, not authorised)
+## Completed in SL-A (0.3.1)
+
+- **Sample index** (AD-31, `biome/core/samples.py`): a background scan of
+  `~/Music/BIOME Samples` and `samples/demo` for WAV and AIFF files (PCM, float,
+  WAVE_FORMAT_EXTENSIBLE, A-law and mu-law WAV; AIFF and uncompressed AIFF-C). Hidden
+  files, macOS `._` files and links to folders are skipped; at most 5000 files and 6
+  folder levels. Subfolders become categories; loose files are "Unsorted"; the demo
+  folder is "Demo".
+- **Index file** `sample-index.json` beside the user settings: unchanged files are not
+  read again.
+- **Memory limit** per platform in config (`samples.memory_mb`: 256 MB Mac, 64 MB Pi)
+  and `MemoryBudget`, which SL-B uses before loading.
+- **System page:** count, length and categories, the folder, sample memory, and files
+  that cannot be used with the reason. Opening the page looks through the folders
+  again.
+- `./setup_mac.sh` creates `~/Music/BIOME Samples` if it is missing (BIOME itself only
+  reads the folder).
+- Small decision, recorded: BIOME reads file headers itself instead of adding
+  `soundfile`, which needs NumPy (AD-31); Roy asked to confirm.
+- Measured on the real server (scsynth 3.13): a WAV whose data size is 0 (an unfinished
+  recording) loads as empty, so BIOME lists it as unusable; a size that is too large
+  or a RIFF size of 0 loads what is there, and BIOME counts it the same way.
+
+## Test status for SL-A
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 223 tests pass (15 new for the sample library) | Tested (cloud), JACK dummy driver |
+| Header reader against the audio server: 8 files (16/24-bit PCM, 32-bit float, extensible, AIFF, AIFF-C sowt, unfinished recordings) loaded with `/b_allocRead`; `/b_info` frames, channels and rate match the index | Tested (cloud), scsynth 3.13 |
+| System page layout at 800x480 with five sounds and one unusable file (screenshot in project files, `milestone-SL-A/`) | Checked (cloud, offscreen) |
+| Your sample folder on the Mac | **Needs Roy's test** (TESTING.md, "Milestone SL-A test") |
+
+## Next: shared sample library and MYCELIUM second growth (planned)
 
 Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growth"
 (link in the project thread). Roy's answers, 2026-12-02:
@@ -29,13 +62,13 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | Balance | Unpredictable contests | "Contest": neighbours of different species roll a d20 (plus a little for energy); the loser converts over about 15 s; equal odds; a Contest rate setting, 0 = off; simulated before Roy tries it |
 | Strip species | Species button plus another button | Hold a Launchpad Pro left-column species button and press a strip's seed button; on the Launch Control, Shift + page up/down for the last-touched strip (what Shift sends to be confirmed). Species: Spore cloud, Wanderer, Resonator |
 
-| Milestone | Content |
-|-----------|---------|
-| SL-A | Index: background folder scan, index cache, categories, memory cap |
-| SL-B | Load, stream, free and audition through the safety stage |
-| SL-C | Samples page on the touchscreen |
-| SL-D | Record and import; demo folder; sample paths in presets with a missing-file fallback |
-| SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate |
+| Milestone | Content | Status |
+|-----------|---------|--------|
+| SL-A | Index: background folder scan, index cache, categories, memory cap | Built 2026-12-03 (0.3.1), awaiting Roy |
+| SL-B | Load, stream, free and audition through the safety stage | |
+| SL-C | Samples page on the touchscreen | |
+| SL-D | Record and import; demo folder; sample paths in presets with a missing-file fallback | |
+| SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
 

@@ -456,6 +456,27 @@ for MYCELIUM, rings that species. Screen changes and preset glides do not show i
 *Why:* Roy wants to see what he is adjusting without leaving the picture; the
 information comes from the control thread like every other screen state (AD-3).
 
+### AD-31 Shared sample library: the index. Adopted 2026-12-03 (SL-A).
+`biome/core/samples.py`. A worker thread walks the sample folders (the user's,
+`~/Music/BIOME Samples` by default, then BIOME's `samples/demo`) and reads each WAV or
+AIFF file's header: frames, channels, sample rate, bits, encoding. It hands the
+finished result to the control thread through a queue (`SampleLibrary.poll()` in the
+control loop), so the library's state, like all state, changes only there (AD-3). A
+file's category is its first folder under the sample folder. An index file next to the
+user settings (`sample-index.json`) remembers headers by size and modification time,
+so a rescan reads only new or changed files. Unusable files are listed with the
+reason, never hidden. The memory limit for loaded samples is per platform
+(`samples.memory_mb`: 256 MB on the Mac, 64 MB on the Pi); `MemoryBudget` refuses a
+load that would pass it (used from SL-B). BIOME never writes into the sample folders.
+*Why:* the audio server reads the sound itself (`/b_allocRead`, libsndfile), so Python
+needs only the headers, and a slow or large folder must never hold up sound, controls
+or the screen. The headers are read by BIOME's own code, following the WAV and AIFF
+specifications, rather than by the `soundfile` package Roy agreed to: `soundfile`
+needs NumPy, which BIOME would not otherwise use (AD-8), and Python's own AIFF reader
+is removed in 3.13. Tests load the same files into the real server and check that it
+reports the same frames, channels and rate. Roy is asked to confirm this choice
+(2026-12-03); if he prefers `soundfile`, only `read_header` changes.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).
