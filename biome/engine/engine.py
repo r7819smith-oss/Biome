@@ -433,8 +433,10 @@ class AudioEngine:
         """Stop recording; the file's header is written and the buffer freed. A
         ("done", "/b_close", buf) event follows when the file is complete."""
         self.client.send("/n_free", int(node))
-        self.client.send("/b_close", int(buf))
-        self.client.send("/b_free", int(buf))
+        # The recorder's last block reaches the disk on the server's disk thread after
+        # the node ends; closing at once could race it and leave an empty file (seen
+        # once in ten test runs). Close and free half a second later.
+        self.client.send_bundle(self.latency + 0.5, [("/b_close", int(buf)), ("/b_free", int(buf))])
 
     def _on_done(self, _address: str, params: list) -> None:
         if len(params) >= 2 and str(params[0]).startswith("/b_"):
