@@ -58,6 +58,12 @@ left alone always died out, after 7 to 39 minutes in ten simulated hours):
   `resources`; at resources 0 nothing sprouts and a field can still die out.
 - All notes off, switching away and planting nothing leave no spores: an empty field
   stays empty until something is planted.
+
+Movement (second growth, SG-A; Roy, 2026-12-02: organisms move "now and then"): with
+`movement` above 0 a grown organism sometimes glides to a free neighbouring square over
+MOVE_S (at 0.5 about once every one to two minutes each; at 1 about every 20 s). It
+keeps its old square (`cell`) until it arrives, and the new one is reserved, so its
+pitch and neighbours change once it settles while its picture and pan glide.
 """
 
 from __future__ import annotations
@@ -92,6 +98,8 @@ REACTION_CAP = 3            # at most this many neighbours count for each kind
 WEAK_VIGOUR = 0.7          # a seedling less vigorous than this fades instead of growing
 MAX_DETUNE = 40.0           # cents
 LINK_S = 12.0               # how long a seedling is shown linked to its parent
+MOVE_PER_S = 0.044          # chance per second of a move at Movement 1 (SG-A)
+MOVE_S = 3.0                # a move glides over this long
 NEIGHBOURS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
 
 
@@ -112,10 +120,22 @@ class Organism:
     detune: float = 0.0     # tuning offset in cents (mutation; harmonising pulls it to 0)
     parent: int | None = None   # the organism it spread from, if any
     seedling: bool = False  # spread rather than planted: may fail to take hold
+    origin: tuple | None = None  # moving (SG-A): the square it left, until it arrives
+    dest: tuple | None = None    # moving: the square it is gliding to (kept free for it)
+    moved: float = 0.0           # seconds into the glide
 
     @property
     def cell(self) -> tuple[int, int]:
+        """Its square. While it glides to another (SG-A) this stays the square it left,
+        so its pitch and its neighbours change only once it has settled."""
+        if self.origin is not None:
+            return self.origin
         return int(round(self.x)), int(round(self.y))
+
+    @property
+    def home(self) -> tuple[int, int]:
+        """Where it lives once any glide is over (saved in presets)."""
+        return self.dest if self.dest is not None else self.cell
 
     @property
     def life(self) -> float:
@@ -147,12 +167,14 @@ class Ecosystem:
         self.born = 0           # counters, for diagnostics and tests
         self.died = 0
         self.spread_count = 0
+        self.moved_count = 0
 
     # Changes from the player ----------------------------------------------------
 
     def at(self, cell: tuple[int, int]) -> Organism | None:
+        cell = tuple(cell)
         for o in self.organisms.values():
-            if o.cell == tuple(cell):
+            if o.cell == cell or o.dest == cell:       # a glide's target is taken too
                 return o
         return None
 
@@ -220,10 +242,11 @@ class Ecosystem:
 
     def step(self, dt: float, growth: float = 1.0, limit: int = MAX_ORGANISMS,
              spread: float = 0.0, mutation: float = 0.0, resources: float = 1.0,
-             harmony: float = 0.0, lifespan: float | None = None) -> list[int]:
+             harmony: float = 0.0, lifespan: float | None = None,
+             movement: float = 0.0) -> list[int]:
         """Advance by `dt` seconds. `growth` scales how fast energy changes (1 = normal);
         `spread` (0-1+), `mutation` (0-1), `resources` (0-1) and `harmony` (0-1) shape the
-        interactions (2C); `lifespan` is the setting seedlings start from. Returns the ids
+        interactions (2C); `movement` (0-1) how often organisms move (SG-A); `lifespan` is the setting seedlings start from. Returns the ids
         of organisms that died in this step."""
         dt = max(0.0, min(0.5, dt))       # a long stall must not age everything at once
         dead = []
@@ -268,6 +291,7 @@ class Ecosystem:
             self._harmonise(dt, harmony)
         if spread > 0:
             self._spread(dt, spread, mutation, limit, lifespan)
+        self._move(dt, movement)
         # Over the population limit (it was turned down): the weakest withers.
         self._cull_wait = max(0.0, self._cull_wait - dt)
         if len(self.organisms) > limit and self._cull_wait == 0.0:
@@ -281,6 +305,40 @@ class Ecosystem:
             r.left -= dt
         self.residues = [r for r in self.residues if r.left > 0]
         return dead
+
+    def _move(self, dt: float, movement: float) -> None:
+        """Movement (SG-A; Roy, 2026-12-02: "now and then"): a grown, unfrozen organism
+        sometimes glides to a free square next to it, over MOVE_S, preferring squares
+        with fewer neighbours. Frozen organisms and seedlings stay put; a frozen one
+        stops mid-glide until it is unfrozen."""
+        m = max(0.0, min(1.0, movement))
+        for o in list(self.organisms.values()):
+            if o.frozen:
+                continue
+            if o.dest is not None:
+                o.moved += dt
+                t = min(1.0, o.moved / MOVE_S)
+                k = t * t * (3 - 2 * t)                 # eased: starts and ends gently
+                (fx, fy), (tx, ty) = o.origin, o.dest
+                o.x, o.y = fx + (tx - fx) * k, fy + (ty - fy) * k
+                if t >= 1.0:
+                    o.x, o.y = float(tx), float(ty)
+                    o.origin = o.dest = None
+                    o.moved = 0.0
+                    self.moved_count += 1
+                continue
+            if m <= 0 or o.seedling or self.rng.random() >= MOVE_PER_S * m * m * dt:
+                continue
+            x, y = o.cell
+            free = [(x + dx, y + dy) for dx, dy in NEIGHBOURS
+                    if 0 <= x + dx < 8 and 0 <= y + dy < 8 and self.at((x + dx, y + dy)) is None]
+            if not free:
+                continue
+            weights = [1.0 / (1 + sum(1 for n in self.organisms.values()
+                                      if n is not o and max(abs(n.home[0] - c[0]),
+                                                            abs(n.home[1] - c[1])) == 1))
+                       for c in free]
+            o.origin, o.dest, o.moved = (x, y), self.rng.choices(free, weights)[0], 0.0
 
     def _sprout(self, dt: float, resources: float, lifespan: float | None) -> None:
         if self.rng.random() >= SPORE_PER_S * max(0.0, min(1.0, resources)) * dt:
@@ -380,7 +438,7 @@ class Ecosystem:
     # State ------------------------------------------------------------------------
 
     def save(self) -> dict:
-        return {"organisms": [{"species": o.species, "x": o.x, "y": o.y,
+        return {"organisms": [{"species": o.species, "x": float(o.home[0]), "y": float(o.home[1]),
                                "energy": round(o.energy, 4), "lifespan": round(o.lifespan, 2),
                                "age": round(o.age, 2), "frozen": o.frozen,
                                "vigour": round(o.vigour, 3), "tone": round(o.tone, 3),
