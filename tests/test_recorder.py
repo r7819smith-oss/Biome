@@ -65,6 +65,14 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual(self.saved, [Path(path)])
         self.assertFalse(self.r.on_event(("done", "/b_allocRead", 100)))   # a sample's
 
+    def test_reminds_when_dry_monitoring_is_off(self):
+        r = Recorder(self.root, log=self.messages.append, monitoring=lambda: False)
+        r.attach(self.engine)
+        r.start()
+        self.assertIn("Dry monitoring is off", self.messages[-1])
+        self.r.start()
+        self.assertNotIn("Dry monitoring", self.messages[-1])
+
     def test_cannot_record_without_a_server_or_folder(self):
         r = Recorder(self.root, log=self.messages.append)
         r.attach(object())
