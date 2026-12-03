@@ -30,7 +30,7 @@ from ..hal.midi import MidiManager
 from ..instruments import INSTRUMENTS, instrument_class
 from .parameters import build_parameters
 from .presets import PresetError, PresetStore, user_preset_dir
-from .recorder import Importer, Recorder
+from .recorder import FileEditor, Importer, Recorder
 from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
 from .session import PlaySession, load_mapping
@@ -163,10 +163,36 @@ class ControlThread:
         self._audition_index = -1
         # Recording and importing (SL-D): new sounds appear once the library looks again.
         self.recorder = Recorder(self.samples.user_folder, log=self.log,
-                                 on_saved=lambda path: self.samples.rescan())
+                                 on_saved=lambda path: self.samples.rescan(),
+                                 monitoring=lambda: self.params.value("input.dry") > -59.0)
         self.bank.listeners.append(self.recorder.on_event)
         self.importer = Importer(self.samples.user_folder, log=self.log,
                                  on_saved=lambda paths: self.samples.rescan())
+        self.files = FileEditor(log=self.log, on_done=self.samples.rescan)   # rename, delete
+
+    def _edit_sample(self, command: str, rel: str, new_name: str = "") -> None:
+        """Rename a sound or move it to the Trash: only the user's own sounds (Roy's
+        choice, 2026-12-03), never the demo sounds or a recording still being written."""
+        sample = next((s for s in (self.samples.result.samples if self.samples.result else ())
+                       if s.rel == rel), None)
+        if sample is None:
+            self.log(f"Cannot change {rel}: it is no longer in the library.")
+            return
+        user = {str(Path(p).resolve()) for p, kind in self.samples.folders if kind == "user"}
+        if str(Path(sample.folder).resolve()) not in user:
+            self.log(f"{sample.name} is a demo sound; demo sounds cannot be changed.")
+            return
+        path = Path(sample.path)
+        busy = self.recorder.path if (self.recorder.recording or self.recorder.closing) else None
+        if busy is not None and Path(busy) == path:
+            self.log(f"Cannot change {sample.name} while it is being recorded.")
+            return
+        if self.audition.view()[1] == rel:
+            self.audition.stop()                    # fades; the file can still move
+        if command == "sample_rename":
+            self.files.rename(path, str(new_name))
+        else:
+            self.files.delete(path)
 
     # The active instrument's class, parameters and mapping. Before the control thread
     # has started they are the starting instrument's; afterwards they change only on the
@@ -346,6 +372,7 @@ class ControlThread:
         self.audition.tick()
         self.recorder.tick()
         self.importer.poll()
+        self.files.poll()
         line = self.samples.poll()
         if line and line != self._samples_line:     # say it once, not on every look
             self._samples_line = line
@@ -408,6 +435,8 @@ class ControlThread:
                     self.recorder.stop()
                 elif name == "samples_import":          # list of file or folder paths
                     self.importer.start([str(p) for p in args[0]])
+                elif name in ("sample_rename", "sample_delete"):   # rel (, new name)
+                    self._edit_sample(name, str(args[0]), *args[1:])
                 elif name == "audition_level":          # dB; remembered in the settings
                     db = self.audition.set_level(float(args[0]))
                     if len(args) > 1 and args[1]:       # the drag ended: save it once

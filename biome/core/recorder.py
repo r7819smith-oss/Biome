@@ -11,6 +11,8 @@ from my computer").
   The originals are never moved or changed, and nothing is overwritten: a name that is
   taken gets " 2", " 3" and so on.
 
+- `FileEditor` renames a sound or moves it to the Trash (SL-D follow-up).
+
 These are the only places BIOME writes into the sample folder. Both belong to the
 control thread; the importer's worker hands its result back through `poll()`.
 """
@@ -53,8 +55,11 @@ def _free_mb(folder: Path) -> float:
 
 
 class Recorder:
-    def __init__(self, folder: Path | None, log=None, on_saved=None):
+    def __init__(self, folder: Path | None, log=None, on_saved=None, monitoring=None):
         self.folder = Path(folder).expanduser() / RECORDED if folder else None
+        # True if line in can be heard (dry monitoring up); else a reminder on start
+        # (Roy, 2026-12-03). Not switched on by itself: a microphone could feed back.
+        self.monitoring = monitoring or (lambda: True)
         self.log = log or (lambda text: None)
         self.on_saved = on_saved or (lambda path: None)
         self.engine = None
@@ -108,6 +113,9 @@ class Recorder:
         self.node = self.engine.record_start(RECORD_BUFFER, str(self.path))
         self.started = time.monotonic()
         self.log(f"Recording line in to {RECORDED}/{self.path.name}.")
+        if not self.monitoring():
+            self.log("Dry monitoring is off, so you will not hear line in while it records "
+                     "(turn it up on the System page).")
         return True
 
     def stop(self, reason: str = "") -> None:
@@ -219,3 +227,92 @@ class Importer:
             self.log(f"Importing stopped: {error.strerror or error}.")
         if not copied and not skipped and error is None:
             self.log("Nothing to import.")
+
+
+# Rename and delete (SL-D follow-up; Roy, 2026-12-03: "you should be able to delete and
+# rename samples", for all of his own sounds). Delete moves the file to the Trash
+# (biome/hal/trash.py), never erases it. Demo sounds cannot be changed.
+
+MAX_NAME = 120
+
+
+def check_name(text: str) -> str:
+    """A new sound name as typed (without the extension), or ValueError saying why."""
+    name = " ".join(str(text).split())
+    if not name:
+        raise ValueError("the name is empty")
+    if any(c in name for c in '/\\:') or name.startswith("."):
+        raise ValueError("a name cannot contain / \\ : or start with a dot")
+    if len(name) > MAX_NAME:
+        raise ValueError(f"the name is longer than {MAX_NAME} characters")
+    return name
+
+
+class FileEditor:
+    """Renames sounds and moves them to the Trash, on a worker thread (Finder can take a
+    moment); `poll()` reports the result on the control thread."""
+
+    def __init__(self, log=None, on_done=None, trash=None):
+        from ..hal.trash import move_to_trash
+        self.log = log or (lambda text: None)
+        self.on_done = on_done or (lambda: None)
+        self.trash = trash or move_to_trash
+        self.busy = False
+        self._results: queue.Queue = queue.Queue()
+
+    def rename(self, path: Path, new_name: str) -> bool:
+        path = Path(path)
+        try:
+            name = check_name(new_name)
+        except ValueError as exc:
+            self.log(f"Cannot rename {path.stem}: {exc}.")
+            return False
+        dest = path.with_name(name + path.suffix)
+        if dest == path:
+            return False
+        if dest.exists() and dest.name.lower() != path.name.lower():
+            self.log(f"Cannot rename {path.stem}: {dest.name} is already there.")
+            return False
+        return self._run(self._rename, path, dest)
+
+    def delete(self, path: Path) -> bool:
+        return self._run(self._delete, Path(path))
+
+    def _run(self, job, *args) -> bool:
+        if self.busy:
+            self.log("Still busy with the last file; try again in a moment.")
+            return False
+        self.busy = True
+        threading.Thread(target=job, args=args, name="biome-files", daemon=True).start()
+        return True
+
+    def _rename(self, path: Path, dest: Path) -> None:
+        # Worker thread.
+        try:
+            if path.name.lower() == dest.name.lower():       # case only: macOS needs a step
+                step = free_name(path.parent, path.stem + " renaming" + path.suffix)
+                path.rename(step)
+                step.rename(dest)
+            else:
+                path.rename(dest)
+            self._results.put(f"Renamed {path.stem} to {dest.stem}.")
+        except OSError as exc:
+            self._results.put(f"Cannot rename {path.stem}: {exc.strerror or exc}.")
+
+    def _delete(self, path: Path) -> None:
+        # Worker thread.
+        from ..hal.trash import TrashError
+        try:
+            self.trash(path)
+            self._results.put(f"Moved {path.name} to the Trash.")
+        except TrashError as exc:
+            self._results.put(f"Cannot delete {path.stem}: {exc}.")
+
+    def poll(self) -> None:
+        try:
+            line = self._results.get_nowait()
+        except queue.Empty:
+            return
+        self.busy = False
+        self.log(line)
+        self.on_done()
