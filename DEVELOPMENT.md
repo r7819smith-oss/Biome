@@ -57,7 +57,8 @@ started remotely does not start there (see test status for 2F).
 | End to end with the real server: Record, stop, the take appears under "Recorded"; importing a file puts it under "Imported" | Tested (cloud) |
 | Demo sounds rendered on the real server; levels checked by measurement, not by ear | Tested (cloud) |
 | Samples page with Record and Import at 800x480 and 1280x800 (screenshots in project files, `milestone-SL-D/`) | Checked (cloud, offscreen) |
-| Recording from the UMC22, the Launch Control Record button and its light, drag-and-drop and the Mac file picker | **Not yet tested** (needs Roy) |
+| Recording from line in and importing with the Import button, on the Mac mini | **Passed** (Roy, 2026-12-03: "sample record via line in and import working well") |
+| Launch Control Record button and its light, drag-and-drop, importing the same file twice | **Not yet confirmed** (needs Roy) |
 | How the demo sounds sound | **Not yet heard** (needs Roy) |
 
 ## Completed in SL-C (0.3.3)
