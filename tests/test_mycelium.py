@@ -166,7 +166,7 @@ class MyceliumTests(unittest.TestCase):
         species |= {"mycelium.pluck_density", "mycelium.pulse_chaos"}
         self.assertEqual(params, species | {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
-            "tempo", "key")})
+            "tempo", "movement")})       # SG-A: Movement in place of Key
         faders = {a["parameter"] for a in self.s.mapping["faders"]["assign"]}
         self.assertEqual(faders, {f"mycelium.level_{s}" for s in SPECIES} | {"fx.delay", "fx.reverb", "master.volume"})
         strips = {(a["strip"], a["row"]): a for a in self.s.mapping["encoders"]["assign"]}
@@ -674,8 +674,7 @@ class SoundTests(unittest.TestCase):
         """Roy, 2C: population (top 2), key and scale (middle 1-2) did nothing, because a
         small step was rounded back to the same whole value."""
         LCX = "Launch Control XL 3"
-        for (x, y), pid in (((5, 1), "mycelium.population"), ((7, 2), "mycelium.key"),
-                            ((2, 2), "mycelium.octave_pluck")):
+        for (x, y), pid in (((5, 1), "mycelium.population"), ((2, 2), "mycelium.octave_pluck")):
             p = self.s.params[pid]
             before = p.value
             for _ in range(6):
