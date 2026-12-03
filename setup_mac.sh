@@ -49,6 +49,9 @@ else
   echo "so it is not installed. Sound, MIDI and './run_mac.sh play' still work." >&2
 fi
 
+# Your sample folder (the shared sample library). BIOME only reads from it.
+mkdir -p "$HOME/Music/BIOME Samples"
+
 echo
 .venv/bin/python -m biome --check || true
 echo

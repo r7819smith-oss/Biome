@@ -20,13 +20,17 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from ..config import find_scsynth, user_settings_path
+import os
+from pathlib import Path
+
+from ..config import CONFIG_DIR, find_scsynth, user_settings_path
 from ..engine.engine import AudioEngine
 from ..engine.server import ScsynthServer, ServerError
 from ..hal.midi import MidiManager
 from ..instruments import INSTRUMENTS, instrument_class
 from .parameters import build_parameters
 from .presets import PresetError, PresetStore, user_preset_dir
+from .samples import SampleLibrary, SamplesView
 from .session import PlaySession, load_mapping
 
 
@@ -90,6 +94,7 @@ class Snapshot:
     internal_errors: int = 0
     synths: int = 0                    # synths running in the audio server
     memory_mb: float = 0.0             # BIOME's peak memory use
+    samples: SamplesView = field(default_factory=SamplesView)   # the sample library (SL-A)
 
 
 def _value_text(p) -> str:
@@ -144,6 +149,8 @@ class ControlThread:
         self._errors = 0
         self._last_error = ""
         self._loop_ms = 0.0
+        self.samples = sample_library(config)
+        self._samples_line = ""
 
     # The active instrument's class, parameters and mapping. Before the control thread
     # has started they are the starting instrument's; afterwards they change only on the
@@ -272,6 +279,7 @@ class ControlThread:
         self.session = session
         session.preset_step = lambda step: self._preset_step(session, step)
         self._use_engine(session, self._start_audio())
+        self.samples.rescan()                  # on a worker thread; poll() takes it in
         last_snapshot = last_status = 0.0
         slowest = 0.0
         try:
@@ -313,6 +321,10 @@ class ControlThread:
                 self.log(f"{event.device} {event.kind}")
             session.handle(event)
         self._apply_commands(session)
+        line = self.samples.poll()
+        if line and line != self._samples_line:     # say it once, not on every look
+            self._samples_line = line
+            self.log(line)
         session.tick()
 
     def _internal_error(self, exc: Exception) -> None:
@@ -355,6 +367,8 @@ class ControlThread:
                     self._save_settings(args[0])
                 elif name.startswith("preset_"):
                     self._preset_command(session, name[7:], args)
+                elif name == "samples_rescan":          # look through the sample folders again
+                    self.samples.rescan()
                 elif name == "restart_audio":           # retry after a failed start
                     if self.engine is None and self._restart_at is None:
                         self._restarts.clear()
@@ -511,9 +525,30 @@ class ControlThread:
             internal_errors=self._errors,
             synths=int(getattr(engine, "synth_count", 0)) if engine else 0,
             memory_mb=_peak_memory_mb(),
+            samples=self.samples.view(),
         )
         with self._snapshot_lock:
             self._snapshot = snap
+
+
+def sample_library(config: dict) -> SampleLibrary:
+    """The sample library as configured (SL-A): the user's folders, then BIOME's demo
+    folder. BIOME_SAMPLES replaces the first folder (tests, or trying another folder)."""
+    s = config.get("samples", {})
+    folders = [str(f) for f in s.get("folders", [])]
+    override = os.environ.get("BIOME_SAMPLES")
+    if override:
+        folders = [override] + folders[1:]
+    pairs = [(f, "user") for f in folders]
+    demo = s.get("demo_folder")
+    if demo:
+        demo_path = Path(demo).expanduser()
+        if not demo_path.is_absolute():
+            demo_path = CONFIG_DIR.parent / demo_path
+        pairs.append((str(demo_path), "demo"))
+    index = user_settings_path(config.get("platform", "macos")).parent / "sample-index.json"
+    return SampleLibrary(pairs, index, s.get("memory_mb", 256), s.get("max_files", 5000),
+                         s.get("max_depth", 6))
 
 
 def _peak_memory_mb() -> float:

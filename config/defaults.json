@@ -29,6 +29,14 @@
     "glide_s": 0.3,
     "user_dir": null
   },
+  "samples": {
+    "_note": "Shared sample library (SL-A, AD-31). folders: your sample folders (BIOME_SAMPLES overrides the first). memory_mb: most sample memory the audio server may use.",
+    "folders": ["~/Music/BIOME Samples"],
+    "demo_folder": "samples/demo",
+    "memory_mb": 256,
+    "max_files": 5000,
+    "max_depth": 6
+  },
   "ui": {
     "fullscreen": false,
     "max_fps": 30,

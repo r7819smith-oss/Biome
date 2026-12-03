@@ -3,6 +3,9 @@
   "engine": {
     "scsynth_paths": ["/usr/bin/scsynth"]
   },
+  "samples": {
+    "memory_mb": 64
+  },
   "ui": {
     "fullscreen": true
   },

@@ -7,7 +7,12 @@ diagnostics, so problems can be looked at without the Terminal.
   screen update rate (30 or 15 times a second).
 - Diagnostics: version, audio server state and load, late messages, the slowest
   control-loop pass, synths, memory, controllers and recent messages.
+- The sample library (SL-A): how many sounds were found, in which categories, which
+  files cannot be used. Opening the page looks through the folders again, so new
+  sounds appear without restarting BIOME.
 """
+
+from pathlib import Path
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
@@ -57,6 +62,8 @@ class SystemPage(QWidget):
                                 "processing; the sound is not affected either way.")
         for note in (self.picture_note, self.rate_note):
             note.setWordWrap(True)
+        self.samples = QLabel("")
+        self.samples.setWordWrap(True)
 
         left = QVBoxLayout()
         for slider in self.sliders.values():
@@ -74,6 +81,7 @@ class SystemPage(QWidget):
         self.log.setWordWrap(True)
         right = QVBoxLayout()
         right.addWidget(self.info)
+        right.addWidget(self.samples)
         right.addWidget(self.log)
         right.addStretch(1)
 
@@ -87,6 +95,10 @@ class SystemPage(QWidget):
         outer.addLayout(head)
         outer.addLayout(body, 1)
         self.head, self.left, self.right, self.body, self.outer = head, left, right, body, outer
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.control.command("samples_rescan")      # pick up sounds added since
 
     def show_settings(self, picture: bool, fps: int) -> None:
         """Show the settings the window started with (without emitting changes)."""
@@ -107,7 +119,8 @@ class SystemPage(QWidget):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
-        for label in (self.input_note, self.picture_note, self.rate_note, self.info, self.log):
+        for label in (self.input_note, self.picture_note, self.rate_note, self.info, self.log,
+                      self.samples):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.info.setStyleSheet(f"color: {theme.TEXT};")
@@ -140,4 +153,44 @@ class SystemPage(QWidget):
         if snap.midi_error:
             lines.append(f"MIDI: {snap.midi_error}")
         self.info.setText("\n".join(lines))
-        self.log.setText("Recent:\n" + "\n".join(snap.messages[-5:]) if snap.messages else "")
+        self.samples.setText(samples_text(snap.samples))
+        self.log.setText("Recent:\n" + "\n".join(snap.messages[-4:]) if snap.messages else "")
+
+
+def _home(path: str) -> str:
+    home = str(Path.home())
+    return "~" + path[len(home):] if path.startswith(home + "/") else path
+
+
+def samples_text(v) -> str:
+    """The sample library in a few lines for the System page (SL-A)."""
+    if v is None:
+        return ""
+    lines = []
+    memory = f"sample memory {v.memory_used_mb:.0f} of {v.memory_limit_mb:.0f} MB in use"
+    if v.state == "not scanned" or (v.state == "scanning" and not v.count and not v.folders):
+        lines.append("Sample library: looking through the folders...")
+    else:
+        sounds = "sound" if v.count == 1 else "sounds"
+        head = f"Sample library: {v.count} {sounds}"
+        if v.count:
+            head += f", {v.minutes:.0f} min" if v.minutes >= 1 else ", under a minute"
+        if v.categories:
+            head += " (" + ", ".join(f"{name} {n}" for name, n in v.categories) + ")"
+        lines.append(head + (", looking again..." if v.state == "scanning" else ""))
+    for f in v.folders:
+        if f.kind != "user":
+            continue
+        if f.found:
+            lines.append(f"Folder {_home(f.path)}; {memory}")
+        else:
+            lines.append(f"Folder {_home(f.path)} not found: create it and put WAV or AIFF "
+                         "files in it (subfolders become categories).")
+    if v.truncated:
+        lines.append("Stopped at the most files BIOME looks through; some are not listed.")
+    if v.problems:
+        shown = "; ".join(f"{rel} ({why})" for rel, why in v.problems[:2])
+        more = f" and {len(v.problems) - 2} more" if len(v.problems) > 2 else ""
+        n = len(v.problems)
+        lines.append(f"{n} file{'s' if n != 1 else ''} cannot be used: {shown}{more}")
+    return "\n".join(lines)
