@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.3.6 (milestone SG-A, Movement, 2026-12-03)
+
+- MYCELIUM organisms now move now and then: one glides to a free square next to it over
+  three seconds, and its sound moves across the stereo field with it. Its note changes
+  when it arrives.
+- New Movement knob on the Launch Control (strip 8, bottom), where Key was: turn it
+  down to 0 to keep everything still, up for more wandering.
+- Key is on the Controls page, and Shift + track left/right steps it.
+- Each factory preset has its own amount of movement.
+- Fix: a very short recording could occasionally come out empty.
+
 ## 0.3.5 (SL-D follow-up, rename and delete sounds, 2026-12-03)
 
 - Hold a sound on the Samples page to rename it or delete it. Delete asks you to tap

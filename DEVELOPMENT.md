@@ -2,6 +2,11 @@
 
 ## Current milestone
 
+**SG-A: Movement (version 0.3.6), the first step of MYCELIUM second growth.** Authorised
+by Roy on 2026-12-03 ("Brilliant. Lets take the next step", to be worked on overnight).
+Built and tested in the cloud; **waiting for Roy's test on the Mac mini** (TESTING.md
+"Milestone SG-A test"). SG-B (Contest) waits for Roy's go.
+
 **SL-D follow-up: rename and delete sounds (version 0.3.5).** Asked for by Roy on
 2026-12-03 while testing SL-D ("you should be able to delete and rename samples"; he
 chose: all of his own sounds). Approved by Roy on 2026-12-03 on the Mac mini ("renaming and
@@ -32,6 +37,38 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SG-A (0.3.6)
+
+- **Movement** (AD-35; Roy, 2026-12-02: "now and then"): a grown organism sometimes
+  glides to a free square next to it, over 3 seconds, preferring squares with fewer
+  neighbours. The new square is reserved as soon as it sets off; its pitch and its
+  neighbour reactions change when it arrives, while its picture, its pad light and its
+  stereo position move with it. Frozen organisms and seedlings stay put (a frozen one
+  stops mid-glide). Rate: at Movement 0.5 about once every one to two minutes each
+  (simulated: 110 moves in 30 minutes with about eight organisms), at 1 about every
+  20 seconds, at 0 never.
+- **Movement knob** (0-1, default 0.5) on Launch Control strip 8, bottom row, in place
+  of Key (Roy). Key stays on the screen (Controls page), and Shift + track left/right
+  now steps the key (track left/right alone still step the scale). Shift is channel 7
+  CC 63 in DAW mode (programmer's reference); whether the unit sends track left/right
+  while Shift is held is still to be confirmed on Roy's Launch Control.
+- Factory presets each have a Movement: Still pond 0.2, Dense mat 0.3, Glass garden
+  0.5, Pulse colony 0.6, Sparse dew 0.7. Older user presets load with 0.5.
+- **Recording fix:** the file is closed half a second after a recording stops, so the
+  last block written by the audio server cannot be lost (one empty test recording in
+  about ten full test runs; not seen in 24 direct tries before or after).
+
+## Test status for SG-A
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 285 tests pass (8 new) | Tested (cloud), JACK dummy driver |
+| Movement: never at 0; about once per one to two minutes at 0.5; never two organisms in one square over 200 s at Movement 1; glide keeps its square until arrival; saved where it is going | Tested (cloud) |
+| Shift + track left/right steps the key; track alone steps the scale | Tested (cloud, simulated controller) |
+| Five-minute autonomous soak with the window: passed, no late messages, at most 17 synths | Tested (cloud) |
+| Screenshots of a glide and the Controls page (project files, `milestone-SG-A/`) | Checked (cloud, offscreen) |
+| How movement sounds and looks on the Mac mini; Shift + track on Roy's Launch Control | **Not yet tested** (needs Roy) |
 
 ## Completed in the SL-D follow-up (0.3.5)
 
@@ -190,7 +227,8 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-B | Load, stream, free and audition through the safety stage | Approved 2026-12-03 (0.3.2) |
 | SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
 | SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 approved |
-| SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
+| SG-A | Movement | Built 2026-12-03 (0.3.6), waiting for Roy's test |
+| SG-B to SG-F | Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
 

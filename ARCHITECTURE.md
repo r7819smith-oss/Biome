@@ -540,6 +540,17 @@ specification 1.0. BIOME never erases a sound. Runs on a worker thread; the cont
 thread refuses demo sounds and a recording still being written, and fades the sound
 out first if it is playing.
 
+### AD-35 MYCELIUM movement. Adopted 2026-12-03 (SG-A).
+`Ecosystem._move` (ecosystem.py): each step a grown, unfrozen, non-seedling organism
+starts a move with probability MOVE_PER_S x movement² x dt to a free neighbouring
+square (weighted towards fewer neighbours). While gliding, `origin` and `dest` are set:
+`cell` stays the origin (pitch, neighbours, reactions), `at()` reports the destination
+as taken, and `x`/`y` ease between them over MOVE_S (3 s); `home` (the destination) is
+what presets save. The Movement parameter replaces Key on the Launch Control (Roy);
+Shift (instrument action `shift`) turns track left/right into key steps. *Why:* the
+plan agreed with Roy (Claude Doc, 2026-12-02); moving only between whole squares keeps
+pitches in the scale and the field readable on the Launchpad.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

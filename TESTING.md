@@ -152,6 +152,25 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone SG-A test on the Mac mini (Movement, 0.3.6)
+
+Deploy from the MacBook (`deploy/macmini/macmini.sh deploy`, or the `.worktrees/macmini/`
+copy until that work is merged). Choose MYCELIUM. Volume low to start.
+
+1. Plant five or six organisms spread over the field and let them grow for a minute.
+2. Watch the screen and the Launchpad: now and then an organism glides to a square next
+   to it (about once every one to two minutes each at the default Movement). Listen:
+   its sound moves left or right with it, and its note changes when it arrives.
+3. Turn the Movement knob (Launch Control strip 8, bottom row, where Key was) fully up:
+   moves come every 20 seconds or so. Fully down: nothing moves.
+4. Freeze an organism (hold the top-left side button and press it): it stays put.
+5. Key: on the Controls page the Key bar still changes the key. On the Launch Control,
+   hold Shift and press track right or left: the key steps (the screen shows "Key").
+   Without Shift, track left/right still step the scale. (If Shift + track does
+   nothing, tell me: the Launch Control may keep those for itself while Shift is held.)
+6. Load each factory preset: Still pond hardly moves, Sparse dew wanders most.
+7. Leave it for ten minutes or more: is the movement pleasant, too much or too little?
+
 ## SL-D follow-up test on the Mac mini (rename and delete sounds, 0.3.5)
 
 Deploy as below (`deploy/macmini/macmini.sh deploy` from the MacBook).
