@@ -30,6 +30,7 @@ from ..hal.midi import MidiManager
 from ..instruments import INSTRUMENTS, instrument_class
 from .parameters import build_parameters
 from .presets import PresetError, PresetStore, user_preset_dir
+from .recorder import Importer, Recorder
 from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
 from .session import PlaySession, load_mapping
@@ -98,6 +99,8 @@ class Snapshot:
     samples: SamplesView = field(default_factory=SamplesView)   # the sample library (SL-A)
     audition: tuple = ("idle", "", "")   # (state, relative path, how) of the sound playing (SL-B)
     audition_db: float = -12.0           # audition level before the master (SL-C)
+    recording: tuple = (False, 0.0, "")  # (recording, seconds, file name) (SL-D)
+    importing: bool = False              # files are being copied into the library (SL-D)
 
 
 def _value_text(p) -> str:
@@ -158,6 +161,12 @@ class ControlThread:
         self.audition = Audition(self.bank, log=self.log)
         self.audition.set_level(config.get("samples", {}).get("audition_db", self.audition.level_db))
         self._audition_index = -1
+        # Recording and importing (SL-D): new sounds appear once the library looks again.
+        self.recorder = Recorder(self.samples.user_folder, log=self.log,
+                                 on_saved=lambda path: self.samples.rescan())
+        self.bank.listeners.append(self.recorder.on_event)
+        self.importer = Importer(self.samples.user_folder, log=self.log,
+                                 on_saved=lambda paths: self.samples.rescan())
 
     # The active instrument's class, parameters and mapping. Before the control thread
     # has started they are the starting instrument's; afterwards they change only on the
@@ -238,7 +247,8 @@ class ControlThread:
         muted = session.engine.muted
         self.engine = engine
         self.audition.reset()
-        self.bank.attach(engine)              # sounds loaded before went with the old server
+        self.bank.attach(engine)
+        self.recorder.attach(engine)              # sounds loaded before went with the old server
         # Old notes died with the old server (or there is no server): the instrument
         # forgets them.
         session.engine_replaced(engine if engine is not None else _SilentEngine(muted=muted))
@@ -287,6 +297,8 @@ class ControlThread:
                               switch_fade_s=self._switch_fade_s)
         self.session = session
         session.preset_step = lambda step: self._preset_step(session, step)
+        session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
+        session.recording = lambda: self.recorder.recording
         self._use_engine(session, self._start_audio())
         self.samples.rescan()                  # on a worker thread; poll() takes it in
         last_snapshot = last_status = 0.0
@@ -332,6 +344,8 @@ class ControlThread:
         self._apply_commands(session)
         self.bank.poll()
         self.audition.tick()
+        self.recorder.tick()
+        self.importer.poll()
         line = self.samples.poll()
         if line and line != self._samples_line:     # say it once, not on every look
             self._samples_line = line
@@ -388,6 +402,12 @@ class ControlThread:
                         self.audition.play(sample)
                 elif name == "audition_stop":
                     self.audition.stop()
+                elif name == "record":                  # start or stop recording line in
+                    self.recorder.toggle()
+                elif name == "record_stop":
+                    self.recorder.stop()
+                elif name == "samples_import":          # list of file or folder paths
+                    self.importer.start([str(p) for p in args[0]])
                 elif name == "audition_level":          # dB; remembered in the settings
                     db = self.audition.set_level(float(args[0]))
                     if len(args) > 1 and args[1]:       # the drag ended: save it once
@@ -559,6 +579,8 @@ class ControlThread:
             samples=self.samples.view(),
             audition=self.audition.view(),
             audition_db=self.audition.level_db,
+            recording=self.recorder.view(),
+            importing=self.importer.busy,
         )
         with self._snapshot_lock:
             self._snapshot = snap

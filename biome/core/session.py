@@ -97,7 +97,7 @@ class SoftTakeover:
 
 #: Button actions handled by the framework; any other action in a mapping file belongs
 #: to the instrument (Instrument.handle_button).
-SHARED_ACTIONS = ("mute", "all_off", "selector", "preset_next", "preset_previous")
+SHARED_ACTIONS = ("mute", "all_off", "selector", "preset_next", "preset_previous", "record")
 
 
 class PlaySession:
@@ -127,6 +127,8 @@ class PlaySession:
         self._changed: dict[str, float] = {}   # parameter id -> time changed, for the log
         self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
+        self.record_toggle = None              # set by the control thread (SL-D)
+        self.recording = lambda: False
         self._last_report = 0.0
         self._fader_hint: set[tuple] = set()
         self._glide: dict[str, tuple] = {}     # pid -> (start, target 0-1, start time, length, value)
@@ -350,6 +352,8 @@ class PlaySession:
             self.open_selector(not self.selector_open)
         elif action in ("preset_next", "preset_previous") and self.preset_step and not self.switching:
             self.preset_step(1 if action == "preset_next" else -1)
+        elif action == "record" and self.record_toggle:
+            self.record_toggle()
 
     # Requests from the screen (via the control thread) --------------------------
 
@@ -516,7 +520,8 @@ class PlaySession:
                 if index is not None:
                     colour = tuple(a.get("colour", OFF))
                     if (a["action"] == "mute" and not self.engine.muted) or \
-                            (a["action"] == "selector" and not self.selector_open):
+                            (a["action"] == "selector" and not self.selector_open) or \
+                            (a["action"] == "record" and not self.recording()):
                         colour = tuple(c // 6 for c in colour)    # dim until active
                     elif a["action"] not in SHARED_ACTIONS:
                         colour = (OFF if self.switching
