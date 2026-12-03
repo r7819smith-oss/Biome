@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.3.4 (milestone SL-D, record and import, 2026-12-03)
+
+- Record: the Record button on the Samples page, or Record on the Launch Control,
+  records what comes in on line in to a new file in `BIOME Samples/Recorded`. The
+  button shows how long; press again to stop. The recording appears in the list.
+- Import: press Import to choose WAV or AIFF files on the computer, or drag files or
+  folders onto the BIOME window. They are copied (your originals stay where they are)
+  into `BIOME Samples/Imported`.
+- Demo sounds: five short sounds made by BIOME itself, under "Demo".
+
 ## 0.3.3 (milestone SL-C, Samples page, 2026-12-03)
 
 - New Samples page (button at the bottom of the screen): your sounds by category, each

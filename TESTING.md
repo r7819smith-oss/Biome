@@ -152,6 +152,26 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone SL-D test on the Mac (record and import, 0.3.4)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`. Monitoring low to start.
+
+1. Samples page, category "Demo": play the five demo sounds. Are they pleasant, and at
+   a sensible level next to your own?
+2. Plug a source into the UMC22's line input and play something. Press Record on the
+   Samples page: it turns red and counts the time. Press it again after about 20
+   seconds. The new "Recording ..." sound appears under "Recorded"; play it. (If it is
+   silent, check System Settings > Privacy & Security > Microphone allows Terminal.)
+3. Do the same with Record on the Launch Control: it lights brighter while recording
+   and dims when you press it again.
+4. In Finder, open `Music/BIOME Samples/Recorded`: the files are there, by date and time.
+5. Press Import, choose two or three WAV or AIFF files: they appear under "Imported",
+   and the originals are still where they were.
+6. Drag a file, then a folder of sounds, from Finder onto the BIOME window: the Samples
+   page opens and they appear under "Imported". Drag a non-sound file: BIOME says it
+   was not imported, and why.
+7. Import the same file twice: the second copy is named "... 2".
+
 ## Milestone SL-C test on the Mac (Samples page, 0.3.3)
 
 `cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`. Monitoring low to start.

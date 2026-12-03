@@ -512,6 +512,25 @@ SynthDefs still cap the level at -6 dB, and the master and safety stage follow.
 *Why:* choosing sounds by touch is spec §5.2; the level stays a framework setting, not
 an instrument parameter, so presets and controller mappings are unchanged.
 
+### AD-34 Recording and importing sounds. Adopted 2026-12-03 (SL-D).
+`biome/core/recorder.py`, both owned by the control thread. **Recorder**: scsynth
+records with DiskOut (`biome_record2`, placed after the input meter so it hears the
+line input after the input gain; the demo script uses the mix, after the effects).
+Steps: `/b_alloc` buffer 99 (262144 frames, 2 channels; below the sample bank's
+100-899), `/b_write` header "wav" "int24" with leave-open and an `/s_new` of the
+recorder as its completion message; to stop, `/n_free`, `/b_close`, `/b_free`. The
+`/b_close` done reply (engine `sample_events`) means the file is complete; then the
+library looks again. A failed `/b_write` stops the take and says why. Limits: 30
+minutes a take, 500 MB free to start, stops below 250 MB. **Importer**: copies WAV and
+AIFF files (header-checked with BIOME's reader, AD-31) with `shutil.copy2` into
+`Imported/` on a worker thread that touches nothing else; the result goes back through
+`poll()`. The GUI thread only opens the file picker (`QFileDialog.getOpenFileNames`)
+or takes the dropped paths, and sends `samples_import`. The Launch Control Record
+button is a shared action (`global.json`, CC 118 in the LCX3 profile), dim until
+recording. *Why:* the audio server writes the file in real time without audio in
+Python (CLAUDE.md); recordings and imports are the only places BIOME writes into the
+sample folder, each in its own subfolder, so Roy's own files are never changed.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

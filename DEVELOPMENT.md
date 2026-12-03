@@ -2,9 +2,14 @@
 
 ## Current milestone
 
-**SL-C: Samples page (version 0.3.3).** Authorised by Roy on 2026-12-03 ("yes", with
-an audition level). Approved by Roy on 2026-12-03 ("SL-C is great"). Next SL-D (record and import, demo folder, samples in presets), not yet
-authorised.
+**SL-D: record and import (version 0.3.4).** Authorised by Roy on 2026-12-03 ("yes
+start"). Built and tested in the cloud; **waiting for Roy's test on the Mac** (TESTING.md
+"Milestone SL-D test"). Saving a chosen sample in a preset moved to the first sound-file
+species in MYCELIUM second growth (proposed with SL-D, agreed by Roy's "yes start"),
+since nothing chooses a sample for an instrument until then. This completes the shared
+sample library; MYCELIUM second growth waits for Roy's go.
+
+SL-C (Samples page, 0.3.3) approved by Roy on 2026-12-03 ("SL-C is great").
 
 SL-B (load, stream and audition, 0.3.2) approved by Roy on 2026-12-03 ("they all play
 fine. poss a little quiet"), hence the audition level in SL-C.
@@ -21,6 +26,38 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SL-D (0.3.4)
+
+- **Record line in** (AD-34, `biome/core/recorder.py`): the Record button on the Samples
+  page, or Record on the Launch Control (lit bright while recording), records BIOME's
+  line input after the input gain to a new 24-bit stereo WAV in
+  `BIOME Samples/Recorded`, named by date and time. The audio server writes the file
+  (DiskOut, `biome_record2`); no audio passes through Python. The button shows the
+  time; the take stops by itself after 30 minutes or when the disk is nearly full
+  (refuses to start below 500 MB free). The new sound appears in the library when the
+  file is closed.
+- **Import**: the Import button opens the computer's file picker; files or folders
+  dropped anywhere on the window do the same and open the Samples page. WAV and AIFF
+  files are checked and copied (never moved) into `BIOME Samples/Imported` on a worker
+  thread, at most 200 at a time; a taken name gets " 2", " 3"; other files are listed
+  as not imported, with the reason.
+- **Demo folder**: five short sounds made by BIOME (Bloom chord, Pluck rain, Mist,
+  Drone low, Pulse; 16-bit stereo, peak -6 dBFS, 5.1 MB in all), rendered on the real
+  audio server by `scripts/render_demo.py`. They appear under "Demo".
+- **Samples in presets**: deferred to MYCELIUM second growth (see above).
+
+## Test status for SL-D
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 261 tests pass (15 new) | Tested (cloud), JACK dummy driver |
+| Real server: two seconds recorded from the input bus give a readable stereo WAV of the right length, with no server errors | Tested (cloud), scsynth 3.13 |
+| End to end with the real server: Record, stop, the take appears under "Recorded"; importing a file puts it under "Imported" | Tested (cloud) |
+| Demo sounds rendered on the real server; levels checked by measurement, not by ear | Tested (cloud) |
+| Samples page with Record and Import at 800x480 and 1280x800 (screenshots in project files, `milestone-SL-D/`) | Checked (cloud, offscreen) |
+| Recording from the UMC22, the Launch Control Record button and its light, drag-and-drop and the Mac file picker | **Not yet tested** (needs Roy) |
+| How the demo sounds sound | **Not yet heard** (needs Roy) |
 
 ## Completed in SL-C (0.3.3)
 
@@ -122,7 +159,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-A | Index: background folder scan, index cache, categories, memory cap | Approved 2026-12-03 (0.3.1) |
 | SL-B | Load, stream, free and audition through the safety stage | Approved 2026-12-03 (0.3.2) |
 | SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
-| SL-D | Record and import; demo folder; sample paths in presets with a missing-file fallback | |
+| SL-D | Record and import; demo folder (samples in presets moved to second growth) | Built 2026-12-03 (0.3.4), waiting for Roy's test |
 | SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
