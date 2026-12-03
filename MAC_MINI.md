@@ -1,0 +1,177 @@
+# MAC_MINI.md: BIOME on the dedicated Mac mini
+
+The Mac mini is BIOME's instrument computer. The MacBook stays the development computer:
+code is written and committed there, then deployed to the mini with one command. The
+mini never has its own version of the code; every release on it is an exact copy of a
+commit.
+
+Commands below say where they run: **MacBook** (in Terminal, in the BIOME folder) or
+**mini** (on the mini itself; from the MacBook, `deploy/macmini/macmini.sh ssh`).
+
+## The computer
+
+Audited 2026-12-03 over SSH.
+
+| Item | Value |
+|------|-------|
+| Model | Mac mini Late 2014 (Macmini7,1) |
+| macOS | Monterey 12.7.6 (21H1320), the newest this model supports |
+| Processor | Intel Core i5-4278U, 2 cores (4 threads), 2.6 GHz, Haswell, x86_64 |
+| Memory | 8 GB |
+| Storage | Apple SSD 251 GB, about 211 GB free |
+| Graphics | Intel Iris (1.5 GB shared), Metal supported |
+| Display | Dell U3419W 3440x1440 on HDMI, **30 Hz only** (the mini's HDMI 1.4). A Thunderbolt / mini DisplayPort cable gives 60 Hz |
+| Audio | Built-in output (headphone socket), HDMI output; the built-in line input appears only when something is plugged into it |
+| USB / MIDI | Nothing connected at the audit |
+| Network | Wired Ethernet `en0`, home network only, name `mini.local`; Wi-Fi also on |
+| User | `roysmith` (administrator), logged in on the mini's screen |
+| Remote access | Remote Login (SSH) and Screen Sharing on; Remote Management off. Nothing is reachable from the internet |
+
+Found as they are and **not changed** (Roy's decision, later): System Integrity
+Protection is disabled, the firewall is off, FileVault is off. Turning SIP back on needs
+the mini started in Recovery mode (`csrutil enable`), so it is a physical step.
+
+Software before setup: Safari only. No Command Line Tools, no Homebrew. `git` and
+`python3` in `/usr/bin` are only placeholders that open an "install developer tools"
+dialog on the mini's screen; the scripts never call them.
+
+## What is installed, and why these versions
+
+| Component | Version | Why |
+|-----------|---------|-----|
+| SuperCollider | 3.14.1 (universal build) | Needs macOS 11 or later. Checked against GitHub's published SHA-256 and Apple's notarisation |
+| Python | 3.12.10 (python.org installer, macOS 11+) | BIOME uses Python 3.12 (AD-7); 3.12.10 is the last 3.12 release with a macOS installer. Installed without IDLE, the docs or the shell-profile change |
+| python-osc, mido, python-rtmidi | 1.10.3, 1.3.3, 1.5.8 (from `requirements.txt`) | Same as the MacBook; rtmidi has an Intel wheel for Python 3.12 |
+| PySide6-Essentials, shiboken6 | **6.9.3** (`deploy/macmini/requirements-gui-monterey.txt`) | The MacBook's 6.12.1 needs macOS 14. 6.9.3 is the newest with a macOS 12 wheel. BIOME uses only basic Qt Widgets and QPainter |
+| Power | system and disk sleep off, Power Nap off; screen sleep stays (10 min) | Before: the mini slept after 1 minute, which would cut off a playing session |
+
+Versions and checksums are in `deploy/macmini/versions.env`; change them there only.
+No Homebrew, Xcode tools, git or background services are installed on the mini.
+
+## Folders on the mini
+
+```
+~/BIOME/
+  releases/<date>-v<version>-<commit>/   one per deploy, never edited
+  current  -> the release that starts
+  previous -> the one before the last switch
+  stable   -> the one marked as known good
+  venvs/<key>/        Python environments, shared by releases with the same requirements
+  logs/               biome-<date>.log per start, latest.log; task-*.log for tests
+  bin/                the mini's scripts (copied from deploy/macmini on every command)
+  downloads/          the SuperCollider and Python installers
+~/Music/BIOME Samples/                   your sample and field-recording library
+~/Library/Application Support/BIOME/     settings.json (this computer's audio device), presets
+```
+
+Samples, presets, recordings and settings are outside the release folders, so deploys,
+switches and rollbacks never touch them. The mini's own settings (for example which
+audio device it uses) live in its `settings.json`, not in the code.
+
+## Everyday commands (MacBook)
+
+All of them are `deploy/macmini/macmini.sh <command>`, from the BIOME folder.
+
+| Command | Does |
+|---------|------|
+| `deploy [branch or commit]` | Copies that commit (default: the last commit here) to a new release folder, prepares its Python environment, makes it current. If BIOME was playing it is stopped and restarted on the new release |
+| `start [options]` | Starts BIOME in a Terminal window on the mini's screen. Options go to `run_mac.sh`, for example `start --fullscreen` |
+| `stop` / `restart` | Asks BIOME to quit (it fades out and resets the controllers). `stop --force` ends it if it hangs |
+| `status` | Which releases are current, stable and previous; whether BIOME runs, with its CPU and memory |
+| `logs [lines]` | The end of the latest BIOME log |
+| `perf [seconds]` | BIOME's and the audio server's CPU and memory every 5 seconds |
+| `diag` | Everything useful for a problem report: macOS, load, power, audio and USB devices, `biome --check`, crash reports, the log |
+| `list` | All releases on the mini |
+| `rollback` | Back to the previous release |
+| `use stable` / `use <part of a name>` | Switch to the stable release, or any release |
+| `mark-stable` | Remember the current release as known good |
+| `test` | BIOME's tests without sound |
+| `test --scsynth` | The tests with the real audio server, on the mini's desktop (quiet sound) |
+| `soak 60 --window --autonomous` | The hour-long soak test, on the mini's desktop |
+| `audio-device [name]` | Lists the audio devices macOS sees, or saves the one BIOME uses on the mini (in the mini's `settings.json`) |
+| `setup` | Installs or checks SuperCollider, Python and the power setting (asks for the mini's password) |
+| `ssh` | A shell on the mini |
+
+**Stable and experimental:** deploy anything to try it; when a release has been played
+and approved, `mark-stable`. `use stable` always gets back to it.
+
+### Why BIOME is started through a Terminal window on the mini
+
+A program started straight from an SSH connection runs outside the mini's desktop
+session, and macOS then refuses it audio and the screen (the same reason audio started
+remotely did not start on the MacBook). `start` therefore opens
+`~/BIOME/bin/start.command` with `open`, which runs it in a Terminal window on the mini's
+screen, exactly as if it had been double-clicked there. So **someone must be logged in
+on the mini's screen**; Screen Sharing shows it. Tests that need audio work the same way
+(`task.command`).
+
+The first time BIOME uses the audio input, macOS asks on the mini's screen whether
+Terminal may use the microphone: click **OK** (via Screen Sharing).
+
+## Audio devices on the mini (measured 2026-12-03)
+
+**Do not use HDMI audio.** The mini's default output is the monitor's HDMI audio. With it,
+`scsynth` 3.14.1 starts and says "server ready" but never answers BIOME, because its
+audio clock does not run on that device; BIOME then reports "The audio server did not
+respond in time". Measured on the mini with scsynth started by hand:
+
+| Device | Inputs asked | Result |
+|--------|--------------|--------|
+| HDMI (macOS default) | 2 or 0 | Starts, never answers |
+| Built-in Output | 0 | Works (44.1 kHz) |
+| Built-in Output | 2 | Stops at once: the built-in input does not exist while nothing is plugged into the line-in socket |
+
+BIOME needs two inputs (its input stage reads hardware inputs 1-2), so the mini should
+play through the **Behringer UMC22**, as the MacBook does. Plug it in, then on the
+MacBook: `macmini.sh audio-device` to see its name and `macmini.sh audio-device "<name>"`
+to save it. Setting `input_channels` to 0 instead is not safe: BIOME's input stage
+would then read its own mix bus.
+
+## Test status on the mini
+
+| Test | Result |
+|------|--------|
+| BIOME's automated tests without sound (0.3.3): 246 run, all pass (14 skipped, needing the audio server) | Tested on the mini 2026-12-03 |
+| `biome --check` (0.3.0 and 0.3.3): Python, SuperCollider, PySide6 6.9.3, MIDI and OSC libraries, sound definitions all OK | Tested on the mini |
+| Tests with the real audio server on the default (HDMI) output: 11 fail, the server never answers (see above) | Tested on the mini; needs the UMC22 |
+| Sound, controllers, LEDs, window feel, latency, endurance | **Needs Roy** (TESTING.md Stage 2 checklist, part B, on the mini) |
+
+`biome --check` on the mini says "the window needs macOS 14 or later" even though the
+window works with 6.9.3: the check only looks at the macOS version. Harmless; to be
+corrected in BIOME's own code later, not here.
+
+## First-time setup (already done 2026-12-03)
+
+1. **MacBook:** SSH key `~/.ssh/id_ed25519_biome_mini` (dedicated, made for the mini,
+   no existing key touched) and the alias `biome-mini` in `~/.ssh/config`. The key was
+   copied to the mini once with `ssh-copy-id -i ~/.ssh/id_ed25519_biome_mini.pub
+   biome-mini` (asks for the mini's password). The mini's host key was checked against
+   the one saved earlier (ED25519 `SHA256:4BNefiO0S8EjtPdz98q03R3SmYf0MMmKtdl1bdlTOb4`).
+2. **MacBook:** `deploy/macmini/macmini.sh setup`.
+3. **MacBook:** `deploy/macmini/macmini.sh deploy <branch>`.
+
+To set up a replacement mini: enable Remote Login and Screen Sharing, repeat 1-3.
+No password or private key is stored in this repository or in the scripts.
+
+## Not done yet (on purpose)
+
+No automatic start at login, no kiosk mode and no crash restart: these wait until
+MYCELIUM has been played and approved on the mini (Roy, 2026-12-03). When they come,
+they belong in `deploy/macmini/` too (a launchd agent in the desktop session), not in
+BIOME's core.
+
+## Opportunities for shared infrastructure (for later, not built)
+
+- One audio and MIDI device profile per computer in `settings.json`, already the case
+  for the audio device; controller choice and LED brightness could follow.
+- The sample library is already shared by every instrument (`~/Music/BIOME Samples`);
+  field recordings can live there as a category.
+- The release and rollback scheme works for any instrument, since a release is the
+  whole of BIOME.
+- The same deploy scripts can later target the Raspberry Pi with a Linux `bin/`.
+
+## Change record
+
+| Date | Change |
+|------|--------|
+| 2026-12-03 | SSH key access and `biome-mini` alias; audit; SuperCollider 3.14.1, Python 3.12.10, sleep off; deploy scripts |

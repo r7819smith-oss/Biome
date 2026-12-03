@@ -172,7 +172,7 @@ run_task() {  # run a script in the desktop session and wait for it
     [[ $waited -lt $timeout ]] || die "Still running after ${timeout} s. See ~/BIOME/logs/task-latest.log on the mini."
   done
   sleep 1
-  cat "$B/logs/task-latest.log"
+  echo "(last 40 lines; whole output in $(readlink "$B/logs/task-latest.log"))"; tail -n 40 "$B/logs/task-latest.log"
   return "$(cat "$B/run/task.rc")"
 }
 
@@ -181,7 +181,7 @@ cmd_test() {
   if [[ "${1:-}" == "--scsynth" ]]; then
     biome_pid >/dev/null && die "Stop BIOME first (tests use the audio server)."
     echo "Running the tests with the real audio server, on the mini's desktop. Makes quiet sound."
-    run_task 'BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests 2>&1 | tail -25' 1800
+    run_task 'BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests' 1800
   else
     cd "$B/current" && QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests 2>&1 | tail -25
   fi
@@ -191,14 +191,14 @@ cmd_soak() {  # soak MINUTES [extra soak_test.py options]
   local mins="${1:-60}"; shift || true
   biome_pid >/dev/null && die "Stop BIOME first (the soak test runs its own audio server)."
   echo "Soak test for $mins minutes on the mini's desktop (quiet sound, -30 dB)."
-  run_task ".venv/bin/python scripts/soak_test.py --minutes $mins $* 2>&1 | tail -40" $(( mins * 60 + 600 ))
+  run_task ".venv/bin/python scripts/soak_test.py --minutes $mins $*" $(( mins * 60 + 600 ))
 }
 
 usage() {
   cat <<'EOF'
 biomectl.sh: start | stop [--force] | restart | status | list | logs [lines] | perf [seconds]
              diag | use <release|stable|previous> | rollback | mark-stable
-             test [--scsynth] | soak [minutes] [soak options] | activate <release>
+             test [--scsynth] | soak [minutes] [soak options] | audio-device [NAME]
 EOF
 }
 
@@ -227,6 +227,14 @@ case "$c" in
                switch_to "$t"
                [[ $running -eq 1 ]] && cmd_start
                true ;;
+  audio-device)
+               # Saves this computer's audio device in its own settings.json (not in the
+               # code). Without a name: list the devices macOS sees.
+               if [[ -z "${1:-}" ]]; then
+                 system_profiler SPAudioDataType | grep -E '^        [^ ].*:$|Input Channels|Output Channels' | sed 's/^ *//'
+               else
+                 cd "$B/current" && .venv/bin/python -m biome --save-device "$1"
+               fi ;;
   mark-stable) [[ -L "$B/current" ]] || die "Nothing deployed yet."
                ln -sfn "$(readlink "$B/current")" "$B/stable"; echo "Stable release: $(rel_name stable)" ;;
   *)           usage; exit 1 ;;

@@ -13,6 +13,7 @@
 #   deploy/macmini/macmini.sh mark-stable        remember the current release as known good
 #   deploy/macmini/macmini.sh test [--scsynth]   run BIOME's tests on the mini
 #   deploy/macmini/macmini.sh soak [MIN] [OPTS]  run scripts/soak_test.py on the mini
+#   deploy/macmini/macmini.sh audio-device [NAME] list audio devices, or save the one BIOME uses
 #   deploy/macmini/macmini.sh ssh                open a shell on the mini
 #
 # Uses the SSH alias `biome-mini` (~/.ssh/config). Never stores passwords or keys.
@@ -64,8 +65,8 @@ case "$c" in
   setup)   sync_tools; ssh -t -o LogLevel=ERROR "$HOST" '~/BIOME/bin/setup_platform.sh' ;;
   deploy)  cmd_deploy "$@" ;;
   ssh)     exec ssh "$HOST" ;;
-  start|stop|restart|status|list|logs|perf|diag|use|rollback|mark-stable|test|soak)
+  start|stop|restart|status|list|logs|perf|diag|use|rollback|mark-stable|test|soak|audio-device)
            sync_tools; remote "$c" "$@" ;;
-  -h|--help|help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)       die "Unknown command '$c'. Try: deploy/macmini/macmini.sh help" ;;
 esac
