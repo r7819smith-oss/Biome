@@ -4,8 +4,8 @@
 
 **SL-D follow-up: rename and delete sounds (version 0.3.5).** Asked for by Roy on
 2026-12-03 while testing SL-D ("you should be able to delete and rename samples"; he
-chose: all of his own sounds). Built and tested in the cloud; **waiting for Roy's test on
-the Mac mini** (TESTING.md "SL-D follow-up test").
+chose: all of his own sounds). Approved by Roy on 2026-12-03 on the Mac mini ("renaming and
+deleting worked").
 
 SL-D (record and import, 0.3.4) approved by Roy on 2026-12-03 on the Mac mini: "sample
 record via line in and import working well", "5 demo sounds are great, LCXL record
@@ -53,7 +53,7 @@ started remotely does not start there (see test status for 2F).
 | Whole suite with the real audio server: 277 tests pass (15 new) | Tested (cloud), JACK dummy driver |
 | Hold a row opens the panel and does not play; a tap still plays; delete needs two taps; demo sounds refused | Tested (cloud, offscreen) |
 | Linux Trash with the `.trashinfo` record; macOS Finder call checked with a stand-in (the path is passed as an argument) | Tested (cloud) |
-| Moving to the Mac Trash for real, "Put Back", the first-time Automation question, holding a row on the touchscreen | **Not yet tested** (needs Roy) |
+| Renaming and deleting on the Mac mini | **Passed** (Roy, 2026-12-03: "renaming and deleting worked") |
 
 ## Completed in SL-D (0.3.4)
 
@@ -189,7 +189,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-A | Index: background folder scan, index cache, categories, memory cap | Approved 2026-12-03 (0.3.1) |
 | SL-B | Load, stream, free and audition through the safety stage | Approved 2026-12-03 (0.3.2) |
 | SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
-| SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 waiting for Roy's test |
+| SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 approved |
 | SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
