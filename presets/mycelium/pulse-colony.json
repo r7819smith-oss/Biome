@@ -13,6 +13,7 @@
     "mycelium.key": 2,
     "mycelium.scale": 0,
     "mycelium.spread": 0.7,
+    "mycelium.movement": 0.6,
     "mycelium.mutation": 0.3,
     "mycelium.resources": 0.5,
     "mycelium.harmony": 0.5,

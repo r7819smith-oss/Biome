@@ -18,6 +18,9 @@ Playing (spec §7.1 "Launchpad interaction", agreed with Roy 2026-12-02):
   to remove; the Freeze button freezes the selected organism. (Touchscreen equivalents,
   spec §7.1 minimum viable version.)
 
+Movement (second growth, SG-A): now and then an organism glides to a free square next
+to it (ecosystem.py); the Movement knob sets how often.
+
 Lights: each organism shows its species colour, brighter with more energy, gently
 pulsing (faster with more energy; BIOME's own brightness updates, R4). A frozen
 organism is steady and paler; the selected one is brightest. A residue glows dimly
@@ -50,7 +53,7 @@ SPECIES_ACTIONS = {f"species_{s}": i for i, s in enumerate(SPECIES)}
 #: species out and back in (FADE_S, never sudden), the lower one prompts a seed.
 FADE_ACTIONS = {f"fade_{s}": i for i, s in enumerate(SPECIES)}
 SEED_ACTIONS = {f"seed_{s}": i for i, s in enumerate(SPECIES)}
-FIELD_ACTIONS = ("pause", "scale_next", "scale_previous", "fade_all", "thin_out")
+FIELD_ACTIONS = ("pause", "scale_next", "scale_previous", "fade_all", "thin_out", "shift")
 FADE_S = 4.0
 SEED_FLASH_S = 0.4
 
@@ -101,6 +104,8 @@ class Mycelium(Instrument):
             Parameter("mycelium.resources", "Resources", 0.0, 1.0, 0.5),
             Parameter("mycelium.harmony", "Harmonic attraction", 0.0, 1.0, 0.5),
             Parameter("mycelium.tempo", "Pulse tempo", 40.0, 160.0, 72.0, unit="bpm", step=1),
+            # Second growth (SG-A, Roy): organisms move now and then; 0 = still.
+            Parameter("mycelium.movement", "Movement", 0.0, 1.0, 0.5),
             # One strip per species on the Launch Control (2G, Roy): level, activity,
             # tone and octave, listed together on the Controls page.
             *[p for s, n in zip(SPECIES, SPECIES_NAMES) for p in _species_strip(s, n)],
@@ -116,8 +121,9 @@ class Mycelium(Instrument):
                 "Pluck and chaos for Pulse; middle tone, "
                 "bottom octave, fader level; under the fader, the upper button fades the "
                 "species out or back in, the lower one prompts a seed); strips "
-                "6-8 the ecosystem; faders 6 and 7 delay and reverb. Play pauses the "
-                "ecosystem, track arrows change the scale, page arrows the preset; under "
+                "6-8 the ecosystem (strip 8 bottom: movement); faders 6 and 7 delay and "
+                "reverb. Play pauses the ecosystem, track arrows change the scale (with "
+                "Shift held, the key), page arrows the preset; under "
                 "strip 6 the upper button fades the whole field, the lower one thins it out.")
 
     #: Parameters that belong to one species (2G): the screen's cue lights that species.
@@ -146,6 +152,7 @@ class Mycelium(Instrument):
         self._seed_flash = [-1.0] * len(SPECIES)
         self._now = 0.0
         self.paused = False                     # the ecosystem's time stopped (2G)
+        self.shift = False                      # Launch Control Shift held (SG-A)
 
     # Parameters -------------------------------------------------------------------
 
@@ -210,11 +217,14 @@ class Mycelium(Instrument):
             self.gain_target[i] = 0.0 if self.gain_target[i] > 0.5 else 1.0
         elif action == "pause" and pressed:
             self.paused = not self.paused
+        elif action == "shift":
+            self.shift = pressed
         elif action in ("scale_next", "scale_previous") and pressed:
-            p = self.params["mycelium.scale"]
+            # Track left/right step the scale; with Shift held, the key (SG-A).
+            pid = "mycelium.key" if self.shift else "mycelium.scale"
+            p = self.params[pid]
             step = 1 if action == "scale_next" else -1
-            scale = (int(p.value) + step) % (int(p.maximum) + 1)
-            self.host.set_from_screen("mycelium.scale", scale)
+            self.host.set_from_screen(pid, (int(p.value) + step) % (int(p.maximum) + 1))
         elif action == "fade_all" and pressed:        # all out, or (any faded) all back in
             target = 1.0 if any(t < 0.5 for t in self.gain_target) else 0.0
             self.gain_target = [target] * len(SPECIES)
@@ -262,6 +272,7 @@ class Mycelium(Instrument):
             self._pad(key, False)
         if device != "Screen":
             self.modifier = False
+            self.shift = False
 
     def release_all(self) -> None:
         """All off: every organism dies (each leaves its fading residue)."""
@@ -330,7 +341,7 @@ class Mycelium(Instrument):
         self.eco.step(dt, v("mycelium.growth"), int(v("mycelium.population")),
                       spread=v("mycelium.spread"), mutation=v("mycelium.mutation"),
                       resources=v("mycelium.resources"), harmony=v("mycelium.harmony"),
-                      lifespan=v("mycelium.lifespan"))
+                      lifespan=v("mycelium.lifespan"), movement=v("mycelium.movement"))
         if self.selected not in self.eco.organisms:
             self.selected = None
         self.voices.sync(now, force=self._resend)
@@ -362,7 +373,7 @@ class Mycelium(Instrument):
             k = self._brightness(o)
             if o.id == self.selected:
                 k = min(1.0, k * 1.25 + 0.1)
-            x, y = o.cell
+            x, y = int(round(o.x)), int(round(o.y))      # a gliding organism's light hops over
             leds[driver.led_index("pad", x, y)] = _scale(colour, k)
         return leds
 
