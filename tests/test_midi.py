@@ -168,6 +168,32 @@ class RoysSetupTests(unittest.TestCase):
                          [[0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x0E, 0x01, 0xF7]])
         self.assertIn("LCXL3 2 DAW In", self.backend.opened_out)
 
+    def test_ports_changing_while_listed_keeps_controllers(self):
+        """Roy's Mac 2026-12-03: rtmidi raised "portNumber (2) is invalid" while a
+        controller reconnected. A failed listing is retried; if it keeps failing the
+        poll is skipped and nobody is dropped; the message clears once listing works."""
+        self.manager.drain()
+        real = self.backend.input_names
+        failures = {"left": 1}
+
+        def flaky():
+            if failures["left"] > 0:
+                failures["left"] -= 1
+                raise RuntimeError("MidiInCore::getPortName: the 'portNumber' argument (2) is invalid.")
+            return real()
+        self.backend.input_names = flaky
+        self.manager.poll(force=True)                     # one failure, retried at once
+        self.assertIsNone(self.manager.error)
+        self.assertEqual(len(self.manager.connections), 2)
+        failures["left"] = 10
+        self.manager.poll(force=True)                     # fails every try: skipped
+        self.assertIn("Could not list MIDI ports", self.manager.error)
+        self.assertEqual(len(self.manager.connections), 2)
+        self.assertNotIn("disconnected", [e.kind for e in self.manager.drain()])
+        failures["left"] = 0
+        self.manager.poll(force=True)
+        self.assertIsNone(self.manager.error)
+
     def test_pro_pads_and_layout_reply(self):
         self.manager.drain()
         cb = self.backend.opened_in["Launchpad Pro MK3 LPProMK3 MIDI"].callback

@@ -148,14 +148,30 @@ class MidiManager:
             self.error = text
             self.events.put(ControlEvent("MIDI", "unmapped", "error", raw=(text,)))
 
-    def ports(self) -> tuple[list[str], list[str]]:
+    LIST_TRIES = 3
+
+    def ports(self) -> tuple[list[str], list[str]] | None:
+        """Input and output port names, or None if they could not be listed.
+
+        A controller plugged in or out while the ports are being listed can make the
+        list change size mid-way (rtmidi then reports "portNumber ... is invalid", seen
+        on Roy's Mac 2026-12-03). That is retried at once, and if it still fails this
+        poll is skipped: connected controllers are kept, never dropped as unplugged."""
         if not self._ensure_backend():
             return [], []
-        try:
-            return self.backend.input_names(), self.backend.output_names()
-        except Exception as exc:
-            self._report_error(f"Could not list MIDI ports ({exc}).")
-            return [], []
+        for attempt in range(self.LIST_TRIES):
+            try:
+                ports = self.backend.input_names(), self.backend.output_names()
+            except Exception as exc:
+                if attempt + 1 < self.LIST_TRIES:
+                    time.sleep(0.02)
+                    continue
+                self._report_error(f"Could not list MIDI ports ({exc}).")
+                return None
+            if self.error and self.error.startswith("Could not list MIDI ports"):
+                self.error = None              # it worked again: clear the message
+            return ports
+        return None
 
     def poll(self, force: bool = False) -> None:
         """Connect new controllers and drop vanished ones. Call from the control thread."""
@@ -164,7 +180,10 @@ class MidiManager:
             return
         self._last_poll = now
         self._check_setup()
-        inputs, outputs = self.ports()
+        listed = self.ports()
+        if listed is None:
+            return                              # try again at the next poll
+        inputs, outputs = listed
         if self._last_inputs is not None and set(inputs) != self._last_inputs:
             added = sorted(set(inputs) - self._last_inputs)
             removed = sorted(self._last_inputs - set(inputs))

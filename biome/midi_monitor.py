@@ -72,7 +72,7 @@ def run(show_all: bool = False, show_raw: bool = True, quiet_pressure: bool = Fa
         print("Debug: listening on every MIDI input, including each controller's other ports.")
     if not show_clock:
         print("MIDI clock and active sensing are hidden (show them with --show-clock).")
-    inputs, outputs = manager.ports()
+    inputs, outputs = manager.ports() or ([], [])
     if manager.error:
         print(manager.error)
         return 1
