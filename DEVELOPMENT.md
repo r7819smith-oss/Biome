@@ -3,8 +3,7 @@
 ## Current milestone
 
 **SL-C: Samples page (version 0.3.3).** Authorised by Roy on 2026-12-03 ("yes", with
-an audition level). Built; awaiting Roy's test on the Mac (TESTING.md, "Milestone SL-C
-test"). Then SL-D (record and import, demo folder, samples in presets), not yet
+an audition level). Approved by Roy on 2026-12-03 ("SL-C is great"). Next SL-D (record and import, demo folder, samples in presets), not yet
 authorised.
 
 SL-B (load, stream and audition, 0.3.2) approved by Roy on 2026-12-03 ("they all play
@@ -42,7 +41,7 @@ started remotely does not start there (see test status for 2F).
 | Real server: raising the audition level from -30 to -6 dB while a sound plays makes the output louder (more than 5 times) and it stays under the safety ceiling | Tested (cloud), scsynth 3.13 |
 | Samples page at 800x480 (screenshots in project files, `milestone-SL-C/`) | Checked (cloud, offscreen) |
 | One-minute playing soak: passed, no late messages, 3 synths left | Tested (cloud) |
-| Choosing and hearing sounds by touch on the Mac | **Needs Roy's test** (TESTING.md, "Milestone SL-C test") |
+| Choosing and hearing sounds by touch on the Mac | **Passed** (Roy, 2026-12-03: "SL-C is great") |
 
 ## Completed in SL-B (0.3.2)
 
@@ -122,7 +121,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 |-----------|---------|--------|
 | SL-A | Index: background folder scan, index cache, categories, memory cap | Approved 2026-12-03 (0.3.1) |
 | SL-B | Load, stream, free and audition through the safety stage | Approved 2026-12-03 (0.3.2) |
-| SL-C | Samples page on the touchscreen | Built 2026-12-03 (0.3.3), awaiting Roy |
+| SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
 | SL-D | Record and import; demo folder; sample paths in presets with a missing-file fallback | |
 | SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
 
