@@ -152,6 +152,22 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone SL-C test on the Mac (Samples page, 0.3.3)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`. Monitoring low to start.
+
+1. Press Samples at the bottom of the screen. Your categories are on the left with how
+   many sounds each holds; "All" lists everything.
+2. Tap a category: only its sounds are listed, each with its length (and "mono" or
+   "streamed" where that applies).
+3. Tap a sound: it plays and its row lights. Tap it again: it fades out. Tap another
+   while one plays: the first fades, then the new one starts. Stop also fades it out.
+4. Drag Audition level while a sound plays: it gets louder or quieter smoothly. Leave it
+   where you like it, quit and restart: it is remembered.
+5. With many sounds, drag the list up and down (or use the trackpad) to scroll.
+6. Add a new file to the folder in Finder, go Back and open Samples again: it appears.
+7. The System page still shows the library summary, without the play buttons.
+
 ## Milestone SL-B test on the Mac (load, stream and audition sounds, 0.3.2)
 
 `cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`. Monitoring low to start: auditions

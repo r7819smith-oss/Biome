@@ -2,11 +2,13 @@
 
 ## Current milestone
 
-**SL-B: load, stream and audition sounds (version 0.3.2).** Authorised by Roy on
-2026-12-03 ("yes", after SL-A passed). Approved by Roy on 2026-12-03 ("they all play
-fine. poss a little quiet"). Next: SL-C (Samples page), not yet authorised; proposed
-to add an audition level there, since auditions play at about -12 dB before the
-master.
+**SL-C: Samples page (version 0.3.3).** Authorised by Roy on 2026-12-03 ("yes", with
+an audition level). Built; awaiting Roy's test on the Mac (TESTING.md, "Milestone SL-C
+test"). Then SL-D (record and import, demo folder, samples in presets), not yet
+authorised.
+
+SL-B (load, stream and audition, 0.3.2) approved by Roy on 2026-12-03 ("they all play
+fine. poss a little quiet"), hence the audition level in SL-C.
 
 SL-A (sample library index, 0.3.1) approved by Roy on 2026-12-03: his folder, three
 categories and a restart all gave the right count; he chose BIOME's own header reader
@@ -20,6 +22,27 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SL-C (0.3.3)
+
+- **Samples page** (AD-33, `biome/ui/samples.py`), from a Samples button in the bottom
+  bar: categories with counts, sounds with length, "mono" and "streamed"; tap to play,
+  tap again or Stop to fade; the playing sound is lit; opening the page looks for new
+  sounds; an empty library says where to put files.
+- **Audition level** -30 to -6 dB (default -12, the SL-B level), changes a sound while
+  it plays, saved in the user settings.
+- System page: "Play next sound" and Stop removed (now on the Samples page).
+- `ParamSlider` gained a `released` signal, so a setting is saved once per drag.
+
+## Test status for SL-C
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 246 tests pass (6 new) | Tested (cloud), JACK dummy driver |
+| Real server: raising the audition level from -30 to -6 dB while a sound plays makes the output louder (more than 5 times) and it stays under the safety ceiling | Tested (cloud), scsynth 3.13 |
+| Samples page at 800x480 (screenshots in project files, `milestone-SL-C/`) | Checked (cloud, offscreen) |
+| One-minute playing soak: passed, no late messages, 3 synths left | Tested (cloud) |
+| Choosing and hearing sounds by touch on the Mac | **Needs Roy's test** (TESTING.md, "Milestone SL-C test") |
 
 ## Completed in SL-B (0.3.2)
 
@@ -99,7 +122,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 |-----------|---------|--------|
 | SL-A | Index: background folder scan, index cache, categories, memory cap | Approved 2026-12-03 (0.3.1) |
 | SL-B | Load, stream, free and audition through the safety stage | Approved 2026-12-03 (0.3.2) |
-| SL-C | Samples page on the touchscreen | |
+| SL-C | Samples page on the touchscreen | Built 2026-12-03 (0.3.3), awaiting Roy |
 | SL-D | Record and import; demo folder; sample paths in presets with a missing-file fallback | |
 | SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
 

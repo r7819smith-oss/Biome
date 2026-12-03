@@ -499,6 +499,19 @@ forgets everything it held. *Why:* the spec forbids loading a large library into
 memory (§5.2) and audio must never wait on the control thread (AD-3); asynchronous
 replies keep a slow disk from stalling sound or controllers.
 
+### AD-33 Samples page and audition level. Adopted 2026-12-03 (SL-C).
+`biome/ui/samples.py`: categories on the left, the chosen category's sounds on the
+right (name, length, "mono", "streamed" over 20 s), tap to audition, tap again or Stop
+to fade out; at most 200 rows at once. The snapshot carries the usable sounds
+(`SamplesView.sounds`) and the audition level (`Snapshot.audition_db`). The audition
+level runs from -30 to -6 dB (default -12 dB, so up to 6 dB louder than SL-B, at
+Roy's request); a playing sound follows it smoothly (`AudioEngine.sample_set`); the
+value is saved in the user settings (`samples.audition_db`) when a drag ends. The
+SynthDefs still cap the level at -6 dB, and the master and safety stage follow.
+"Play next sound" and Stop leave the System page, which keeps the library summary.
+*Why:* choosing sounds by touch is spec §5.2; the level stays a framework setting, not
+an instrument parameter, so presets and controller mappings are unchanged.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

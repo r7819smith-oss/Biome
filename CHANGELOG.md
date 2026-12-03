@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.3.3 (milestone SL-C, Samples page, 2026-12-03)
+
+- New Samples page (button at the bottom of the screen): your sounds by category, each
+  with its length, and "mono" or "streamed" where that applies. Tap a sound to hear
+  it; tap it again or Stop to fade it out.
+- Audition level on the Samples page, from 18 dB quieter to 6 dB louder than before;
+  a playing sound follows it, and BIOME remembers it.
+- "Play next sound" has moved from the System page to the Samples page.
+
 ## 0.3.2 (milestone SL-B, load, stream and audition sounds, 2026-12-03)
 
 - The System page has "Play next sound" and "Stop": BIOME plays the sounds in your
