@@ -3,8 +3,10 @@
 ## Current milestone
 
 **SL-B: load, stream and audition sounds (version 0.3.2).** Authorised by Roy on
-2026-12-03 ("yes", after SL-A passed). Built; awaiting Roy's test on the Mac
-(TESTING.md, "Milestone SL-B test"). Then SL-C (Samples page), not yet authorised.
+2026-12-03 ("yes", after SL-A passed). Approved by Roy on 2026-12-03 ("they all play
+fine. poss a little quiet"). Next: SL-C (Samples page), not yet authorised; proposed
+to add an audition level there, since auditions play at about -12 dB before the
+master.
 
 SL-A (sample library index, 0.3.1) approved by Roy on 2026-12-03: his folder, three
 categories and a restart all gave the right count; he chose BIOME's own header reader
@@ -44,7 +46,7 @@ started remotely does not start there (see test status for 2F).
 | Real server: a 0.6 s stereo file, a 0.6 s mono file at 44.1 kHz and a 21 s stereo file at 44.1 kHz (streamed) each load, reach the output meter, stop with a fade and are freed (the server reports the buffers empty); an AIFF and a four-channel WAV play to the end and free themselves; a missing file is reported, not a server error | Tested (cloud), scsynth 3.13 |
 | Control thread with the real server: "play next" through three sounds and stop; synths back to 3, sample memory back to 0 | Tested (cloud) |
 | One-minute playing soak: passed, no late messages, 3 synths left | Tested (cloud) |
-| Hearing the sounds on the Mac, at the right pitch, with no clicks | **Needs Roy's test** (TESTING.md, "Milestone SL-B test") |
+| Hearing the sounds on the Mac, at the right pitch, with no clicks | **Passed** (Roy, 2026-12-03: "they all play fine"; possibly a little quiet) |
 
 ## Completed in SL-A (0.3.1)
 
@@ -96,7 +98,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | Milestone | Content | Status |
 |-----------|---------|--------|
 | SL-A | Index: background folder scan, index cache, categories, memory cap | Approved 2026-12-03 (0.3.1) |
-| SL-B | Load, stream, free and audition through the safety stage | Built 2026-12-03 (0.3.2), awaiting Roy |
+| SL-B | Load, stream, free and audition through the safety stage | Approved 2026-12-03 (0.3.2) |
 | SL-C | Samples page on the touchscreen | |
 | SL-D | Record and import; demo folder; sample paths in presets with a missing-file fallback | |
 | SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
