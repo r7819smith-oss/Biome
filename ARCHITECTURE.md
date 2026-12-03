@@ -531,6 +531,15 @@ recording. *Why:* the audio server writes the file in real time without audio in
 Python (CLAUDE.md); recordings and imports are the only places BIOME writes into the
 sample folder, each in its own subfolder, so Roy's own files are never changed.
 
+**Addendum, 2026-12-03 (0.3.5): rename and delete.** Roy asked to rename and delete
+sounds, for all of his own sounds (his choice). `FileEditor` (in `recorder.py`) renames
+within the same folder (extension kept, never overwriting) or moves the file to the
+Trash through `biome/hal/trash.py`: macOS asks Finder (`osascript`, Finder `delete`,
+the path passed as an `on run argv` argument), others follow the freedesktop.org Trash
+specification 1.0. BIOME never erases a sound. Runs on a worker thread; the control
+thread refuses demo sounds and a recording still being written, and fades the sound
+out first if it is playing.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

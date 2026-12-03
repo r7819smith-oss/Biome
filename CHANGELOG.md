@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.3.5 (SL-D follow-up, rename and delete sounds, 2026-12-03)
+
+- Hold a sound on the Samples page to rename it or delete it. Delete asks you to tap
+  again and moves the file to the Trash, so you can put it back. Demo sounds stay as
+  they are.
+- Starting a recording with dry monitoring off reminds you that you will not hear
+  line in.
+
 ## 0.3.4 (milestone SL-D, record and import, 2026-12-03)
 
 - Record: the Record button on the Samples page, or Record on the Launch Control,

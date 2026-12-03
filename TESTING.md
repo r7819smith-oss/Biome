@@ -152,6 +152,22 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## SL-D follow-up test on the Mac mini (rename and delete sounds, 0.3.5)
+
+Deploy as below (`deploy/macmini/macmini.sh deploy` from the MacBook).
+
+1. Samples page: hold a sound for about half a second. A panel replaces the controls,
+   with its name ready to type over. A short tap still plays sounds as before.
+2. Type a new name and press Rename (or Return): the list shows the new name, and so
+   does Finder. The ".wav" stays.
+3. Try a name that another sound in that folder already has: BIOME says it is taken.
+4. Hold a sound, press Delete: it asks "Sure? Tap again". Tap again. The first time,
+   macOS may ask whether Terminal may control Finder: allow it. The sound leaves the
+   list and is in the Trash; in Finder, "Put Back" returns it (it reappears in BIOME
+   when you next open the Samples page).
+5. Hold a demo sound: BIOME says demo sounds cannot be changed.
+6. With dry monitoring all the way down, press Record: BIOME reminds you.
+
 ## Milestone SL-D test on the Mac mini (record and import, 0.3.4)
 
 On the MacBook, in `~/Biome`: `deploy/macmini/macmini.sh deploy` (until the Mac mini

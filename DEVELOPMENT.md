@@ -2,9 +2,15 @@
 
 ## Current milestone
 
-**SL-D: record and import (version 0.3.4).** Authorised by Roy on 2026-12-03 ("yes
-start"). Built and tested in the cloud; **waiting for Roy's test on the Mac** (TESTING.md
-"Milestone SL-D test"). Saving a chosen sample in a preset moved to the first sound-file
+**SL-D follow-up: rename and delete sounds (version 0.3.5).** Asked for by Roy on
+2026-12-03 while testing SL-D ("you should be able to delete and rename samples"; he
+chose: all of his own sounds). Built and tested in the cloud; **waiting for Roy's test on
+the Mac mini** (TESTING.md "SL-D follow-up test").
+
+SL-D (record and import, 0.3.4) approved by Roy on 2026-12-03 on the Mac mini: "sample
+record via line in and import working well", "5 demo sounds are great, LCXL record
+button great ... Drag and drop from finder imported. inputting the same file twice
+added a 2". Saving a chosen sample in a preset moved to the first sound-file
 species in MYCELIUM second growth (proposed with SL-D, agreed by Roy's "yes start"),
 since nothing chooses a sample for an instrument until then. This completes the shared
 sample library; MYCELIUM second growth waits for Roy's go.
@@ -26,6 +32,28 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in the SL-D follow-up (0.3.5)
+
+- **Rename and delete** (AD-34 addendum): hold a sound on the Samples page for 0.6 s
+  to open a panel in place of the controls: type a new name and Rename (the extension
+  is kept; a taken name is refused), or Delete, which asks for a second tap and moves
+  the file to the Trash (macOS: Finder, so "Put Back" works; Linux and Pi: the
+  freedesktop Trash). Cancel or Esc closes it. Works on any of Roy's own sounds; demo
+  sounds and a recording still being written cannot be changed. File work runs on a
+  worker thread (`FileEditor` in `recorder.py`, `biome/hal/trash.py`).
+- **Dry monitoring reminder**: starting a recording with dry monitoring off says so
+  (Roy, 2026-12-03: he has to remember to turn it on). It is not turned on by itself,
+  because with a microphone that could feed back through the speakers.
+
+## Test status for the SL-D follow-up
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 277 tests pass (15 new) | Tested (cloud), JACK dummy driver |
+| Hold a row opens the panel and does not play; a tap still plays; delete needs two taps; demo sounds refused | Tested (cloud, offscreen) |
+| Linux Trash with the `.trashinfo` record; macOS Finder call checked with a stand-in (the path is passed as an argument) | Tested (cloud) |
+| Moving to the Mac Trash for real, "Put Back", the first-time Automation question, holding a row on the touchscreen | **Not yet tested** (needs Roy) |
 
 ## Completed in SL-D (0.3.4)
 
@@ -58,8 +86,8 @@ started remotely does not start there (see test status for 2F).
 | Demo sounds rendered on the real server; levels checked by measurement, not by ear | Tested (cloud) |
 | Samples page with Record and Import at 800x480 and 1280x800 (screenshots in project files, `milestone-SL-D/`) | Checked (cloud, offscreen) |
 | Recording from line in and importing with the Import button, on the Mac mini | **Passed** (Roy, 2026-12-03: "sample record via line in and import working well") |
-| Launch Control Record button and its light, drag-and-drop, importing the same file twice | **Not yet confirmed** (needs Roy) |
-| How the demo sounds sound | **Not yet heard** (needs Roy) |
+| Launch Control Record button and its light, drag-and-drop, importing the same file twice | **Passed** (Roy, 2026-12-03, Mac mini) |
+| How the demo sounds sound | **Passed** (Roy: "5 demo sounds are great") |
 
 ## Completed in SL-C (0.3.3)
 
@@ -161,7 +189,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-A | Index: background folder scan, index cache, categories, memory cap | Approved 2026-12-03 (0.3.1) |
 | SL-B | Load, stream, free and audition through the safety stage | Approved 2026-12-03 (0.3.2) |
 | SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
-| SL-D | Record and import; demo folder (samples in presets moved to second growth) | Built 2026-12-03 (0.3.4), waiting for Roy's test |
+| SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 waiting for Roy's test |
 | SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
