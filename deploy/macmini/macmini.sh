@@ -3,8 +3,9 @@
 #
 #   deploy/macmini/macmini.sh setup              install SuperCollider, Python, power setting (once)
 #   deploy/macmini/macmini.sh deploy [REF]       copy a commit to the mini and make it current
-#                                                (default: this checkout's HEAD; restarts BIOME
-#                                                 if it was running)
+#                                                (default: the latest milestone build, DEPLOY_REF in
+#                                                 deploy.env, fetched from GitHub; HEAD = this
+#                                                 checkout; restarts BIOME if it was running)
 #   deploy/macmini/macmini.sh start [ARGS]       start BIOME on the mini's screen (ARGS go to
 #                                                run_mac.sh, e.g. --fullscreen)
 #   deploy/macmini/macmini.sh stop | restart | status | list | logs [N] | perf [SECONDS] | diag
@@ -14,6 +15,8 @@
 #   deploy/macmini/macmini.sh test [--scsynth]   run BIOME's tests on the mini
 #   deploy/macmini/macmini.sh soak [MIN] [OPTS]  run scripts/soak_test.py on the mini
 #   deploy/macmini/macmini.sh audio-device [NAME] list audio devices, or save the one BIOME uses
+#   deploy/macmini/macmini.sh push-samples       copy the MacBook's BIOME Samples folder to the mini
+#                                                (adds new files only; never deletes or overwrites)
 #   deploy/macmini/macmini.sh ssh                open a shell on the mini
 #
 # Uses the SSH alias `biome-mini` (~/.ssh/config). Never stores passwords or keys.
@@ -35,7 +38,12 @@ sync_tools() {  # the mini's own scripts live in ~/BIOME/bin, separate from rele
 remote() { "${SSH[@]}" "~/BIOME/bin/biomectl.sh $(printf '%q ' "$@")"; }
 
 cmd_deploy() {
-  local ref="${1:-HEAD}" sha short version name
+  . "$HERE/deploy.env"
+  local ref="${1:-$DEPLOY_REF}" sha short version name
+  if [[ "$ref" == origin/* ]]; then
+    echo "Fetching ${ref#origin/} from GitHub"
+    git -C "$REPO" fetch -q origin "${ref#origin/}" || die "Could not fetch ${ref#origin/} (internet?)."
+  fi
   sha="$(git -C "$REPO" rev-parse --verify "$ref^{commit}")" || die "Unknown commit or branch: $ref"
   short="${sha:0:7}"
   version="$(git -C "$REPO" show "$sha:biome/__init__.py" | sed -n 's/^__version__ = "\(.*\)"/\1/p')"
@@ -65,8 +73,15 @@ case "$c" in
   setup)   sync_tools; ssh -t -o LogLevel=ERROR "$HOST" '~/BIOME/bin/setup_platform.sh' ;;
   deploy)  cmd_deploy "$@" ;;
   ssh)     exec ssh "$HOST" ;;
+  push-samples)
+           src="$HOME/Music/BIOME Samples/"
+           [[ -d "$src" ]] || die "No folder $src on this MacBook."
+           "${SSH[@]}" 'mkdir -p ~/"Music/BIOME Samples"'
+           rsync -rtv --ignore-existing --exclude .DS_Store --exclude '._*' -e "ssh -o LogLevel=ERROR" \
+             "$src" "$HOST:Music/BIOME\ Samples/"
+           echo "Done. BIOME looks through the folder again when you open the Samples or System page." ;;
   start|stop|restart|status|list|logs|perf|diag|use|rollback|mark-stable|test|soak|audio-device)
            sync_tools; remote "$c" "$@" ;;
-  -h|--help|help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+  -h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)       die "Unknown command '$c'. Try: deploy/macmini/macmini.sh help" ;;
 esac

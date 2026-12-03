@@ -1,7 +1,8 @@
 # MAC_MINI.md: BIOME on the dedicated Mac mini
 
-The Mac mini is BIOME's instrument computer. The MacBook stays the development computer:
-code is written and committed there, then deployed to the mini with one command. The
+The Mac mini is BIOME's instrument computer and, from 2026-12-03 (Roy's choice), the
+computer every milestone is tested on. Code is built and committed elsewhere (the cloud
+or the MacBook) and deployed to the mini with one command from the MacBook. The
 mini never has its own version of the code; every release on it is an exact copy of a
 commit.
 
@@ -68,13 +69,31 @@ Samples, presets, recordings and settings are outside the release folders, so de
 switches and rollbacks never touch them. The mini's own settings (for example which
 audio device it uses) live in its `settings.json`, not in the code.
 
+## Testing a milestone on the mini
+
+1. **MacBook**, in the BIOME folder: `deploy/macmini/macmini.sh deploy`
+   (until PR #2 is merged: `.worktrees/macmini/deploy/macmini/macmini.sh deploy`).
+   This fetches the latest milestone build from GitHub (the branch in
+   `deploy/macmini/deploy.env`), copies it to the mini, prepares it, makes it current
+   and restarts BIOME if it was running.
+2. `deploy/macmini/macmini.sh start` if BIOME is not running yet.
+3. **On the mini** (sitting at it, or through Screen Sharing): follow the milestone's
+   section in TESTING.md. Where it says `./update_mac.sh` and `./run_mac.sh`, step 1
+   replaces both.
+4. If something is wrong: `macmini.sh logs`, `macmini.sh diag`, and `macmini.sh
+   rollback` to go back. `macmini.sh use stable` returns to the last approved build.
+5. When Roy approves a milestone: `macmini.sh mark-stable`.
+
+Claude can run step 1 and the automated tests (`macmini.sh test`, `test --scsynth`)
+itself, then hand over for listening and playing.
+
 ## Everyday commands (MacBook)
 
 All of them are `deploy/macmini/macmini.sh <command>`, from the BIOME folder.
 
 | Command | Does |
 |---------|------|
-| `deploy [branch or commit]` | Copies that commit (default: the last commit here) to a new release folder, prepares its Python environment, makes it current. If BIOME was playing it is stopped and restarted on the new release |
+| `deploy [branch or commit]` | Copies that commit (default: the latest milestone build, fetched from GitHub; `HEAD` for this checkout's last commit) to a new release folder, prepares its Python environment, makes it current. If BIOME was playing it is stopped and restarted on the new release |
 | `start [options]` | Starts BIOME in a Terminal window on the mini's screen. Options go to `run_mac.sh`, for example `start --fullscreen` |
 | `stop` / `restart` | Asks BIOME to quit (it fades out and resets the controllers). `stop --force` ends it if it hangs |
 | `status` | Which releases are current, stable and previous; whether BIOME runs, with its CPU and memory |
@@ -89,6 +108,7 @@ All of them are `deploy/macmini/macmini.sh <command>`, from the BIOME folder.
 | `test --scsynth` | The tests with the real audio server, on the mini's desktop (quiet sound) |
 | `soak 60 --window --autonomous` | The hour-long soak test, on the mini's desktop |
 | `audio-device [name]` | Lists the audio devices macOS sees, or saves one for BIOME in the mini's `settings.json` (not for the UMC22: see below) |
+| `push-samples` | Copies the MacBook's `~/Music/BIOME Samples` to the mini, adding new files only (never deletes or overwrites) |
 | `setup` | Installs or checks SuperCollider, Python and the power setting (asks for the mini's password) |
 | `ssh` | A shell on the mini |
 
@@ -148,6 +168,7 @@ bus.
 | 5-minute autonomous soak with the window (`soak 5 --window --autonomous`): PASSED. Audio load 3-5% average, worst peak 43%; 1 late message; worst control-loop pass 132 ms (at start-up, then 2-7 ms); up to 12 organisms and 16 synths; BIOME about 81 MB, scsynth 28 MB; whole computer about 37% busy with Screen Sharing on | Tested on the mini 2026-12-03 |
 | BIOME playing on the mini's built-in line-in (FM1) and internal speaker, both 48 kHz: "working well from the mini even without the soundcard" | Roy, 2026-12-03 (first impression; full checklist to follow) |
 | FM1 note into the line-in, measured by BIOME's input stage: both channels, peak about -31 dB with macOS input volume at 50% | Tested on the mini 2026-12-03 |
+| 0.3.4 (SL-D) without sound: 262 run, 1 fails: `test_files_already_in_the_library_are_not_copied_again`. On macOS the temporary folder is reached through a link (`/var` is `/private/var`), so the importer's "already in the library" check compares a resolved path with an unresolved one. Reported to the stages thread | Tested on the mini 2026-12-03 |
 | Hearing it, controllers and LEDs on the mini, window feel, latency, the hour-long soak, endurance | **Needs Roy** (TESTING.md Stage 2 checklist, part B, on the mini) |
 
 `biome --check` on the mini says "the window needs macOS 14 or later" even though the
@@ -188,5 +209,6 @@ BIOME's core.
 
 | Date | Change |
 |------|--------|
+| 2026-12-03 | Mini becomes the test computer for every milestone (Roy); 0.3.4 deployed; Roy's six test sounds copied with `push-samples`; `~/Desktop/BIOME import test` made for the SL-D import test |
 | 2026-12-03 | Mini's default sound input and output set to the UMC22 (Roy); Terminal allowed to use the microphone (Roy) |
 | 2026-12-03 | SSH key access and `biome-mini` alias; audit; SuperCollider 3.14.1, Python 3.12.10, sleep off; deploy scripts |
