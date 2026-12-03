@@ -146,6 +146,8 @@ bus.
 | Built-in output (44.1 kHz) with the UMC22 input (48 kHz): scsynth refuses to start ("Input sample rate is 48000, but output is 44100"); 11 tests fail | Tested on the mini 2026-12-03 |
 | Built-in line-in (Roy's FM1 plugged in) and built-in output (internal speaker), both 48 kHz in Audio MIDI Setup: 246 run, all pass | Tested on the mini 2026-12-03 |
 | 5-minute autonomous soak with the window (`soak 5 --window --autonomous`): PASSED. Audio load 3-5% average, worst peak 43%; 1 late message; worst control-loop pass 132 ms (at start-up, then 2-7 ms); up to 12 organisms and 16 synths; BIOME about 81 MB, scsynth 28 MB; whole computer about 37% busy with Screen Sharing on | Tested on the mini 2026-12-03 |
+| BIOME playing on the mini's built-in line-in (FM1) and internal speaker, both 48 kHz: "working well from the mini even without the soundcard" | Roy, 2026-12-03 (first impression; full checklist to follow) |
+| FM1 note into the line-in, measured by BIOME's input stage: both channels, peak about -31 dB with macOS input volume at 50% | Tested on the mini 2026-12-03 |
 | Hearing it, controllers and LEDs on the mini, window feel, latency, the hour-long soak, endurance | **Needs Roy** (TESTING.md Stage 2 checklist, part B, on the mini) |
 
 `biome --check` on the mini says "the window needs macOS 14 or later" even though the
