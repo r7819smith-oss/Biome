@@ -382,6 +382,15 @@ class AudioEngine:
              *args)])
         return node
 
+    def sample_set(self, node: int, params: dict) -> None:
+        """Change a playing sample player (level, pan, rate), clamped; it smooths them."""
+        if node in self._sample_nodes:
+            args = []
+            for name, value in params.items():
+                low, high = self.SAMPLE_RANGES[name]
+                args += [name, clamp(float(value), low, high)]
+            self.client.send_bundle(self.latency, [("/n_set", node, *args)])
+
     def sample_release(self, node: int, release: float = 0.3) -> None:
         """Fade a sample player out; it frees itself and an ("end", node) event follows."""
         if node in self._sample_nodes:

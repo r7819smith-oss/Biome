@@ -30,7 +30,8 @@ BUFFER_COUNT = 800              # default 1024 (`-b`); below 100 is left for lat
 STREAM_SECONDS = 20.0           # longer sounds are streamed from disk
 STREAM_FRAMES = 131072          # must match AudioEngine.STREAM_FRAMES
 LOAD_TIMEOUT_S = 10.0           # a load with no reply by then counts as failed
-AUDITION_AMP = 0.25             # about -12 dB before the master volume
+AUDITION_DB = -12.0             # default audition level, dB before the master volume
+AUDITION_DB_RANGE = (-30.0, -6.0)   # Roy, SL-B: "a little quiet"; up to 6 dB louder (SL-C)
 AUDITION_RELEASE_S = 0.3
 END_TIMEOUT_S = 3.0             # a stopped player that does not report its end is freed
 REUSE_AFTER_S = 1.0             # a freed buffer number rests this long before reuse, so its
@@ -201,7 +202,24 @@ class Audition:
         self.node: int | None = None
         self.stopping_at: float | None = None
         self._queued: SampleInfo | None = None
+        self.level_db = AUDITION_DB
         bank.listeners.append(self._on_event)
+
+    @property
+    def amp(self) -> float:
+        return 10 ** (self.level_db / 20)
+
+    def set_level(self, db: float) -> float:
+        """Audition level in dB (clamped); a sound playing follows it smoothly."""
+        low, high = AUDITION_DB_RANGE
+        self.level_db = max(low, min(high, float(db)))
+        if self.node is not None and self.stopping_at is None and self.bank.engine is not None \
+                and hasattr(self.bank.engine, "sample_set"):
+            self.bank.engine.sample_set(self.node, {"amp": self.amp})
+        return self.level_db
+
+    def will_stream(self, seconds: float) -> bool:
+        return seconds > STREAM_SECONDS
 
     @property
     def state(self) -> str:
@@ -257,7 +275,7 @@ class Audition:
                     if server and loaded.sample.sample_rate:
                         rate = loaded.sample.sample_rate / float(server)
                 self.node = self.bank.engine.sample_on(
-                    loaded.player, loaded.buf, {"amp": AUDITION_AMP, "rate": rate,
+                    loaded.player, loaded.buf, {"amp": self.amp, "rate": rate,
                                                 "release": AUDITION_RELEASE_S})
             elif loaded.state == "failed":
                 self.log(f"Cannot play {loaded.sample.rel}: {loaded.problem}.")

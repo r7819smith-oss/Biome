@@ -97,6 +97,7 @@ class Snapshot:
     memory_mb: float = 0.0             # BIOME's peak memory use
     samples: SamplesView = field(default_factory=SamplesView)   # the sample library (SL-A)
     audition: tuple = ("idle", "", "")   # (state, relative path, how) of the sound playing (SL-B)
+    audition_db: float = -12.0           # audition level before the master (SL-C)
 
 
 def _value_text(p) -> str:
@@ -155,6 +156,7 @@ class ControlThread:
         self._samples_line = ""
         self.bank = SampleBank(self.samples.memory, on_change=self.samples.changed)
         self.audition = Audition(self.bank, log=self.log)
+        self.audition.set_level(config.get("samples", {}).get("audition_db", self.audition.level_db))
         self._audition_index = -1
 
     # The active instrument's class, parameters and mapping. Before the control thread
@@ -386,6 +388,10 @@ class ControlThread:
                         self.audition.play(sample)
                 elif name == "audition_stop":
                     self.audition.stop()
+                elif name == "audition_level":          # dB; remembered in the settings
+                    db = self.audition.set_level(float(args[0]))
+                    if len(args) > 1 and args[1]:       # the drag ended: save it once
+                        self._save_settings({"samples": {"audition_db": round(db, 1)}})
                 elif name == "restart_audio":           # retry after a failed start
                     if self.engine is None and self._restart_at is None:
                         self._restarts.clear()
@@ -552,6 +558,7 @@ class ControlThread:
             memory_mb=_peak_memory_mb(),
             samples=self.samples.view(),
             audition=self.audition.view(),
+            audition_db=self.audition.level_db,
         )
         with self._snapshot_lock:
             self._snapshot = snap

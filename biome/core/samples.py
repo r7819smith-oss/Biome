@@ -363,6 +363,19 @@ class SamplesView:
     truncated: bool = False
     memory_limit_mb: float = 0.0
     memory_used_mb: float = 0.0
+    sounds: tuple = ()                # SoundView of every usable sound, in order (SL-C)
+
+
+@dataclass(frozen=True)
+class SoundView:
+    """One usable sound, as the Samples page lists it (SL-C)."""
+    rel: str
+    name: str
+    category: str
+    seconds: float
+    channels: int
+    sample_rate: float
+    whole_mb: float               # memory it would take loaded whole
 
 
 class SampleLibrary:
@@ -476,5 +489,7 @@ class SampleLibrary:
             "scanning" if self.scanning else "ready", len(usable), tuple(cats.items()),
             sum(s.seconds for s in usable) / 60.0,
             tuple((s.rel, s.problem) for s in r.samples if s.problem),
-            r.folders, r.truncated, **mem)
+            r.folders, r.truncated, **mem,
+            sounds=tuple(SoundView(s.rel, s.name, s.category, s.seconds, s.channels,
+                                   s.sample_rate, s.server_bytes() / 1048576) for s in usable))
         return self._view
