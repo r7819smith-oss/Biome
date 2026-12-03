@@ -384,6 +384,14 @@ class SampleLibrary:
         self._worker: threading.Thread | None = None
         self._view: SamplesView | None = None
 
+    def changed(self) -> None:
+        """Something the view shows changed (memory in use): rebuild it next time."""
+        self._view = None
+
+    def find(self, rel: str):
+        """A usable sound by its path under its sample folder, or None."""
+        return next((s for s in self.samples if s.rel == rel), None)
+
     @property
     def samples(self) -> tuple:
         """The usable sounds."""
