@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.3.0 (Stage 2 MYCELIUM approved by Roy, 2026-12-03)
+
+- Release candidate 0.3.0rc1 approved unchanged: Roy's hour-long run on the Mac passed
+  and he reported the Stage 2 release candidate checklist "all checked and working
+  well".
+
 ## 0.3.0rc1 (milestone 2F, Stage 2 release candidate, 2026-12-02)
 
 - MYCELIUM release candidate: five species, spreading and spores, neighbour reactions,

@@ -2,19 +2,40 @@
 
 ## Current milestone
 
-**2F: MYCELIUM release candidate (version 0.3.0rc1).** Awaiting Roy's hour-long run on
-the Mac (started by Roy in Terminal) and his playing session (TESTING.md, "Stage 2
-release candidate checklist"). 2G and its follow-up (0.2.9) approved by Roy on
-2026-12-02 ("that's working really well"; the neighbour reactions should stay subtle).
-Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy: audio started
-remotely does not start there (see test status for 2F). After Stage 2, agreed order:
-the shared sample library, then "MYCELIUM, second growth" (movement, sound-file
-species), each planned with Roy first.
+**None authorised.** Stage 2 (MYCELIUM) is complete: version 0.3.0, approved by Roy on
+2026-12-03 ("All checked and working well") after his hour-long run on the Mac passed.
+Next, in the order agreed with Roy: the shared sample library (SL-A to SL-D), then
+"MYCELIUM, second growth" (SG-A to SG-F). Both plans and Roy's answers to their
+decisions are below; code waits for Roy's go on SL-A.
 
-Stage 2 plan and its five decisions approved by Roy on 2026-12-02 ("approve
-recommendations"; project files, `stage2/stage2-proposal.md`). Stage 1 is complete:
-version 0.2.0, approved 2026-12-02. Stage 0 is complete: 0.1.0. All work so far is in
-PR #1.
+Stage 1 is complete: 0.2.0, approved 2026-12-02. Stage 0 is complete: 0.1.0. All work
+so far is in PR #1.
+
+Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
+started remotely does not start there (see test status for 2F).
+
+## Next: shared sample library and MYCELIUM second growth (planned, not authorised)
+
+Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growth"
+(link in the project thread). Roy's answers, 2026-12-02:
+
+| Decision | Roy's answer | Default to build |
+|----------|--------------|------------------|
+| Reading WAV and AIFF | Add `soundfile` | Pinned, recorded in ARCHITECTURE.md |
+| Sample folder | `~/Music/BIOME Samples` plus a demo folder | As planned |
+| Where sounds come from | Recorded from line in, or imported from his computer | SL-D becomes "Record and import": Record captures line in to `Recorded/` (scsynth DiskOut); drag-and-drop or an Import button copies files into `Imported/` |
+| Sample memory | 256 MB (Pi route unlikely) | 256 MB on the Mac; Pi value stays in its config |
+| Movement | Now and then; Movement knob replaces Key | Occasional one-square glides (about 3 s); Key moves to the screen, stepped like Scale, also Shift + track left/right |
+| Balance | Unpredictable contests | "Contest": neighbours of different species roll a d20 (plus a little for energy); the loser converts over about 15 s; equal odds; a Contest rate setting, 0 = off; simulated before Roy tries it |
+| Strip species | Species button plus another button | Hold a Launchpad Pro left-column species button and press a strip's seed button; on the Launch Control, Shift + page up/down for the last-touched strip (what Shift sends to be confirmed). Species: Spore cloud, Wanderer, Resonator |
+
+| Milestone | Content |
+|-----------|---------|
+| SL-A | Index: background folder scan, index cache, categories, memory cap |
+| SL-B | Load, stream, free and audition through the safety stage |
+| SL-C | Samples page on the touchscreen |
+| SL-D | Record and import; demo folder; sample paths in presets with a missing-file fallback |
+| SG-A to SG-F | Movement; Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
 
@@ -26,7 +47,7 @@ PR #1.
 | 2D | Two more species (Roy, 2B feedback): Pulse and Bloom, synthesis only; Pulse chaos | Approved 2026-12-02 |
 | 2E | Shared reverb and delay with per-instrument sends; finished picture; factory presets | Approved 2026-12-02 |
 | 2G | Performance layout (Roy, 2E feedback): one Launch Control strip per species, colour-matched; on-screen cue for the control being moved; follow-up 0.2.9 Motion and neighbour reactions. Done before 2F | Approved 2026-12-02 |
-| 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Release candidate, awaiting Roy |
+| 2F | Integration, 60-minute autonomous soak, release candidate 0.3.0rc1, Roy's playing session | Approved 2026-12-03 (0.3.0) |
 
 Agreed decisions: species Drone, Mist and Pluck (synthesis only, R6); pitch from column
 (scale note) and row (register), D minor pentatonic by default with key and scale
@@ -205,7 +226,7 @@ Not built, by design or left for later (Roy can ask for any of these):
 | Release candidate code: 10-minute autonomous run and 10-minute playing run with switching and 150 screen actions | Both **passed** (cloud, JACK dummy driver): no errors, no late messages, slowest control pass 17 ms, field alive and sounding 100% of the time, nothing left afterwards |
 | Release candidate code: whole suite with the real audio server: 208 tests pass | Tested (cloud), JACK dummy driver |
 | 60-minute autonomous run on Roy's Mac with 0.3.0rc1, started by Roy, 2026-12-02 | **Passed** (real audio, UMC22, window open): field alive and sounding 100% of the time, at most 12 organisms and 17 synths (limit 36), never over a limit, no internal or server errors, 3 synths left as expected. Worst DSP peak 35.1%, worst control-loop pass 435.8 ms, 30 late messages over the hour (the count rose slowly through the run; nothing audible reported). Left alone, the field drifted to Bloom from about 32 minutes, by chance (simulation shows no species favoured) |
-| Playing MYCELIUM on the Mac with both controllers | **Needs Roy's test** (TESTING.md, "Stage 2 release candidate checklist") |
+| Playing MYCELIUM on the Mac with both controllers (TESTING.md, "Stage 2 release candidate checklist") | **Passed** (Roy, 2026-12-03: "All checked and working well") |
 
 ## Completed in 2E
 
