@@ -1,5 +1,5 @@
 {
-  "_note": "MYCELIUM mapping (Stage 2, performance layout from 2G, chosen by Roy 2026-12-02). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Launch Control: one strip per species (1-5) and three ecosystem strips (6-8); see the notes in each section. Pro MK3 left column: freeze modifier, then the five species.",
+  "_note": "MYCELIUM mapping (Stage 2, performance layout from 2G, chosen by Roy 2026-12-02). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Launch Control: one strip per species (1-5) and three ecosystem strips (6-8); see the notes in each section. Pro MK3 (NAV-A, Roy 2026-12-04): Shift is the freeze modifier, left column buttons 3-7 the five species; left 1-2 (up/down) and left 8 (Record) are shared (global.json).",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -317,11 +317,11 @@
     ]
   },
   "buttons": {
-    "_note": "modifier: hold it and press an organism to freeze or unfreeze it. species_*: choose what an empty pad plants. Launchpad Pro MK3 left_1-8 are the left column, top to bottom. The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control buttons under strips 1-5 (2G, Roy): upper fades that species out over 4 s, press again to fade it back in (bright while sounding, dim when faded); lower prompts a seed of that species (flashes when it seeds). Lower 7-8 stay all off and mute (global.json). Spare buttons (2G, Roy): Launch Control Play pauses or resumes the ecosystem (sound goes on); track left/right step the scale, and with Shift held step the key (SG-A; Shift is channel 7 CC 63 in DAW mode, Launch Control XL 3 programmer's reference; whether the device still sends track left/right while Shift is held is to be confirmed on Roy's unit); upper 6 fades the whole field out and back in; lower 6 thins out the weakest organism. Page up/down step through presets and Record records line in (global.json). Launchpad Pro: the row under the grid fades each species, the bottom row seeds it, as on the Launch Control. Left dark on purpose: Launch Control upper 7-8, solo/arm, mute/select, DAW; Launchpad top row except the selector, right 1-6, left 7-8.",
+    "_note": "modifier: hold it and press an organism to freeze or unfreeze it (Launchpad Pro Shift, the top-left corner button, since NAV-A). species_*: choose what an empty pad plants. Launchpad Pro MK3 left_1-8 are the left column, top to bottom: left_3-7 (printed Clear, Duplicate, Quantise, Fixed Length, Play) choose Drone, Mist, Pluck, Pulse, Bloom. The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control buttons under strips 1-5 (2G, Roy): upper fades that species out over 4 s, press again to fade it back in (bright while sounding, dim when faded); lower prompts a seed of that species (flashes when it seeds). Lower 7-8 stay all off and mute (global.json). Spare buttons (2G, Roy): Launch Control Play pauses or resumes the ecosystem (sound goes on); track left/right step the scale, and with Shift held step the key (SG-A; Shift is channel 7 CC 63 in DAW mode, Launch Control XL 3 programmer's reference; whether the device still sends track left/right while Shift is held is to be confirmed on Roy's unit); upper 6 fades the whole field out and back in; lower 6 thins out the weakest organism. Page up/down step through presets and Record records line in (global.json). Launchpad Pro: the row under the grid fades each species, the bottom row seeds it, as on the Launch Control. Left dark on purpose: Launch Control upper 7-8, solo/arm, mute/select, DAW; Launchpad Pro right 1-6 and the Sequencer button (top row, shared navigation otherwise).",
     "assign": [
       {
         "device": "Launchpad Pro MK3",
-        "control": "left_1",
+        "control": "corner_top_left",
         "action": "modifier",
         "colour": [
           110,
@@ -331,7 +331,7 @@
       },
       {
         "device": "Launchpad Pro MK3",
-        "control": "left_2",
+        "control": "left_3",
         "action": "species_drone",
         "colour": [
           60,
@@ -341,7 +341,7 @@
       },
       {
         "device": "Launchpad Pro MK3",
-        "control": "left_3",
+        "control": "left_4",
         "action": "species_mist",
         "colour": [
           40,
@@ -351,7 +351,7 @@
       },
       {
         "device": "Launchpad Pro MK3",
-        "control": "left_4",
+        "control": "left_5",
         "action": "species_pluck",
         "colour": [
           127,
@@ -361,7 +361,7 @@
       },
       {
         "device": "Launchpad Pro MK3",
-        "control": "left_5",
+        "control": "left_6",
         "action": "species_pulse",
         "colour": [
           120,
@@ -371,7 +371,7 @@
       },
       {
         "device": "Launchpad Pro MK3",
-        "control": "left_6",
+        "control": "left_7",
         "action": "species_bloom",
         "colour": [
           70,

@@ -1,5 +1,5 @@
 {
-  "_note": "Controls that work the same in every instrument (Stage 1, milestones 1A-1B): emergency mute, all notes off, master volume and the instrument selector. Each instrument adds its own mapping file (pads, encoders, faders) on top of this one; an instrument file may not reuse a control assigned here. Devices are named as in config/controllers/*.json; strips and rows count from 1.",
+  "_note": "Controls that work the same in every instrument (Stage 1, milestones 1A-1B; navigation NAV-A): emergency mute, all notes off, master volume, presets, recording and navigation. Each instrument adds its own mapping file (pads, encoders, faders) on top of this one; an instrument file may not reuse a control assigned here. Devices are named as in config/controllers/*.json; strips and rows count from 1.",
   "encoders": {
     "_note": "Encoders turn in relative steps. ticks_for_full_range: steps from minimum to maximum (more = finer). A continuous value glides to its new position over glide_s seconds instead of jumping (2C); a fast turn's step is limited to max_ticks_per_message.",
     "ticks_for_full_range": 128,
@@ -19,7 +19,7 @@
     ]
   },
   "buttons": {
-    "_note": "Actions: mute (toggles emergency mute), all_off (releases every sounding pad), selector (opens or closes the instrument selector), preset_next/preset_previous (2G), record (starts or stops recording line in to the sample folder, SL-D; lit bright while recording). Controls are named as in the MIDI monitor; button rows also give a strip. Launchpad Pro MK3 top_1 is the leftmost button in the row above the grid.",
+    "_note": "Actions: mute (toggles emergency mute), all_off (releases every sounding pad), preset_next/preset_previous (2G), record (starts or stops recording line in to the sample folder, SL-D; lit bright while recording). Navigation (NAV-A, plan in /mnt/project-files/overnight/controller-navigation-proposal.md, approved by Roy 2026-12-04): nav_left/nav_right/nav_up/nav_down move the cursor, ok acts on it (while playing it reopens the last page), back returns to playing, page_instruments/page_samples/page_presets open that page (press again to close). Buttons are bright when they do something now, dim otherwise. Launchpad Pro MK3 (printed labels, user guide 'Hardware Overview' p.11): top_1-2 are the arrow buttons left and right, top_3 Session = OK, top_4 Note = Back, top_5 Chord = Instruments, top_6 Custom = Samples, top_8 Projects = Presets, top_7 Sequencer is spare; left_1-2 are the arrow buttons up and down, left_8 Record records line in. Launchpad X (programmer's reference p.10): the four arrows, Session = OK, Note = Back, Custom = Samples, Capture MIDI = Presets; on the X, OK while playing opens the Instruments page. The old 'selector' action still works if a mapping names it.",
     "assign": [
       {
         "device": "Launch Control XL 3",
@@ -84,26 +84,6 @@
         ]
       },
       {
-        "device": "Launchpad Pro MK3",
-        "control": "top_1",
-        "action": "selector",
-        "colour": [
-          100,
-          110,
-          100
-        ]
-      },
-      {
-        "device": "Launchpad X",
-        "control": "session",
-        "action": "selector",
-        "colour": [
-          100,
-          110,
-          100
-        ]
-      },
-      {
         "device": "Launch Control XL 3",
         "control": "page_up",
         "action": "preset_previous",
@@ -132,11 +112,191 @@
           10,
           10
         ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "top_1",
+        "action": "nav_left",
+        "colour": [
+          90,
+          100,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "top_2",
+        "action": "nav_right",
+        "colour": [
+          90,
+          100,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_1",
+        "action": "nav_up",
+        "colour": [
+          90,
+          100,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_2",
+        "action": "nav_down",
+        "colour": [
+          90,
+          100,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "top_3",
+        "action": "ok",
+        "colour": [
+          20,
+          110,
+          30
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "top_4",
+        "action": "back",
+        "colour": [
+          110,
+          60,
+          10
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "top_5",
+        "action": "page_instruments",
+        "colour": [
+          100,
+          110,
+          100
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "top_6",
+        "action": "page_samples",
+        "colour": [
+          100,
+          110,
+          100
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "top_8",
+        "action": "page_presets",
+        "colour": [
+          100,
+          110,
+          100
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_8",
+        "action": "record",
+        "colour": [
+          110,
+          10,
+          10
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "up",
+        "action": "nav_up",
+        "colour": [
+          90,
+          100,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "down",
+        "action": "nav_down",
+        "colour": [
+          90,
+          100,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "left",
+        "action": "nav_left",
+        "colour": [
+          90,
+          100,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "right",
+        "action": "nav_right",
+        "colour": [
+          90,
+          100,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "session",
+        "action": "ok",
+        "colour": [
+          20,
+          110,
+          30
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "note",
+        "action": "back",
+        "colour": [
+          110,
+          60,
+          10
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "custom",
+        "action": "page_samples",
+        "colour": [
+          100,
+          110,
+          100
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "capture_midi",
+        "action": "page_presets",
+        "colour": [
+          100,
+          110,
+          100
+        ]
       }
     ]
   },
   "selector": {
-    "_note": "While the selector is open, the instruments appear on the pads of this row (1 = top), left to right in home-screen order, in their own colours; the current one is brightest. Press a pad to switch, or the selector button again to close it without switching.",
+    "_note": "The Instruments page (NAV-A, in place of the Stage 1 selector): the instruments appear on the pads of this row (1 = top), left to right in home-screen order, in their own colours; the current one is brighter, the cursor pulses white. Arrows move the cursor and OK switches, or press a pad to switch at once; Back closes it.",
     "devices": [
       "Launchpad Pro MK3",
       "Launchpad X"

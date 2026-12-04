@@ -10,9 +10,9 @@ Playing (spec §7.1 "Launchpad interaction", agreed with Roy 2026-12-02):
   more energy to start with.
 - Press an occupied pad: select it. Hold it (LONG_PRESS_S) to remove it.
 - Pressure on an organism's pad feeds it energy.
-- Hold the modifier button (Pro MK3 left_1, the top button of the left column) and press
-  an organism: freeze or unfreeze it. A frozen organism stops ageing and changing.
-- The species buttons (left_2 to left_6) choose what is planted: Drone, Mist, Pluck,
+- Hold the modifier button (Pro MK3 Shift, the top-left corner button, since NAV-A) and
+  press an organism: freeze or unfreeze it. A frozen organism stops ageing and changing.
+- The species buttons (left_3 to left_7 since NAV-A) choose what is planted: Drone, Mist, Pluck,
   Pulse or Bloom (the last two from 2D). The same choice is the "Plant species" parameter on the screen.
 - On the screen picture: tap an empty cell to plant, tap an organism to select it, hold
   to remove; the Freeze button freezes the selected organism. (Touchscreen equivalents,

@@ -213,32 +213,32 @@ class MyceliumTests(unittest.TestCase):
         self.assertGreater(self.m.eco.at((6, 6)).energy, self.m.eco.at((0, 0)).energy)
 
     def test_modifier_freezes_and_species_buttons_choose(self):
-        self.button("left_3")                              # Mist
+        self.button("left_4")                              # Mist
         self.assertEqual(self.s.params.value("mycelium.species"), 1)
         self.assertEqual(self.s.params["mycelium.species"].display(), "Plant species Mist")
         self.pad(3, 3)
         self.pad(3, 3, "release")
         o = self.m.eco.at((3, 3))
         self.assertEqual(o.species, 1)
-        self.button("left_1")
+        self.button("corner_top_left")
         self.pad(3, 3)
         self.pad(3, 3, "release")
-        self.button("left_1", False)
+        self.button("corner_top_left", False)
         self.assertTrue(o.frozen)
         self.pad(5, 5)                                     # modifier up: plants again
         self.assertIsNotNone(self.m.eco.at((5, 5)))
 
     def test_leds_show_species_energy_and_buttons(self):
         driver = self.midi.driver(LPP)
-        self.button("left_4")                              # Pluck
+        self.button("left_5")                              # Pluck
         self.pad(2, 5, value=127)
         leds = self.s.desired_leds(LPP)
         r, g, b = leds[driver.led_index("pad", 2, 5)]
         self.assertGreater(r, g)                           # amber
         self.assertEqual(leds[driver.led_index("pad", 0, 0)], (0, 0, 0), "empty cells dark")
-        self.assertEqual(leds[driver.led_index("left_4")], (127, 60, 8), "current species bright")
-        self.assertLess(sum(leds[driver.led_index("left_2")]), 40, "others dim")
-        self.assertLess(sum(leds[driver.led_index("left_1")]), 80, "modifier dim until held")
+        self.assertEqual(leds[driver.led_index("left_5")], (127, 60, 8), "current species bright")
+        self.assertLess(sum(leds[driver.led_index("left_3")]), 40, "others dim")
+        self.assertLess(sum(leds[driver.led_index("corner_top_left")]), 80, "modifier dim until held")
 
     def test_screen_touches(self):
         self.s.touch("pad", (1, 6, True))
@@ -686,11 +686,11 @@ class SoundTests(unittest.TestCase):
 
     def test_pulse_and_bloom_species_and_the_shared_clock(self):
         """2D: two more species; Pulses read a shared clock so they stay in time."""
-        self.button("left_5")
+        self.button("left_6")
         self.assertEqual(self.s.params["mycelium.species"].display(), "Plant species Pulse")
         self.tap(1, 4)
         self.tap(2, 4)
-        self.button("left_6")
+        self.button("left_7")
         self.tap(5, 4)
         self.advance(0.2)
         defs = [c[2] for c in self.engine.of("synth_on")]
