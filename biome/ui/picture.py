@@ -268,6 +268,8 @@ class InstrumentPicture(QWidget):
             lines = [f"{population} of {limit} organisms"]
             if v.get("paused"):
                 lines.append("Paused (Play to resume)")
+            if v.get("fights"):                      # contests (SG-B follow-up)
+                lines += ["", *v["fights"]]
             if v.get("info"):
                 name, energy, age, lifespan, frozen = v["info"]
                 lines += ["", name, f"Energy {energy * 100:.0f}%", f"Age {age} of {lifespan} s"]

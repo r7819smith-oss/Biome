@@ -84,6 +84,40 @@ class ContestTests(unittest.TestCase):
         self.run_for(eco, 120, contest=1.0)
         self.assertEqual(eco.contests, 0)
 
+    def test_allies_add_to_a_side(self):
+        """Roy, 2026-12-04: two orange against one green should count."""
+        wins = Counter()
+        for seed in range(300):
+            eco = Ecosystem(random.Random(seed))
+            g = grown(eco, (3, 3), 0)                     # one Drone
+            p1, p2 = grown(eco, (4, 3), 2), grown(eco, (4, 4), 2)   # two Plucks, touching it
+            while not eco.results:
+                eco.step(0.1, contest=1.0)
+            sides, lost = eco.results[0]
+            if lost is None:
+                continue
+            wins[sides[0][0]] += 1
+            pluck = next(s for s in sides if s[0] == 2)
+            self.assertEqual(pluck[2], 2, "both Plucks are on one side")
+        self.assertGreater(wins[2], 1.3 * wins[0], wins)
+
+    def test_three_species_fight_each_other(self):
+        eco = Ecosystem(random.Random(7))
+        grown(eco, (3, 3), 0), grown(eco, (4, 3), 1), grown(eco, (3, 4), 2)
+        seen = Counter()
+        for _ in range(4000):
+            eco.step(0.1, contest=1.0)
+            for sides, lost in eco.results:
+                if len(sides) == 3 and lost:
+                    lowest = {sp for sp, roll, _ in sides if roll == sides[-1][1]}
+                    self.assertTrue(all(eco.organisms[i].was in lowest for i in lost))
+                    seen[sides[0][0]] += 1
+            eco.results.clear()
+            for o in eco.organisms.values():              # undo, to keep all three fighting
+                if o.was is not None:
+                    o.species, o.was, o.converted = o.was, None, 0.0
+        self.assertEqual(len(seen), 3, f"each species won some three-way fights: {seen}")
+
     def test_bounded_conversions(self):
         eco = Ecosystem(random.Random(5))
         for x in range(4):
@@ -125,6 +159,28 @@ class SoundAndSwitchTests(unittest.TestCase):
         self.assertTrue(any(r[2] == 8.0 for r in self.engine.of("synth_release")))
         v = self.m.visual_state()
         self.assertIn(a.id, v["converting"])
+
+    def test_contests_are_reported(self):
+        """Roy, 2026-12-04: make it clear when a fight is happening."""
+        log = []
+        self.s.log = log.append
+        eco = self.m.eco
+        grown(eco, (3, 3), 0), grown(eco, (4, 3), 4)
+        self.s.params["mycelium.contest"].set(1.0)
+        eco.rng = random.Random(5)
+        for _ in range(4000):
+            if any(o.was is not None for o in eco.organisms.values()):
+                break
+            self.tick(0.1)
+        lines = [m for m in log if m.startswith("Contest:")]
+        self.assertTrue(lines and " vs " in lines[-1] and " becomes " in lines[-1], lines)
+        fights = self.m.visual_state()["fights"]
+        self.assertTrue(any(" beat " in f and "turning" in f for f in fights), fights)
+        self.assertTrue(fights[-1].startswith("Contests so far"))
+        eco.results.append((((1, 7, 1), (2, 7, 1)), None))   # a tie
+        self.tick(0.2)
+        self.assertIn("A tie at the top", log[-1])
+        self.assertTrue(any(f.endswith(": tie") for f in self.m.visual_state()["fights"]))
 
     def test_switches_turn_movement_and_contest_off(self):
         p = self.s.params

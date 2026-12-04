@@ -160,6 +160,7 @@ class Mycelium(Instrument):
         self.gain_target = [1.0] * len(SPECIES)
         self._seed_flash = [-1.0] * len(SPECIES)
         self._now = 0.0
+        self._wins = 0                # contests won (not ties), for the picture
         self.paused = False                     # the ecosystem's time stopped (2G)
         self.shift = False                      # Launch Control Shift held (SG-A)
 
@@ -353,6 +354,7 @@ class Mycelium(Instrument):
                       lifespan=v("mycelium.lifespan"),
                       movement=v("mycelium.movement") if v("mycelium.movement_on") else 0.0,
                       contest=v("mycelium.contest") if v("mycelium.contest_on") else 0.0)
+        self._report_contests(now)
         if self.selected not in self.eco.organisms:
             self.selected = None
         self.voices.sync(now, force=self._resend)
@@ -392,6 +394,46 @@ class Mycelium(Instrument):
             leds[driver.led_index("pad", x, y)] = _scale(colour, k)
         return leds
 
+    TIE_SHOW_S = 5.0
+
+    def _report_contests(self, now: float) -> None:
+        """Say what each contest did (Roy, 2026-12-04: make it clear when a fight is
+        happening): one status line per roll, and the picture lists conversions under
+        way. Dice: d20, plus up to 3 for energy, plus 3 for each extra member (AD-36)."""
+        for sides, lost in self.eco.results:
+            rolled = " vs ".join(f"{SPECIES_NAMES[sp]} {roll}" + (f" (x{n})" if n > 1 else "")
+                                 for sp, roll, n in sides)
+            winner = SPECIES_NAMES[sides[0][0]]
+            if lost is None:
+                self._tie = (f"{rolled}: tie", now)
+                self.log(f"Contest: {rolled}. A tie at the top, nothing changes.")
+                continue
+            self._wins += 1
+            if not lost:                               # the losers do not touch a winner
+                self.log(f"Contest: {rolled}. {winner} wins, but the losers are out of "
+                         "its reach: nothing changes.")
+                continue
+            losers = sorted({SPECIES_NAMES[self.eco.organisms[i].was]
+                             for i in lost if i in self.eco.organisms})
+            who = " and ".join(losers)
+            self.log(f"Contest: {rolled}. {len(lost)} {who} "
+                     f"{'becomes' if len(lost) == 1 else 'become'} {winner}.")
+        self.eco.results.clear()
+
+    def _fight_lines(self) -> tuple:
+        lines = []
+        for o in self.eco.organisms.values():
+            if o.was is not None and o.rolls:
+                lines.append(f"{SPECIES_NAMES[o.species]} {o.rolls[0]} beat "
+                             f"{SPECIES_NAMES[o.was]} {o.rolls[1]}: turning "
+                             f"{o.converting * 100:.0f}%")
+        tie = getattr(self, "_tie", None)
+        if tie and self._now - tie[1] < self.TIE_SHOW_S:
+            lines.append(tie[0])
+        if self.eco.contests:
+            lines.append(f"Contests so far {self.eco.contests}, won {self._wins}")
+        return tuple(lines)
+
     def visual_state(self) -> dict:
         field = tuple((o.id, o.species, round(o.x, 2), round(o.y, 2), round(o.energy, 2),
                        round(o.life, 2), o.frozen, o.seedling)
@@ -418,7 +460,7 @@ class Mycelium(Instrument):
             near = ", ".join(words)
         converting = {o.id: (o.was, round(o.converting, 2))
                       for o in self.eco.organisms.values() if o.was is not None}
-        return {"field": field, "converting": converting, "residues": residues, "selected": self.selected,
+        return {"field": field, "converting": converting, "fights": self._fight_lines(), "residues": residues, "selected": self.selected,
                 "info": info, "near": near, "species": self.species, "links": links, "relations": relations,
                 "palette": tuple(zip(SPECIES_NAMES, SPECIES_RGB)),
                 "gain": tuple(round(g, 2) for g in self.gain),

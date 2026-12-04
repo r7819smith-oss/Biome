@@ -108,6 +108,7 @@ LINK_S = 12.0               # how long a seedling is shown linked to its parent
 CONTEST_PER_S = 1 / 15      # rolls per second per touching pair at Contest 1 (SG-B)
 CONVERT_S = 15.0            # a loser becomes the winner's species over this long
 ENERGY_BONUS = 3            # added to a d20 roll at full energy
+ALLY_BONUS = 3              # added for each extra organism on the same side (Roy 2026-12-04)
 MAX_CONVERTING = 4          # at most this many conversions at once
 MOVE_PER_S = 0.044          # chance per second of a move at Movement 1 (SG-A)
 MOVE_S = 3.0                # a move glides over this long
@@ -136,6 +137,7 @@ class Organism:
     moved: float = 0.0           # seconds into the glide
     was: int | None = None       # converting (SG-B): the species it is turning from
     converted: float = 0.0       # seconds into the conversion
+    rolls: tuple = ()            # (the winning roll, its side's roll) while converting
 
     @property
     def cell(self) -> tuple[int, int]:
@@ -188,6 +190,8 @@ class Ecosystem:
         self.moved_count = 0
         self.contests = 0
         self.conversions = 0
+        self.results: list = []         # (((species, roll, members), ... highest first),
+                                        # ids that lost, None for a tie) since last emptied
 
     # Changes from the player ----------------------------------------------------
 
@@ -330,39 +334,77 @@ class Ecosystem:
 
     def _contest(self, dt: float, contest: float) -> None:
         """Contest (SG-B; Roy, 2026-12-02: "like a dnd dice roll, between Bloom and
-        Mist, if Mist wins, then the Bloom gradually becomes another Mist"). Each pair
-        of grown neighbours of different species rolls now and then: a d20 each, plus up
-        to ENERGY_BONUS for energy; the higher wins, a tie does nothing. No species gets
-        a better die. The loser keeps its square, energy and age and turns into the
-        winner's species over CONVERT_S. Frozen organisms, seedlings and organisms
-        already converting take no part."""
+        Mist, if Mist wins, then the Bloom gradually becomes another Mist"; group fights
+        Roy, 2026-12-04: "if multiple seeds are next to each other this should contribute
+        to the fight ... 1 orange, 1 green and 1 blue are all adjacent and fighting each
+        other. Chance then plays its role").
+
+        Now and then a fight breaks out around an organism that touches another species:
+        it and its neighbours take part, each species present is one side. Every side
+        rolls a d20, plus up to ENERGY_BONUS for its members' average energy, plus
+        ALLY_BONUS for each member beyond the first. The highest roll wins (a tie at the
+        top does nothing); the lowest side loses, and its members that touch a winner
+        turn into the winner's species over CONVERT_S, keeping their squares, energy and
+        age. In a three-way fight the middle side is left as it is. No species gets a
+        better die. Frozen organisms, seedlings and organisms already converting take no
+        part."""
         for o in self.organisms.values():              # conversions under way
             if o.was is not None and not o.frozen:
                 o.converted += dt
                 if o.converted >= CONVERT_S:
-                    o.was, o.converted = None, 0.0
+                    o.was, o.converted, o.rolls = None, 0.0, ()
                     self.conversions += 1
         c = max(0.0, min(1.0, contest))
         if c <= 0:
             return
+
+        def free(o):
+            return not (o.frozen or o.seedling or o.was is not None)
+
         busy = sum(1 for o in self.organisms.values() if o.was is not None)
-        chance = CONTEST_PER_S * c * dt
-        for a, b in self.relations():
+        chance = CONTEST_PER_S * c * dt / 2            # two organisms per touching pair
+        for x in list(self.organisms.values()):
             if busy >= MAX_CONVERTING:
                 return
-            if a.frozen or b.frozen or a.was is not None or b.was is not None:
+            if not free(x):
                 continue
-            if self.rng.random() >= chance:
+            group = [x] + [n for n in self.neighbours(x) if free(n)]
+            kinds = sorted({o.species for o in group})
+            if len(kinds) < 2 or self.rng.random() >= chance:
                 continue
             self.contests += 1
-            ra = self.rng.randint(1, 20) + int(round(ENERGY_BONUS * a.energy))
-            rb = self.rng.randint(1, 20) + int(round(ENERGY_BONUS * b.energy))
-            if ra == rb:
+            sides = []
+            for sp in kinds:
+                members = [o for o in group if o.species == sp]
+                energy = sum(o.energy for o in members) / len(members)
+                roll = self.rng.randint(1, 20) + int(round(ENERGY_BONUS * energy)) + \
+                    ALLY_BONUS * (len(members) - 1)
+                sides.append((sp, roll, members))
+            sides.sort(key=lambda side: -side[1])
+            summary = tuple((sp, roll, len(m)) for sp, roll, m in sides)
+            if sides[0][1] == sides[1][1]:
+                self.results.append((summary, None))       # a tie
                 continue
-            winner, loser = (a, b) if ra > rb else (b, a)
-            loser.was, loser.converted = loser.species, 0.0
-            loser.species = winner.species
-            busy += 1
+            win_sp, win_roll, winners = sides[0]
+            low = sides[-1][1]
+            lost = []
+            for sp, roll, members in sides[1:]:
+                if roll != low:
+                    continue
+                for o in members:
+                    if busy >= MAX_CONVERTING:
+                        break
+                    if any(self._touching(o, w) for w in winners):
+                        o.rolls = (win_roll, roll)
+                        o.was, o.converted = o.species, 0.0
+                        o.species = win_sp
+                        lost.append(o.id)
+                        busy += 1
+            self.results.append((summary, tuple(lost)))
+
+    @staticmethod
+    def _touching(a: Organism, b: Organism) -> bool:
+        return (a.cell[0] - b.cell[0], a.cell[1] - b.cell[1]) in NEIGHBOURS
 
     def _move(self, dt: float, movement: float) -> None:
         """Movement (SG-A; Roy, 2026-12-02: "now and then"): a grown, unfrozen organism
