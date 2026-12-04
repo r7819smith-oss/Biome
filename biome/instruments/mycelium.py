@@ -210,9 +210,12 @@ class Mycelium(Instrument):
                 "chaos; middle tone; bottom octave; fader level; upper button fades, lower "
                 "seeds); strips 6-8 the ecosystem; faders 6 and 7 delay and reverb. Page "
                 "arrows step presets, with Shift the species of the strip touched last. "
-                "Shift + a strip's upper button switches its species between Synth and "
-                "Grains (Spore cloud is always grains); in Grains the knobs are density, "
-                "grain size and octave, with Shift held spray, position and pitch scatter.")
+                "A tap of Shift switches the strip knobs to their second layer (synth: width, "
+                "fade, detune; grains: spray, position, pitch scatter), where the upper "
+                "buttons switch a species between Synth and Grains. Eight species: Drone, "
+                "Mist, Pluck, Pulse, Bloom, and three that play sound files: Spore cloud "
+                "(grains), Wanderer (walks through a recording), Resonator (a sound strikes "
+                "tuned resonators); choose their sounds on the Samples page.")
 
     #: Parameters that belong to one species (2G): the screen's cue lights that species.
     SPECIES_PARAMETERS = {"mycelium.pluck_density": 2, "mycelium.tempo": 3,
