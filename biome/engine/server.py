@@ -20,7 +20,10 @@ class ServerError(RuntimeError):
     """scsynth could not be started; the message explains why in plain language."""
 
 
-def build_command(scsynth: Path, config: dict, device: str | None = None) -> list[str]:
+def build_command(scsynth: Path, config: dict, device=None) -> list[str]:
+    """`device` is one name (input and output), or an (input, output) pair (AO-A):
+    scsynth's -H takes a second name for a separate output device on macOS, as
+    SuperCollider's ServerOptions does for inDevice and outDevice."""
     audio, engine = config["audio"], config["engine"]
     cmd = [
         str(scsynth),
@@ -41,7 +44,13 @@ def build_command(scsynth: Path, config: dict, device: str | None = None) -> lis
     if audio["hardware_buffer_size"]:
         cmd += ["-Z", str(audio["hardware_buffer_size"])]
     device = device or audio["device"]
-    if device:
+    if isinstance(device, (tuple, list)):
+        names = [str(n) for n in device if n]
+        if len(names) == 2 and names[0] == names[1]:
+            names = names[:1]
+        if names:
+            cmd += ["-H", *names]
+    elif device:
         cmd += ["-H", device]
     return cmd
 
@@ -77,7 +86,7 @@ def diagnose(log_lines: list[str]) -> str | None:
 
 
 class ScsynthServer:
-    def __init__(self, scsynth: Path, config: dict, device: str | None = None):
+    def __init__(self, scsynth: Path, config: dict, device=None):
         self.command = build_command(scsynth, config, device)
         self.port = config["engine"]["scsynth_port"]
         self.boot_timeout = config["engine"]["boot_timeout_s"]
