@@ -598,6 +598,20 @@ Presets open on the screen while the pads keep playing (their pad pages are NAV-
 NAV-C). *Why:* Roy's controller-first goal; plan and the seven defaults he approved in
 `/mnt/project-files/overnight/controller-navigation-proposal.md`.
 
+### AD-39 Strip slots: controls that follow a setting. Adopted 2026-12-04 (SG-C).
+An instrument may give mapping parameters a meaning that changes: `Instrument.resolve(pid,
+touched)` turns the mapping's id into the real parameter at the moment a knob or fader
+moves (default: unchanged), `default_resolve` does the same with default settings for
+checking mapping files, `control_colour` sets an encoder's light, and `intercept_shared`
+lets a held modifier borrow a shared button. MYCELIUM's mapping names
+`mycelium.strip_N.top/tone/octave/level` and the actions `species_N`, `fade_N`,
+`seed_N`; the parameters `mycelium.strip_1` to `_5` (saved in presets) say which
+species each strip plays. Setting one to a species another strip has swaps the two, so
+the five stay different (a preset recall setting them in order lands exactly). Faders
+must pick up a moved strip's new parameter (soft takeover keys include the parameter).
+*Why:* the second-growth plan Roy approved ("strip slots chosen per preset"), so the
+sound-file species (SG-D, SG-E) can take a strip without a new mapping file.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

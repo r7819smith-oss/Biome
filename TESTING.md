@@ -152,6 +152,26 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone SG-C test on the Mac mini (strip slots, 0.3.13)
+
+Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+
+1. Controls page: five new bars "Strip 1 species" to "Strip 5 species" read Drone, Mist,
+   Pluck, Pulse, Bloom. Drag Strip 1 to Pulse: Strip 4 becomes Drone (they swap).
+2. On the Launch Control, strip 1's knobs are now rose and turn Pulse's chaos, tone and
+   octave; its fader is Pulse's level (move it to the current level to take over); its
+   upper button fades Pulse, its lower button seeds Pulse.
+3. Launchpad: the row under the grid now reads Pulse first (choosing it plants Pulse);
+   the bottom row seeds in the same order.
+4. Hold a species button (row under the grid) and press another strip's seed button
+   (bottom row or Launch Control lower row): those two strips swap, nothing is seeded.
+5. Launch Control: turn a knob on strip 3, hold Shift and press page down: strip 3 steps
+   to the next species (swapping with the strip that had it). Without Shift, page
+   up/down still change presets. (If Shift + page does nothing, tell me: the Launch
+   Control may keep those buttons for itself while Shift is held.)
+6. Save a preset with a changed order, load a factory preset (back to normal), then
+   yours again: the order comes back.
+
 ## Launchpad layout v2 test on the Mac mini (MYCELIUM, 0.3.11)
 
 1. Row under the grid: buttons 1-5 choose the species (the current one bright); button 6

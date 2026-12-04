@@ -2,7 +2,17 @@
 
 ## Current milestone
 
-**NAV-A: controller navigation core (version 0.3.9).** Authorised by Roy on 2026-12-04
+**SG-C: strip slots (version 0.3.13).** Authorised by Roy on 2026-12-04 ("Approve all
+and start SG-C" on the decision card). Built and tested in the cloud; **waiting for
+Roy's test** (TESTING.md "Milestone SG-C test"). Next: SG-D (Spore cloud, the first
+sound-file species) after Roy's go.
+
+Approved by Roy on 2026-12-04 on the same card, after his tests on the mini: SG-B
+(Contest, with the 0.3.10 group fights), AO-A (sound output chooser, 0.3.8; the mini's
+log showed it following HDMI and his System-page choice) and NAV-A (navigation, 0.3.9),
+plus the Launchpad layout v2 (0.3.11/0.3.12).
+
+**NAV-A: controller navigation core (version 0.3.9), approved.** Authorised by Roy on 2026-12-04
 ("Also the controller changes"), built to the plan with the defaults he approved ("Happy
 with your default answers"). Built and tested in the cloud, deployed to the Mac mini;
 **waiting for Roy's test** (TESTING.md "Milestone NAV-A test"). Next: SG-C (strip
@@ -54,6 +64,29 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SG-C (0.3.13)
+
+- **Strip parameters** `mycelium.strip_1` to `_5` (Controls page "Strip N species", saved
+  in presets; factory presets keep the familiar order). Setting a species another strip
+  has swaps them, so all five stay (AD-39).
+- **Controls follow the strip**: the mapping names `mycelium.strip_N.top/tone/octave/level`
+  and `species_N`/`fade_N`/`seed_N`; knobs, fader, fade, seed and species buttons act on
+  the strip's species and light in its colour.
+- **Changing a strip from the controllers**: hold a species button (Launchpad row under
+  the grid) and press a strip's seed button (Launchpad bottom row or Launch Control lower
+  row); or Launch Control Shift + page up/down for the strip touched last (without
+  Shift, page up/down still step presets).
+
+## Test status for SG-C
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 314 tests pass (6 new) | Tested (cloud), JACK dummy driver |
+| Swap rule, preset rearranging all five, controls and lights following, hold + seed, Shift + page | Tested (cloud, fake controllers) |
+| Screenshot of the strip bars (project files, `milestone-SG-C/`) | Checked (cloud, offscreen) |
+| Whether the Launch Control sends page up/down while Shift is held | **Not yet tested** (needs Roy; Shift + track left/right does) |
+| How it feels on the mini | **Not yet tested** (needs Roy) |
 
 ## Launchpad layout v2 (0.3.11), approved; follow-up 0.3.12
 
@@ -369,10 +402,11 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
 | SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 approved |
 | SG-A | Movement | Approved 2026-12-04 (0.3.6) |
-| SG-B | Contest | Built 2026-12-04 (0.3.7), waiting for Roy's test |
-| AO-A | Audio output chooser on the System page, so BIOME follows headphones, speakers or the UMC22 without a restart (Roy, 2026-12-04, after the Mac mini kept playing through its speaker) | Built 2026-12-04 (0.3.8), waiting for Roy's test |
-| NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | Built 2026-12-04 (0.3.9), waiting for Roy's test |
-| SG-C to SG-F | Strip slots (with the new left column: only five species buttons, showing the five species on the strips); Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
+| SG-B | Contest | Approved 2026-12-04 (0.3.7; group fights 0.3.10) |
+| AO-A | Audio output chooser on the System page, so BIOME follows headphones, speakers or the UMC22 without a restart (Roy, 2026-12-04, after the Mac mini kept playing through its speaker) | Approved 2026-12-04 (0.3.8) |
+| NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | Approved 2026-12-04 (0.3.9) |
+| SG-C | Strip slots: species per strip, saved in presets; hold species + seed to swap; Shift + page on the Launch Control | Built 2026-12-04 (0.3.13), waiting for Roy's test |
+| SG-D to SG-F | Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
 

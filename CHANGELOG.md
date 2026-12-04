@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.3.13 (milestone SG-C, strip slots, 2026-12-04)
+
+- Each of MYCELIUM's five strips now plays a species you choose, saved in presets. The
+  factory presets keep Drone, Mist, Pluck, Pulse, Bloom. The knobs, fader, buttons and
+  lights of a strip follow its species and take its colour.
+- To change a strip: hold a species button (row under the Launchpad grid) and press
+  another strip's seed button: the two strips swap species. Or on the Launch Control,
+  hold Shift and press page up/down to step the species on the strip you touched last.
+  Or use the "Strip 1-5 species" bars on the Controls page.
+- A species is never on two strips: choosing one that another strip has swaps them.
+
 ## 0.3.12 (layout v2 follow-up, 2026-12-04)
 
 - The seed buttons on the Launchpad's bottom row are lit brighter when idle. The Bloom
