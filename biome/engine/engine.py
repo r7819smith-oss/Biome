@@ -271,10 +271,11 @@ class AudioEngine:
         INSTRUMENT_SYNTHS[_name] = dict(INSTRUMENT_SYNTHS[_name], motion=(0.0, 1.0))
     INSTRUMENT_SYNTHS["biome_myc_pulse"] = dict(INSTRUMENT_SYNTHS["biome_myc_pulse"],
                                                 tempo=(30.0, 200.0), chaos=(0.0, 1.0))
-    # Spore cloud (SG-D): grains of a sound-bank buffer; `rate` is grains a second.
-    INSTRUMENT_SYNTHS["biome_myc_spore"] = dict(INSTRUMENT_SYNTHS["biome_myc_bloom"],
+    # Grain voice (SG-D, SG-D2): grains of a sound-bank buffer; `rate` is grains a second.
+    INSTRUMENT_SYNTHS["biome_myc_spore"] = dict(INSTRUMENT_SYNTHS["biome_myc_drone"],
                                                 rate=(1.0, 40.0), grain=(0.02, 0.5),
-                                                buf=(100, 899))
+                                                buf=(100, 899), spray=(0.0, 1.0),
+                                                position=(0.0, 1.0), scatter=(0.0, 1.0))
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
