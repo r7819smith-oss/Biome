@@ -107,6 +107,14 @@ class PresetStore:
         return {str(k): float(v) for k, v in data["parameters"].items()
                 if isinstance(v, (int, float)) and not isinstance(v, bool)}
 
+    def load_samples(self, info: PresetInfo, instrument_id: str) -> dict[str, str]:
+        """The preset's chosen sounds, {slot: path under the sample folder} (SG-D)."""
+        data = self._read(info.path, instrument_id)
+        samples = data.get("samples")
+        if not isinstance(samples, dict):
+            return {}
+        return {str(k): v for k, v in samples.items() if isinstance(v, str) and v}
+
     @staticmethod
     def _read(path: Path, instrument_id: str) -> dict:
         try:
@@ -129,7 +137,7 @@ class PresetStore:
     # Writing (user presets only) ------------------------------------------------
 
     def save(self, instrument_id: str, name: str, values: dict[str, float],
-             replace: PresetInfo | None = None) -> PresetInfo:
+             replace: PresetInfo | None = None, samples: dict | None = None) -> PresetInfo:
         """Save a user preset. With `replace` (a user preset) its file is overwritten,
         otherwise the name must be new."""
         name = clean_name(name)
@@ -141,9 +149,12 @@ class PresetStore:
             if any(p.name.lower() == name.lower() for p in self.list(instrument_id)):
                 raise PresetError(f"A preset called {name!r} already exists.")
             path = self._free_path(instrument_id, name)
-        self._write(path, {"format": FORMAT, "version": VERSION, "instrument": instrument_id,
-                           "name": name, "saved": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                           "parameters": {k: float(v) for k, v in values.items()}})
+        data = {"format": FORMAT, "version": VERSION, "instrument": instrument_id,
+                "name": name, "saved": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "parameters": {k: float(v) for k, v in values.items()}}
+        if samples:
+            data["samples"] = {str(k): str(v) for k, v in samples.items()}
+        self._write(path, data)
         return PresetInfo(name, "user", path)
 
     def rename(self, info: PresetInfo, instrument_id: str, new_name: str) -> PresetInfo:
@@ -170,7 +181,8 @@ class PresetStore:
         name, n = f"{base} copy", 2
         while name.lower() in existing:
             name, n = f"{base} copy {n}", n + 1
-        return self.save(instrument_id, name, values)
+        return self.save(instrument_id, name, values,
+                         samples=self.load_samples(info, instrument_id))
 
     def delete(self, info: PresetInfo) -> None:
         if not info.editable:

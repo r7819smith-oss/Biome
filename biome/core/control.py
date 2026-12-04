@@ -78,6 +78,7 @@ class Snapshot:
                                        # "samples", "presets" or "system"
     page_serial: int = 0               # changes whenever the page is opened or closed
     nav_cursor: str = ""               # the instrument under the pad cursor (Instruments page)
+    sample_slots: tuple = ()           # (slot, label, chosen path) the instrument plays (SG-D)
     switching: bool = False            # fading from one instrument to another
     presets: tuple = ()                # PresetView for the active instrument
     preset: str = ""                   # name of the preset last recalled or saved, or ""
@@ -410,6 +411,7 @@ class ControlThread:
         self.session = session
         session.preset_step = lambda step: self._preset_step(session, step)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
+        session.sample_bank, session.sample_library = self.bank, self.samples   # SG-D
         session.recording = lambda: self.recorder.recording
         self._use_engine(session, self._start_audio())
         self.samples.rescan()                  # on a worker thread; poll() takes it in
@@ -516,6 +518,8 @@ class ControlThread:
                     sample = self.samples.find(str(args[0]))
                     if sample is not None:
                         self.audition.play(sample)
+                elif name == "use_sample":              # slot, path under the sample folder
+                    session.instrument.choose_sample(str(args[0]), str(args[1]))
                 elif name == "audition_stop":
                     self.audition.stop()
                 elif name == "record":                  # start or stop recording line in
@@ -567,21 +571,25 @@ class ControlThread:
                 if info.problem:
                     raise PresetError(f"{info.name} cannot be loaded: {info.problem}.")
                 self._recall(session, info, self.presets.load(info, iid))
+                session.instrument.use_samples(self.presets.load_samples(info, iid))
                 self.log(f"Preset: {info.name}")
             elif action == "defaults":
                 self._recall(session, None, {})
+                session.instrument.use_samples({})
                 self.log("Default settings")
             elif action == "save_new":                  # optional name
                 name = args[0] if args and args[0] else \
                     self.presets.next_name(iid, type(session.instrument).name)
-                info = self.presets.save(iid, name, session.instrument_values())
+                info = self.presets.save(iid, name, session.instrument_values(),
+                                         samples=session.instrument.sample_choices())
                 self._remember(session, info)
                 self.log(f"Saved as {info.name}")
             elif action == "save":                      # overwrite the current user preset
                 if current is None:
                     raise PresetError("No preset is selected: use Save as new.")
                 info = self.presets.save(iid, current[0].name, session.instrument_values(),
-                                         replace=current[0])
+                                         replace=current[0],
+                                         samples=session.instrument.sample_choices())
                 self._remember(session, info)
                 self.log(f"Saved {info.name}")
             elif action == "rename":                    # new name
@@ -688,6 +696,9 @@ class ControlThread:
             page=session.nav.page if session else None,
             page_serial=session.nav.serial if session else 0,
             nav_cursor=self._cursor_id(session),
+            sample_slots=tuple((slot, label, session.instrument.sample_choices().get(slot, ""))
+                               for slot, label in session.instrument.sample_slots.items())
+            if session else (),
             switching=bool(session.switching) if session else False,
             presets=presets, preset=preset, preset_kind=preset_kind, preset_modified=modified,
             visual=visual,

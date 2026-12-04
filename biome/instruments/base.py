@@ -131,6 +131,23 @@ class Instrument:
         """A button that this instrument's mapping file gives an action of its own (any
         action except the shared mute, all_off and selector), pressed or released."""
 
+    # Sounds from the sample library (SG-D) -------------------------------------------
+
+    #: Sound slots this instrument plays from the library: {slot: label}, e.g.
+    #: {"spore": "Spore cloud"}. Presets save the chosen sound for each slot.
+    sample_slots: dict = {}
+
+    def sample_choices(self) -> dict:
+        """{slot: library path} of the sounds in use (what a preset saves)."""
+        return {}
+
+    def use_samples(self, choices: dict) -> None:
+        """A preset was recalled: use its sounds ({slot: library path}); a slot it does
+        not mention goes back to its default sound."""
+
+    def choose_sample(self, slot: str, rel: str) -> None:
+        """The person chose a sound for a slot (Samples page)."""
+
     @classmethod
     def default_resolve(cls, pid: str) -> str:
         """What `resolve` gives with the default settings (for checking mapping files)."""

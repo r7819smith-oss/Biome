@@ -115,6 +115,12 @@ class SamplesPage(QWidget):
         self.record.clicked.connect(lambda: self.control.command("record"))
         self.import_button = TouchButton("Import", theme.ACCENT)
         self.import_button.clicked.connect(self.choose_files)
+        # SG-D: give the sound tapped last to an instrument's sound slot (Spore cloud).
+        self.use_button = TouchButton("Use for Spore", theme.ACCENT)
+        self.use_button.clicked.connect(self._use)
+        self.use_button.hide()
+        self._tapped = ""
+        self._slots: tuple = ()
         self.status = QLabel("")
         self.status.setWordWrap(True)
         controls = QHBoxLayout()
@@ -122,6 +128,7 @@ class SamplesPage(QWidget):
         controls.addWidget(self.stop, 1)
         controls.addWidget(self.record, 1)
         controls.addWidget(self.import_button, 1)
+        controls.addWidget(self.use_button, 1)
         self.controls_box = QWidget()
         self.controls_box.setLayout(controls)
         controls.setContentsMargins(0, 0, 0, 0)
@@ -221,6 +228,13 @@ class SamplesPage(QWidget):
         self.record.update()
         self.import_button.text = "Copying..." if snap.importing else "Import"
         self.import_button.update()
+        self._slots = snap.sample_slots
+        if self._slots:
+            slot, label, chosen = self._slots[0]
+            self.use_button.text = self.use_button.on_text = \
+                "In use" if self._tapped and self._tapped == chosen else f"Use for {label.split()[0]}"
+            self.use_button.update()
+        self.use_button.setVisible(bool(self._slots) and bool(self._tapped))
         if self.editing and not any(s.rel == self.editing for s in v.sounds):
             self.close_edit()                        # renamed, deleted or gone from Finder
         if self.editing:
@@ -332,7 +346,12 @@ class SamplesPage(QWidget):
         self.control.command("sample_delete", self.editing)
         self.close_edit()
 
+    def _use(self) -> None:
+        if self._slots and self._tapped:
+            self.control.command("use_sample", self._slots[0][0], self._tapped)
+
     def _tap(self, rel: str) -> None:
+        self._tapped = rel
         row = self.sound_rows.get(rel)
         if row is not None and row.checked:
             self.control.command("audition_stop")        # tap the playing sound: stop

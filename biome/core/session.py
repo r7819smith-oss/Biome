@@ -141,6 +141,8 @@ class PlaySession:
         self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
+        self.sample_bank = None                # set by the control thread: sounds for
+        self.sample_library = None             # instruments that play them (SG-D)
         self.recording = lambda: False
         self._last_report = 0.0
         self._fader_hint: set[tuple] = set()
