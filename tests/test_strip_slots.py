@@ -58,10 +58,10 @@ class StripSlotTests(unittest.TestCase):
 
     def test_controls_and_lights_follow_the_strip(self):
         self.s.set_from_screen("mycelium.strip_5", MIST)    # Mist on strip 5, Bloom on 2
-        before = self.s.params.value("mycelium.tone_mist")
+        before = self.s.params.value("mycelium.air_mist")
         self.s.encoder_glide_s = 0
         self.s.handle(ControlEvent(LCX, "turn", "encoder", 10, 4, 1))   # strip 5, middle
-        self.assertGreater(self.s.params.value("mycelium.tone_mist"), before)
+        self.assertGreater(self.s.params.value("mycelium.air_mist"), before)
         driver = self.midi.driver(LCX)
         leds = self.s.desired_leds(LCX)
         self.assertEqual(leds[driver.led_index("encoder", 4, 0)], SPECIES_LED[MIST])

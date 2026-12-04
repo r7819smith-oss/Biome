@@ -131,8 +131,8 @@ class GrainModeTests(unittest.TestCase):
         self.assertEqual(roles, {"top": "mycelium.spray_mist", "tone": "mycelium.position_mist",
                                  "octave": "mycelium.scatter_mist", "level": "mycelium.level_mist"})
         self.assertEqual({role: r(f"mycelium.strip_1.{role}") for role in ("top", "tone", "octave")},
-                         {"top": "mycelium.width_drone", "tone": "mycelium.fade_drone",
-                          "octave": "mycelium.detune_drone"}, "synth strips: their own layer")
+                         {"top": "mycelium.drift_drone", "tone": "mycelium.width_drone",
+                          "octave": "mycelium.fade_drone"}, "synth strips: their own layer")
         self.clock.t += 1.0                    # held, not tapped: no latch
         self.lcx("release", "shift", 0)
         self.assertEqual(r("mycelium.strip_2.top"), "mycelium.density_mist")
@@ -207,11 +207,14 @@ class GrainModeTests(unittest.TestCase):
         self.assertEqual(v._values(o)["pan"], 0.0, "no width: centred")
         self.s.set_from_screen("mycelium.width_drone", 1.0)
         self.assertLess(v._values(o)["pan"], before["pan"], "wider than before")
-        self.s.set_from_screen("mycelium.detune_drone", 1.0)
-        a, b = v._values(o)["freq"] / before["freq"], v._values(o2)["freq"] / v._values(o2)["freq"]
+        self.assertNotIn("mycelium.detune_drone", self.s.params.ids(), "0.4.2: Drone has Drift")
+        mist = self.m.eco.plant((0, 2), 1, 0.8, 60.0)          # Detune: a Mist
+        before = v._values(mist)
+        self.s.set_from_screen("mycelium.detune_mist", 1.0)
+        a = v._values(mist)["freq"] / before["freq"]
         self.assertNotAlmostEqual(a, 1.0, places=3)
         self.assertLessEqual(abs(a - 1.0), 2 ** (1 / 12) - 1 + 1e-6, "at most a semitone")
-        self.assertEqual(v._values(o)["freq"], v._values(o)["freq"], "a fixed offset")
+        self.assertEqual(v._values(mist)["freq"], v._values(mist)["freq"], "a fixed offset")
         self.s.set_from_screen("mycelium.fade_drone", 2.0)
         self.advance(0.2)
         on = [c for c in self.on("biome_myc_drone")]

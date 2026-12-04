@@ -35,6 +35,7 @@ class GroupTests(unittest.TestCase):
         shown = [pid for g in groups for pid in g[2]]
         self.assertEqual(len(shown), len(set(shown)), "no control on two tabs")
         hidden = {f"mycelium.{g}_{s}" for s in SPECIES if s != "spore" for g in GRAIN}
+        hidden -= {"mycelium.scatter_wanderer"}     # 0.4.2: Wanderer's own Pitch scatter
         everything = set(self.s.params.ids()) - set(INPUT_IDS)
         self.assertEqual(set(shown), everything - hidden)
         for label, rgb, pids in groups:

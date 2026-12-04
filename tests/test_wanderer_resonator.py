@@ -66,7 +66,7 @@ class SampleSpeciesTests(unittest.TestCase):
         r = self.m.resolve
         self.assertEqual(r("mycelium.strip_5.top"), "mycelium.motion_wanderer")
         self.lcx("press", "shift")
-        self.assertEqual(r("mycelium.strip_5.top"), "mycelium.width_wanderer")
+        self.assertEqual(r("mycelium.strip_5.top"), "mycelium.scatter_wanderer")   # 0.4.2
         self.lcx("press", "button_upper", 1, x=4)          # Sound switch: grains
         self.assertEqual(self.s.params.value("mycelium.grains_wanderer"), 1)
         self.assertEqual(r("mycelium.strip_5.top"), "mycelium.spray_wanderer")

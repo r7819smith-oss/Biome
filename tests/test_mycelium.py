@@ -162,9 +162,12 @@ class MyceliumTests(unittest.TestCase):
         r = self.s.instrument.resolve                # SG-C: strips stand for their species
         params = {r(a["parameter"]) for a in self.s.mapping["encoders"]["assign"]}
         # 2G (Roy): one strip per species, then three ecosystem strips.
-        species = {f"mycelium.{kind}_{s}" for s in SPECIES[:5] for kind in ("tone", "octave")}  # SG-D: Spore not on a strip by default
-        species |= {f"mycelium.motion_{s}" for s in ("drone", "mist", "bloom")}
-        species |= {"mycelium.pluck_density", "mycelium.pulse_chaos"}
+        # 0.4.2 (Roy's choice): each voice's own knobs (Spore not on a strip by default)
+        species = {"mycelium.motion_drone", "mycelium.shimmer_drone", "mycelium.sub_drone",
+                   "mycelium.motion_mist", "mycelium.air_mist", "mycelium.focus_mist",
+                   "mycelium.pluck_density", "mycelium.ring_pluck", "mycelium.body_pluck",
+                   "mycelium.pulse_chaos", "mycelium.gate_pulse", "mycelium.swing_pulse",
+                   "mycelium.motion_bloom", "mycelium.chord_bloom", "mycelium.unfold_bloom"}
         self.assertEqual(params, species | {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
             "tempo", "movement")})       # SG-A: Movement in place of Key
@@ -694,9 +697,9 @@ class SoundTests(unittest.TestCase):
         """2G (Roy): a cue on the picture instead of swapping to the Controls page."""
         LCX = "Launch Control XL 3"
         self.assertEqual(self.s.adjusting(), ())
-        self.s.handle(ControlEvent(LCX, "turn", "encoder", 1, 2, 1))     # Pluck tone
+        self.s.handle(ControlEvent(LCX, "turn", "encoder", 1, 2, 1))     # Pluck ring (0.4.2)
         name, value, species, waiting = self.s.adjusting()
-        self.assertEqual((name, species, waiting), ("Pluck tone", 2, False))
+        self.assertEqual((name, species, waiting), ("Pluck ring", 2, False))
         self.s.handle(ControlEvent(LCX, "turn", "encoder", 1, 5, 0))     # growth
         self.assertIsNone(self.s.adjusting()[2], "an ecosystem control has no species")
         self.s.handle(ControlEvent(LCX, "position", "fader", 127, 3))    # Pulse level, far off
@@ -709,6 +712,7 @@ class SoundTests(unittest.TestCase):
         """Roy, 2C: population (top 2), key and scale (middle 1-2) did nothing, because a
         small step was rounded back to the same whole value."""
         LCX = "Launch Control XL 3"
+        self.s.set_from_screen("mycelium.grains_pluck", 1)     # 0.4.2: Octave is on grain strips
         for (x, y), pid in (((5, 1), "mycelium.population"), ((2, 2), "mycelium.octave_pluck")):
             p = self.s.params[pid]
             before = p.value
