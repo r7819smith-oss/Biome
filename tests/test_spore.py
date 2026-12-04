@@ -23,7 +23,7 @@ from biome.core.session import PlaySession, load_mapping
 from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
 from biome.instruments.ecosystem import SPECIES
-from biome.instruments.mycelium import (DEFAULT_SPORE_SOUND, SPORE_FREE_AFTER_S, SPORE_MAX_S,
+from biome.instruments.mycelium import (DEFAULT_SOUNDS, DEFAULT_SPORE_SOUND, SPORE_FREE_AFTER_S, SPORE_MAX_S,
                                         Mycelium)
 from test_gui import wait_for
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
@@ -98,7 +98,7 @@ class SporeTests(unittest.TestCase):
         self.assertEqual(len(on), 1)
         self.assertEqual(on[0][3]["buf"], load[0][1])
         self.assertTrue(0.06 <= on[0][3]["grain"] <= 0.3)
-        self.assertIn("motion", on[0][3])
+        self.assertEqual((on[0][3]["spray"], on[0][3]["position"], on[0][3]["scatter"]), (0.4, 0.5, 0.0))
 
     def test_choosing_another_sound_fades_the_grains_and_frees_the_old_sound_later(self):
         self.plant_spore()
@@ -109,8 +109,8 @@ class SporeTests(unittest.TestCase):
         self.advance(0.2)
         node = self.spore_synths()[0][1]
         self.m.choose_sample("spore", "Mine/other.wav")
-        self.assertEqual(self.m.sample_choices(), {"spore": "Mine/other.wav"})
-        self.assertTrue(any("Spore cloud plays Mine/other.wav" in t for t in self.logged))
+        self.assertEqual(self.m.sample_choices()["spore"], "Mine/other.wav")
+        self.assertTrue(any("Spore cloud grains play Mine/other.wav" in t for t in self.logged))
         self.advance(0.2)
         self.assertIn(("synth_release", node, 2.0), self.engine.calls, "old grains fade out")
         new = self.loaded(self.other)[0][1]
@@ -137,11 +137,12 @@ class SporeTests(unittest.TestCase):
         self.assertEqual(self.loaded(self.long), [], "never loaded")
 
     def test_preset_choices_and_defaults(self):
-        self.m.use_samples({"spore": "Mine/other.wav"})
-        self.assertEqual(self.m.sample_choices(), {"spore": "Mine/other.wav"})
+        self.m.use_samples({"spore": "Mine/other.wav", "mist": "Mine/other.wav"})
+        self.assertEqual(self.m.sample_choices()["spore"], "Mine/other.wav")
+        self.assertEqual(self.m.sample_choices()["mist"], "Mine/other.wav")
         self.m.use_samples({})                        # defaults, or a preset without one
-        self.assertEqual(self.m.sample_choices(), {"spore": DEFAULT_SPORE_SOUND})
-        self.assertEqual(Mycelium.sample_slots, {"spore": "Spore cloud"})
+        self.assertEqual(self.m.sample_choices(), DEFAULT_SOUNDS)
+        self.assertEqual(list(Mycelium.sample_slots), list(SPECIES))
 
     def test_switching_away_releases_the_sound(self):
         self.plant_spore()
@@ -153,7 +154,7 @@ class SporeTests(unittest.TestCase):
     def test_factory_presets_name_their_spore_sound(self):
         store = PresetStore(Path(tempfile.mkdtemp()))
         for p in store.list("mycelium"):
-            self.assertEqual(store.load_samples(p, "mycelium"), {"spore": DEFAULT_SPORE_SOUND}, p.name)
+            self.assertEqual(store.load_samples(p, "mycelium").get("spore"), DEFAULT_SPORE_SOUND, p.name)
             values = store.load(p, "mycelium")
             self.assertIn("mycelium.level_spore", values)
 
@@ -196,7 +197,8 @@ class ControlThreadSporeTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def slots(self):
-        return self.c.snapshot().sample_slots
+        """The Spore slot only."""
+        return tuple(s for s in self.c.snapshot().sample_slots if s[0] == "spore")
 
     def test_use_sample_save_and_recall(self):
         self.assertTrue(wait_for(lambda: self.slots() == (("spore", "Spore cloud", DEFAULT_SPORE_SOUND),)))
@@ -205,7 +207,7 @@ class ControlThreadSporeTests(unittest.TestCase):
         self.c.command("preset_save_new", "")
         self.assertTrue(wait_for(lambda: self.c.snapshot().preset_kind == "user"))
         saved = next((Path(self.tmp.name) / "mycelium").glob("*.json"))
-        self.assertEqual(json.loads(saved.read_text())["samples"], {"spore": "Mine/other.wav"})
+        self.assertEqual(json.loads(saved.read_text())["samples"]["spore"], "Mine/other.wav")
         self.c.command("preset_recall", "Still pond", "factory")
         self.assertTrue(wait_for(lambda: self.slots()[0][2] == DEFAULT_SPORE_SOUND))
         name = self.c.snapshot().presets
@@ -218,7 +220,7 @@ class ControlThreadSporeTests(unittest.TestCase):
     def test_other_instruments_have_no_slots(self):
         self.c.command("select_instrument", "test_voice")
         self.assertTrue(wait_for(lambda: self.c.snapshot().instrument_id == "test_voice"))
-        self.assertEqual(self.slots(), ())
+        self.assertEqual(self.c.snapshot().sample_slots, ())
 
 
 @unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run with a real audio server")
@@ -258,7 +260,7 @@ class RealServerSporeTests(unittest.TestCase):
                 session.tick()
                 loudest = max(loudest, *engine.output_levels)
                 time.sleep(0.01)
-            self.assertIsNotNone(m.spore_buffer(), m._spore_problem or "the sound never loaded")
+            self.assertIsNotNone(m.spore_buffer(), m.sounds[SPORE].problem or "the sound never loaded")
             self.assertGreater(loudest, 0.001, "no grains heard")
             self.assertLessEqual(loudest, 10 ** (config["audio"]["limiter_ceiling_db"] / 20) + 1e-3)
             self.assertEqual(engine.failures, [], "the Spore SynthDef was found and started")
