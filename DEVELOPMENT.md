@@ -2,6 +2,11 @@
 
 ## Current milestone
 
+**SG-D: Spore cloud (version 0.3.14).** Authorised by Roy on 2026-12-04 ("Start SG-D
+now" on the decision card). Built and tested in the cloud; **waiting for Roy's test on
+the mini** (TESTING.md "Milestone SG-D test"). Next: SG-E (Wanderer and Resonator)
+after Roy's go.
+
 **SG-C: strip slots (version 0.3.13).** Authorised by Roy on 2026-12-04 ("Approve all
 and start SG-C" on the decision card). **Approved by Roy on 2026-12-04** on the mini
 ("yes that all works", including Shift + page on the Launch Control). Next: SG-D (Spore cloud, the first
@@ -64,6 +69,33 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SG-D (0.3.14)
+
+- **Spore cloud**, MYCELIUM's sixth species (violet): each organism scatters tiny grains
+  of a sound from the sample library, pitched by its square like the other species
+  (the sound's own pitch counts as middle C). Energy sets how many grains, age makes
+  them longer, "Spore spread" (its knob) scatters them through the sound and the
+  stereo field. Up to 32 grains per organism, level compensated for overlap.
+- **Choosing its sound**: on the Samples page tap a sound, then "Use for Spore" (it
+  then reads "In use"). Saved in presets (`"samples"` section, AD-40); factory presets
+  and Defaults use the demo sound Bloom chord.wav. A changed sound fades the old grains
+  and frees the old sound 3 s later. Sounds over 2 minutes or missing are explained
+  once in the message line, and Spores stay silent.
+- **Not on a strip by default**: the factory presets keep the five familiar strips. Put
+  Spore on a strip with Launch Control Shift + page or the "Strip N species" bars (hold
+  species + seed only swaps strips); the screen's Spore button plants it; mutation can
+  also make it.
+
+## Test status for SG-D
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 324 tests pass (10 new) | Tested (cloud), JACK dummy driver |
+| Spore silent until loaded, grains read the right buffer, sound change and later free, missing and too-long sounds, presets save/recall/duplicate, Use for Spore command | Tested (cloud, fake engine) |
+| Four Spores play grains of a real file in a real scsynth, below the ceiling, no server errors, all synths gone after all-off | Tested (cloud, JACK dummy; proves the control path, not how it sounds) |
+| Screenshots of the field with Spores and the Samples page button (project files, `milestone-SG-D/`) | Checked (cloud, offscreen) |
+| How Spore cloud sounds, its level beside the others, the controllers | Waiting for Roy |
 
 ## Completed in SG-C (0.3.13)
 
@@ -405,7 +437,8 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | AO-A | Audio output chooser on the System page, so BIOME follows headphones, speakers or the UMC22 without a restart (Roy, 2026-12-04, after the Mac mini kept playing through its speaker) | Approved 2026-12-04 (0.3.8) |
 | NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | Approved 2026-12-04 (0.3.9) |
 | SG-C | Strip slots: species per strip, saved in presets; hold species + seed to swap; Shift + page on the Launch Control | Approved 2026-12-04 (0.3.13) |
-| SG-D to SG-F | Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
+| SG-D | Spore cloud: grains of a chosen sound, saved in presets | Built 2026-12-04 (0.3.14), waiting for Roy |
+| SG-E to SG-F | Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
 

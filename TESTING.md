@@ -152,6 +152,28 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone SG-D test on the Mac mini (Spore cloud, 0.3.14)
+
+Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+
+1. The screen's species list has a sixth button, Spore (violet). Choose it and plant a
+   few on the grid (pads or screen): after a moment you hear soft grains of the Bloom
+   chord sound, higher or lower depending on the square. Pads light violet.
+2. Press harder or let them grow: more grains. Older spores: longer, smoother grains.
+3. Put Spore on a strip: Controls page "Strip 5 species" to Spore, or on the Launch
+   Control turn a strip 5 knob, hold Shift and press page down until it is Spore.
+   That strip's knobs now light violet: top knob "Spore spread" (narrow and steady, to
+   wide and scattered), then tone and octave; its fader sets the Spore level.
+4. Samples page: tap one of your own sounds, then "Use for Spore": it reads "In use", the
+   message line says "Spore cloud plays ...". The grains fade and come back with the
+   new sound within a few seconds.
+5. Save a preset, load a factory preset (back to Bloom chord), then yours: your sound
+   comes back.
+6. Try a long recording (over 2 minutes): the message line says it is too long, and the
+   Spores go quiet until you choose another.
+7. Your impression: is the Spore level right beside the other species? Too busy, too
+   quiet, too similar to Mist?
+
 ## Milestone SG-C test on the Mac mini (strip slots, 0.3.13)
 
 Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.

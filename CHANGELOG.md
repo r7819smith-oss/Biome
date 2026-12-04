@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.3.14 (milestone SG-D, Spore cloud, 2026-12-04)
+
+- MYCELIUM has a sixth species, Spore cloud (violet). It plays tiny grains of a sound
+  from your sample library, pitched by where it grows. More energy, more grains; older
+  spores make longer grains; its knob "Spore spread" scatters them through the sound and
+  across the stereo field.
+- Choose its sound on the Samples page: tap a sound, then "Use for Spore". Presets
+  remember the choice; factory presets use the demo sound Bloom chord.wav.
+- Spore isn't on a strip by default. Put it on one with Shift + page on the Launch
+  Control, or with the "Strip N species" bars on the Controls page. The screen's Spore
+  button plants it either way.
+
 ## 0.3.13 (milestone SG-C, strip slots, 2026-12-04)
 
 - Each of MYCELIUM's five strips now plays a species you choose, saved in presets. The

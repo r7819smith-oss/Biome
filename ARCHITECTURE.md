@@ -612,6 +612,22 @@ must pick up a moved strip's new parameter (soft takeover keys include the param
 *Why:* the second-growth plan Roy approved ("strip slots chosen per preset"), so the
 sound-file species (SG-D, SG-E) can take a strip without a new mapping file.
 
+### AD-40 Sound-file species: instruments choose sounds. Adopted 2026-12-04 (SG-D).
+An instrument may name sample slots (`Instrument.sample_slots`, e.g. MYCELIUM's
+`{"spore": "Spore cloud"}`). The control thread gives the session the sample bank and
+library (`session.sample_bank`, `session.sample_library`); the instrument acquires its
+sound from the bank itself (Spore: mono, loaded whole, at most 2 minutes, so grains can
+read anywhere) and plays nothing of it until the bank says it is ready. The command
+`use_sample` (slot, path under the sample folder) sets a slot; the snapshot's
+`sample_slots` shows (slot, label, chosen path). Presets save a `"samples"` section
+({slot: path}); recalling a preset without one, or Defaults, picks the instrument's
+default (Spore: the demo sound `Bloom chord.wav`). After a change the old sound is freed
+3 s later, once its grains have faded. Sounds are named by path under the sample folder,
+so a preset still works after the folder moves; a missing sound is explained once and
+the species stays silent. The engine accepts `buf` only in BIOME's sample buffer range
+(100-899). *Why:* the second-growth plan Roy approved (SG-D: Spore cloud, the first
+sound-file species; saving a chosen sample in a preset moved here from SL-D).
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).
