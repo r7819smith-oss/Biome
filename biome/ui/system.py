@@ -8,6 +8,7 @@ diagnostics, so problems can be looked at without the Terminal.
 - Diagnostics: version, audio server state and load, late messages, the slowest
   control-loop pass, synths, memory, controllers and recent messages.
 - Trying sounds: on the Samples page (SL-C; SL-B had buttons here).
+- The phone and iPad page (WEB-A): on or off, where to find it and its access code.
 - The sample library (SL-A): how many sounds were found, in which categories, which
   files cannot be used. Opening the page looks through the folders again, so new
   sounds appear without restarting BIOME.
@@ -30,9 +31,10 @@ class SystemPage(QWidget):
     picture_changed = Signal(bool)
     rate_changed = Signal(int)
 
-    def __init__(self, control, parent=None):
+    def __init__(self, control, remote=None, parent=None):
         super().__init__(parent)
         self.control = control
+        self.remote = remote
         self.heading = QLabel("System")
         self.back_button = TouchButton("Back", theme.ACCENT)
         self.back_button.clicked.connect(self.back.emit)
@@ -87,6 +89,25 @@ class SystemPage(QWidget):
         left.addWidget(self.picture_note)
         left.addWidget(self.rate)
         left.addWidget(self.rate_note)
+        # The phone and iPad page (WEB-A, AD-42).
+        self.web = TouchButton("Phone and iPad page: off", theme.ACCENT, checkable=True,
+                               on_text="Phone and iPad page: on")
+        self.web.toggled.connect(self._web_switched)
+        self.web_code = TouchButton("New access code", theme.ACCENT)
+        self.web_code.clicked.connect(self._web_new_code)
+        self.web_note = QLabel("")
+        self.web_note.setWordWrap(True)
+        web_row = QHBoxLayout()
+        web_row.addWidget(self.web, 2)
+        web_row.addWidget(self.web_code, 1)
+        if remote is None:
+            self.web.hide()
+            self.web_code.hide()
+            self.web_note.hide()
+        else:
+            self.web.set_checked(remote.running)
+            self._show_web()
+        self.web_row = web_row             # placed on the right, under the diagnostics
         left.addStretch(1)
 
         self.info = QLabel("")
@@ -95,6 +116,8 @@ class SystemPage(QWidget):
         self.log.setWordWrap(True)
         right = QVBoxLayout()
         right.addWidget(self.info)
+        right.addLayout(self.web_row)
+        right.addWidget(self.web_note)
         right.addWidget(self.samples)
         right.addWidget(self.log)
         right.addStretch(1)
@@ -109,6 +132,30 @@ class SystemPage(QWidget):
         outer.addLayout(head)
         outer.addLayout(body, 1)
         self.head, self.left, self.right, self.body, self.outer = head, left, right, body, outer
+
+    def _web_switched(self, on: bool) -> None:
+        self.web.set_checked(self.remote.switch(on))
+        self._show_web()
+
+    def _web_new_code(self) -> None:
+        self.remote.new_code()
+        self._show_web()
+
+    def _show_web(self) -> None:
+        r = self.remote
+        if r is None:
+            return
+        if r.running:
+            where = r.addresses()
+            text = (f"In Safari on the same Wi-Fi: {where[0] if where else '(no address)'}"
+                    + (f"  (or {where[1].removeprefix('http://')})" if len(where) > 1 else "")
+                    + f"\nAccess code: {r.code}")
+        elif r.problem:
+            text = f"Could not start: {r.problem}."
+        else:
+            text = "Field, meters, presets and settings on an iPhone or iPad on your home Wi-Fi."
+        if self.web_note.text() != text:
+            self.web_note.setText(text)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -133,8 +180,9 @@ class SystemPage(QWidget):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
+        self.web_row.setSpacing(gap)
         for label in (self.input_note, self.picture_note, self.rate_note, self.info, self.log,
-                      self.samples):
+                      self.samples, self.web_note):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.info.setStyleSheet(f"color: {theme.TEXT};")
@@ -145,6 +193,8 @@ class SystemPage(QWidget):
         self.picture.set_scale(scale)
         self.rate.set_scale(scale)
         self.output.set_scale(scale)
+        self.web.set_scale(scale)
+        self.web_code.set_scale(scale)
 
     OUTPUT_APPLY_MS = 1500
 
@@ -167,6 +217,7 @@ class SystemPage(QWidget):
         self.output.update()
 
     def show_snapshot(self, snap) -> None:
+        self._show_web()
         self._outputs = tuple(getattr(snap, "outputs", ()))
         if not self._output_timer.isActive():        # not in the middle of choosing
             self._output_pick = getattr(snap, "output_choice", None)

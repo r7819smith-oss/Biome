@@ -34,9 +34,10 @@ SHORT_NAMES = {"Launch Control XL 3": "Launch Control", "Launchpad Pro MK3": "La
 
 class MainWindow(QWidget):
     def __init__(self, control, max_fps: int = 30, show_picture: bool = True,
-                 remember: bool = False):
+                 remember: bool = False, remote=None):
         """`remember`: save picture and screen-update choices in the user settings (the
-        real window does; tests do not)."""
+        real window does; tests do not). `remote`: the phone and iPad page's server
+        (WEB-A), switched on and off on the System page."""
         super().__init__()
         self.control = control
         self.remember = remember
@@ -152,7 +153,7 @@ class MainWindow(QWidget):
         # Presets page (1C) and System page (1D).
         self.presets = PresetPage(control)
         self.presets.back.connect(lambda: self._show_page(None))
-        self.system = SystemPage(control)
+        self.system = SystemPage(control, remote)
         self.system.back.connect(lambda: self._show_page(None))
         self.system.picture_changed.connect(self._picture_chosen)
         self.system.rate_changed.connect(self._rate_chosen)

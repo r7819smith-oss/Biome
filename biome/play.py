@@ -42,6 +42,8 @@ def run(config: dict, device: str | None = None) -> int:
         return 1
     print("Starting the audio server...", flush=True)
     control.start()
+    from .web.server import WebRemote
+    remote = WebRemote.from_config(control, config)      # phone and iPad page (WEB-A)
     try:
         while control.snapshot().audio == "starting" and control.alive:
             time.sleep(0.05)
@@ -62,6 +64,7 @@ def run(config: dict, device: str | None = None) -> int:
         print()
     finally:
         print("Releasing voices, fading out and stopping...", flush=True)
+        remote.stop()
         control.stop()
         print("Stopped. Controllers are back in their normal modes.")
     return 0

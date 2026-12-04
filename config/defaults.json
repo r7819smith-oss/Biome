@@ -43,5 +43,11 @@
     "max_fps": 30,
     "show_picture": true
   },
+  "web": {
+    "_note": "Phone and iPad page (WEB-A, AD-42): off until switched on (System page). Local network only, with an access code.",
+    "enabled": false,
+    "port": 8765,
+    "code": ""
+  },
   "profile": "standard"
 }

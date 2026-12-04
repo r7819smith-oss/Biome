@@ -21,13 +21,16 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
         return 1
     from .core.control import ControlThread
     from .ui.window import MainWindow
+    from .web.server import WebRemote
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("BIOME")
     control = ControlThread(config, device, log=lambda text: print(text, flush=True))
     control.start()
+    remote = WebRemote.from_config(control, config)      # phone and iPad page (WEB-A)
     window = MainWindow(control, max_fps=config["ui"]["max_fps"],
-                        show_picture=config["ui"].get("show_picture", True), remember=True)
+                        show_picture=config["ui"].get("show_picture", True), remember=True,
+                        remote=remote)
     if fullscreen if fullscreen is not None else config["ui"]["fullscreen"]:
         window.showFullScreen()
     else:
@@ -48,6 +51,7 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
         app.exec()
     finally:
         window.timer.stop()
+        remote.stop()
         print("Releasing voices, fading out and stopping...", flush=True)
         control.stop()
         print("Stopped. Controllers are back in their normal modes.", flush=True)
