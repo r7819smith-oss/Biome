@@ -2,6 +2,22 @@
 
 ## Current milestone
 
+**Calmer growth and Launchpad page buttons (NAV-B, 0.4.3rc1).** Asked for by Roy on
+2026-12-04 after testing 0.4.2rc1 ("the sound comes in a bit too quick ... session = yes
+... Projects = toggle between biome instrument choosing screen and the current instrument
+... make sure that the left, right, up, and down keys ... are useable for navigation").
+He said "Start now and hold push". Built and tested in the cloud, **committed locally and
+not pushed until Roy says**. Then Roy tests it (TESTING.md "Calmer growth and
+Launchpad page buttons"). The GitHub update button (approved plan) comes after the test,
+on Roy's go.
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server, including `tests/test_buildup.py` (6) and `tests/test_nav_b.py` (10) | See the completion report |
+| How the slow growth and the build-up sound | Waiting for Roy |
+| Launchpad Pro buttons and arrows on the hardware | Waiting for Roy |
+| Launchpad X: Session, Note, Custom, Capture MIDI and the arrows (it has no Chord, Sequencer or Projects buttons, so it gets no picture or controls toggle) | Not tested; Roy has not confirmed the X layout |
+
 **Each voice its own knobs (0.4.2rc1).** Proposed after Roy's test of 0.4.1rc1 and
 chosen by him on 2026-12-04 ("Yes, build that set"). Built and tested in the cloud;
 **waiting for Roy's test** (TESTING.md "Each voice its own knobs"). AD-43. The 0.4.0

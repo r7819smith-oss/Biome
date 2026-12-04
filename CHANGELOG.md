@@ -1,5 +1,31 @@
 # CHANGELOG
 
+## 0.4.3rc1 (calmer growth and Launchpad page buttons, 2026-12-04)
+
+- Roy: "even at the slowest growth speed, the sound comes in a bit too quick". Growth now
+  goes down to 0.05 (was 0.25). At slow growth new organisms fade in more slowly (up
+  to 30 seconds), and energy and spreading slow down with it. The usual speed is unchanged.
+- **Build-up** (Field tab, 0 to 10 minutes, off by default): after a preset, the
+  defaults or an empty field, MYCELIUM starts calm. It spreads to a quarter of the
+  population at first, moves and fights less, and plays more gently. It reaches full
+  activity over the time you set. Organisms you plant yourself are never removed by it.
+- Launchpad Pro page buttons (Roy's layout):
+  - Session = OK.
+  - Note = Back.
+  - Chord = picture or controls on the main screen.
+  - Custom = Samples.
+  - Sequencer = Presets.
+  - Projects = Instruments.
+  - Each page button pressed again goes back to the instrument.
+- The arrows move whatever the screen shows:
+  - **Picture:** a white square on the field. OK taps that square (plants, or selects an
+    organism). Back clears it. It hides after 10 seconds.
+  - **Controls:** a highlighted bar. ▲ ▼ move between bars and ◄ ► change tab. OK grabs
+    the bar, then ◄ ► change its value. Back lets go.
+  - **Samples page:** ▲ ▼ move through the sounds and ◄ ► choose the voice for "Use
+    for". OK plays the sound, and OK again while it plays uses it.
+- The phone and iPad page shows the field square too.
+
 ## 0.4.2rc1 (each voice its own knobs, 2026-12-04)
 
 - Roy found the strip knobs the same for every voice and "not the most inspiring". Each

@@ -152,6 +152,24 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Calmer growth and Launchpad page buttons (0.4.3rc1)
+
+Deploy from the MacBook as usual, then MYCELIUM on the Launchpad Pro.
+
+1. Growth all the way down: new organisms should fade in slowly and spread slowly.
+2. Field tab, Build-up at 3 minutes, then recall a preset: it should start sparse and
+   gentle and grow busier over about 3 minutes. Plant a few by hand early on: they stay.
+3. Chord: the screen swaps between picture and controls. Press it again: it swaps back.
+4. Custom: Samples page. Custom again: back. Sequencer: Presets, and again: back.
+   Projects: Instruments, and again: back.
+5. On the picture, press an arrow: a white square appears in the middle. Move it, then
+   press Session (OK): it plants or selects there. Note (Back) clears it.
+6. On the controls: ▲ ▼ move the highlighted bar and ◄ ► change tab. Session grabs the
+   bar (it fills brighter) and ◄ ► then change its value. Note lets go.
+7. On the Samples page: ▲ ▼ move the outlined sound and ◄ ► change "Use for". Session plays
+   the sound, and Session again while it plays uses it for that voice.
+8. Anything that feels wrong in the hand? Any button you would rather swap?
+
 ## Each voice its own knobs (0.4.2rc1)
 
 Deploy from the MacBook as usual. MYCELIUM, a few organisms of the voice on a strip.

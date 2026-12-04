@@ -655,6 +655,23 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-44 Launchpad navigation follows the screen (NAV-B). Adopted 2026-12-04.
+`Navigation` (biome/core/navigation.py) holds what the arrows move: `view` (picture or
+controls), the field square `cell`, the Controls `tab`, `control` and `grab`, and the
+Samples-page `sample`. Only the control thread changes it (AD-3). Each change bumps
+`serial`. The snapshot carries `nav_view`, `nav_tab`, `nav_control`, `nav_grab` and
+`nav_sample`, and the window follows them when `page_serial` changes. The window reports
+its own view and tab changes back with the commands `nav_view` and `nav_tab`, so the
+screen and the Launchpad never disagree. OK on the field sends the same touch as a tap on
+the screen, so planting stays one code path. The button assignments are in
+`config/controllers/mappings/global.json` only.
+*Why:* Roy asked for the page buttons as toggles and the arrows to move "whatever main
+object is selected", without a second set of rules for the screen.
+*Calmer growth (same release):* `Mycelium.build_level()` rises from 0 to 1 over the
+Build-up time. It scales spreading (a separate `spread_limit` in `ecosystem.step`, so
+hand-planted organisms are never culled), movement, contests and the voices' rate.
+Slow growth lengthens the fade-in (attack bounded at 30 s in the SynthDefs).
+
 ### AD-43 Each voice its own knobs. Adopted 2026-12-04 (0.4.2rc1, Roy's choice).
 `CHARACTER` (mycelium_sound.py) lists each synth voice's own sound controls, all 0-1,
 parameters `mycelium.<key>_<species>`, sent to its SynthDef as new arguments
