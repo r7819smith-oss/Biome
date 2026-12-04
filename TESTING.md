@@ -161,6 +161,9 @@ Already deployed to the mini by Claude. Volume low to start. Play something on M
 2. Plug in headphones (or choose another output in the Mac's Sound settings): within a
    few seconds the sound moves there, after a short gap. The music carries on.
 3. Unplug them: the sound goes back to the speaker in the same way.
+   (On the mini the speaker and the headphone socket are one device, "Built-in
+   Output"; the monitor is "HDMI". Plugging headphones into the socket is switched by
+   macOS itself; choosing HDMI or Built-in Output in Sound settings is what BIOME follows.)
 4. Tap "Sound out" to step to a named output (UMC22 = "USB Audio CODEC"). Stop tapping:
    after a moment the sound moves there. Change the Mac's setting now: BIOME stays on
    your choice.

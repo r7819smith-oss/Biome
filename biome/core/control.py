@@ -284,10 +284,13 @@ class ControlThread:
             else:
                 self._output_now = choice.strip()
                 if self._started_defaults[0]:
+                    self.log(f"Sound out: {self._output_now} (chosen on the System page)")
                     return (self._started_defaults[0], choice)
                 self.log("The Mac has no sound input set, so BIOME uses the Mac's sound "
                          "setting.")
         self._output_now = (self._started_defaults[1] or "").strip()
+        if self._output_now:
+            self.log(f"Sound out: {self._output_now} (the Mac's setting)")
         return None
 
     def _follow_devices(self, session: PlaySession, now: float) -> None:
