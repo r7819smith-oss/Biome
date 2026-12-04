@@ -3,8 +3,8 @@
 ## Current milestone
 
 **SG-C: strip slots (version 0.3.13).** Authorised by Roy on 2026-12-04 ("Approve all
-and start SG-C" on the decision card). Built and tested in the cloud; **waiting for
-Roy's test** (TESTING.md "Milestone SG-C test"). Next: SG-D (Spore cloud, the first
+and start SG-C" on the decision card). **Approved by Roy on 2026-12-04** on the mini
+("yes that all works", including Shift + page on the Launch Control). Next: SG-D (Spore cloud, the first
 sound-file species) after Roy's go.
 
 Approved by Roy on 2026-12-04 on the same card, after his tests on the mini: SG-B
@@ -85,8 +85,7 @@ started remotely does not start there (see test status for 2F).
 | Whole suite with the real audio server: 314 tests pass (6 new) | Tested (cloud), JACK dummy driver |
 | Swap rule, preset rearranging all five, controls and lights following, hold + seed, Shift + page | Tested (cloud, fake controllers) |
 | Screenshot of the strip bars (project files, `milestone-SG-C/`) | Checked (cloud, offscreen) |
-| Whether the Launch Control sends page up/down while Shift is held | **Not yet tested** (needs Roy; Shift + track left/right does) |
-| How it feels on the mini | **Not yet tested** (needs Roy) |
+| All of the SG-C test on the mini, including Shift + page on the Launch Control | Confirmed by Roy 2026-12-04 |
 
 ## Launchpad layout v2 (0.3.11), approved; follow-up 0.3.12
 
@@ -405,7 +404,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SG-B | Contest | Approved 2026-12-04 (0.3.7; group fights 0.3.10) |
 | AO-A | Audio output chooser on the System page, so BIOME follows headphones, speakers or the UMC22 without a restart (Roy, 2026-12-04, after the Mac mini kept playing through its speaker) | Approved 2026-12-04 (0.3.8) |
 | NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | Approved 2026-12-04 (0.3.9) |
-| SG-C | Strip slots: species per strip, saved in presets; hold species + seed to swap; Shift + page on the Launch Control | Built 2026-12-04 (0.3.13), waiting for Roy's test |
+| SG-C | Strip slots: species per strip, saved in presets; hold species + seed to swap; Shift + page on the Launch Control | Approved 2026-12-04 (0.3.13) |
 | SG-D to SG-F | Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
