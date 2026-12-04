@@ -297,7 +297,8 @@ class PlaySessionTests(unittest.TestCase):
         first = out.sent[start:]
         self.assertTrue(first and all(m.type == "sysex" for m in first))
         specs = sum((len(m.data) - 6) // 5 for m in first)
-        self.assertEqual(specs, 64 + 3, "64 pads plus the mute, all-off and selector buttons")
+        self.assertEqual(specs, 64 + 12, "64 pads, mute, all off and the ten navigation "
+                         "and record buttons (NAV-A)")
         self.now += 1
         self.s.tick()
         self.assertEqual(len(out.sent), start + len(first), "nothing changed, nothing sent")
@@ -349,7 +350,7 @@ class PlaySessionTests(unittest.TestCase):
         self.s.tick()
         sent = [m for m in self.backend.opened_out[LPP_PORT].sent if m.type == "sysex"
                 and m.data[5] == 0x03]
-        self.assertEqual(sum((len(m.data) - 6) // 5 for m in sent), 67)
+        self.assertEqual(sum((len(m.data) - 6) // 5 for m in sent), 76)
 
 
 if __name__ == "__main__":

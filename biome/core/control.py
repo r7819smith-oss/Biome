@@ -73,7 +73,11 @@ class Snapshot:
     instrument: str = ""               # name of the active instrument
     instrument_id: str = ""
     instruments: tuple = ()            # InstrumentView, home-screen order
-    selector_open: bool = False        # the instrument selector is showing
+    selector_open: bool = False        # the Instruments page is showing
+    page: str | None = None            # (NAV-A) the open page: None (playing), "instruments",
+                                       # "samples", "presets" or "system"
+    page_serial: int = 0               # changes whenever the page is opened or closed
+    nav_cursor: str = ""               # the instrument under the pad cursor (Instruments page)
     switching: bool = False            # fading from one instrument to another
     presets: tuple = ()                # PresetView for the active instrument
     preset: str = ""                   # name of the preset last recalled or saved, or ""
@@ -498,6 +502,8 @@ class ControlThread:
                     session.select(str(args[0]))
                 elif name == "selector":                # True / False: open or close it
                     session.open_selector(bool(args[0]))
+                elif name == "page":                    # a page name, or None: playing (NAV-A)
+                    session.open_page(args[0] if args else None)
                 elif name == "save_settings":           # nested dict for the user settings
                     self._save_settings(args[0])
                 elif name.startswith("preset_"):
@@ -650,6 +656,13 @@ class ControlThread:
             abs(session.params.value(pid) - v) > 1e-6 * max(1.0, abs(v)) for pid, v in values.items())
         return self._preset_views, info.name, info.kind, modified
 
+    @staticmethod
+    def _cursor_id(session) -> str:
+        if session is None or not session.selector_open:
+            return ""
+        choices = session.choices[:8]
+        return choices[session.nav.cursor].id if 0 <= session.nav.cursor < len(choices) else ""
+
     def _param_views(self) -> tuple:
         return tuple(ParamView(p.id, p.name, p.value, p.normalized(), _value_text(p))
                      for p in (self.params[pid] for pid in self.params.ids()))
@@ -672,6 +685,9 @@ class ControlThread:
             instrument_id=self.instrument_cls.id,
             instruments=self._instrument_views,
             selector_open=bool(session.selector_open) if session else False,
+            page=session.nav.page if session else None,
+            page_serial=session.nav.serial if session else 0,
+            nav_cursor=self._cursor_id(session),
             switching=bool(session.switching) if session else False,
             presets=presets, preset=preset, preset_kind=preset_kind, preset_modified=modified,
             visual=visual,

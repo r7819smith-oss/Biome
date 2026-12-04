@@ -131,8 +131,9 @@ class SwitchingTests(unittest.TestCase):
 
     def test_launchpad_selector(self):
         self.press(0, 7)                                 # held before the selector opens
-        self.s.handle(ev(LPP, "press", "top_1", 127))
+        self.s.handle(ev(LPP, "press", "top_5", 127))    # Chord: the Instruments page
         self.assertTrue(self.s.selector_open)
+        self.s.handle(ev(LPP, "press", "top_2", 127))    # ► moves the cursor off it
         leds = self.pad_leds()
         row = [leds[(x, 0)] for x in range(8)]
         self.assertEqual(row[0], (47, 79, 75), "current instrument brightest, own colour")
@@ -140,7 +141,7 @@ class SwitchingTests(unittest.TestCase):
         self.assertEqual(row[6:], [(0, 0, 0)] * 2)
         self.assertEqual(leds[(0, 7)], (0, 0, 0), "other rows dark")
         driver = self.midi.driver(LPP)
-        self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_1")], (100, 110, 100))
+        self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_5")], (100, 110, 100))
         self.press(4, 4)                                 # not the selector row: nothing
         self.assertEqual(len(self.engine.of("on")), 1)
         self.s.handle(ev(LPP, "release", "pad", 0, 0, 7))
@@ -151,9 +152,60 @@ class SwitchingTests(unittest.TestCase):
         self.advance(1.1)
         self.assertEqual(self.s.instrument.id, "sediment")
 
+    def button(self, control):
+        self.s.handle(ev(LPP, "press", control, 127))
+        self.s.handle(ev(LPP, "release", control, 0))
+
+    def test_arrows_and_ok_switch_instruments(self):
+        """NAV-A: ◄ ► move a pulsing cursor along the Instruments row, OK switches."""
+        driver = self.midi.driver(LPP)
+        self.assertLess(sum(self.s.desired_leds(LPP)[driver.led_index("top_1")]), 60,
+                        "arrows dim while playing")
+        self.button("top_3")                             # OK while playing: Instruments page
+        self.assertTrue(self.s.selector_open)
+        self.assertEqual(self.s.nav.cursor, 0, "starts on the current instrument")
+        self.assertEqual(sum(self.s.desired_leds(LPP)[driver.led_index("top_1")]), 300)
+        self.button("top_1")                             # ◄ at the left end: stays
+        self.assertEqual(self.s.nav.cursor, 0)
+        for _ in range(9):
+            self.button("top_2")                         # ► stops at the last instrument
+        self.assertEqual(self.s.nav.cursor, len(self.s.choices) - 1)
+        self.button("top_1")
+        self.button("top_1")
+        self.button("top_1")                             # back to SEDIMENT (2)
+        pulse = set()
+        for _ in range(6):
+            self.advance(0.2)
+            pulse.add(self.pad_leds()[(self.s.nav.cursor, 0)])
+        self.assertGreater(len(pulse), 2, "the cursor pad pulses")
+        self.assertFalse(self.s.switching, "moving alone does not switch")
+        self.button("top_3")                             # OK
+        self.assertFalse(self.s.selector_open)
+        self.assertTrue(self.s.switching)
+        self.advance(1.1)
+        self.assertEqual(self.s.instrument.id, self.s.choices[2].id)
+
+    def test_back_and_page_buttons(self):
+        self.button("top_5")
+        self.button("top_4")                             # Back
+        self.assertIsNone(self.s.nav.page)
+        self.button("top_6")                             # Samples (the screen follows)
+        self.assertEqual(self.s.nav.page, "samples")
+        driver = self.midi.driver(LPP)
+        self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_6")], (100, 110, 100))
+        self.press(0, 7)
+        self.assertEqual(len(self.engine.of("on")), 1, "pads still play on the Samples page")
+        self.button("top_8")                             # Presets replaces it
+        self.assertEqual(self.s.nav.page, "presets")
+        self.button("top_8")                             # pressed again: closed
+        self.assertIsNone(self.s.nav.page)
+        self.button("top_3")                             # OK reopens the last page used
+        self.assertEqual(self.s.nav.page, "presets")
+        self.button("left_8")                            # Record is shared (no recorder here)
+
     def test_selector_button_again_closes_without_switching(self):
-        self.s.handle(ev(LPP, "press", "top_1", 127))
-        self.s.handle(ev(LPP, "press", "top_1", 127))
+        self.s.handle(ev(LPP, "press", "top_5", 127))
+        self.s.handle(ev(LPP, "press", "top_5", 127))
         self.assertFalse(self.s.selector_open)
         self.assertFalse(self.s.switching)
         self.press(0, 7)
@@ -240,6 +292,21 @@ class HomeScreenTests(unittest.TestCase):
                 return True
             time.sleep(0.01)
         return False
+
+    def test_the_screen_follows_the_controller_pages(self):
+        """NAV-A: a page opened from the Launchpad shows on the screen, and back."""
+        w = self.window
+        self.control.command("page", "samples")          # as the Launchpad's Custom button
+        self.assertTrue(self.until(lambda: w.pages.currentWidget() is w.samples))
+        self.control.command("page", "instruments")
+        self.assertTrue(self.until(lambda: w.pages.currentWidget() is w.home))
+        current = self.control.snapshot().instrument_id
+        self.assertTrue(self.until(lambda: w.home.tiles[current].cursor), "cursor framed")
+        self.control.command("page", None)               # Back
+        self.assertTrue(self.until(lambda: w.pages.currentWidget() is w.play_page))
+        w._show_page("system")                           # a tap: shown at once
+        self.assertIs(w.pages.currentWidget(), w.system)
+        self.assertTrue(self.until(lambda: self.control.snapshot().page == "system"))
 
     def test_choose_a_placeholder_and_come_back(self):
         from PySide6.QtCore import Qt

@@ -53,7 +53,7 @@ class MainWindow(QWidget):
         self.title = QLabel("BIOME")
         # The current instrument's name; tapping it opens the home screen.
         self.home_button = TouchButton("Instruments", theme.ACCENT)
-        self.home_button.clicked.connect(lambda: self.control.command("selector", True))
+        self.home_button.clicked.connect(lambda: self._show_page("instruments"))
         self.audio_light = StatusLight("Audio starting")
         self.retry = TouchButton("Retry audio", theme.WARN)
         self.retry.clicked.connect(lambda: self.control.command("restart_audio"))
@@ -138,7 +138,7 @@ class MainWindow(QWidget):
         # Home screen (1B): one tile per instrument.
         self.home = HomePage(control.snapshot().instruments or ())
         self.home.chosen.connect(lambda iid: self.control.command("select_instrument", iid))
-        self.home.back.connect(lambda: self.control.command("selector", False))
+        self.home.back.connect(lambda: self._show_page(None))
         # Presets page (1C) and System page (1D).
         self.presets = PresetPage(control)
         self.presets.back.connect(lambda: self._show_page(None))
@@ -149,7 +149,12 @@ class MainWindow(QWidget):
         self.samples = SamplesPage(control)      # SL-C
         self.samples.back.connect(lambda: self._show_page(None))
         self.setAcceptDrops(True)                # drop sound files on the window (SL-D)
-        self._page = None               # None (performance), "presets", "samples" or "system"
+        # The open page lives in the control thread (NAV-A), so the Launchpad and the
+        # screen agree: None (performance), "instruments", "presets", "samples" or
+        # "system". A tap here shows the page at once and tells the control thread;
+        # a change from a controller arrives in the snapshot.
+        self._page = None
+        self._page_serial = 0
         self.pages = QStackedWidget()
         self.pages.addWidget(self.play_page)
         self.pages.addWidget(self.home)
@@ -197,6 +202,7 @@ class MainWindow(QWidget):
 
     def _show_page(self, page) -> None:
         self._page = page
+        self.control.command("page", page)
         self.refresh()
 
     def _show_presets(self, show: bool) -> None:
@@ -238,7 +244,7 @@ class MainWindow(QWidget):
     def _escape(self) -> None:
         """Esc closes the home screen or presets page, otherwise leaves full screen."""
         if self.pages.currentWidget() is self.home:
-            self.control.command("selector", False)
+            self._show_page(None)
         elif self.pages.currentWidget() is self.samples and self.samples.editing:
             self.samples.close_edit()                 # Esc cancels renaming first
         elif self.pages.currentWidget() in (self.presets, self.system, self.samples):
@@ -347,9 +353,11 @@ class MainWindow(QWidget):
                                 "Tap its name at the top to choose another." if placeholder else "")
             self.notice.setVisible(placeholder)
         self.note.setVisible("screen_note" in snap.visual)
-        page = self.home if snap.selector_open else \
-            {"presets": self.presets, "system": self.system,
-             "samples": self.samples}.get(self._page, self.play_page)
+        if snap.page_serial != self._page_serial:   # changed by a controller (or our echo)
+            self._page_serial, self._page = snap.page_serial, snap.page
+        self.home.set_cursor(snap.nav_cursor)
+        page = {"instruments": self.home, "presets": self.presets, "system": self.system,
+                "samples": self.samples}.get(self._page, self.play_page)
         if self.pages.currentWidget() is not page:
             self.pages.setCurrentWidget(page)
         if page is self.presets:

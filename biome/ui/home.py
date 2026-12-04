@@ -7,7 +7,7 @@ yet are marked and make no sound when chosen.
 """
 
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
@@ -27,6 +27,7 @@ class InstrumentTile(QWidget):
         super().__init__(parent)
         self.view = view
         self.current = False
+        self.cursor = False             # the Launchpad's cursor is on this tile (NAV-A)
         self.pressed = False
         self.scale = 1.0
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -40,6 +41,11 @@ class InstrumentTile(QWidget):
     def set_current(self, current: bool) -> None:
         if current != self.current:
             self.current = current
+            self.update()
+
+    def set_cursor(self, cursor: bool) -> None:
+        if cursor != self.cursor:
+            self.cursor = cursor
             self.update()
 
     def mousePressEvent(self, e):
@@ -64,6 +70,12 @@ class InstrumentTile(QWidget):
         p.setBrush(QColor(theme.TRACK if self.pressed else theme.PANEL))
         radius = 8 * s
         p.drawRoundedRect(r, radius, radius)
+        if self.cursor:                 # white frame, like the white pad on the Launchpad
+            pen = QPen(QColor(theme.TEXT))
+            pen.setWidthF(3 * s)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(r.adjusted(2 * s, 2 * s, -2 * s, -2 * s), radius, radius)
         band = QRectF(r.left(), r.top(), r.width(), 8 * s)
         p.setPen(Qt.NoPen)
         p.setBrush(colour)
@@ -94,7 +106,7 @@ class HomePage(QWidget):
 
     def __init__(self, views, parent=None):
         super().__init__(parent)
-        self.heading = QLabel("Choose an instrument")
+        self.heading = QLabel("Choose an instrument  (Launchpad: ◄ ►, then OK)")
         self.back_button = TouchButton("Back", theme.ACCENT)
         self.back_button.clicked.connect(self.back.emit)
         head = QHBoxLayout()
@@ -127,3 +139,8 @@ class HomePage(QWidget):
     def set_current(self, instrument_id: str) -> None:
         for iid, tile in self.tiles.items():
             tile.set_current(iid == instrument_id)
+
+    def set_cursor(self, instrument_id: str) -> None:
+        """Frame the tile under the Launchpad's cursor ("" for none)."""
+        for iid, tile in self.tiles.items():
+            tile.set_cursor(iid == instrument_id)

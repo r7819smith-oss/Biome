@@ -17,15 +17,21 @@ the instrument (biome/instruments/base.py):
   controller gets its LEDs again. Audio carries on either way.
 - Switching instruments (1B, spec §5.8): the old instrument fades out for
   `switch_fade_s`, then frees its resources; the new one is created and activated with
-  its own parameters (kept between switches) and mapping. The instrument selector on the
+  its own parameters (kept between switches) and mapping. The Instruments page on the
   Launchpad shows the instruments on one pad row.
+- Navigation (NAV-A, biome/core/navigation.py): the Launchpad Pro's top row is ◄ ► OK
+  Back and three page buttons, ▲ ▼ the top of its left column; the same actions on the
+  Launchpad X. The page that is open is shared with the screen through the snapshot.
 """
+
+import math
 
 import json
 import time
 from pathlib import Path
 
 from ..hal.events import ControlEvent
+from .navigation import Navigation
 from .parameters import EFFECT_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
@@ -97,7 +103,14 @@ class SoftTakeover:
 
 #: Button actions handled by the framework; any other action in a mapping file belongs
 #: to the instrument (Instrument.handle_button).
-SHARED_ACTIONS = ("mute", "all_off", "selector", "preset_next", "preset_previous", "record")
+SHARED_ACTIONS = ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
+                  "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
+                  "page_instruments", "page_samples", "page_presets")
+NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back")
+PAGE_ACTIONS = {"page_instruments": "instruments", "page_samples": "samples",
+                "page_presets": "presets"}
+CURSOR_PULSE_S = 1.2        # the cursor pad pulses white (white = selected, pulsing =
+                            # changing: DESIGN_SPEC.md §6.2 LED language)
 
 
 class PlaySession:
@@ -118,7 +131,7 @@ class PlaySession:
         self._mapping_loader = mapping_loader or load_mapping
         self._registries: dict[str, ParameterRegistry] = {instrument.id: params}
         self._shared = [params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS]
-        self.selector_open = False
+        self.nav = Navigation()
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
         self.led_interval = 1.0 / max(1.0, led_max_rate_hz)
@@ -183,7 +196,8 @@ class PlaySession:
         cls = next((c for c in self.choices if c.id == instrument_id), None)
         if cls is None:
             return False
-        self.selector_open = False
+        if self.selector_open:
+            self.nav.open(None)
         if self._pending is None and cls is type(self.instrument):
             return True
         if self._pending is not None and cls is type(self.instrument):
@@ -227,8 +241,42 @@ class PlaySession:
         self._use(cls, registry, mapping)
         self.log(f"{cls.name}" + ("" if cls.available else " (not built yet: no sound)"))
 
+    @property
+    def selector_open(self) -> bool:
+        """The Instruments page is open (it replaced the Stage 1 selector, NAV-A)."""
+        return self.nav.page == "instruments"
+
     def open_selector(self, open_: bool = True) -> None:
-        self.selector_open = bool(open_)
+        if open_:
+            self.open_page("instruments")
+        elif self.selector_open:
+            self.open_page(None)
+
+    def _current_index(self) -> int:
+        current = self._pending or type(self.instrument)
+        return self.choices.index(current) if current in self.choices else 0
+
+    def open_page(self, page: str | None) -> None:
+        """Open a page (from a controller or the screen); None returns to playing."""
+        self.nav.open(page, self._current_index() if page == "instruments" else None)
+
+    def _navigate(self, action: str) -> None:
+        nav = self.nav
+        if action in PAGE_ACTIONS:
+            page = PAGE_ACTIONS[action]
+            nav.toggle(page, self._current_index() if page == "instruments" else None)
+        elif action == "back":
+            nav.open(None)
+        elif action == "ok":
+            if nav.page is None:
+                self.open_page(nav.last)                 # reopen the page used last
+            elif nav.page == "instruments":
+                choices = self.choices[:8]
+                if 0 <= nav.cursor < len(choices):
+                    self.select(choices[nav.cursor].id)
+        elif action in ("nav_left", "nav_right") and nav.page == "instruments":
+            nav.move(-1 if action == "nav_left" else 1, len(self.choices[:8]))
+        # ▲ ▼ have nothing to move on the one-row Instruments page yet (NAV-C/NAV-D)
 
     def _on_selector_pad(self, e: ControlEvent) -> None:
         if e.kind == "press" and e.control == "pad" and e.y == self.selector_row \
@@ -354,6 +402,8 @@ class PlaySession:
             self.preset_step(1 if action == "preset_next" else -1)
         elif action == "record" and self.record_toggle:
             self.record_toggle()
+        elif action in NAV_ACTIONS or action in PAGE_ACTIONS:
+            self._navigate(action)
 
     # Requests from the screen (via the control thread) --------------------------
 
@@ -521,13 +571,29 @@ class PlaySession:
                     colour = tuple(a.get("colour", OFF))
                     if (a["action"] == "mute" and not self.engine.muted) or \
                             (a["action"] == "selector" and not self.selector_open) or \
-                            (a["action"] == "record" and not self.recording()):
+                            (a["action"] == "record" and not self.recording()) or \
+                            not self._nav_button_lit(a["action"]):
                         colour = tuple(c // 6 for c in colour)    # dim until active
                     elif a["action"] not in SHARED_ACTIONS:
                         colour = (OFF if self.switching
                                   else tuple(self.instrument.button_colour(a["action"], colour)))
                     leds[index] = colour
         return leds
+
+    def _nav_button_lit(self, action: str) -> bool:
+        """Navigation buttons are bright when they do something now, dim otherwise."""
+        page = self.nav.page
+        if action in PAGE_ACTIONS:
+            return page == PAGE_ACTIONS[action]
+        if action in ("nav_left", "nav_right"):
+            return page == "instruments"
+        if action == "nav_up" or action == "nav_down":
+            return False
+        if action == "back":
+            return page is not None
+        if action == "ok":
+            return page in (None, "instruments")
+        return True
 
     def _selector_leds(self, driver) -> dict[int, tuple]:
         """The selector: every instrument on one pad row in its own colour, the current
@@ -538,6 +604,13 @@ class PlaySession:
             r, g, b = (c // 2 for c in cls.palette[0])       # 0-255 to 0-127
             div = 1 if cls is current else (3 if cls.available else 6)
             leds[driver.led_index("pad", x, self.selector_row)] = (r // div, g // div, b // div)
+        if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
+            # pulses between white and the instrument's own colour, so it stays recognisable
+            phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S
+            t = 0.5 + 0.5 * math.cos(2 * math.pi * phase)
+            own = [c // 2 for c in self.choices[self.nav.cursor].palette[0]]
+            leds[driver.led_index("pad", self.nav.cursor, self.selector_row)] = \
+                tuple(int(c + (110 - c) * t) for c in own)
         return leds
 
     def flush_leds(self) -> None:
