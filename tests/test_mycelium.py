@@ -213,7 +213,7 @@ class MyceliumTests(unittest.TestCase):
         self.assertGreater(self.m.eco.at((6, 6)).energy, self.m.eco.at((0, 0)).energy)
 
     def test_modifier_freezes_and_species_buttons_choose(self):
-        self.button("left_4")                              # Mist
+        self.button("track_select_2")                      # Mist
         self.assertEqual(self.s.params.value("mycelium.species"), 1)
         self.assertEqual(self.s.params["mycelium.species"].display(), "Plant species Mist")
         self.pad(3, 3)
@@ -228,16 +228,50 @@ class MyceliumTests(unittest.TestCase):
         self.pad(5, 5)                                     # modifier up: plants again
         self.assertIsNotNone(self.m.eco.at((5, 5)))
 
+    def test_clear_duplicate_and_the_left_column(self):
+        """Launchpad layout v2 (Roy, 2026-12-04, 0.3.11)."""
+        self.pad(3, 3)
+        self.pad(3, 3, "release")
+        o = self.m.eco.at((3, 3))
+        self.button("left_4")                              # Duplicate held
+        self.pad(3, 3)
+        self.pad(3, 3, "release")
+        self.button("left_4", False)
+        copies = [c for c in self.m.eco.organisms.values() if c is not o]
+        self.assertEqual(len(copies), 1)
+        self.assertEqual(copies[0].species, o.species)
+        self.assertEqual(max(abs(copies[0].cell[0] - 3), abs(copies[0].cell[1] - 3)), 1)
+        self.button("left_3")                              # Clear held
+        self.pad(3, 3)
+        self.pad(3, 3, "release")
+        self.button("left_3", False)
+        self.assertIsNone(self.m.eco.at((3, 3)), "removed at once")
+        self.assertEqual(len(self.m.eco.organisms), 1)
+        scale, key = (self.s.params.value(p) for p in ("mycelium.scale", "mycelium.key"))
+        self.button("left_5")                              # Quantise: scale
+        self.button("left_5", False)
+        self.assertNotEqual(self.s.params.value("mycelium.scale"), scale)
+        self.button("corner_top_left")                     # Shift + Quantise: key
+        self.button("left_5")
+        self.button("left_5", False)
+        self.button("corner_top_left", False)
+        self.assertNotEqual(self.s.params.value("mycelium.key"), key)
+        self.button("left_7")                              # Play: pause
+        self.assertTrue(self.m.paused)
+        self.button("left_7", False)
+        self.button("left_6")                              # Fixed Length: thin out
+        self.assertEqual(len(self.m.eco.organisms), 0)
+
     def test_leds_show_species_energy_and_buttons(self):
         driver = self.midi.driver(LPP)
-        self.button("left_5")                              # Pluck
+        self.button("track_select_3")                      # Pluck
         self.pad(2, 5, value=127)
         leds = self.s.desired_leds(LPP)
         r, g, b = leds[driver.led_index("pad", 2, 5)]
         self.assertGreater(r, g)                           # amber
         self.assertEqual(leds[driver.led_index("pad", 0, 0)], (0, 0, 0), "empty cells dark")
-        self.assertEqual(leds[driver.led_index("left_5")], (127, 60, 8), "current species bright")
-        self.assertLess(sum(leds[driver.led_index("left_3")]), 40, "others dim")
+        self.assertEqual(leds[driver.led_index("track_select_3")], (127, 60, 8), "current species bright")
+        self.assertLess(sum(leds[driver.led_index("track_select_1")]), 40, "others dim")
         self.assertLess(sum(leds[driver.led_index("corner_top_left")]), 80, "modifier dim until held")
 
     def test_screen_touches(self):
@@ -650,8 +684,8 @@ class SoundTests(unittest.TestCase):
         press("button_lower", 5)                               # thin out
         self.assertNotIn(weakest, m.eco.organisms)
         self.assertEqual(len(m.eco.organisms), 1)
-        self.s.handle(ControlEvent(LPP_, "press", "track_select_2", 127))   # Launchpad: Mist fade
-        self.assertEqual(m.gain_target[1], 0.0)
+        self.s.handle(ControlEvent(LPP_, "press", "track_select_6", 127))   # Launchpad: field fade
+        self.assertEqual(m.gain_target, [0.0] * 5)
         self.s.handle(ControlEvent(LPP_, "press", "bottom_5", 127))         # Launchpad: Bloom seed
         self.assertIn(4, [o.species for o in m.eco.organisms.values()])
 
@@ -686,11 +720,11 @@ class SoundTests(unittest.TestCase):
 
     def test_pulse_and_bloom_species_and_the_shared_clock(self):
         """2D: two more species; Pulses read a shared clock so they stay in time."""
-        self.button("left_6")
+        self.button("track_select_4")
         self.assertEqual(self.s.params["mycelium.species"].display(), "Plant species Pulse")
         self.tap(1, 4)
         self.tap(2, 4)
-        self.button("left_7")
+        self.button("track_select_5")
         self.tap(5, 4)
         self.advance(0.2)
         defs = [c[2] for c in self.engine.of("synth_on")]

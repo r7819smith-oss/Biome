@@ -12,7 +12,7 @@ Playing (spec §7.1 "Launchpad interaction", agreed with Roy 2026-12-02):
 - Pressure on an organism's pad feeds it energy.
 - Hold the modifier button (Pro MK3 Shift, the top-left corner button, since NAV-A) and
   press an organism: freeze or unfreeze it. A frozen organism stops ageing and changing.
-- The species buttons (left_3 to left_7 since NAV-A) choose what is planted: Drone, Mist, Pluck,
+- The species buttons (the row under the grid since 0.3.11) choose what is planted: Drone, Mist, Pluck,
   Pulse or Bloom (the last two from 2D). The same choice is the "Plant species" parameter on the screen.
 - On the screen picture: tap an empty cell to plant, tap an organism to select it, hold
   to remove; the Freeze button freezes the selected organism. (Touchscreen equivalents,
@@ -37,7 +37,7 @@ import random
 
 from ..core.parameters import Parameter
 from .base import Instrument
-from .ecosystem import MAX_ORGANISMS, SPECIES, SPECIES_NAMES, Ecosystem
+from .ecosystem import MAX_ORGANISMS, NEIGHBOURS, SPECIES, SPECIES_NAMES, Ecosystem
 from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SWITCH_RELEASE_S, SpeciesVoices
 
 ON_OFF = ("Off", "On")
@@ -152,6 +152,8 @@ class Mycelium(Instrument):
         self.eco = Ecosystem(rng)
         self.selected: int | None = None
         self.modifier = False
+        self.clearing = False                   # Clear held: a pad removes (0.3.11)
+        self.duplicating = False                # Duplicate held: a pad copies (0.3.11)
         self._held: dict[tuple, tuple] = {}     # (device, x, y) -> (press time, organism id, removable)
         self._last_step: float | None = None
         self.voices = SpeciesVoices(self)
@@ -192,6 +194,16 @@ class Mycelium(Instrument):
                 self.eco.organisms[held[1]].feed = 0.0
             return
         o = self.eco.at(cell)
+        if self.clearing:                        # Clear + organism: remove it at once
+            if o is not None:
+                self.eco.remove(o.id)
+                if self.selected == o.id:
+                    self.selected = None
+            return
+        if self.duplicating:                     # Duplicate + organism: a copy beside it
+            if o is not None:
+                self._duplicate(o)
+            return
         if self.modifier:
             if o is not None:
                 o.frozen = not o.frozen
@@ -204,6 +216,22 @@ class Mycelium(Instrument):
             # a newly planted organism is not removed by holding the same press
             self._held[key] = (self.clock(), o.id, not planted)
             self.selected = o.id
+
+    def _duplicate(self, o) -> None:
+        x, y = o.home
+        free = [(x + dx, y + dy) for dx, dy in NEIGHBOURS
+                if 0 <= x + dx < 8 and 0 <= y + dy < 8 and self.eco.at((x + dx, y + dy)) is None]
+        if not free:
+            self.log(f"No free square next to that {SPECIES_NAMES[o.species]} to copy it to.")
+            return
+        copy = self.eco.plant(self.eco.rng.choice(free), o.species, max(0.3, o.energy),
+                              self.params.value("mycelium.lifespan"),
+                              int(self.params.value("mycelium.population")))
+        if copy is None:
+            self.log(f"The field is full ({len(self.eco.organisms)} organisms): "
+                     "raise the population limit or remove one")
+        else:
+            self.selected = copy.id
 
     def handle_pressure(self, e) -> None:
         amount = max(0.0, min(1.0, float(e.value) / 127.0))
@@ -220,6 +248,10 @@ class Mycelium(Instrument):
     def handle_button(self, action: str, pressed: bool) -> None:
         if action == "modifier":
             self.modifier = pressed
+        elif action == "clear":
+            self.clearing = pressed
+        elif action == "duplicate":
+            self.duplicating = pressed
         elif action in SPECIES_ACTIONS and pressed:
             self.host.set_from_screen("mycelium.species", SPECIES_ACTIONS[action])
         elif action in FADE_ACTIONS and pressed:      # toggle: fade out, or back in
@@ -231,7 +263,8 @@ class Mycelium(Instrument):
             self.shift = pressed
         elif action in ("scale_next", "scale_previous") and pressed:
             # Track left/right step the scale; with Shift held, the key (SG-A).
-            pid = "mycelium.key" if self.shift else "mycelium.scale"
+            # Launchpad Pro Quantise (0.3.11): with its Shift, the key.
+            pid = "mycelium.key" if (self.shift or self.modifier) else "mycelium.scale"
             p = self.params[pid]
             step = 1 if action == "scale_next" else -1
             self.host.set_from_screen(pid, (int(p.value) + step) % (int(p.maximum) + 1))
@@ -251,8 +284,10 @@ class Mycelium(Instrument):
                 self._seed_flash[i] = self._now
 
     def button_colour(self, action: str, colour: tuple) -> tuple:
-        if action == "modifier":
-            return tuple(colour) if self.modifier else _scale(colour, 1 / 6)
+        if action in ("modifier", "clear", "duplicate"):
+            held = {"modifier": self.modifier, "clear": self.clearing,
+                    "duplicate": self.duplicating}[action]
+            return tuple(colour) if held else _scale(colour, 1 / 6)
         if action in SPECIES_ACTIONS:
             index = SPECIES_ACTIONS[action]
             return _scale(SPECIES_LED[index], 1.0 if index == self.species else 0.12)
@@ -281,7 +316,7 @@ class Mycelium(Instrument):
         for key in [k for k in self._held if k[0] == device]:
             self._pad(key, False)
         if device != "Screen":
-            self.modifier = False
+            self.modifier = self.clearing = self.duplicating = False
             self.shift = False
 
     def release_all(self) -> None:
