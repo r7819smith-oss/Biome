@@ -85,7 +85,10 @@ class MainWindow(QWidget):
         self._param_ids: tuple = ()
         # Tabs (Roy, 2026-12-04): an instrument that groups its controls shows one
         # group at a time, chosen by a row of buttons above the bars.
-        self.tab_row = QHBoxLayout()
+        self.tab_row = QVBoxLayout()             # general tabs, then species tabs below
+        self.tab_rows = (QHBoxLayout(), QHBoxLayout())
+        for row in self.tab_rows:
+            self.tab_row.addLayout(row)
         self.tab_buttons: dict[str, TouchButton] = {}
         self._groups: tuple = ()
         self._tab: dict[str, str] = {}           # instrument id -> tab shown last
@@ -283,7 +286,8 @@ class MainWindow(QWidget):
 
     def _build_tabs(self, snap) -> None:
         for b in self.tab_buttons.values():
-            self.tab_row.removeWidget(b)
+            for row in self.tab_rows:
+                row.removeWidget(b)
             b.hide()
             b.setParent(None)
         self.tab_buttons = {}
@@ -291,11 +295,16 @@ class MainWindow(QWidget):
         for label, rgb, _ in self._groups:
             colour = "#%02x%02x%02x" % tuple(rgb) if rgb else theme.ACCENT
             b = TouchButton(label, colour)
-            b.set_scale(self.scale, 0.85)
+            b.font_factor = 0.9
+            b.set_scale(self.scale, self.TAB_HEIGHT)
             b.clicked.connect(lambda label=label: self.show_tab(label))
             self.tab_buttons[label] = b
-            self.tab_row.addWidget(b)
+            # many tabs (MYCELIUM, SG-E): coloured ones (species) on a second row
+            two_rows = len(self._groups) > 8
+            self.tab_rows[1 if two_rows and rgb else 0].addWidget(b)
         self._place_sliders()
+
+    TAB_HEIGHT = 0.68           # tab buttons, as a share of a full touch height
 
     def show_tab(self, label: str) -> None:
         if label in self.tab_buttons:
@@ -378,8 +387,10 @@ class MainWindow(QWidget):
         self.mute.set_scale(scale, 1.1)
         self.mute.setFixedWidth(int(150 * scale))
         for b in self.tab_buttons.values():
-            b.set_scale(scale, 0.85)
+            b.set_scale(scale, self.TAB_HEIGHT)
         self.tab_row.setSpacing(int(4 * scale))
+        for row in self.tab_rows:
+            row.setSpacing(int(4 * scale))
         for w in list(self.sliders.values()) + self.meters + [self.audio_light, self.load_light,
                                                               *self.midi_lights.values()]:
             w.set_scale(scale)

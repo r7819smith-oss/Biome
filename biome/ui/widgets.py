@@ -193,6 +193,7 @@ class TouchButton(QWidget):
         self.checkable, self.hold = checkable, hold
         self.checked, self.pressed, self.scale = False, False, 1.0
         self.long_press_ms = 0
+        self.font_factor = 1.1              # text size, as a share of the base font
         self._long_timer: QTimer | None = None
         self._long_fired, self._press_at = False, None
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -264,6 +265,6 @@ class TouchButton(QWidget):
         p.setBrush(QColor(self.on_colour if on else theme.PANEL))
         p.drawRoundedRect(r, radius, radius)
         p.setPen(QColor("#ffffff" if on else theme.TEXT if self.isEnabled() else theme.BORDER))
-        p.setFont(_font(theme.BASE_FONT * 1.1 * self.scale, bold=on))
+        p.setFont(_font(theme.BASE_FONT * self.font_factor * self.scale, bold=on))
         p.drawText(r, Qt.AlignCenter, self.on_text if on else self.text)
         p.end()
