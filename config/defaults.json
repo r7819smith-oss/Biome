@@ -49,5 +49,12 @@
     "port": 8765,
     "code": ""
   },
+  "updates": {
+    "_note": "Updates from GitHub on the Mac mini (UPD-A, AD-45): System page buttons, and a check a little after BIOME starts when check_at_start is true. Only where BIOME runs from home/releases. branch: where BIOME's builds are (change it when the work moves, for example to main after PR #1 is merged). The read-only key is kept outside the code: python -m biome --github-key.",
+    "repo": "r7819smith-oss/Biome",
+    "branch": "claude/project-thread-why07s",
+    "check_at_start": true,
+    "home": "~/BIOME"
+  },
   "profile": "standard"
 }

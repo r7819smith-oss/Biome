@@ -5,6 +5,7 @@
   python -m biome --check            check this computer's setup
   python -m biome audio [--device X]  interactive audio engine check (milestone 0B)
   python -m biome --save-device X     remember an audio device
+  python -m biome --github-key        save the read-only GitHub key for updates (UPD-A)
   python -m biome midi [--all]        MIDI monitor (milestone 0C)
 """
 
@@ -90,6 +91,8 @@ def main() -> int:
     parser.add_argument("--device", help="audio device name for this run (default: the system default devices)")
     parser.add_argument("--save-device", metavar="NAME",
                         help="remember an audio device for future runs ('default' to forget it)")
+    parser.add_argument("--github-key", action="store_true",
+                        help="save the read-only GitHub key used for updates (asks for it)")
     parser.add_argument("--all", action="store_true", help="midi: also show other MIDI devices")
     parser.add_argument("--debug", action="store_true",
                         help="midi: listen on every port, to find where messages arrive")
@@ -108,6 +111,10 @@ def main() -> int:
         return 0
     if args.check:
         return check()
+    if args.github_key:
+        from .config import detect_platform, user_settings_path
+        from .hal.updates import save_key_interactive
+        return save_key_interactive(load_config(), user_settings_path(detect_platform()))
     from .config import detect_platform, user_settings_path
     from .instance import AlreadyRunning, InstanceLock, lock_path
     try:
