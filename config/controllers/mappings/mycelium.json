@@ -8,13 +8,13 @@
     "_play": "Press an empty pad to plant, press an organism to select it, hold it to remove it, pressure feeds it."
   },
   "encoders": {
-    "_note": "2G (Roy): strips 1-5 are the species, left to right Drone, Mist, Pluck, Pulse, Bloom, lit in their colours: top = motion (Drone, Mist, Bloom; 2G follow-up), activity (Pluck) or chaos (Pulse), middle = tone, bottom = octave. Strips 6-8 are the ecosystem, lit earth-brown: top growth, spread, lifespan; middle population, mutation, harmonic attraction; bottom resources, Pulse tempo (rose), movement (SG-A, in place of key). Key, scale, reverb size, delay time and feedback are on the screen and in presets.",
+    "_note": "SG-C strip slots: strips 1-5 play the species set for each strip (parameters mycelium.strip_1 to _5, saved in presets; Drone, Mist, Pluck, Pulse, Bloom by default), so 'mycelium.strip_N.top/tone/octave/level' stand for that species' controls and the lights take its colour (the colours here are the defaults). 2G (Roy): strips 1-5 are the species, left to right Drone, Mist, Pluck, Pulse, Bloom, lit in their colours: top = motion (Drone, Mist, Bloom; 2G follow-up), activity (Pluck) or chaos (Pulse), middle = tone, bottom = octave. Strips 6-8 are the ecosystem, lit earth-brown: top growth, spread, lifespan; middle population, mutation, harmonic attraction; bottom resources, Pulse tempo (rose), movement (SG-A, in place of key). Key, scale, reverb size, delay time and feedback are on the screen and in presets.",
     "assign": [
       {
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 1,
-        "parameter": "mycelium.motion_drone",
+        "parameter": "mycelium.strip_1.top",
         "colour": [
           60,
           110,
@@ -25,7 +25,7 @@
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 1,
-        "parameter": "mycelium.tone_drone",
+        "parameter": "mycelium.strip_1.tone",
         "colour": [
           60,
           110,
@@ -36,7 +36,7 @@
         "device": "Launch Control XL 3",
         "row": 3,
         "strip": 1,
-        "parameter": "mycelium.octave_drone",
+        "parameter": "mycelium.strip_1.octave",
         "colour": [
           60,
           110,
@@ -47,7 +47,7 @@
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 2,
-        "parameter": "mycelium.motion_mist",
+        "parameter": "mycelium.strip_2.top",
         "colour": [
           40,
           70,
@@ -58,7 +58,7 @@
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 2,
-        "parameter": "mycelium.tone_mist",
+        "parameter": "mycelium.strip_2.tone",
         "colour": [
           40,
           70,
@@ -69,7 +69,7 @@
         "device": "Launch Control XL 3",
         "row": 3,
         "strip": 2,
-        "parameter": "mycelium.octave_mist",
+        "parameter": "mycelium.strip_2.octave",
         "colour": [
           40,
           70,
@@ -80,7 +80,7 @@
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 3,
-        "parameter": "mycelium.pluck_density",
+        "parameter": "mycelium.strip_3.top",
         "colour": [
           127,
           60,
@@ -91,7 +91,7 @@
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 3,
-        "parameter": "mycelium.tone_pluck",
+        "parameter": "mycelium.strip_3.tone",
         "colour": [
           127,
           60,
@@ -102,7 +102,7 @@
         "device": "Launch Control XL 3",
         "row": 3,
         "strip": 3,
-        "parameter": "mycelium.octave_pluck",
+        "parameter": "mycelium.strip_3.octave",
         "colour": [
           127,
           60,
@@ -113,7 +113,7 @@
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 4,
-        "parameter": "mycelium.pulse_chaos",
+        "parameter": "mycelium.strip_4.top",
         "colour": [
           120,
           15,
@@ -124,7 +124,7 @@
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 4,
-        "parameter": "mycelium.tone_pulse",
+        "parameter": "mycelium.strip_4.tone",
         "colour": [
           120,
           15,
@@ -135,7 +135,7 @@
         "device": "Launch Control XL 3",
         "row": 3,
         "strip": 4,
-        "parameter": "mycelium.octave_pulse",
+        "parameter": "mycelium.strip_4.octave",
         "colour": [
           120,
           15,
@@ -146,7 +146,7 @@
         "device": "Launch Control XL 3",
         "row": 1,
         "strip": 5,
-        "parameter": "mycelium.motion_bloom",
+        "parameter": "mycelium.strip_5.top",
         "colour": [
           70,
           120,
@@ -157,7 +157,7 @@
         "device": "Launch Control XL 3",
         "row": 2,
         "strip": 5,
-        "parameter": "mycelium.tone_bloom",
+        "parameter": "mycelium.strip_5.tone",
         "colour": [
           70,
           120,
@@ -168,7 +168,7 @@
         "device": "Launch Control XL 3",
         "row": 3,
         "strip": 5,
-        "parameter": "mycelium.octave_bloom",
+        "parameter": "mycelium.strip_5.octave",
         "colour": [
           70,
           120,
@@ -282,27 +282,27 @@
       {
         "device": "Launch Control XL 3",
         "strip": 1,
-        "parameter": "mycelium.level_drone"
+        "parameter": "mycelium.strip_1.level"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 2,
-        "parameter": "mycelium.level_mist"
+        "parameter": "mycelium.strip_2.level"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 3,
-        "parameter": "mycelium.level_pluck"
+        "parameter": "mycelium.strip_3.level"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 4,
-        "parameter": "mycelium.level_pulse"
+        "parameter": "mycelium.strip_4.level"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 5,
-        "parameter": "mycelium.level_bloom"
+        "parameter": "mycelium.strip_5.level"
       },
       {
         "device": "Launch Control XL 3",
@@ -317,7 +317,7 @@
     ]
   },
   "buttons": {
-    "_note": "modifier: hold it and press an organism to freeze or unfreeze it (Launchpad Pro Shift, the top-left corner button, since NAV-A). species_*: choose what an empty pad plants. Launchpad Pro MK3 (layout v2, Roy 2026-12-04, 0.3.11): track_select_1-5 (the row under the grid) choose Drone, Mist, Pluck, Pulse, Bloom, and track_select_6 fades the whole field; the species fades stay on the Launch Control's upper buttons. Left column (top to bottom, printed labels): left_1-2 up/down (shared), left_3 Clear: hold and press an organism to remove it; left_4 Duplicate: hold and press an organism to plant a copy on a free square beside it; left_5 Quantise steps the scale (with Shift held, the key); left_6 Fixed Length thins out the weakest; left_7 Play pauses or resumes the field; left_8 Record (shared). The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control buttons under strips 1-5 (2G, Roy): upper fades that species out over 4 s, press again to fade it back in (bright while sounding, dim when faded); lower prompts a seed of that species (flashes when it seeds). Lower 7-8 stay all off and mute (global.json). Spare buttons (2G, Roy): Launch Control Play pauses or resumes the ecosystem (sound goes on); track left/right step the scale, and with Shift held step the key (SG-A; Shift is channel 7 CC 63 in DAW mode, Launch Control XL 3 programmer's reference; whether the device still sends track left/right while Shift is held is to be confirmed on Roy's unit); upper 6 fades the whole field out and back in; lower 6 thins out the weakest organism. Page up/down step through presets and Record records line in (global.json). Launchpad Pro: the bottom row seeds each species, as the Launch Control's lower buttons. Left dark on purpose: Launch Control upper 7-8, solo/arm, mute/select, DAW; Launchpad Pro right 1-6 and the Sequencer button (top row, shared navigation otherwise).",
+    "_note": "SG-C: species_N, fade_N and seed_N act on the species on strip N. Hold a species button (Launchpad row under the grid) and press a strip's seed button (Launchpad bottom row or Launch Control lower row) to put that species on that strip; the two strips swap. On the Launch Control, Shift + page up/down steps the species on the strip touched last. modifier: hold it and press an organism to freeze or unfreeze it (Launchpad Pro Shift, the top-left corner button, since NAV-A). species_*: choose what an empty pad plants. Launchpad Pro MK3 (layout v2, Roy 2026-12-04, 0.3.11): track_select_1-5 (the row under the grid) choose Drone, Mist, Pluck, Pulse, Bloom, and track_select_6 fades the whole field; the species fades stay on the Launch Control's upper buttons. Left column (top to bottom, printed labels): left_1-2 up/down (shared), left_3 Clear: hold and press an organism to remove it; left_4 Duplicate: hold and press an organism to plant a copy on a free square beside it; left_5 Quantise steps the scale (with Shift held, the key); left_6 Fixed Length thins out the weakest; left_7 Play pauses or resumes the field; left_8 Record (shared). The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control buttons under strips 1-5 (2G, Roy): upper fades that species out over 4 s, press again to fade it back in (bright while sounding, dim when faded); lower prompts a seed of that species (flashes when it seeds). Lower 7-8 stay all off and mute (global.json). Spare buttons (2G, Roy): Launch Control Play pauses or resumes the ecosystem (sound goes on); track left/right step the scale, and with Shift held step the key (SG-A; Shift is channel 7 CC 63 in DAW mode, Launch Control XL 3 programmer's reference; whether the device still sends track left/right while Shift is held is to be confirmed on Roy's unit); upper 6 fades the whole field out and back in; lower 6 thins out the weakest organism. Page up/down step through presets and Record records line in (global.json). Launchpad Pro: the bottom row seeds each species, as the Launch Control's lower buttons. Left dark on purpose: Launch Control upper 7-8, solo/arm, mute/select, DAW; Launchpad Pro right 1-6 and the Sequencer button (top row, shared navigation otherwise).",
     "assign": [
       {
         "device": "Launchpad Pro MK3",
@@ -333,7 +333,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 1,
-        "action": "fade_drone",
+        "action": "fade_1",
         "colour": [
           60,
           110,
@@ -344,7 +344,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 2,
-        "action": "fade_mist",
+        "action": "fade_2",
         "colour": [
           40,
           70,
@@ -355,7 +355,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 3,
-        "action": "fade_pluck",
+        "action": "fade_3",
         "colour": [
           127,
           60,
@@ -366,7 +366,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 4,
-        "action": "fade_pulse",
+        "action": "fade_4",
         "colour": [
           120,
           15,
@@ -377,7 +377,7 @@
         "device": "Launch Control XL 3",
         "control": "button_upper",
         "strip": 5,
-        "action": "fade_bloom",
+        "action": "fade_5",
         "colour": [
           70,
           120,
@@ -388,7 +388,7 @@
         "device": "Launch Control XL 3",
         "control": "button_lower",
         "strip": 1,
-        "action": "seed_drone",
+        "action": "seed_1",
         "colour": [
           60,
           110,
@@ -399,7 +399,7 @@
         "device": "Launch Control XL 3",
         "control": "button_lower",
         "strip": 2,
-        "action": "seed_mist",
+        "action": "seed_2",
         "colour": [
           40,
           70,
@@ -410,7 +410,7 @@
         "device": "Launch Control XL 3",
         "control": "button_lower",
         "strip": 3,
-        "action": "seed_pluck",
+        "action": "seed_3",
         "colour": [
           127,
           60,
@@ -421,7 +421,7 @@
         "device": "Launch Control XL 3",
         "control": "button_lower",
         "strip": 4,
-        "action": "seed_pulse",
+        "action": "seed_4",
         "colour": [
           120,
           15,
@@ -432,7 +432,7 @@
         "device": "Launch Control XL 3",
         "control": "button_lower",
         "strip": 5,
-        "action": "seed_bloom",
+        "action": "seed_5",
         "colour": [
           70,
           120,
@@ -499,7 +499,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "bottom_1",
-        "action": "seed_drone",
+        "action": "seed_1",
         "colour": [
           60,
           110,
@@ -509,7 +509,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "bottom_2",
-        "action": "seed_mist",
+        "action": "seed_2",
         "colour": [
           40,
           70,
@@ -519,7 +519,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "bottom_3",
-        "action": "seed_pluck",
+        "action": "seed_3",
         "colour": [
           127,
           60,
@@ -529,7 +529,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "bottom_4",
-        "action": "seed_pulse",
+        "action": "seed_4",
         "colour": [
           120,
           15,
@@ -539,7 +539,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "bottom_5",
-        "action": "seed_bloom",
+        "action": "seed_5",
         "colour": [
           70,
           120,
@@ -549,7 +549,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "track_select_1",
-        "action": "species_drone",
+        "action": "species_1",
         "colour": [
           60,
           110,
@@ -559,7 +559,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "track_select_2",
-        "action": "species_mist",
+        "action": "species_2",
         "colour": [
           40,
           70,
@@ -569,7 +569,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "track_select_3",
-        "action": "species_pluck",
+        "action": "species_3",
         "colour": [
           127,
           60,
@@ -579,7 +579,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "track_select_4",
-        "action": "species_pulse",
+        "action": "species_4",
         "colour": [
           120,
           15,
@@ -589,7 +589,7 @@
       {
         "device": "Launchpad Pro MK3",
         "control": "track_select_5",
-        "action": "species_bloom",
+        "action": "species_5",
         "colour": [
           70,
           120,

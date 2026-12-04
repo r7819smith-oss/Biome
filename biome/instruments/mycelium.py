@@ -52,11 +52,25 @@ SPECIES_LED = ((60, 110, 20),    # Drone: moss green
                (70, 120, 110))   # Bloom: pale teal (2D)
 #: Screen colours, 0-255.
 SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40), (230, 70, 130), (150, 225, 210))
-SPECIES_ACTIONS = {f"species_{s}": i for i, s in enumerate(SPECIES)}
-#: Launch Control buttons under each species strip (2G, Roy): the upper one fades the
-#: species out and back in (FADE_S, never sudden), the lower one prompts a seed.
-FADE_ACTIONS = {f"fade_{s}": i for i, s in enumerate(SPECIES)}
-SEED_ACTIONS = {f"seed_{s}": i for i, s in enumerate(SPECIES)}
+STRIPS = 5                  # species strips on the Launch Control (2G)
+#: Strip slots (SG-C): button actions name a strip (1-5), not a species; the species on
+#: each strip is a parameter saved in presets ("mycelium.strip_1" ... "_5").
+#: species_N chooses the strip's species for planting (held + a seed button: put this
+#: species on that strip); fade_N fades it out and back in (FADE_S, never sudden, 2G);
+#: seed_N prompts a seed of it.
+SPECIES_ACTIONS = {f"species_{k + 1}": k for k in range(STRIPS)}
+FADE_ACTIONS = {f"fade_{k + 1}": k for k in range(STRIPS)}
+SEED_ACTIONS = {f"seed_{k + 1}": k for k in range(STRIPS)}
+#: What a strip's controls stand for, per species (mapping ids "mycelium.strip_N.<role>").
+ROLES = ("top", "tone", "octave", "level")
+
+
+def strip_parameters(species: int) -> dict:
+    s = SPECIES[species]
+    top = {"pluck": "mycelium.pluck_density", "pulse": "mycelium.pulse_chaos"}.get(
+        s, f"mycelium.motion_{s}")
+    return {"top": top, "tone": f"mycelium.tone_{s}", "octave": f"mycelium.octave_{s}",
+            "level": f"mycelium.level_{s}"}
 FIELD_ACTIONS = ("pause", "scale_next", "scale_previous", "fade_all", "thin_out", "shift")
 FADE_S = 4.0
 SEED_FLASH_S = 0.4
@@ -115,6 +129,11 @@ class Mycelium(Instrument):
             # SG-B (Roy's dice-roll contests); both switches at Roy's request, 2026-12-04.
             Parameter("mycelium.contest", "Contest", 0.0, 1.0, 0.5),
             Parameter("mycelium.contest_on", "Contest switch", 0, 1, 1, step=1, labels=ON_OFF),
+            # SG-C strip slots: which species each Launch Control strip (and its
+            # Launchpad buttons) plays; five different species, swapped, never doubled.
+            *[Parameter(f"mycelium.strip_{k + 1}", f"Strip {k + 1} species", 0,
+                        len(SPECIES) - 1, k, step=1, labels=SPECIES_NAMES)
+              for k in range(STRIPS)],
             # One strip per species on the Launch Control (2G, Roy): level, activity,
             # tone and octave, listed together on the Controls page.
             *[p for s, n in zip(SPECIES, SPECIES_NAMES) for p in _species_strip(s, n)],
@@ -123,17 +142,16 @@ class Mycelium(Instrument):
     @classmethod
     def describe_controls(cls, mapping: dict) -> str:
         return ("Launchpad pads: press an empty pad to plant an organism, press one to "
-                "select it, hold to remove it, pressure feeds it. Hold the top-left side "
-                "button and press an organism to freeze it. The next five side buttons "
-                "choose Drone, Mist, Pluck, Pulse or Bloom. Launch Control: strips 1-5 are "
-                "the species in the same order and colours (top knob motion, or activity for "
-                "Pluck and chaos for Pulse; middle tone, "
-                "bottom octave, fader level; under the fader, the upper button fades the "
-                "species out or back in, the lower one prompts a seed); strips "
-                "6-8 the ecosystem (strip 8 bottom: movement); faders 6 and 7 delay and "
-                "reverb. Play pauses the ecosystem, track arrows change the scale (with "
-                "Shift held, the key), page arrows the preset; under "
-                "strip 6 the upper button fades the whole field, the lower one thins it out.")
+                "select it, hold to remove it, pressure feeds it. Shift + pad freezes it. "
+                "The row under the grid chooses the species of strips 1-5 (hold one and "
+                "press a strip's seed button to put that species on that strip); button 6 "
+                "fades the whole field. Bottom row: seed each strip's species. Left column: "
+                "Clear + pad removes, Duplicate + pad copies, Quantise steps the scale "
+                "(Shift: key), Fixed Length thins out, Play pauses, Record records. Launch "
+                "Control: strips 1-5 are the strips' species (top knob motion, activity or "
+                "chaos; middle tone; bottom octave; fader level; upper button fades, lower "
+                "seeds); strips 6-8 the ecosystem; faders 6 and 7 delay and reverb. Page "
+                "arrows step presets, with Shift the species of the strip touched last.")
 
     #: Parameters that belong to one species (2G): the screen's cue lights that species.
     SPECIES_PARAMETERS = {"mycelium.pluck_density": 2, "mycelium.tempo": 3,
@@ -165,6 +183,10 @@ class Mycelium(Instrument):
         self._wins = 0                # contests won (not ties), for the picture
         self.paused = False                     # the ecosystem's time stopped (2G)
         self.shift = False                      # Launch Control Shift held (SG-A)
+        self.strips = [int(self.params.value(f"mycelium.strip_{k + 1}")) for k in range(STRIPS)]
+        self._last_strip = 0                    # strip whose control was touched last
+        self._species_held: list[int] = []      # species buttons held (strip numbers)
+        self._fixing = False
 
     # Parameters -------------------------------------------------------------------
 
@@ -252,10 +274,19 @@ class Mycelium(Instrument):
             self.clearing = pressed
         elif action == "duplicate":
             self.duplicating = pressed
-        elif action in SPECIES_ACTIONS and pressed:
-            self.host.set_from_screen("mycelium.species", SPECIES_ACTIONS[action])
+        elif action in SPECIES_ACTIONS:
+            k = SPECIES_ACTIONS[action]
+            if pressed:
+                self._species_held.append(k)
+                self.host.set_from_screen("mycelium.species", self.strips[k])
+            elif k in self._species_held:
+                self._species_held.remove(k)
+        elif action in SEED_ACTIONS and pressed and self._species_held:
+            # SG-C: hold a species button and press a strip's seed button: that strip
+            # takes the held species (the two strips swap, so all five stay).
+            self.set_strip(SEED_ACTIONS[action], self.strips[self._species_held[-1]])
         elif action in FADE_ACTIONS and pressed:      # toggle: fade out, or back in
-            i = FADE_ACTIONS[action]
+            i = self.strips[FADE_ACTIONS[action]]
             self.gain_target[i] = 0.0 if self.gain_target[i] > 0.5 else 1.0
         elif action == "pause" and pressed:
             self.paused = not self.paused
@@ -276,7 +307,7 @@ class Mycelium(Instrument):
             if candidates:
                 self.eco.remove(min(candidates, key=lambda o: (o.energy, -o.age)).id)
         elif action in SEED_ACTIONS and pressed:
-            i = SEED_ACTIONS[action]
+            i = self.strips[SEED_ACTIONS[action]]
             v = self.params.value
             seeded = self.eco.seed_species(i, min(1.0, v("mycelium.mutation") + 0.3),
                                            int(v("mycelium.population")), v("mycelium.lifespan"))
@@ -289,16 +320,17 @@ class Mycelium(Instrument):
                     "duplicate": self.duplicating}[action]
             return tuple(colour) if held else _scale(colour, 1 / 6)
         if action in SPECIES_ACTIONS:
-            index = SPECIES_ACTIONS[action]
+            index = self.strips[SPECIES_ACTIONS[action]]
             return _scale(SPECIES_LED[index], 1.0 if index == self.species else 0.12)
         if action in FADE_ACTIONS:                    # bright when sounding, dims as it fades
-            return _scale(SPECIES_LED[FADE_ACTIONS[action]], 0.08 + 0.92 * self.gain[FADE_ACTIONS[action]])
+            i = self.strips[FADE_ACTIONS[action]]
+            return _scale(SPECIES_LED[i], 0.08 + 0.92 * self.gain[i])
         if action == "pause":                         # lit while the field grows
             return _scale(colour, 0.15 if self.paused else 1.0)
         if action == "fade_all":                      # dims as the whole field fades
             return _scale(colour, 0.08 + 0.92 * max(self.gain))
         if action in SEED_ACTIONS:                    # dim; flashes bright when it seeds
-            i = SEED_ACTIONS[action]
+            i = self.strips[SEED_ACTIONS[action]]
             return _scale(SPECIES_LED[i], 1.0 if self._now - self._seed_flash[i] < SEED_FLASH_S else 0.4)   # 0.2 looked off on the Pro (Roy)
         return colour
 
@@ -317,6 +349,7 @@ class Mycelium(Instrument):
             self._pad(key, False)
         if device != "Screen":
             self.modifier = self.clearing = self.duplicating = False
+            self._species_held.clear()
             self.shift = False
 
     def release_all(self) -> None:
@@ -353,7 +386,71 @@ class Mycelium(Instrument):
         # The organisms live on; their synths are started again on the new server.
         self.voices.forget()
 
+    # Strip slots (SG-C) -------------------------------------------------------------
+
+    def resolve(self, pid: str, touched: bool = False) -> str:
+        if pid.startswith("mycelium.strip_") and pid.count(".") == 2:
+            _, slot, role = pid.split(".")
+            k = int(slot[len("strip_"):]) - 1
+            if touched:
+                self._last_strip = k
+            return strip_parameters(self.strips[k])[role]
+        if touched:
+            s = self.control_species(pid)
+            if s is not None and s in self.strips:
+                self._last_strip = self.strips.index(s)
+        return pid
+
+    @classmethod
+    def default_resolve(cls, pid: str) -> str:
+        if pid.startswith("mycelium.strip_") and pid.count(".") == 2:
+            _, slot, role = pid.split(".")
+            return strip_parameters(int(slot[len("strip_"):]) - 1)[role]
+        return pid
+
+    def control_colour(self, pid: str, colour: tuple) -> tuple:
+        if pid.startswith("mycelium.strip_") and pid.count(".") == 2:
+            return SPECIES_LED[self.strips[int(pid.split(".")[1][len("strip_"):]) - 1]]
+        return colour
+
+    def intercept_shared(self, action: str) -> bool:
+        """Launch Control Shift + page up/down: step the species on the strip touched
+        last (Roy's choice, 2026-12-02)."""
+        if self.shift and action in ("preset_next", "preset_previous"):
+            k = self._last_strip
+            step = 1 if action == "preset_next" else -1
+            self.set_strip(k, (self.strips[k] + step) % len(SPECIES))
+            return True
+        return False
+
+    def set_strip(self, k: int, species: int) -> None:
+        """Put `species` on strip k; the strip that had it takes strip k's old one."""
+        self.host.set_from_screen(f"mycelium.strip_{k + 1}", species)
+
+    def _strip_changed(self, k: int) -> None:
+        new = int(self.params.value(f"mycelium.strip_{k + 1}"))
+        old = self.strips[k]
+        if new == old:
+            return
+        self.strips[k] = new
+        if self._fixing:
+            return
+        other = next((j for j in range(STRIPS) if j != k and self.strips[j] == new), None)
+        text = f"Strip {k + 1}: {SPECIES_NAMES[new]}"
+        if other is not None:                        # swap, so no species is doubled
+            self._fixing = True
+            try:
+                self.host.set_from_screen(f"mycelium.strip_{other + 1}", old)
+                self.strips[other] = old
+            finally:
+                self._fixing = False
+            text += f", strip {other + 1}: {SPECIES_NAMES[old]}"
+        self.log(text)
+
     def parameter_changed(self, pid: str) -> None:
+        if pid.startswith("mycelium.strip_"):
+            self._strip_changed(int(pid[len("mycelium.strip_"):]) - 1)
+            return
         if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density",
                    "mycelium.tempo", "mycelium.pulse_chaos") or \
                 pid.startswith(self.PER_SPECIES):

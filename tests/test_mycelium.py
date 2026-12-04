@@ -159,7 +159,8 @@ class MyceliumTests(unittest.TestCase):
     def test_registered_with_its_mapping(self):
         self.assertIs(INSTRUMENTS["mycelium"], Mycelium)
         self.assertTrue(Mycelium.available)
-        params = {a["parameter"] for a in self.s.mapping["encoders"]["assign"]}
+        r = self.s.instrument.resolve                # SG-C: strips stand for their species
+        params = {r(a["parameter"]) for a in self.s.mapping["encoders"]["assign"]}
         # 2G (Roy): one strip per species, then three ecosystem strips.
         species = {f"mycelium.{kind}_{s}" for s in SPECIES for kind in ("tone", "octave")}
         species |= {f"mycelium.motion_{s}" for s in ("drone", "mist", "bloom")}
@@ -167,12 +168,12 @@ class MyceliumTests(unittest.TestCase):
         self.assertEqual(params, species | {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
             "tempo", "movement")})       # SG-A: Movement in place of Key
-        faders = {a["parameter"] for a in self.s.mapping["faders"]["assign"]}
+        faders = {r(a["parameter"]) for a in self.s.mapping["faders"]["assign"]}
         self.assertEqual(faders, {f"mycelium.level_{s}" for s in SPECIES} | {"fx.delay", "fx.reverb", "master.volume"})
         strips = {(a["strip"], a["row"]): a for a in self.s.mapping["encoders"]["assign"]}
         for i, s in enumerate(SPECIES):         # each species strip lit in its colour
             for row in (1, 2, 3):
-                self.assertEqual(self.s.instrument.control_species(strips[(i + 1, row)]["parameter"]), i)
+                self.assertEqual(self.s.instrument.control_species(r(strips[(i + 1, row)]["parameter"])), i)
                 self.assertEqual(tuple(strips[(i + 1, row)]["colour"]), SPECIES_LED[i])
 
     def test_press_plants_and_selects_and_harder_press_gives_more_energy(self):

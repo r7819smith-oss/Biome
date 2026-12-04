@@ -86,7 +86,7 @@ class RegistryTests(unittest.TestCase):
                 params = build_parameters(cls)
                 for section in ("encoders", "faders"):
                     for a in mapping[section]["assign"]:
-                        self.assertIn(a["parameter"], params)
+                        self.assertIn(cls.default_resolve(a["parameter"]), params)
                 for name in mapping["pads"]["devices"]:
                     self.assertIn(name, profiles)
 

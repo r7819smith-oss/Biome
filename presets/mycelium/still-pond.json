@@ -45,6 +45,11 @@
     "fx.delay": 0.1,
     "fx.reverb_size": 0.85,
     "fx.delay_time": 0.6,
-    "fx.delay_feedback": 0.45
+    "fx.delay_feedback": 0.45,
+    "mycelium.strip_1": 0,
+    "mycelium.strip_2": 1,
+    "mycelium.strip_3": 2,
+    "mycelium.strip_4": 3,
+    "mycelium.strip_5": 4
   }
 }
