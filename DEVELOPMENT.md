@@ -228,7 +228,9 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
 | SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 approved |
 | SG-A | Movement | Built 2026-12-03 (0.3.6), waiting for Roy's test |
-| SG-B to SG-F | Contest; strip slots; Spore cloud; Wanderer and Resonator; release candidate | |
+| SG-B | Contest | |
+| NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | After SG-B, on this branch |
+| SG-C to SG-F | Strip slots (with the new left column: only five species buttons, showing the five species on the strips); Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
 
