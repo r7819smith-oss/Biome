@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+**SEDIMENT SD-A: the memory (0.5.0a1), Stage 3.** Roy agreed the stage plan on 2026-12-04
+("Yes and happy with you suggestions"; DESIGN_SPEC R9, proposal doc "SEDIMENT: stage
+proposal") and asked for a choice of input ("umc22 external interface or the Mac mini
+line in"). Built and tested in the cloud; **waiting for Roy's test** (TESTING.md
+"SEDIMENT SD-A"). AD-46. Next: SD-B (playing), after Roy's go.
+
+| Test | Result |
+|------|--------|
+| `tests/test_sediment.py` (12): the map (top right newest, a row per 15 s, colour by brightness), Memory in and length, restarts and switching, the knobs, the screen drawing | Tested (cloud) |
+| Real audio server: the memory reports four times a second, a tone on the input bus is heard (peak 0.225), Memory in at 0 writes silence | Tested (cloud), JACK dummy driver |
+| Sound in chooser: follows or overrides the Mac's input, saved; output still follows the Mac (`tests/test_audio_devices.py`, 2 new) | Tested (cloud, stand-in Core Audio) |
+| On the mini with real sound, the Launchpad lights, Sound in with the UMC22 and the line in | Waiting for Roy |
+
 **UPD-A: updates from GitHub (0.4.4rc1).** Roy approved the plan and the startup
 check on 2026-12-04 ("I like the startup option"). He chose to build it after his
 0.4.3rc1 approval ("lets do git hub update then start sediment"). Built and tested in the

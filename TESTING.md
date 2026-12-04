@@ -152,6 +152,23 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## SEDIMENT SD-A: the memory (0.5.0a1)
+
+Deploy (or use the System page's Update), headphones on, something going into the line
+input (the UMC22 or the mini's own line in).
+
+1. System page: tap **Sound in** to pick the input you're using (or leave it on the
+   Mac's setting). The input meter should move.
+2. Choose SEDIMENT. Make a sound: the top-right pad lights at once, and the light moves
+   left along the top row, then down a row every 15 seconds.
+3. Loud sounds are brighter pads. Bright sounds (hiss, cymbals, high notes) look more
+   ochre than low ones (bass, hum). Silence is dark.
+4. Turn **Memory in** (strip 5, middle) down to zero: new pads stay dark. Turn it up again.
+5. Turn **Memory length** (strip 7, top) down to 30 s: everything moves faster and the
+   map covers 30 s.
+6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
+7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
+
 ## Updates from GitHub (0.4.4rc1)
 
 Once, the read-only key (about 5 minutes). It can only read BIOME, not change it, and

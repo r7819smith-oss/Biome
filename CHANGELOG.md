@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.5.0a1 (SEDIMENT SD-A: the memory, 2026-12-04)
+
+- **SEDIMENT is no longer a placeholder.** It listens to the input and keeps the last
+  two minutes. The Launchpad shows them: the top row is the newest 15 seconds, each
+  row below is 15 seconds older, and sound enters at the top right and settles down
+  the grid. A pad lights by how loud that moment was, from dark earth for low sound to
+  ochre for bright sound. Silence is dark. Nothing plays yet (SD-B).
+- The screen shows the same map as eight bands, each labelled with the time it covers.
+- Two knobs: **Memory in** (Launch Control strip 5, middle) and **Memory length**
+  (strip 7, top: 30-120 s, the grid rescales).
+- **Sound in** on the System page: the Mac's setting, or a chosen input such as the
+  UMC22 ("USB Audio CODEC") or the Mac mini's own line in. Tap to step, as with Sound out.
+
 ## 0.4.4rc1 (updates from GitHub, 2026-12-04)
 
 - On the Mac mini, the System page can update BIOME from GitHub:

@@ -655,6 +655,21 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-46 SEDIMENT's memory and map. Adopted 2026-12-04 (SD-A).
+One stereo buffer (number 98, below the recorder's 99 and the sample bank) holds 120 s of
+the input bus. `biome_sed_memory` writes it with Phasor and BufWr, placed after the input
+stage, so it records what BIOME hears after the input gain. It starts as the completion
+message of /b_alloc. Four times a second it reports its write position, the peak since
+the last report and a brightness ratio (energy above 2.5 kHz over all). The engine
+queues these (`memory_events`). Sediment keeps the last 120 s of reports and groups them
+into the 64 pads (row = 1/8 of Memory length, newest at the top right). Pad brightness
+is on a decibel scale from -54 to -6 dB, and colour runs from earth to ochre by
+brightness. Python never touches audio. Playing (SD-B) will read the same buffer by
+frame position. The input is chosen like the output (AD-37): `audio.input_device`, the
+System page's "Sound in", and `-H <input> <output>`. An input not chosen follows the
+Mac's default, which BIOME follows when it changes. *Why:* Roy agreed the plan on
+2026-12-04 and asked to choose "between umc22 external interface or the Mac mini line in".
+
 ### AD-45 Updates from GitHub on the Mac mini (UPD-A). Adopted 2026-12-04.
 `biome/hal/updates.py` (`Updater`) uses GitHub's REST API over HTTPS with Python's own
 `urllib` (no new dependency, no git on the mini). It reads the newest commit on
