@@ -6,16 +6,17 @@
 2026-12-04 after testing 0.4.2rc1 ("the sound comes in a bit too quick ... session = yes
 ... Projects = toggle between biome instrument choosing screen and the current instrument
 ... make sure that the left, right, up, and down keys ... are useable for navigation").
-He said "Start now and hold push". Built and tested in the cloud, **committed locally and
-not pushed until Roy says**. Then Roy tests it (TESTING.md "Calmer growth and
-Launchpad page buttons"). The GitHub update button (approved plan) comes after the test,
-on Roy's go.
+He said "Start now and hold push"; pushed on his "push the latest version" (23:09).
+**Approved by Roy on 2026-12-04 at 23:15** on the mini ("im happy"). It is the new
+stable build, covering MYCELIUM through 0.4.3rc1, so 0.4.0 to 0.4.2 are approved
+with it. Next is Roy's choice: the GitHub update button (approved plan) or Stage 3
+(SEDIMENT). Neither is started.
 
 | Test | Result |
 |------|--------|
-| Whole suite with the real audio server, including `tests/test_buildup.py` (6) and `tests/test_nav_b.py` (10) | See the completion report |
-| How the slow growth and the build-up sound | Waiting for Roy |
-| Launchpad Pro buttons and arrows on the hardware | Waiting for Roy |
+| Whole suite with the real audio server: 384 tests pass, including `tests/test_buildup.py` (6) and `tests/test_nav_b.py` (10) | Tested (cloud), JACK dummy driver |
+| How the slow growth and the build-up sound | Roy, 2026-12-04: "im happy" |
+| Launchpad Pro buttons and arrows on the hardware | Roy, 2026-12-04: "everything seems to be working", "im happy" |
 | Launchpad X: Session, Note, Custom, Capture MIDI and the arrows (it has no Chord, Sequencer or Projects buttons, so it gets no picture or controls toggle) | Not tested; Roy has not confirmed the X layout |
 
 **Each voice its own knobs (0.4.2rc1).** Proposed after Roy's test of 0.4.1rc1 and
