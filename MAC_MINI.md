@@ -155,6 +155,13 @@ Audio MIDI Setup at 48 kHz). BIOME's `audio.device` setting stays empty on the m
 use the built-in output is not safe: BIOME's input stage would then read its own mix
 bus.
 
+**Changing the output while BIOME plays does nothing until BIOME restarts.** The audio
+server opens the macOS default devices when it starts and keeps them (SuperCollider does
+not follow later changes). After plugging in headphones, choosing another output in
+System Preferences > Sound or connecting the UMC22: `macmini.sh restart`. On the mini
+the headphone socket and the internal speaker are one device ("Built-in Output") with two
+sources; macOS switches the source when headphones go in.
+
 ## Test status on the mini
 
 | Test | Result |
