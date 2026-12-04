@@ -160,6 +160,30 @@ class FollowTests(unittest.TestCase):
         self.assertTrue(self.until(lambda: any("not connected" in m
                                                for m in self.c.snapshot().messages)))
 
+    def test_chosen_input_with_the_macs_output(self):
+        """SD-A: the UMC22 or the mini's own line in, whichever the Mac's setting says."""
+        self.assertTrue(self.until(lambda: self.c.snapshot().inputs ==
+                                   ("Built-in Input", "USB Audio CODEC ")))
+        self.assertEqual(self.c.snapshot().input_now, "Built-in Input")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertEqual(self.engines[1].device, ("USB Audio CODEC ", "HDMI"))
+        self.assertTrue(self.until(lambda: self.c.snapshot().input_now == "USB Audio CODEC"))
+        self.api.default_out = 11                                # output still follows the Mac
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        self.assertEqual(self.engines[2].device, ("USB Audio CODEC ", "Built-in Output"))
+        self.api.default_in = 13                                 # input chosen: not followed
+        time.sleep(0.4)
+        self.assertEqual(len(self.engines), 3)
+        self.c.command("audio_input", None)
+        self.assertTrue(self.until(lambda: len(self.engines) == 4))
+        self.assertIsNone(self.engines[3].device)
+
+    def test_follows_the_macs_default_input(self):
+        self.api.default_in = 13
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertTrue(any("input is now USB Audio CODEC" in m for m in self.c.snapshot().messages))
+
 
 if __name__ == "__main__":
     unittest.main()

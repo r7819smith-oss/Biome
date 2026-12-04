@@ -87,8 +87,19 @@ class SystemPage(QWidget):
         self._output_timer.setSingleShot(True)
         self._output_timer.timeout.connect(self._send_output)
 
+        # Sound input (SD-A), the same way: Roy, 2026-12-04, "choose between umc22
+        # external interface or the Mac mini line in".
+        self.input_dev = TouchButton("Sound in: the Mac's setting", theme.ACCENT)
+        self.input_dev.clicked.connect(self._step_input)
+        self._inputs: tuple = ()
+        self._input_pick = None
+        self._input_timer = QTimer(self)
+        self._input_timer.setSingleShot(True)
+        self._input_timer.timeout.connect(self._send_input)
+
         left = QVBoxLayout()
         left.addWidget(self.output)
+        left.addWidget(self.input_dev)
         for slider in self.sliders.values():
             left.addWidget(slider)
         left.addWidget(self.input_note)
@@ -220,6 +231,7 @@ class SystemPage(QWidget):
         self.picture.set_scale(scale)
         self.rate.set_scale(scale)
         self.output.set_scale(scale)
+        self.input_dev.set_scale(scale)
         self.web.set_scale(scale)
         self.web_code.set_scale(scale)
 
@@ -235,6 +247,23 @@ class SystemPage(QWidget):
     def _send_output(self) -> None:
         self._output_sent = self._output_pick
         self.control.command("audio_output", self._output_pick)
+
+    def _step_input(self) -> None:
+        choices = [None, *self._inputs]
+        i = choices.index(self._input_pick) if self._input_pick in choices else 0
+        self._input_pick = choices[(i + 1) % len(choices)]
+        self._show_input(self._input_pick, "")
+        self._input_timer.start(self.OUTPUT_APPLY_MS)
+
+    def _send_input(self) -> None:
+        self.control.command("audio_input", self._input_pick)
+
+    def _show_input(self, pick, now: str) -> None:
+        if pick is None:
+            self.input_dev.text = "Sound in: the Mac's setting" + (f" ({now.strip()})" if now else "")
+        else:
+            self.input_dev.text = f"Sound in: {pick.strip()}"
+        self.input_dev.update()
 
     def _show_output(self, pick, now: str) -> None:
         if pick is None:
@@ -330,6 +359,10 @@ class SystemPage(QWidget):
         if not self._output_timer.isActive():        # not in the middle of choosing
             self._output_pick = getattr(snap, "output_choice", None)
             self._show_output(self._output_pick, getattr(snap, "output_now", ""))
+        self._inputs = tuple(getattr(snap, "inputs", ()))
+        if not self._input_timer.isActive():
+            self._input_pick = getattr(snap, "input_choice", None)
+            self._show_input(self._input_pick, getattr(snap, "input_now", ""))
         for view in snap.params:
             if view.id in self.sliders:
                 self.sliders[view.id].show_value(view.position, view.text)

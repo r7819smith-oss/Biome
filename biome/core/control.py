@@ -117,6 +117,9 @@ class Snapshot:
     outputs: tuple = ()                  # (AO-A) the computer's output devices, by name
     output_choice: str | None = None     # the chosen output, or None: follow the Mac's setting
     output_now: str = ""                 # the output the audio server is using
+    inputs: tuple = ()                   # (SD-A) the computer's input devices, by name
+    input_choice: str | None = None      # the chosen input, or None: follow the Mac's setting
+    input_now: str = ""                  # the input the audio server is using
 
 
 def _value_text(p) -> str:
@@ -135,6 +138,9 @@ class ControlThread:
         self.output_choice = config.get("audio", {}).get("output_device") or None   # AO-A
         self._outputs: tuple = ()
         self._output_now = ""
+        self.input_choice = config.get("audio", {}).get("input_device") or None     # SD-A
+        self._inputs: tuple = ()
+        self._input_now = ""
         self._devices_at = -1e9
         self._started_defaults = (None, None)
         self._given_engine_used = engine is not None    # a test's engine: never moved
@@ -281,27 +287,36 @@ class ControlThread:
 
     def _device_for_start(self):
         """What the audio server opens: a device named when BIOME was started, else the
-        output chosen on the System page (with the Mac's default input), else the Mac's
-        defaults (no -H, as before)."""
+        input and output chosen on the System page (each one not chosen is the Mac's
+        default), else the Mac's defaults (no -H, as before)."""
         from ..hal import audio_devices
         self._started_defaults = audio_devices.defaults()
-        choice = self.output_choice
         if self.device:
-            self._output_now = str(self.device).strip()
+            self._output_now = self._input_now = str(self.device).strip()
             return self.device
-        if choice:
-            names = [d.name for d in audio_devices.devices() if d.outputs]
-            if choice not in names:
-                self.log(f"The output {choice.strip()} is not connected: using the Mac's "
+        found = audio_devices.devices()
+        mac_in, mac_out = self._started_defaults
+        picked = {}
+        for kind, choice, names in (("input", self.input_choice, [d.name for d in found if d.inputs]),
+                                    ("output", self.output_choice, [d.name for d in found if d.outputs])):
+            if choice and choice not in names:
+                self.log(f"The {kind} {choice.strip()} is not connected: using the Mac's "
                          "sound setting instead.")
-            else:
-                self._output_now = choice.strip()
-                if self._started_defaults[0]:
-                    self.log(f"Sound out: {self._output_now} (chosen on the System page)")
-                    return (self._started_defaults[0], choice)
-                self.log("The Mac has no sound input set, so BIOME uses the Mac's sound "
-                         "setting.")
-        self._output_now = (self._started_defaults[1] or "").strip()
+            elif choice:
+                picked[kind] = choice
+        inp, out = picked.get("input"), picked.get("output")
+        self._input_now = (inp or mac_in or "").strip()
+        self._output_now = (out or mac_out or "").strip()
+        if (inp or out) and (inp or mac_in) and (out or mac_out):
+            if inp:
+                self.log(f"Sound in: {self._input_now} (chosen on the System page)")
+            if out:
+                self.log(f"Sound out: {self._output_now} (chosen on the System page)")
+            return (inp or mac_in, out or mac_out)
+        if inp or out:
+            self.log("The Mac has no sound input or output set, so BIOME uses the Mac's "
+                     "sound setting.")
+            self._input_now, self._output_now = (mac_in or "").strip(), (mac_out or "").strip()
         if self._output_now:
             self.log(f"Sound out: {self._output_now} (the Mac's setting)")
         return None
@@ -313,16 +328,26 @@ class ControlThread:
             return
         self._devices_at = now
         from ..hal import audio_devices
-        self._outputs = tuple(d.name for d in audio_devices.devices() if d.outputs)
+        found = audio_devices.devices()
+        self._outputs = tuple(d.name for d in found if d.outputs)
+        self._inputs = tuple(d.name for d in found if d.inputs)
         if self.engine is None or self.device or self._given_engine_used or \
                 not hasattr(self.engine, "server"):
             return
         current = audio_devices.defaults()
-        if self.output_choice is None and current != (None, None) and \
-                current != self._started_defaults:
+        if current == (None, None) or current == self._started_defaults:
+            return
+        out_moved = self.output_choice is None and current[1] != self._started_defaults[1]
+        in_moved = self.input_choice is None and current[0] != self._started_defaults[0]
+        if out_moved:
             out = (current[1] or "").strip()
             self._move_audio(session, f"The Mac's sound output is now {out}: moving "
                                       "BIOME's sound there.")
+        elif in_moved:
+            self._move_audio(session, f"The Mac's sound input is now {(current[0] or '').strip()}: "
+                                      "listening there.")
+        else:
+            self._started_defaults = current       # changes BIOME does not follow
 
     def _move_audio(self, session: PlaySession, message: str) -> None:
         """Restart only the audio server, on another device. Notes stop; the
@@ -336,6 +361,18 @@ class ControlThread:
             pass
         self._audio, self._audio_detail = "restarting", ""
         self._restart_at = time.monotonic()
+
+    def _choose_input(self, session: PlaySession, name) -> None:
+        """SD-A (Roy, 2026-12-04: choose "between umc22 external interface or the Mac
+        mini line in"): the input the audio server listens to."""
+        choice = str(name) if name else None
+        if choice == self.input_choice:
+            return
+        self.input_choice = choice
+        self._save_settings({"audio": {"input_device": choice}})
+        if self.engine is not None and hasattr(self.engine, "server") and not self.device:
+            label = choice.strip() if choice else "the Mac's sound setting"
+            self._move_audio(session, f"Sound in: {label}.")
 
     def _choose_output(self, session: PlaySession, name) -> None:
         choice = str(name) if name else None
@@ -549,6 +586,8 @@ class ControlThread:
                         self._save_settings({"samples": {"audition_db": round(db, 1)}})
                 elif name == "audio_output":            # a device name, or None: the Mac's
                     self._choose_output(session, args[0] if args else None)
+                elif name == "audio_input":             # SD-A: the same for the input
+                    self._choose_input(session, args[0] if args else None)
                 elif name == "restart_audio":           # retry after a failed start
                     if self.engine is None and self._restart_at is None:
                         self._restarts.clear()
@@ -755,6 +794,8 @@ class ControlThread:
             audition_db=self.audition.level_db,
             recording=self.recorder.view(),
             importing=self.importer.busy,
+            inputs=self._inputs, input_choice=self.input_choice,
+            input_now=self._input_now if self.engine is not None else "",
             outputs=self._outputs, output_choice=self.output_choice,
             output_now=self._output_now if self.engine is not None else "",
         )
