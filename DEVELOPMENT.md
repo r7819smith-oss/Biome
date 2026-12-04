@@ -62,6 +62,8 @@ LAyout more logical." He asked that Record stay for recording samples only (it i
 only records line in, and freeze is Shift + pad) and noted the fifth seed button looked
 empty. It was mapped (Bloom) but lit at 20% of a pale teal, which reads as off on the
 Pro, so 0.3.12 lights idle seed buttons at 40%.
+0.3.12 approved by Roy on 2026-12-04: "all 5 have selects and seeds" (the button he first
+pressed was Sends, the sixth, which BIOME leaves dark).
 
 Roy, 2026-12-04: "I think the select seed could be moved to replace the mutes on the
 launchpad. This frees up the space on the far left column ... keeping play/record as
