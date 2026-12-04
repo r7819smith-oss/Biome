@@ -99,6 +99,15 @@ so far is in PR #1.
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
 
+## WEB-A follow-up (0.4.1rc2)
+
+Roy's test of 0.4.1rc1 (2026-12-04 evening): phone and iPad "connect well", but the
+layout "should fit to screen size, there is still a lot off screen", and there was no
+sample choice. Now: the page fits the screen (checked in emulated iPhone SE, iPhone 13
+upright and on its side, iPad Pro 11 both ways: nothing off screen; on the smallest
+phone a long tab scrolls a few pixels inside its panel), and a Sounds panel chooses
+each species' sound and lets him listen first. 14 tests in `tests/test_web.py`.
+
 ## Completed in WEB-A (0.4.1rc1)
 
 - `biome/web/server.py`: the page's web server (AD-42), started by the window and by

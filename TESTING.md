@@ -173,6 +173,10 @@ Wi-Fi as the mini.
    Turn the phone's Wi-Fi off and on: the page says "Not connected" and comes back.
 8. "New access code" on the mini: the phone asks for the code again.
 9. Switch it off on the System page: the phone page stops updating.
+10. (0.4.1rc2) Nothing is off screen, upright or on its side, phone and iPad. Controls,
+    Presets and Sounds along the panel's top.
+11. (0.4.1rc2) Sounds: choose Wanderer, tap ▶ beside a sound to hear it, tap the sound's
+    name to use it. The mini's Samples page agrees.
 
 ## MYCELIUM second growth release candidate on the Mac mini (0.4.0rc1, tonight)
 

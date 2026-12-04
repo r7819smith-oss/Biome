@@ -665,7 +665,11 @@ snapshot (field, meters, presets, parameters with their tabs, `control_groups`, 
 "Main" tab for the master volume) and posts to `/command`. The server passes only the
 screen's own commands to `ControlThread.command()` (AD-3): set a parameter it knows,
 mute, all off, a planted pad or Freeze, recall a listed preset, defaults, save and save
-as new. Never: input gain or dry monitoring (feedback risk, System page only), deleting
+as new; choose a library sound for a species (`use_sample`) and play or stop a sound
+(`audition`, `audition_stop`), each checked against the snapshot's slots and library.
+The library list is sent separately (`/sounds`) only when its key in `/state` changes.
+0.4.1rc2: the page fits the screen (no page scrolling; long lists scroll in their
+panel). Never: input gain or dry monitoring (feedback risk, System page only), deleting
 or renaming, files, settings, switching instruments, restarting audio. It draws the
 field itself in a canvas, following `picture.py`.
 

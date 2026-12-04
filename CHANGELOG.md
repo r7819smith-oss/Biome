@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.4.1rc2 (phone and iPad page fits the screen, sounds, 2026-12-04)
+
+- Roy's test: "layout should fit to screen size" and "no sample choice options". The
+  page now fits the screen without scrolling: field on top (phone upright) or on the
+  left (iPad, phone on its side), and below or beside it three panels: **Controls**
+  (a tab's bars share the height, two columns when needed), **Presets** and **Sounds**.
+- **Sounds**: pick a species, then tap a sound from the library to use it (as "Use
+  for" on the Samples page); ▶ plays it to listen first, ■ stops.
+- Meters are now four small bars in the top line.
+
 ## 0.4.1rc1 (phone and iPad page, 2026-12-04)
 
 - **Phone and iPad page.** Switch it on on the System page; it shows an address (for
