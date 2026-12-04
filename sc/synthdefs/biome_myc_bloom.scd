@@ -31,7 +31,7 @@ SynthDef(\biome_myc_bloom, { |out = 0, gate = 1, freq = 220, amp = 0.05, bright 
 		SinOsc.ar((f * ratios[i] * shimmer).clip(20, 16000), Rand(0, 2pi)) * swell * weight / (i + 1).sqrt
 	});
 	sig = sig * 0.6;
-	env = EnvGen.kr(Env.asr(attack.clip(0.05, 8), 1, release.clip(0.1, 10), [2, -3]), gate,
+	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,
 		doneAction: Done.freeSelf);
 	wide = 0.08 + (m * 0.3);
 	Out.ar(out, Pan2.ar(sig * env * Lag.kr(amp.clip(0, 0.25), 0.5),

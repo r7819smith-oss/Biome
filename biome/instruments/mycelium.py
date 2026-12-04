@@ -205,7 +205,12 @@ class Mycelium(Instrument):
         return [
             Parameter("mycelium.species", "Plant species", 0, len(SPECIES) - 1, 0,
                       step=1, labels=SPECIES_NAMES),
-            Parameter("mycelium.growth", "Growth rate", 0.25, 4.0, 1.0, "exp", "x"),
+            # Roy, 2026-12-04: "even at the slowest growth speed, the sound comes in a bit
+            # too quick": the slowest is now 0.05x (was 0.25x).
+            Parameter("mycelium.growth", "Growth rate", 0.05, 4.0, 1.0, "exp", "x"),
+            # Build-up (same evening, "a slower build up to more chaotic mixes"): minutes
+            # from a start, a preset or an empty field until the field may be full and busy.
+            Parameter("mycelium.buildup", "Build-up", 0.0, 10.0, 0.0, unit="min"),
             Parameter("mycelium.population", "Population limit", 1, MAX_ORGANISMS, 12, step=1),
             Parameter("mycelium.lifespan", "Lifespan", 20.0, 600.0, 120.0, "exp", "s"),
             # Sound (2B)
@@ -286,6 +291,7 @@ class Mycelium(Instrument):
         self.gain_target = [1.0] * len(SPECIES)
         self._seed_flash = [-1.0] * len(SPECIES)
         self._now = 0.0
+        self._build_from: float | None = None   # when the build-up began (None: not yet)
         self._wins = 0                # contests won (not ties), for the picture
         self.paused = False                     # the ecosystem's time stopped (2G)
         self.shift = False                      # Launch Control Shift held (SG-A)
@@ -532,7 +538,7 @@ class Mycelium(Instrument):
 
     FIELD_CONTROLS = ("mycelium.growth", "mycelium.population", "mycelium.lifespan",
                       "mycelium.spread", "mycelium.mutation", "mycelium.resources",
-                      "mycelium.harmony")
+                      "mycelium.harmony", "mycelium.buildup")
     MOVES_CONTROLS = ("mycelium.movement", "mycelium.movement_on", "mycelium.contest",
                       "mycelium.contest_on")
     SOUND_CONTROLS = ("mycelium.key", "mycelium.scale", "mycelium.tempo", "fx.delay",
@@ -600,6 +606,7 @@ class Mycelium(Instrument):
         return SPECIES[self.sample_focus_species]
 
     def use_samples(self, choices: dict) -> None:
+        self._build_from = None                 # a preset or the defaults: build up again
         for s, sound in zip(SPECIES, self.sounds):
             sound.choose(str(choices.get(s) or sound.default))
         self._resend = True
@@ -721,6 +728,16 @@ class Mycelium(Instrument):
 
     # Time -------------------------------------------------------------------------
 
+    def build_level(self, now: float) -> float:
+        """How far the build-up has come: 0 (calm, just begun) to 1 (full). Begins on the
+        first step, after a preset or the defaults, and again whenever the field is empty."""
+        minutes = self.params.value("mycelium.buildup")
+        if self._build_from is None or not self.eco.organisms:
+            self._build_from = now
+        if minutes <= 0:
+            return 1.0
+        return max(0.0, min(1.0, (now - self._build_from) / (minutes * 60.0)))
+
     def update(self, now: float) -> None:
         for key, (since, oid, removable) in list(self._held.items()):
             if removable and now - since >= LONG_PRESS_S and oid in self.eco.organisms:
@@ -744,12 +761,19 @@ class Mycelium(Instrument):
             self.voices.sync(now, force=self._resend)
             self._resend = False
             return
-        self.eco.step(dt, v("mycelium.growth"), int(v("mycelium.population")),
-                      spread=v("mycelium.spread"), mutation=v("mycelium.mutation"),
+        growth = v("mycelium.growth")
+        calm = self.build_level(now)
+        limit = int(v("mycelium.population"))
+        # Slow growth also slows spreading; during the build-up the field starts with
+        # room for a quarter of its population to spread into (what is planted by hand
+        # stays), and spreads, moves and contests less.
+        self.eco.step(dt, growth, limit, spread_limit=max(1, round(limit * (0.25 + 0.75 * calm))),
+                      spread=v("mycelium.spread") * min(1.0, growth) * (0.2 + 0.8 * calm),
+                      mutation=v("mycelium.mutation"),
                       resources=v("mycelium.resources"), harmony=v("mycelium.harmony"),
                       lifespan=v("mycelium.lifespan"),
-                      movement=v("mycelium.movement") if v("mycelium.movement_on") else 0.0,
-                      contest=v("mycelium.contest") if v("mycelium.contest_on") else 0.0)
+                      movement=(v("mycelium.movement") if v("mycelium.movement_on") else 0.0) * calm,
+                      contest=(v("mycelium.contest") if v("mycelium.contest_on") else 0.0) * calm)
         self._report_contests(now)
         if self.selected not in self.eco.organisms:
             self.selected = None

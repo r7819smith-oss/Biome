@@ -31,7 +31,7 @@ SynthDef(\biome_myc_drone, { |out = 0, gate = 1, freq = 110, amp = 0.05, bright 
 		+ (SinOsc.ar((f * 4.006).clip(20, 16000), Rand(0, 2pi)) * 0.1)) * sh * glow);
 	sig = sig + (SinOsc.ar((f * 0.5).max(25)) * su * 0.55);
 	sig = sig * (0.8 + (drift * 0.2)) * swell * 0.5 / (1 + (sh * 0.25) + (su * 0.35));
-	env = EnvGen.kr(Env.asr(attack.clip(0.05, 8), 1, release.clip(0.1, 10), [2, -3]), gate,
+	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,
 		doneAction: Done.freeSelf);
 	Out.ar(out, Pan2.ar(sig * env * Lag.kr(amp.clip(0, 0.25), 0.5), Lag.kr(pan.clip(-1, 1), 1.0)));
 })

@@ -184,7 +184,7 @@ class SpeciesVoices:
                   "amp": round(LEVEL[o.species] * level * self._gain(o.species) * o.energy ** 1.3, 5),
                   "bright": round(max(0.0, min(1.0, bright)), 3),
                   "pan": round(max(-1.0, min(1.0, pan_for(o.x) * width)), 3),
-                  "rate": round(max(0.05, rate), 3)}
+                  "rate": round(max(0.05, rate * self._calm()), 3)}
         if grains:                                       # grains of a sound file (SG-D/D2)
             low, high = GRAIN_RATE
             values["amp"] = round(GRAIN_LEVEL * level * self._gain(o.species) * o.energy ** 1.3, 5)
@@ -220,6 +220,18 @@ class SpeciesVoices:
         if not kind or kind[1]:
             return 1.0
         return self._opt(f"mycelium.fade_{SPECIES[kind[0]]}", 1.0)
+
+    def _calm(self) -> float:
+        """Activity during the build-up: half at the start, full once built up."""
+        level = getattr(self.inst, "build_level", None)
+        return 0.5 + 0.5 * level(getattr(self.inst, "_now", 0.0)) if level else 1.0
+
+    def _slow_in(self) -> float:
+        """Slow growth fades new organisms in more slowly (1 at growth 1 and above)."""
+        params = self.inst.params
+        if "mycelium.growth" not in params.ids():
+            return 1.0
+        return 1.0 / max(0.05, min(1.0, params.value("mycelium.growth"))) ** 0.5
 
     def _opt(self, pid: str, default: float) -> float:
         """A setting a voice may not have (0.4.2: Width, Fade and Detune only where they
@@ -266,7 +278,8 @@ class SpeciesVoices:
                     self._release(oid, 2.0 if self.kind.get(oid) == kind else MODE_FADE_S, now)
                 continue                                 # silent until its sound is loaded
             values = self._values(o)
-            attack = GRAIN_ATTACK if grains else min(8.0, ATTACK[o.species] * self._fade(kind))
+            attack = min(30.0, (GRAIN_ATTACK if grains else ATTACK[o.species] * self._fade(kind))
+                         * self._slow_in())
             if oid in self.nodes and self.kind.get(oid) != kind:
                 if self.kind[oid][0] != o.species:
                     # Converted by a contest (SG-B): the old voice fades out while the

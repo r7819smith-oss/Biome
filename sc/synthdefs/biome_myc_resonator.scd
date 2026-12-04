@@ -37,7 +37,7 @@ SynthDef(\biome_myc_resonator, { |out = 0, gate = 1, buf = 0, freq = 220, amp = 
 	decays = [1, 0.8, 0.6, 0.45, 0.3].collect { |d| d ** (da * 2) };
 	sig = DynKlank.ar(`[ratios, [1, 0.5, 0.35, 0.22, 0.15], decays], exc, f, 0, ringtime);
 	sig = (LPF.ar(LeakDC.ar(sig), (f * 10 * da.linexp(0, 1, 3, 1/3)).clip(300, 16000)) * 4).tanh * 0.5;
-	env = EnvGen.kr(Env.asr(attack.clip(0.05, 8), 1, release.clip(0.1, 10), [2, -3]), gate,
+	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,
 		doneAction: Done.freeSelf);
 	Out.ar(out, Pan2.ar(sig * env * Lag.kr(amp.clip(0, 0.25), 0.3), Lag.kr(pan.clip(-1, 1), 1.0)));
 })

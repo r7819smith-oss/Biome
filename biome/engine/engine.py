@@ -262,7 +262,7 @@ class AudioEngine:
 
     INSTRUMENT_SYNTHS = {
         name: {"freq": (30.0, 2000.0), "amp": (0.0, 0.25), "bright": (0.0, 1.0),
-               "pan": (-1.0, 1.0), "rate": (0.05, 8.0), "attack": (0.05, 8.0),
+               "pan": (-1.0, 1.0), "rate": (0.05, 8.0), "attack": (0.05, 30.0),
                "release": (0.1, 10.0)}
         for name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_pluck",
                      "biome_myc_pulse", "biome_myc_bloom")

@@ -268,11 +268,14 @@ class Ecosystem:
     def step(self, dt: float, growth: float = 1.0, limit: int = MAX_ORGANISMS,
              spread: float = 0.0, mutation: float = 0.0, resources: float = 1.0,
              harmony: float = 0.0, lifespan: float | None = None,
-             movement: float = 0.0, contest: float = 0.0) -> list[int]:
+             movement: float = 0.0, contest: float = 0.0,
+             spread_limit: int | None = None) -> list[int]:
         """Advance by `dt` seconds. `growth` scales how fast energy changes (1 = normal);
         `spread` (0-1+), `mutation` (0-1), `resources` (0-1) and `harmony` (0-1) shape the
         interactions (2C); `movement` (0-1) how often organisms move (SG-A); `contest`
-        (0-1) how often neighbours of different species roll for each other (SG-B); `lifespan` is the setting seedlings start from. Returns the ids
+        (0-1) how often neighbours of different species roll for each other (SG-B); `lifespan` is the setting seedlings start from;
+        `spread_limit` (the build-up): spreading and sprouting stop at this many, while
+        organisms over it are left alone (only `limit` thins them out). Returns the ids
         of organisms that died in this step."""
         dt = max(0.0, min(0.5, dt))       # a long stall must not age everything at once
         dead = []
@@ -311,12 +314,13 @@ class Ecosystem:
             self.spores.append((*o.cell, o.species))
             self.remove(oid)
         del self.spores[:-SPORE_BANK]
-        if len(self.organisms) < min(SPORE_LOW, limit) and self.spores:
+        grow_to = limit if spread_limit is None else max(1, min(limit, int(spread_limit)))
+        if len(self.organisms) < min(SPORE_LOW, grow_to) and self.spores:
             self._sprout(dt, resources, lifespan)
         if harmony > 0:
             self._harmonise(dt, harmony)
         if spread > 0:
-            self._spread(dt, spread, mutation, limit, lifespan)
+            self._spread(dt, spread, mutation, grow_to, lifespan)
         self._move(dt, movement)
         self._contest(dt, contest)
         # Over the population limit (it was turned down): the weakest withers.

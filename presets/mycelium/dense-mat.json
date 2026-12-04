@@ -10,6 +10,7 @@
     "mycelium.growth": 1.6,
     "mycelium.population": 16,
     "mycelium.lifespan": 90,
+    "mycelium.buildup": 0.0,
     "mycelium.key": 2,
     "mycelium.scale": 0,
     "mycelium.spread": 1.0,

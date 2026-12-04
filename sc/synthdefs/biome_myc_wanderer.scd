@@ -31,7 +31,7 @@ SynthDef(\biome_myc_wanderer, { |out = 0, gate = 1, buf = 0, freq = 261.63, amp 
 	pitch = 2 ** (TRand.kr(-1, 1, trig) * scatter.clip(0, 1));
 	sig = GrainBuf.ar(2, trig, dur, buf, ratio * pitch * dir, pos, 2, gpan, -1, 8);
 	sig = LPF.ar(LeakDC.ar(sig), b.linexp(0, 1, 700, 15000)) * 1.0;
-	env = EnvGen.kr(Env.asr(attack.clip(0.05, 8), 1, release.clip(0.1, 10), [2, -3]), gate,
+	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,
 		doneAction: Done.freeSelf);
 	Out.ar(out, sig * env * Lag.kr(amp.clip(0, 0.25), 0.5));
 })

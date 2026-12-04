@@ -22,7 +22,7 @@ SynthDef(\biome_myc_pluck, { |out = 0, gate = 1, freq = 220, amp = 0.05, bright 
 	sig = LPF.ar(LeakDC.ar(sig), (f * 8 * bo.linexp(0, 1, 0.5, 2)).clip(200, 16000)) * 1.4;
 	sig = sig * (bo.linlin(0, 1, 1.2, 0.7) / 0.95) / (ri.linlin(0, 1, 0.9, 1.25) / 1.075);   // evened out; 1 at 0.5
 	sig = (sig + (CombC.ar(sig, 0.5, Rand(0.22, 0.42), ec.linlin(0, 1, 0.5, 4)) * ec * 0.45)) / (1 + (ec * 0.4));
-	env = EnvGen.kr(Env.asr(attack.clip(0.05, 8), 1, release.clip(0.1, 10), [2, -3]), gate,
+	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,
 		doneAction: Done.freeSelf);
 	Out.ar(out, Pan2.ar(sig * env * Lag.kr(amp.clip(0, 0.25), 0.3), Lag.kr(pan.clip(-1, 1), 1.0)));
 })

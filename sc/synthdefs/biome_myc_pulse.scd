@@ -47,7 +47,7 @@ SynthDef(\biome_myc_pulse, { |out = 0, gate = 1, freq = 220, amp = 0.05, bright 
 	sig = SinOsc.ar(f, 0, 0.7) + (LFTri.ar(f * 2) * 0.25 * b);
 	sig = RLPF.ar(sig, (f * b.linexp(0, 1, 2, 10) * Latch.kr(Select.kr(hit, [1, 1 + (ac * 1.5)]), trig)).clip(60, 14000), 0.6);
 	sig = LeakDC.ar(sig) * penv * 1.2;
-	env = EnvGen.kr(Env.asr(attack.clip(0.05, 8), 1, release.clip(0.1, 10), [2, -3]), gate,
+	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,
 		doneAction: Done.freeSelf);
 	Out.ar(out, Pan2.ar(sig * env * Lag.kr(amp.clip(0, 0.25), 0.3), Lag.kr(pan.clip(-1, 1), 1.0)));
 })

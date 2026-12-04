@@ -22,7 +22,7 @@ SynthDef(\biome_myc_mist, { |out = 0, gate = 1, freq = 220, amp = 0.05, bright =
 	sig = sig + (Resonz.ar(noise, (f * 6 * sweep).clip(60, 12000), rq * 2) * (rq ** -0.5) * 0.35 * b);
 	sig = sig + (BHiPass.ar(noise, (f * 8).clip(1500, 12000), 0.7) * ai * 0.12);
 	sig = LeakDC.ar(sig) * breath * 6;    // narrow noise bands are quiet: made up here
-	env = EnvGen.kr(Env.asr(attack.clip(0.05, 8), 1, release.clip(0.1, 10), [2, -3]), gate,
+	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,
 		doneAction: Done.freeSelf);
 	Out.ar(out, Pan2.ar(sig * env * Lag.kr(amp.clip(0, 0.25), 0.5),
 		Lag.kr(pan.clip(-1, 1), 1.0) + (LFNoise2.kr(0.1) * 0.1)));
