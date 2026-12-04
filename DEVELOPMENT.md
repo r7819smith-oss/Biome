@@ -4,8 +4,8 @@
 
 **SG-A: Movement (version 0.3.6), the first step of MYCELIUM second growth.** Authorised
 by Roy on 2026-12-03 ("Brilliant. Lets take the next step", to be worked on overnight).
-Built and tested in the cloud; **waiting for Roy's test on the Mac mini** (TESTING.md
-"Milestone SG-A test"). SG-B (Contest) waits for Roy's go.
+Approved by Roy on 2026-12-04 on the Mac mini ("yes that all worked"). SG-B (Contest)
+waits for Roy's go.
 
 **SL-D follow-up: rename and delete sounds (version 0.3.5).** Asked for by Roy on
 2026-12-03 while testing SL-D ("you should be able to delete and rename samples"; he
@@ -68,7 +68,7 @@ started remotely does not start there (see test status for 2F).
 | Shift + track left/right steps the key; track alone steps the scale | Tested (cloud, simulated controller) |
 | Five-minute autonomous soak with the window: passed, no late messages, at most 17 synths | Tested (cloud) |
 | Screenshots of a glide and the Controls page (project files, `milestone-SG-A/`) | Checked (cloud, offscreen) |
-| How movement sounds and looks on the Mac mini; Shift + track on Roy's Launch Control | **Not yet tested** (needs Roy) |
+| How movement sounds and looks on the Mac mini; Shift + track on Roy's Launch Control | **Passed** (Roy, 2026-12-04: "yes that all worked") |
 
 ## Completed in the SL-D follow-up (0.3.5)
 
@@ -227,7 +227,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-B | Load, stream, free and audition through the safety stage | Approved 2026-12-03 (0.3.2) |
 | SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
 | SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 approved |
-| SG-A | Movement | Built 2026-12-03 (0.3.6), waiting for Roy's test |
+| SG-A | Movement | Approved 2026-12-04 (0.3.6) |
 | SG-B | Contest | |
 | NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | After SG-B, on this branch |
 | SG-C to SG-F | Strip slots (with the new left column: only five species buttons, showing the five species on the strips); Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
