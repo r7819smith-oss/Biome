@@ -37,6 +37,10 @@ changes; every value is smoothed in the SynthDef, so nothing clicks.
   Neighbours (Roy, SG-D2): a grain organism with neighbours reads from a randomly
   shifted place in its sound (up to NEAR_SHIFT per neighbour, rolled again whenever its
   neighbours change), so neighbouring clouds of one sample read different parts of it.
+- **Synth second layer** (SG-D2, Roy: "6 controls for each strip"): Width scales how far
+  the stereo position follows the column (0.8 = as before), Fade scales the fade-in and
+  the fade-out at death (0.25-4x), Detune puts each organism up to DETUNE_CENTS off its
+  note (squared, a fixed direction per organism) for a chorus.
 - **Mutation** (2C): a seedling's tuning offset bends its pitch by up to 40 cents and
   its tone shifts its brightness; harmonic attraction pulls the tuning back in.
 
@@ -59,6 +63,7 @@ GRAIN_ATTACK = 2.0
 GRAIN_RATE = (4.0, 24.0)    # grains a second at no and full energy, before Density
 NEAR_SHIFT = 0.2            # grain position offset per neighbour, at most NEAR_SHIFT_MAX
 NEAR_SHIFT_MAX = 0.45
+DETUNE_CENTS = 100.0        # Detune at full: each organism up to a semitone off, either way
 MODE_FADE_S = 1.5           # Synth <-> Grains: the old voice fades out, the new one in
 SCALE_NAMES = ("Minor pentatonic", "Major pentatonic", "Dorian", "Harmonic series")
 SCALES = ((0, 3, 5, 7, 10), (0, 2, 4, 7, 9), (0, 2, 3, 5, 7, 9, 10), None)
@@ -150,14 +155,18 @@ class SpeciesVoices:
             rate *= p("mycelium.pluck_density")          # Roy, 2B: Pluck can get too busy
         freq = pitch_hz(x, y, int(p("mycelium.key")), int(p("mycelium.scale")))
         freq *= 2 ** (o.detune / 1200)                    # mutation, pulled in by harmony (2C)
+        grains = self._grains(o)
+        if not grains:              # Detune (SG-D2 second layer): each organism its own offset
+            freq *= 2 ** (_spread(o.id) * p(f"mycelium.detune_{name}") ** 2 * DETUNE_CENTS / 1200)
         freq = octave_shift(freq, int(p(f"mycelium.octave_{name}")))
+        width = 1.0 if grains else p(f"mycelium.width_{name}") / 0.8
         bright = o.energy + o.tone + 0.5 * p(f"mycelium.tone_{name}") + tone_near
         values = {"freq": round(freq, 3),
                   "amp": round(LEVEL[o.species] * level * self._gain(o.species) * o.energy ** 1.3, 5),
                   "bright": round(max(0.0, min(1.0, bright)), 3),
-                  "pan": round(pan_for(o.x), 3),
+                  "pan": round(max(-1.0, min(1.0, pan_for(o.x) * width)), 3),
                   "rate": round(max(0.05, rate), 3)}
-        if self._grains(o):                              # grains of a sound file (SG-D/D2)
+        if grains:                                       # grains of a sound file (SG-D/D2)
             low, high = GRAIN_RATE
             values["amp"] = round(GRAIN_LEVEL * level * self._gain(o.species) * o.energy ** 1.3, 5)
             values["rate"] = round(max(1.0, (low + (high - low) * o.energy) * rate_near
@@ -179,6 +188,12 @@ class SpeciesVoices:
         grains = getattr(self.inst, "grains", None)
         return bool(grains(o.species)) if grains else SPECIES[o.species] == "spore"
 
+    def _fade(self, kind) -> float:
+        """The Fade setting (SG-D2 second layer) for a synth voice; grains: 1."""
+        if not kind or kind[1]:
+            return 1.0
+        return self.inst.params.value(f"mycelium.fade_{SPECIES[kind[0]]}")
+
     def _near_shift(self, o) -> float:
         """A random grain position offset from o's neighbours, kept until they change."""
         ids = frozenset(n.id for n in self.inst.eco.neighbours(o) if not n.seedling)
@@ -198,7 +213,7 @@ class SpeciesVoices:
         organisms = self.inst.eco.organisms
         self.releasing = [(end, node) for end, node in self.releasing if end > now]
         for oid in [oid for oid in self.nodes if oid not in organisms]:
-            self._release(oid, RESIDUE_S, now)
+            self._release(oid, min(10.0, RESIDUE_S * self._fade(self.kind.get(oid))), now)
         for oid in [oid for oid in self.near if oid not in organisms]:
             del self.near[oid]
         pulses = any(SPECIES[o.species] == "pulse" and not self._grains(o)
@@ -217,7 +232,7 @@ class SpeciesVoices:
                     self._release(oid, 2.0 if self.kind.get(oid) == kind else MODE_FADE_S, now)
                 continue                                 # silent until its sound is loaded
             values = self._values(o)
-            attack = GRAIN_ATTACK if grains else ATTACK[o.species]
+            attack = GRAIN_ATTACK if grains else min(8.0, ATTACK[o.species] * self._fade(kind))
             if oid in self.nodes and self.kind.get(oid) != kind:
                 if self.kind[oid][0] != o.species:
                     # Converted by a contest (SG-B): the old voice fades out while the
@@ -290,3 +305,8 @@ def _differs(name: str, new: float, old: float) -> bool:
     if name == "amp":                       # reaching silence is always sent (2G fades)
         return abs(new - old) > max(0.0005, old * 0.03) or (new == 0) != (old == 0)
     return abs(new - old) > 0.01
+
+
+def _spread(oid: int) -> float:
+    """A fixed random number in -1..1 for an organism (its Detune direction)."""
+    return random.Random(oid * 7919).uniform(-1.0, 1.0)

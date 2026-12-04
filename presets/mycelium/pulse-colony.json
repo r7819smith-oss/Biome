@@ -88,7 +88,22 @@
     "mycelium.density_spore": 1.0,
     "mycelium.size_spore": 0.15,
     "mycelium.position_spore": 0.5,
-    "mycelium.scatter_spore": 0.0
+    "mycelium.scatter_spore": 0.0,
+    "mycelium.width_drone": 0.8,
+    "mycelium.fade_drone": 1.0,
+    "mycelium.detune_drone": 0.0,
+    "mycelium.width_mist": 0.8,
+    "mycelium.fade_mist": 1.0,
+    "mycelium.detune_mist": 0.0,
+    "mycelium.width_pluck": 0.8,
+    "mycelium.fade_pluck": 1.0,
+    "mycelium.detune_pluck": 0.0,
+    "mycelium.width_pulse": 0.8,
+    "mycelium.fade_pulse": 1.0,
+    "mycelium.detune_pulse": 0.0,
+    "mycelium.width_bloom": 0.8,
+    "mycelium.fade_bloom": 1.0,
+    "mycelium.detune_bloom": 0.0
   },
   "samples": {
     "spore": "Bloom chord.wav"

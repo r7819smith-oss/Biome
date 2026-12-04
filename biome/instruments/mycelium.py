@@ -71,9 +71,13 @@ ROLES = ("top", "tone", "octave", "level")
 def strip_parameters(species: int, grains: bool = False, shift: bool = False) -> dict:
     """What a strip's controls change for `species` (the mapping's roles: top, middle
     ("tone"), bottom ("octave") knob, and fader). In grain mode (SG-D2, Roy's choice)
-    the knobs are Density, Size and Octave; with the Launch Control's Shift held, Spray,
-    Position and Pitch scatter. Tone is then on the Controls page only."""
+    the knobs are Density, Size and Octave; on the second layer (a tap of the Launch
+    Control's Shift), Spray, Position and Pitch scatter. Tone is then on the Controls page
+    only. A synth's second layer is Width, Fade and Detune."""
     s = SPECIES[species]
+    if shift and not (grains or s == "spore"):       # synth second layer (Roy)
+        return {"top": f"mycelium.width_{s}", "tone": f"mycelium.fade_{s}",
+                "octave": f"mycelium.detune_{s}", "level": f"mycelium.level_{s}"}
     if grains or s == "spore":
         if shift:
             return {"top": f"mycelium.spray_{s}", "tone": f"mycelium.position_{s}",
@@ -98,6 +102,13 @@ SOUND_LABELS = tuple("Spore cloud" if s == "spore" else n for s, n in zip(SPECIE
 SEED_FLASH_S = 0.4
 
 
+SHIFT_TAP_S = 0.5           # a Shift press this short, alone, latches the knob layer
+
+
+def _pale(colour):
+    return tuple(int(c + (127 - c) * 0.55) for c in colour)
+
+
 def _scale(colour, k):
     return tuple(max(0, min(127, int(round(c * k)))) for c in colour)
 
@@ -119,6 +130,10 @@ def _species_strip(s: str, n: str) -> list:
     if s != "spore":
         strip.append(Parameter(f"mycelium.grains_{s}", f"{n} sound", 0, 1, 0, step=1,
                                labels=SOUND_NAMES))
+        # The synth's second knob layer (Roy, 2026-12-04: "6 controls for each strip").
+        strip += [Parameter(f"mycelium.width_{s}", f"{n} width", 0.0, 1.0, 0.8),
+                  Parameter(f"mycelium.fade_{s}", f"{n} fade", 0.25, 4.0, 1.0, "exp", "x"),
+                  Parameter(f"mycelium.detune_{s}", f"{n} detune", 0.0, 1.0, 0.0)]
     strip += [Parameter(f"mycelium.density_{s}", f"{n} grain density", 0.25, 4.0, 1.0, "exp", "x"),
               Parameter(f"mycelium.size_{s}", f"{n} grain size", 0.02, 0.5, 0.15, "exp", "s"),
               Parameter(f"mycelium.spray_{s}", f"{n} grain spray", 0.0, 1.0, 0.4),
@@ -194,7 +209,8 @@ class Mycelium(Instrument):
                           "mycelium.pulse_chaos": 3}
     PER_SPECIES = ("mycelium.level_", "mycelium.motion_", "mycelium.tone_", "mycelium.octave_",
                    "mycelium.grains_", "mycelium.density_", "mycelium.size_", "mycelium.spray_",
-                   "mycelium.position_", "mycelium.scatter_")
+                   "mycelium.position_", "mycelium.scatter_", "mycelium.width_",
+                   "mycelium.fade_", "mycelium.detune_")
 
     def control_species(self, pid: str) -> int | None:
         for prefix in self.PER_SPECIES:
@@ -221,6 +237,12 @@ class Mycelium(Instrument):
         self._wins = 0                # contests won (not ties), for the picture
         self.paused = False                     # the ecosystem's time stopped (2G)
         self.shift = False                      # Launch Control Shift held (SG-A)
+        # The second knob layer (SG-D2): held Shift, or latched by a quick tap of Shift.
+        # Roy found Shift + knob did nothing: the Launch Control keeps Shift + turn for
+        # its own "touch" display (programmer's reference, display config bit 5).
+        self.layer = False
+        self._shift_down: float | None = None   # when Shift went down, while held
+        self._shift_used = False                # another control was used meanwhile
         self.strips = [int(self.params.value(f"mycelium.strip_{k + 1}")) for k in range(STRIPS)]
         self._last_strip = 0                    # strip whose control was touched last
         self._species_held: list[int] = []      # species buttons held (strip numbers)
@@ -310,6 +332,8 @@ class Mycelium(Instrument):
                 o.feed = amount
 
     def handle_button(self, action: str, pressed: bool) -> None:
+        if action != "shift" and pressed:
+            self._used_with_shift()
         if action == "modifier":
             self.modifier = pressed
         elif action == "clear":
@@ -327,7 +351,7 @@ class Mycelium(Instrument):
             # SG-C: hold a species button and press a strip's seed button: that strip
             # takes the held species (the two strips swap, so all five stay).
             self.set_strip(SEED_ACTIONS[action], self.strips[self._species_held[-1]])
-        elif action in FADE_ACTIONS and pressed and self.shift:   # Sound switch (SG-D2)
+        elif action in FADE_ACTIONS and pressed and self.second_layer:   # Sound switch (SG-D2)
             self.toggle_grains(self.strips[FADE_ACTIONS[action]])
         elif action in FADE_ACTIONS and pressed:      # toggle: fade out, or back in
             i = self.strips[FADE_ACTIONS[action]]
@@ -336,6 +360,18 @@ class Mycelium(Instrument):
             self.paused = not self.paused
         elif action == "shift":
             self.shift = pressed
+            now = self.clock()
+            if pressed:
+                self._shift_down, self._shift_used = now, False
+            elif self._shift_down is not None:
+                tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
+                self._shift_down = None
+                if tap:                                  # a quick tap: latch the layer
+                    self.layer = not self.layer
+                    self.log("Knob layer 2 (synth: width, fade, detune; grains: spray, "
+                             "position, pitch scatter); upper buttons switch Synth/Grains. "
+                             "Tap Shift to go back." if self.layer
+                             else "Knob layer 1")
         elif action in ("scale_next", "scale_previous") and pressed:
             # Track left/right step the scale; with Shift held, the key (SG-A).
             # Launchpad Pro Quantise (0.3.11): with its Shift, the key.
@@ -358,6 +394,14 @@ class Mycelium(Instrument):
             if seeded is not None:
                 self._seed_flash[i] = self._now
 
+    @property
+    def second_layer(self) -> bool:
+        return self.shift or self.layer
+
+    def _used_with_shift(self) -> None:
+        if self._shift_down is not None:
+            self._shift_used = True
+
     def button_colour(self, action: str, colour: tuple) -> tuple:
         if action in ("modifier", "clear", "duplicate"):
             held = {"modifier": self.modifier, "clear": self.clearing,
@@ -366,6 +410,9 @@ class Mycelium(Instrument):
         if action in SPECIES_ACTIONS:
             index = self.strips[SPECIES_ACTIONS[action]]
             return _scale(SPECIES_LED[index], 1.0 if index == self.species else 0.12)
+        if action in FADE_ACTIONS and self.second_layer:   # Sound switch: pale = grains
+            i = self.strips[FADE_ACTIONS[action]]
+            return _pale(SPECIES_LED[i]) if self.grains(i) else _scale(SPECIES_LED[i], 0.15)
         if action in FADE_ACTIONS:                    # bright when sounding, dims as it fades
             i = self.strips[FADE_ACTIONS[action]]
             return _scale(SPECIES_LED[i], 0.08 + 0.92 * self.gain[i])
@@ -394,7 +441,7 @@ class Mycelium(Instrument):
         if device != "Screen":
             self.modifier = self.clearing = self.duplicating = False
             self._species_held.clear()
-            self.shift = False
+            self.shift, self._shift_down = False, None
 
     def release_all(self) -> None:
         """All off: every organism dies (each leaves its fading residue)."""
@@ -457,6 +504,8 @@ class Mycelium(Instrument):
             if self.grains(i):
                 pids += [f"mycelium.{g}_{s}" for g in ("density", "size", "spray", "position",
                                                          "scatter")]
+            else:
+                pids += [f"mycelium.{g}_{s}" for g in ("width", "fade", "detune")]
             groups.append((n, SPECIES_RGB[i], tuple(pids)))
         return tuple(groups)
 
@@ -530,9 +579,10 @@ class Mycelium(Instrument):
             k = int(slot[len("strip_"):]) - 1
             species = self.strips[k]
             if touched:
+                self._used_with_shift()
                 self._last_strip = k
                 self.sample_focus_species = species
-            return strip_parameters(species, self.grains(species), self.shift)[role]
+            return strip_parameters(species, self.grains(species), self.second_layer)[role]
         if touched:
             s = self.control_species(pid)
             if s is not None and s in self.strips:
@@ -552,15 +602,16 @@ class Mycelium(Instrument):
         if pid.startswith("mycelium.strip_") and pid.count(".") == 2:
             species = self.strips[int(pid.split(".")[1][len("strip_"):]) - 1]
             colour = SPECIES_LED[species]
-            if self.shift and self.grains(species) and not pid.endswith(".level"):
-                # the Shift layer (SG-D2): paler, so the other knob meanings show
-                colour = tuple(int(c + (127 - c) * 0.55) for c in colour)
+            if self.second_layer and not pid.endswith(".level"):
+                # the second layer (SG-D2): paler, so the other knob meanings show
+                colour = _pale(colour)
             return colour
         return colour
 
     def intercept_shared(self, action: str) -> bool:
         """Launch Control Shift + page up/down: step the species on the strip touched
         last (Roy's choice, 2026-12-02)."""
+        self._used_with_shift()
         if self.shift and action in ("preset_next", "preset_previous"):
             k = self._last_strip
             step = 1 if action == "preset_next" else -1

@@ -129,7 +129,10 @@ class GrainModeTests(unittest.TestCase):
         roles = {role: r(f"mycelium.strip_2.{role}") for role in ("top", "tone", "octave", "level")}
         self.assertEqual(roles, {"top": "mycelium.spray_mist", "tone": "mycelium.position_mist",
                                  "octave": "mycelium.scatter_mist", "level": "mycelium.level_mist"})
-        self.assertEqual(r("mycelium.strip_1.top"), "mycelium.motion_drone", "synth strips: no layer")
+        self.assertEqual({role: r(f"mycelium.strip_1.{role}") for role in ("top", "tone", "octave")},
+                         {"top": "mycelium.width_drone", "tone": "mycelium.fade_drone",
+                          "octave": "mycelium.detune_drone"}, "synth strips: their own layer")
+        self.clock.t += 1.0                    # held, not tapped: no latch
         self.lcx("release", "shift", 0)
         self.assertEqual(r("mycelium.strip_2.top"), "mycelium.density_mist")
 
@@ -153,6 +156,69 @@ class GrainModeTests(unittest.TestCase):
         self.lcx("press", "button_upper", 1, x=1)               # without Shift: still fades
         self.assertEqual(self.m.gain_target[MIST], 0.0)
 
+    def test_a_tap_of_shift_latches_the_second_layer(self):
+        """The Launch Control keeps Shift + turn for its own display, so a quick tap of
+        Shift latches the layer instead (Roy's mini, 0.3.15)."""
+        self.s.set_from_screen("mycelium.grains_mist", 1)
+        self.lcx("press", "shift")
+        self.clock.t += 0.2
+        self.lcx("release", "shift", 0)
+        self.assertTrue(self.m.layer)
+        self.assertTrue(any("Knob layer 2" in t for t in self.logged))
+        self.assertEqual(self.m.resolve("mycelium.strip_2.top"), "mycelium.spray_mist")
+        spray = self.s.params.value("mycelium.spray_mist")
+        self.lcx("turn", "encoder", 20, x=1, y=0)                # no Shift held now
+        self.advance(0.5)
+        self.assertGreater(self.s.params.value("mycelium.spray_mist"), spray)
+        self.lcx("press", "button_upper", 1, x=1)                # upper button: Sound switch
+        self.assertEqual(self.s.params.value("mycelium.grains_mist"), 0)
+        self.assertEqual(self.m.gain_target[MIST], 1.0, "not faded")
+        self.lcx("press", "shift")
+        self.lcx("release", "shift", 0)
+        self.assertFalse(self.m.layer, "a second tap goes back")
+
+    def test_holding_shift_for_something_else_does_not_latch(self):
+        self.lcx("press", "shift")
+        self.s.handle(ControlEvent(LCX, "press", "page_down", 1))   # Shift + page: strips
+        self.lcx("release", "shift", 0)
+        self.assertFalse(self.m.layer)
+        self.lcx("press", "shift")
+        self.clock.t += 1.0                                         # a long hold
+        self.lcx("release", "shift", 0)
+        self.assertFalse(self.m.layer)
+
+    def test_the_log_shows_what_arrives_while_shift_is_held(self):
+        self.lcx("press", "shift")
+        self.lcx("turn", "encoder", 1, x=1, y=0)
+        self.lcx("turn", "encoder", 1, x=1, y=0)
+        self.lcx("release", "shift", 0)
+        lines = [t for t in self.logged if t.startswith("With Shift held")]
+        self.assertEqual(lines, ["With Shift held, Launch Control XL 3 sent: encoder 2, row 1 turn"])
+        self.s.handle(ControlEvent(LCX, "unmapped", "CC 99 = 1 on channel 3"))
+        self.assertTrue(any("does not use: CC 99" in t for t in self.logged))
+
+    def test_synth_second_layer_width_fade_and_detune(self):
+        o = self.m.eco.plant((0, 4), 0, 0.8, 60.0)             # a Drone at the far left
+        o2 = self.m.eco.plant((6, 4), 0, 0.8, 60.0)
+        v = self.m.voices
+        before = v._values(o)
+        self.s.set_from_screen("mycelium.width_drone", 0.0)
+        self.assertEqual(v._values(o)["pan"], 0.0, "no width: centred")
+        self.s.set_from_screen("mycelium.width_drone", 1.0)
+        self.assertLess(v._values(o)["pan"], before["pan"], "wider than before")
+        self.s.set_from_screen("mycelium.detune_drone", 1.0)
+        a, b = v._values(o)["freq"] / before["freq"], v._values(o2)["freq"] / v._values(o2)["freq"]
+        self.assertNotAlmostEqual(a, 1.0, places=3)
+        self.assertLessEqual(abs(a - 1.0), 2 ** (1 / 12) - 1 + 1e-6, "at most a semitone")
+        self.assertEqual(v._values(o)["freq"], v._values(o)["freq"], "a fixed offset")
+        self.s.set_from_screen("mycelium.fade_drone", 2.0)
+        self.advance(0.2)
+        on = [c for c in self.on("biome_myc_drone")]
+        self.assertEqual(on[0][3]["attack"], 6.0, "Drone's 3 s fade-in, doubled")
+        self.m.eco.remove(o.id)
+        self.advance(0.2)
+        self.assertIn(("synth_release", on[0][1], 8.0), self.engine.calls, "residue fade doubled")
+
     def test_spore_is_always_grains(self):
         self.s.set_from_screen("mycelium.strip_5", SPORE)
         k = self.m.strips.index(SPORE)
@@ -169,7 +235,9 @@ class GrainModeTests(unittest.TestCase):
         self.lcx("press", "shift")
         pale = self.m.control_colour("mycelium.strip_2.top", (0, 0, 0))
         self.assertTrue(all(p > n for p, n in zip(pale, normal)))
-        self.assertEqual(self.m.control_colour("mycelium.strip_1.top", (0, 0, 0)), SPECIES_LED[0])
+        self.assertTrue(all(p > n for p, n in zip(self.m.control_colour("mycelium.strip_1.top", (0, 0, 0)),
+                                                  SPECIES_LED[0])), "synth strips too")
+        self.assertEqual(self.m.control_colour("mycelium.strip_1.level", (0, 0, 0)), SPECIES_LED[0])
 
     def test_samples_page_chooses_for_the_strip_touched_last(self):
         self.lcx("turn", "encoder", 1, x=2, y=1)                 # strip 3: Pluck
