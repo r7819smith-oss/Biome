@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.4.4rc1 (updates from GitHub, 2026-12-04)
+
+- On the Mac mini, the System page can update BIOME from GitHub:
+  - **Check for update**, then **Download** (copies and prepares the new version
+    beside the current one; playing is not touched).
+  - **Restart into** the new version (tap twice; it fades out first).
+  - If the new version does not start properly within about 90 seconds, the mini goes
+    back to the one that was playing by itself. **Go back** returns to the previous
+    version at any time.
+- A little after BIOME starts it checks by itself. When a newer build is waiting, the
+  System button reads **Update**.
+- Needs a read-only GitHub key once: `python -m biome --github-key` on the mini (steps
+  in TESTING.md). The MacBook deploy works as before.
+
 ## 0.4.3rc1 (calmer growth and Launchpad page buttons, 2026-12-04)
 
 - Roy: "even at the slowest growth speed, the sound comes in a bit too quick". Growth now

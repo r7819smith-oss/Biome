@@ -655,6 +655,27 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-45 Updates from GitHub on the Mac mini (UPD-A). Adopted 2026-12-04.
+`biome/hal/updates.py` (`Updater`) uses GitHub's REST API over HTTPS with Python's own
+`urllib` (no new dependency, no git on the mini). It reads the newest commit on
+`updates.branch` (`config/defaults.json`), its version and the compare status, then
+downloads the commit's tarball into a new `~/BIOME/releases/` folder, writes
+DEPLOYED.txt and runs the mini's `install_release.sh`. This is the same layout and
+preparation as `macmini.sh deploy`. Restarting hands over to a small shell helper
+started in its own session (it survives BIOME stopping). The helper calls
+`biomectl.sh use`, waits for `run/update-ok` (written by the new BIOME once its window
+has been open 5 s), and otherwise switches back and starts the old release. It works
+only when BIOME runs from `<home>/releases` next to `<home>/bin/biomectl.sh`. Elsewhere
+the buttons are hidden. Network and file work run on the updater's own thread. The
+GUI polls its state, and nothing touches the control thread or the audio path.
+Access: a fine-grained personal access token, this repository only, Contents
+read-only. It is kept in the user settings folder (mode 600), entered with
+`python -m biome --github-key`, and never stored in the code or a release. TLS uses
+`/etc/ssl/cert.pem` when python.org Python has no certificates installed.
+*Why:* Roy asked for an update button with a startup check (approved plan). *Rejected:*
+an SSH deploy key (needs git, which the mini does not have: setup installs no Xcode
+tools), and restarting without a confirm (it must never cut off playing).
+
 ### AD-44 Launchpad navigation follows the screen (NAV-B). Adopted 2026-12-04.
 `Navigation` (biome/core/navigation.py) holds what the arrows move: `view` (picture or
 controls), the field square `cell`, the Controls `tab`, `control` and `grab`, and the

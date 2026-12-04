@@ -2,6 +2,20 @@
 
 ## Current milestone
 
+**UPD-A: updates from GitHub (0.4.4rc1).** Roy approved the plan and the startup
+check on 2026-12-04 ("I like the startup option"). He chose to build it after his
+0.4.3rc1 approval ("lets do git hub update then start sediment"). Built and tested in the
+cloud; **waiting for Roy's test on the mini** (TESTING.md "Updates from GitHub"),
+after the one-time key. AD-45. One change from the plan: the key is a read-only GitHub
+token pasted in one command, not an SSH key, because the mini has no git. Next:
+the Stage 3 (SEDIMENT) proposal, for Roy's go before any building.
+
+| Test | Result |
+|------|--------|
+| `tests/test_updates.py` (14): check, compare, download into a release, refused archives, failed install, the restart helper switching and going back (real shell, stand-in biomectl), the key file and command, the System page steps | Tested (cloud) |
+| GitHub's real answers for this repository (commit, version file, compare, tarball unpacked the same files as the commit) | Checked (cloud) with the session's GitHub access, not with Roy's key |
+| On the mini: key, check, download, restart, go back | Waiting for Roy |
+
 **Calmer growth and Launchpad page buttons (NAV-B, 0.4.3rc1).** Asked for by Roy on
 2026-12-04 after testing 0.4.2rc1 ("the sound comes in a bit too quick ... session = yes
 ... Projects = toggle between biome instrument choosing screen and the current instrument

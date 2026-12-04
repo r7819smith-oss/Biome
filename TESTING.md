@@ -152,6 +152,35 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Updates from GitHub (0.4.4rc1)
+
+Once, the read-only key (about 5 minutes). It can only read BIOME, not change it, and
+stays on the mini:
+
+1. On github.com: your picture (top right) > Settings > Developer settings > Personal
+   access tokens > Fine-grained tokens > Generate new token.
+2. Name: BIOME mini updates. Expiration: the longest offered (GitHub emails you before
+   it runs out; then make a new one the same way).
+3. Repository access: Only select repositories > Biome.
+4. Permissions > Repository permissions > Contents: Read-only (GitHub adds Metadata:
+   Read-only by itself). Nothing else.
+5. Generate token, then Copy it.
+6. On the MacBook in Terminal (after deploying 0.4.4rc1 as usual), paste the key when
+   asked and press Return:
+   `ssh -t biome-mini 'cd ~/BIOME/current && .venv/bin/python -m biome --github-key'`
+   It says "Key works and is saved" (or why not; nothing is saved then).
+
+Then on the mini:
+
+1. Restart BIOME. About 15 seconds later the System page should say "This is the newest
+   build on GitHub" (nothing newer yet).
+2. When I push a new build: within 15 seconds of starting, the System button at the
+   bottom says **Update**. On the System page: Download, then Restart into the new
+   version (tap twice). BIOME fades out and comes back on the new version.
+3. Go back (tap twice): back to the version before.
+4. Everything should carry on as before: samples, presets and settings are outside the
+   release folders.
+
 ## Calmer growth and Launchpad page buttons (0.4.3rc1)
 
 Deploy from the MacBook as usual, then MYCELIUM on the Launchpad Pro.
