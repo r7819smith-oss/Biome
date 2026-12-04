@@ -276,6 +276,11 @@ class AudioEngine:
                                                 rate=(1.0, 40.0), grain=(0.02, 0.5),
                                                 buf=(100, 899), spray=(0.0, 1.0),
                                                 position=(0.0, 1.0), scatter=(0.0, 1.0))
+    # Wanderer and Resonator (SG-E): their own voices read a sound-bank buffer.
+    INSTRUMENT_SYNTHS["biome_myc_wanderer"] = dict(INSTRUMENT_SYNTHS["biome_myc_drone"],
+                                                   buf=(100, 899))
+    INSTRUMENT_SYNTHS["biome_myc_resonator"] = dict(INSTRUMENT_SYNTHS["biome_myc_pluck"],
+                                                    buf=(100, 899))
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
