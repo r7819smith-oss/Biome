@@ -51,10 +51,12 @@ SPECIES_LED = ((60, 110, 20),    # Drone: moss green
                (127, 60, 8),     # Pluck: amber
                (120, 15, 60),    # Pulse: rose (2D)
                (70, 120, 110),   # Bloom: pale teal (2D)
-               (95, 45, 125))    # Spore cloud: violet (SG-D)
+               (95, 45, 125),    # Spore cloud: violet (SG-D)
+               (75, 75, 68),     # Wanderer: pale stone (SG-E)
+               (115, 100, 8))    # Resonator: gold (SG-E)
 #: Screen colours, 0-255.
 SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40), (230, 70, 130), (150, 225, 210),
-               (185, 120, 235))
+               (185, 120, 235), (205, 200, 185), (235, 205, 60))
 STRIPS = 5                  # species strips on the Launch Control (2G)
 #: Strip slots (SG-C): button actions name a strip (1-5), not a species; the species on
 #: each strip is a parameter saved in presets ("mycelium.strip_1" ... "_5").
@@ -92,11 +94,15 @@ FIELD_ACTIONS = ("pause", "scale_next", "scale_previous", "fade_all", "thin_out"
 FADE_S = 4.0
 #: Each species' grain sound (SG-D, SG-D2) until one is chosen: BIOME's demo sounds.
 DEFAULT_SOUNDS = {"drone": "Drone low.wav", "mist": "Mist.wav", "pluck": "Pluck rain.wav",
-                  "pulse": "Pulse.wav", "bloom": "Bloom chord.wav", "spore": "Bloom chord.wav"}
+                  "pulse": "Pulse.wav", "bloom": "Bloom chord.wav", "spore": "Bloom chord.wav",
+                  "wanderer": "Mist.wav", "resonator": "Pluck rain.wav"}
 DEFAULT_SPORE_SOUND = DEFAULT_SOUNDS["spore"]
 SPORE_MAX_S = MAX_S
 SPORE_FREE_AFTER_S = FREE_AFTER_S
 SOUND_NAMES = ("Synth", "Grains")
+#: Species whose own voice plays its sound file (SG-E); their Synth setting is that voice.
+SAMPLE_SPECIES = ("wanderer", "resonator")
+WANDERER_MAX_S = 300.0      # a field recording, loaded whole: at most 5 minutes
 #: Names in sound messages and on the Samples page's "Use for" button.
 SOUND_LABELS = tuple("Spore cloud" if s == "spore" else n for s, n in zip(SPECIES, SPECIES_NAMES))
 SEED_FLASH_S = 0.4
@@ -121,6 +127,10 @@ def _species_strip(s: str, n: str) -> list:
         strip.append(Parameter("mycelium.pulse_chaos", "Pulse chaos", 0.0, 1.0, 0.5))
     elif s == "spore":      # always grains (SG-D): its knobs are the grain controls
         pass
+    elif s == "wanderer":   # SG-E: how fast its listening point travels through the sound
+        strip.append(Parameter("mycelium.motion_wanderer", "Wanderer drift", 0.0, 1.0, 0.3))
+    elif s == "resonator":  # SG-E: how often its sound strikes the resonators
+        strip.append(Parameter("mycelium.motion_resonator", "Resonator strikes", 0.0, 1.0, 0.4))
     else:
         # Motion (2G follow-up, Roy: activity did little on the sustained voices)
         strip.append(Parameter(f"mycelium.motion_{s}", f"{n} motion", 0.0, 1.0, 0.3))
@@ -249,7 +259,8 @@ class Mycelium(Instrument):
         self._fixing = False
         # Each species' grain sound (SG-D, SG-D2), and the species the Samples page's
         # "Use for" button chooses for: the strip touched last or the species chosen.
-        self.sounds = [GrainSound(self, n, DEFAULT_SOUNDS[s]) for s, n in zip(SPECIES, SOUND_LABELS)]
+        self.sounds = [GrainSound(self, n, DEFAULT_SOUNDS[s], WANDERER_MAX_S if s == "wanderer" else MAX_S)
+                       for s, n in zip(SPECIES, SOUND_LABELS)]
         self.sample_focus_species = self.species
 
     # Parameters -------------------------------------------------------------------
@@ -518,6 +529,10 @@ class Mycelium(Instrument):
         name = SPECIES[species]
         return name == "spore" or int(self.params.value(f"mycelium.grains_{name}")) == 1
 
+    def needs_sound(self, species: int) -> bool:
+        """True if the species' voice reads its sound file now (grains, or SG-E's own)."""
+        return self.grains(species) or SPECIES[species] in SAMPLE_SPECIES
+
     def grain_buffer(self, species: int) -> int | None:
         return self.sounds[species].buffer()
 
@@ -554,7 +569,9 @@ class Mycelium(Instrument):
         self.sounds[species].choose(rel)
         self._resend = True
         name = SOUND_LABELS[species]
-        if self.grains(species):
+        if SPECIES[species] in SAMPLE_SPECIES:
+            self.log(f"{name} plays {rel}")
+        elif self.grains(species):
             self.log(f"{name} grains play {rel}")
         else:
             self.log(f"{name} grains will play {rel}: {name} is set to Synth "
@@ -652,7 +669,7 @@ class Mycelium(Instrument):
         if pid.startswith("mycelium.grains_"):       # Sound switch (SG-D2)
             species = SPECIES.index(pid[len("mycelium.grains_"):])
             on = self.grains(species)
-            if not on:                               # freed once its grains have faded
+            if not self.needs_sound(species):        # freed once its grains have faded
                 self.sounds[species].let_go()
             self.log(f"{SPECIES_NAMES[species]}: {'grains of ' + self.sounds[species].rel if on else 'synth'}")
         if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density",

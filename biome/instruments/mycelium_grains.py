@@ -8,7 +8,8 @@ GrainSound: the chosen sound (a path under the sample folder, saved in presets),
 entry in the sample bank once loaded, and old entries waiting to be freed after their
 grains have faded (ARCHITECTURE.md AD-40).
 
-A sound is loaded only when a grain voice of that species first needs it, whole and in
+Wanderer and Resonator (SG-E) always read their sound, with their own voices (or
+grains, if switched). A sound is loaded only when a voice of that species first needs it, whole and in
 mono, so grains can read anywhere in it. Problems (missing, too long, out of memory)
 are explained once in the message line, and the species stays silent meanwhile.
 """
@@ -20,8 +21,9 @@ FREE_AFTER_S = 3.0          # an old sound is freed after its grains have faded
 
 
 class GrainSound:
-    def __init__(self, inst, name: str, default: str):
+    def __init__(self, inst, name: str, default: str, max_s: float = MAX_S):
         self.inst = inst
+        self.max_s = max_s
         self.name = name                # shown in messages, e.g. "Spore cloud"
         self.default = default
         self.rel = default
@@ -53,10 +55,10 @@ class GrainSound:
                 self.inst.log(f"{self.name}'s sound {self.rel} is not in the sample "
                               "library: choose another on the Samples page.")
                 return None
-            if sample.seconds > MAX_S:
+            if sample.seconds > self.max_s:
                 self.problem = "too long"
-                self.inst.log(f"{self.rel} is too long for {self.name} grains (at most "
-                              f"{MAX_S / 60:.0f} minutes).")
+                self.inst.log(f"{self.rel} is too long for {self.name} (at most "
+                              f"{self.max_s / 60:.0f} minutes).")
                 return None
             self.loaded = bank.acquire(sample, mono=True, stream=False)
             if self.loaded is None:

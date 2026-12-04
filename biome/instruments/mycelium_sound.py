@@ -73,12 +73,15 @@ ROW_DEGREES = 2             # each row up is this many scale notes higher
 
 #: Per species: loudest level (SynthDef amp at full energy and level 1), fade-in time,
 #: and movement rate at no energy and at full energy.
-LEVEL = (0.18, 0.2, 0.19, 0.17, 0.25, 0.2)
-ATTACK = (3.0, 2.0, 0.3, 0.5, 4.0, 2.0)
+LEVEL = (0.18, 0.2, 0.19, 0.17, 0.25, 0.2, 0.2, 0.18)
+ATTACK = (3.0, 2.0, 0.3, 0.5, 4.0, 2.0, 3.0, 0.3)
 #: Pulse's rate picks its gap between pulses (biome_myc_pulse.scd): about 2.4 = half
 #: notes, 4 = quarter notes, 5.6 = eighths.
-#: Spore cloud (SG-D): grains a second.
-RATE = ((0.2, 1.2), (0.15, 0.9), (0.12, 2.5), (2.4, 5.7), (0.15, 1.0), (4.0, 24.0))
+#: Spore cloud (SG-D): grains a second. Wanderer (SG-E): how fast its listening point
+#: wanders around its drift. Resonator (SG-E): strikes a second.
+RATE = ((0.2, 1.2), (0.15, 0.9), (0.12, 2.5), (2.4, 5.7), (0.15, 1.0), (4.0, 24.0),
+        (0.05, 0.3), (0.1, 1.2))
+SAMPLE_VOICES = ("wanderer", "resonator")   # their own voices read their sound (SG-E)
 CLOCK = "biome_myc_clock"
 
 MAX_RELEASING = MAX_ORGANISMS
@@ -177,8 +180,12 @@ class SpeciesVoices:
             values["position"] = round((p(f"mycelium.position_{name}") + self._near_shift(o)) % 1.0, 3)
             values["scatter"] = round(p(f"mycelium.scatter_{name}"), 3)
             return values
-        if name in ("drone", "mist", "bloom"):           # Motion (2G follow-up)
+        if name in ("drone", "mist", "bloom", "wanderer"):   # Motion (2G); Wanderer drift (SG-E)
             values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
+        if name in SAMPLE_VOICES:                        # SG-E: their own voice reads the sound
+            values["buf"] = self.inst.grain_buffer(o.species)
+        if name == "resonator":                          # strike rate (its top knob)
+            values["rate"] = round(max(0.05, rate * (0.25 + 2.0 * p("mycelium.motion_resonator"))), 3)
         if SPECIES[o.species] == "pulse":                # bouncing Pulses (Roy, 2D)
             values["tempo"] = p("mycelium.tempo")
             values["chaos"] = round(p("mycelium.pulse_chaos"), 3)
@@ -227,7 +234,8 @@ class SpeciesVoices:
         for oid, o in organisms.items():
             kind = self._kind(o)
             grains = kind[1]
-            if grains and self.inst.grain_buffer(o.species) is None:
+            if (grains or SPECIES[o.species] in SAMPLE_VOICES) and \
+                    self.inst.grain_buffer(o.species) is None:
                 if oid in self.nodes:                    # its sound went away: fade out
                     self._release(oid, 2.0 if self.kind.get(oid) == kind else MODE_FADE_S, now)
                 continue                                 # silent until its sound is loaded

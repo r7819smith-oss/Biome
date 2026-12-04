@@ -78,8 +78,9 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-SPECIES = ("drone", "mist", "pluck", "pulse", "bloom", "spore")   # Pulse, Bloom: 2D
-SPECIES_NAMES = ("Drone", "Mist", "Pluck", "Pulse", "Bloom", "Spore")  # Spore cloud: SG-D
+SPECIES = ("drone", "mist", "pluck", "pulse", "bloom", "spore",    # Pulse, Bloom: 2D
+           "wanderer", "resonator")                                # Spore: SG-D; SG-E
+SPECIES_NAMES = ("Drone", "Mist", "Pluck", "Pulse", "Bloom", "Spore", "Wanderer", "Resonator")
 
 MAX_ORGANISMS = 16          # spec §7.1 minimum viable version
 MAX_RESIDUES = 4
