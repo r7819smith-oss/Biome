@@ -45,6 +45,10 @@ class Library:
     def find(self, rel):
         return self.by_rel.get(rel)
 
+    @property
+    def samples(self):
+        return tuple(self.by_rel.values())
+
 
 class SporeTests(unittest.TestCase):
     def setUp(self):

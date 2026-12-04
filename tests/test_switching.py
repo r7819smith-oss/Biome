@@ -131,7 +131,7 @@ class SwitchingTests(unittest.TestCase):
 
     def test_launchpad_selector(self):
         self.press(0, 7)                                 # held before the selector opens
-        self.s.handle(ev(LPP, "press", "top_5", 127))    # Chord: the Instruments page
+        self.s.handle(ev(LPP, "press", "top_8", 127))    # Projects: the Instruments page
         self.assertTrue(self.s.selector_open)
         self.s.handle(ev(LPP, "press", "top_2", 127))    # ► moves the cursor off it
         leds = self.pad_leds()
@@ -141,7 +141,7 @@ class SwitchingTests(unittest.TestCase):
         self.assertEqual(row[6:], [(0, 0, 0)] * 2)
         self.assertEqual(leds[(0, 7)], (0, 0, 0), "other rows dark")
         driver = self.midi.driver(LPP)
-        self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_5")], (100, 110, 100))
+        self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_8")], (100, 110, 100))
         self.press(4, 4)                                 # not the selector row: nothing
         self.assertEqual(len(self.engine.of("on")), 1)
         self.s.handle(ev(LPP, "release", "pad", 0, 0, 7))
@@ -186,7 +186,7 @@ class SwitchingTests(unittest.TestCase):
         self.assertEqual(self.s.instrument.id, self.s.choices[2].id)
 
     def test_back_and_page_buttons(self):
-        self.button("top_5")
+        self.button("top_8")                             # Projects: Instruments
         self.button("top_4")                             # Back
         self.assertIsNone(self.s.nav.page)
         self.button("top_6")                             # Samples (the screen follows)
@@ -195,17 +195,17 @@ class SwitchingTests(unittest.TestCase):
         self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_6")], (100, 110, 100))
         self.press(0, 7)
         self.assertEqual(len(self.engine.of("on")), 1, "pads still play on the Samples page")
-        self.button("top_8")                             # Presets replaces it
+        self.button("top_7")                             # Sequencer: Presets replaces it
         self.assertEqual(self.s.nav.page, "presets")
-        self.button("top_8")                             # pressed again: closed
+        self.button("top_7")                             # pressed again: closed
         self.assertIsNone(self.s.nav.page)
         self.button("top_3")                             # OK reopens the last page used
         self.assertEqual(self.s.nav.page, "presets")
         self.button("left_8")                            # Record is shared (no recorder here)
 
     def test_selector_button_again_closes_without_switching(self):
-        self.s.handle(ev(LPP, "press", "top_5", 127))
-        self.s.handle(ev(LPP, "press", "top_5", 127))
+        self.s.handle(ev(LPP, "press", "top_8", 127))
+        self.s.handle(ev(LPP, "press", "top_8", 127))
         self.assertFalse(self.s.selector_open)
         self.assertFalse(self.s.switching)
         self.press(0, 7)

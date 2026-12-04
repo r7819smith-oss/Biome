@@ -792,7 +792,25 @@ class Mycelium(Instrument):
         pulse = 0.82 + 0.18 * math.sin(2 * math.pi * o.phase)
         return (0.12 + 0.88 * o.energy) * pulse
 
+    field_nav = True                         # NAV-B: the arrows move a square on the field
+
+    def nav_cancel(self) -> None:
+        self.selected = None
+
+    def step_sample_focus(self, step: int) -> None:
+        self.sample_focus_species = (self.sample_focus_species + step) % len(SPECIES)
+
     def led_state(self, device: str, driver) -> dict:
+        leds = self._field_leds(driver)
+        if self.nav_cell is not None:            # NAV-B: the arrows' square pulses white
+            x, y = self.nav_cell
+            index = driver.led_index("pad", x, y)
+            t = 0.5 + 0.5 * math.cos(2 * math.pi * (self.clock() % 1.2) / 1.2)
+            base = leds.get(index, (0, 0, 0))
+            leds[index] = tuple(int(c + (110 - c) * (0.35 + 0.65 * t)) for c in base)
+        return leds
+
+    def _field_leds(self, driver) -> dict:
         leds = {driver.led_index("pad", x, y): (0, 0, 0) for y in range(8) for x in range(8)}
         for r in self.eco.residues:
             k = 0.18 * r.strength
@@ -888,6 +906,7 @@ class Mycelium(Instrument):
                 "resources": round(self.params.value("mycelium.resources"), 2),
                 "space": round(self.params.value("fx.reverb"), 2),
                 "population": len(self.eco.organisms),
+                "cursor": self.nav_cell,
                 "limit": int(self.params.value("mycelium.population"))}
 
     # State ------------------------------------------------------------------------

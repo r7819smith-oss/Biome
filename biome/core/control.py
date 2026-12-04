@@ -77,6 +77,12 @@ class Snapshot:
     page: str | None = None            # (NAV-A) the open page: None (playing), "instruments",
                                        # "samples", "presets" or "system"
     page_serial: int = 0               # changes whenever the page is opened or closed
+                                       # (and, NAV-B, whenever the controllers move a focus)
+    nav_view: str = "picture"          # NAV-B: the main screen shows "picture" or "controls"
+    nav_tab: str = ""                  # the Controls tab the controllers are on
+    nav_control: str = ""              # the bar highlighted on it
+    nav_grab: bool = False             # ◄ ► change that bar's value
+    nav_sample: str = ""               # the sound highlighted on the Samples page
     nav_cursor: str = ""               # the instrument under the pad cursor (Instruments page)
     sample_slots: tuple = ()           # (slot, label, chosen path) the instrument plays (SG-D)
     sample_focus: str = ""             # the slot "Use for" chooses for now (SG-D2)
@@ -413,6 +419,7 @@ class ControlThread:
         self.session = session
         session.preset_step = lambda step: self._preset_step(session, step)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
+        session.sample_ok = lambda rel: self._sample_ok(session, rel)   # NAV-B
         session.sample_bank, session.sample_library = self.bank, self.samples   # SG-D
         session.recording = lambda: self.recorder.recording
         self._use_engine(session, self._start_audio())
@@ -508,6 +515,10 @@ class ControlThread:
                     session.open_selector(bool(args[0]))
                 elif name == "page":                    # a page name, or None: playing (NAV-A)
                     session.open_page(args[0] if args else None)
+                elif name == "nav_view":                # NAV-B: the screen swapped its view
+                    session.nav_view(str(args[0]))
+                elif name == "nav_tab":                 # NAV-B: a tab chosen on the screen
+                    session.nav_tab(str(args[0]))
                 elif name == "save_settings":           # nested dict for the user settings
                     self._save_settings(args[0])
                 elif name.startswith("preset_"):
@@ -545,6 +556,19 @@ class ControlThread:
                         self._audio = "restarting"
             except (KeyError, IndexError, ValueError, TypeError):
                 pass   # a malformed request from the GUI never stops the control thread
+
+    def _sample_ok(self, session: PlaySession, rel: str) -> None:
+        """OK on the Samples page (NAV-B): the first press plays the sound; pressed again
+        while it plays, the sound is used for the voice "Use for" names."""
+        state, playing, _ = self.audition.view()
+        slot = session.instrument.sample_focus()
+        if playing == rel and state in ("loading", "playing") and slot:
+            session.instrument.choose_sample(slot, rel)
+            self.log(f"{dict(session.instrument.sample_slots).get(slot, slot)}: {rel}")
+            return
+        sample = self.samples.find(rel)
+        if sample is not None:
+            self.audition.play(sample)
 
     def _audition_step(self, step: int) -> None:
         sounds = self.samples.samples
@@ -698,6 +722,11 @@ class ControlThread:
             page=session.nav.page if session else None,
             page_serial=session.nav.serial if session else 0,
             nav_cursor=self._cursor_id(session),
+            nav_view=session.nav.view if session else "picture",
+            nav_tab=session.nav.tab if session else "",
+            nav_control=session.nav_control_id() if session and session.nav.view == "controls" else "",
+            nav_grab=bool(session.nav.grab) if session else False,
+            nav_sample=session.nav_sample_rel() if session else "",
             sample_slots=tuple((slot, label, session.instrument.sample_choices().get(slot, ""))
                                for slot, label in session.instrument.sample_slots.items())
             if session else (),

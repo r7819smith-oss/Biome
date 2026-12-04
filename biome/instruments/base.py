@@ -190,6 +190,17 @@ class Instrument:
         the mapping file. Return it changed to show a state (for example dimmed)."""
         return colour
 
+    #: NAV-B: the instrument has a field the Launchpad's arrows can move a square on
+    #: (OK then touches it as a pad tap would). `nav_cell` is that square, or None.
+    field_nav = False
+    nav_cell = None
+
+    def nav_cancel(self) -> None:
+        """Back while playing, with the field square showing: clear a selection."""
+
+    def step_sample_focus(self, step: int) -> None:
+        """◄ ► on the Samples page: which sound slot "Use for" chooses for."""
+
     def handle_touch(self, name: str, value) -> None:
         """A request from the screen meant for the instrument (for example the test
         voice's "hold to play" note)."""

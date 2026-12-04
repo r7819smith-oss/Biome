@@ -16,6 +16,14 @@ Pages:
 
 OK while playing reopens the page used last (the Instruments page at first). Back, or
 the same page button again, returns to playing.
+
+NAV-B (Roy, 2026-12-04: "make sure that the left, right, up, and down keys ... are
+useable for navigation of whatever main object is selected"): while playing, the main
+screen shows the picture or the controls (`view`, the Chord button swaps them). The
+arrows move what that view shows: a square on the field (`cell`, instruments with a
+field), or the highlighted bar on the Controls tab (`control`; ◄ ► change tab, and
+change the value once OK has grabbed the bar). On the Samples page ▲ ▼ move through
+the sounds (`sample`). Every change bumps `serial` so the screen follows.
 """
 
 from __future__ import annotations
@@ -31,12 +39,23 @@ class Navigation:
         self.cursor = 0                 # position on the page (Instruments: column 0-7)
         self.last = "instruments"       # what OK reopens
         self.serial = 0                 # counts page changes, so the screen sees each one
+        self.view = "picture"           # NAV-B: "picture" or "controls" while playing
+        self.cell: tuple | None = None  # the field square the arrows move (None: hidden)
+        self.cell_at = 0.0              # when it last moved (it hides after a while)
+        self.tab = ""                   # the Controls tab
+        self.control = 0                # the highlighted bar on it
+        self.grab = False               # OK grabbed it: ◄ ► change its value
+        self.sample = 0                 # the highlighted sound on the Samples page
+
+    def changed(self) -> None:
+        self.serial += 1
 
     def open(self, page: str | None, cursor: int | None = None) -> None:
         """Open `page` (None: back to playing). Unknown names are ignored."""
         if page is not None and page not in PAGES:
             return
         self.page = page
+        self.grab = False
         self.serial += 1
         if page in CONTROLLER_PAGES:
             self.last = page

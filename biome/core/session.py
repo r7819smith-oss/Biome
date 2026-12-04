@@ -105,10 +105,12 @@ class SoftTakeover:
 #: to the instrument (Instrument.handle_button).
 SHARED_ACTIONS = ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
                   "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
-                  "page_instruments", "page_samples", "page_presets")
-NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back")
+                  "page_instruments", "page_samples", "page_presets", "page_controls")
+NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back", "page_controls")
 PAGE_ACTIONS = {"page_instruments": "instruments", "page_samples": "samples",
                 "page_presets": "presets"}
+CELL_SHOW_S = 10.0          # the field square hides this long after the arrows were used
+VALUE_STEPS = 50            # a grabbed bar: ◄ ► move it by 1/50 of its range (or one step)
 CURSOR_PULSE_S = 1.2        # the cursor pad pulses white (white = selected, pulsing =
                             # changing: DESIGN_SPEC.md §6.2 LED language)
 
@@ -143,6 +145,7 @@ class PlaySession:
         self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
+        self.sample_ok = None                  # set by the control thread: OK on a sound (NAV-B)
         self.sample_bank = None                # set by the control thread: sounds for
         self.sample_library = None             # instruments that play them (SG-D)
         self.recording = lambda: False
@@ -266,21 +269,173 @@ class PlaySession:
 
     def _navigate(self, action: str) -> None:
         nav = self.nav
-        if action in PAGE_ACTIONS:
+        if action == "page_controls":                     # Chord: picture <-> controls (NAV-B)
+            nav.page = None
+            nav.view = "picture" if nav.view == "controls" else "controls"
+            nav.grab = False
+            nav.changed()
+        elif action in PAGE_ACTIONS:
             page = PAGE_ACTIONS[action]
             nav.toggle(page, self._current_index() if page == "instruments" else None)
+            if nav.page == "samples":
+                nav.sample = self._sample_index()
         elif action == "back":
-            nav.open(None)
+            self._back()
         elif action == "ok":
-            if nav.page is None:
-                self.open_page(nav.last)                 # reopen the page used last
-            elif nav.page == "instruments":
-                choices = self.choices[:8]
-                if 0 <= nav.cursor < len(choices):
-                    self.select(choices[nav.cursor].id)
-        elif action in ("nav_left", "nav_right") and nav.page == "instruments":
-            nav.move(-1 if action == "nav_left" else 1, len(self.choices[:8]))
-        # ▲ ▼ have nothing to move on the one-row Instruments page yet (NAV-C/NAV-D)
+            self._ok()
+        elif nav.page == "instruments":
+            if action in ("nav_left", "nav_right"):
+                nav.move(-1 if action == "nav_left" else 1, len(self.choices[:8]))
+        elif nav.page == "samples":
+            self._samples_arrow(action)
+        elif nav.page is None and nav.view == "controls":
+            self._controls_arrow(action)
+        elif nav.page is None and self.instrument.field_nav:
+            self._field_arrow(action)
+
+    # NAV-B: what OK, Back and the arrows do while playing and on the Samples page.
+
+    def _back(self) -> None:
+        nav = self.nav
+        if nav.page is not None:
+            nav.open(None)
+        elif nav.view == "controls":
+            if nav.grab:
+                nav.grab = False
+            else:
+                nav.view = "picture"
+            nav.changed()
+        elif self.instrument.field_nav:
+            nav.cell = None
+            self.instrument.nav_cell = None
+            self.instrument.nav_cancel()
+            nav.changed()
+
+    def _ok(self) -> None:
+        nav = self.nav
+        if nav.page == "instruments":
+            choices = self.choices[:8]
+            if 0 <= nav.cursor < len(choices):
+                self.select(choices[nav.cursor].id)
+        elif nav.page == "samples":
+            sounds = self._sounds()
+            if sounds and self.sample_ok:
+                self.sample_ok(sounds[min(nav.sample, len(sounds) - 1)].rel)
+        elif nav.page is not None:
+            pass
+        elif nav.view == "controls":
+            if self.nav_controls():
+                nav.grab = not nav.grab
+                nav.changed()
+        elif self.instrument.field_nav and not self.switching:
+            if self._show_cell():
+                x, y = nav.cell
+                self.instrument.handle_touch("pad", (x, y, True))
+                self.instrument.handle_touch("pad", (x, y, False))
+        else:
+            self.open_page(nav.last)                     # reopen the page used last
+
+    def _show_cell(self) -> bool:
+        """Show the field square (where it was, or the middle). True if it was showing."""
+        nav, now = self.nav, self.clock()
+        shown = nav.cell is not None and now - nav.cell_at < CELL_SHOW_S
+        if nav.cell is None:
+            nav.cell = (3, 3)
+        nav.cell_at = now
+        self.instrument.nav_cell = nav.cell
+        nav.changed()
+        return shown
+
+    def _field_arrow(self, action: str) -> None:
+        nav = self.nav
+        if self._show_cell():
+            dx, dy = {"nav_left": (-1, 0), "nav_right": (1, 0), "nav_up": (0, -1),
+                      "nav_down": (0, 1)}[action]
+            nav.cell = (max(0, min(7, nav.cell[0] + dx)), max(0, min(7, nav.cell[1] + dy)))
+            self.instrument.nav_cell = nav.cell
+
+    def nav_groups(self) -> list:
+        """The Controls tabs: the instrument's groups, or one tab of all its controls."""
+        groups = [(g[0], tuple(g[2])) for g in self.instrument.control_groups()]
+        if not groups:
+            groups = [("", tuple(pid for pid in self.params.ids()
+                                 if not pid.startswith("input.")))]
+        return groups
+
+    def nav_controls(self) -> tuple:
+        """The bars on the current Controls tab."""
+        groups = dict(self.nav_groups())
+        if self.nav.tab not in groups:
+            self.nav.tab = self.nav_groups()[0][0]
+        return tuple(pid for pid in groups[self.nav.tab] if pid in self.params.ids())
+
+    def nav_control_id(self) -> str:
+        pids = self.nav_controls()
+        return pids[min(self.nav.control, len(pids) - 1)] if pids else ""
+
+    def _controls_arrow(self, action: str) -> None:
+        nav = self.nav
+        pids = self.nav_controls()
+        if not pids:
+            return
+        nav.control = min(nav.control, len(pids) - 1)
+        if action in ("nav_up", "nav_down"):
+            nav.grab = False
+            nav.control = max(0, min(len(pids) - 1, nav.control + (1 if action == "nav_down" else -1)))
+        elif nav.grab:                                   # ◄ ► change the grabbed value
+            p = self.params[pids[nav.control]]
+            sign = 1 if action == "nav_right" else -1
+            if p.step:
+                value = p.value + sign * p.step
+            else:
+                value = p.from_normalized(p.normalized() + sign / VALUE_STEPS)
+            self.set_from_screen(p.id, value)
+        else:                                            # ◄ ► change tab
+            labels = [g[0] for g in self.nav_groups()]
+            i = labels.index(nav.tab) if nav.tab in labels else 0
+            nav.tab = labels[max(0, min(len(labels) - 1, i + (1 if action == "nav_right" else -1)))]
+            nav.control = 0
+        nav.changed()
+
+    def _sounds(self) -> tuple:
+        library = self.sample_library
+        return tuple(getattr(library, "samples", ())) if library is not None else ()
+
+    def _sample_index(self) -> int:
+        return max(0, min(self.nav.sample, len(self._sounds()) - 1))
+
+    def _samples_arrow(self, action: str) -> None:
+        nav = self.nav
+        if action in ("nav_up", "nav_down"):
+            nav.sample = max(0, min(len(self._sounds()) - 1,
+                                    nav.sample + (1 if action == "nav_down" else -1)))
+        else:                                            # ◄ ►: which voice "Use for" chooses
+            self.instrument.step_sample_focus(1 if action == "nav_right" else -1)
+        nav.changed()
+
+    def nav_sample_rel(self) -> str:
+        sounds = self._sounds()
+        return sounds[self._sample_index()].rel if sounds and self.nav.page == "samples" else ""
+
+    def nav_view(self, view: str) -> None:
+        """The screen swapped picture and controls itself (NAV-B): follow it."""
+        if view in ("picture", "controls") and view != self.nav.view:
+            self.nav.view, self.nav.grab = view, False
+            self.nav.changed()
+
+    def nav_tab(self, label: str) -> None:
+        """A tab chosen on the screen (NAV-B)."""
+        if label in [g[0] for g in self.nav_groups()] and label != self.nav.tab:
+            self.nav.tab, self.nav.control, self.nav.grab = label, 0, False
+            self.nav.changed()
+
+    def update_nav(self) -> None:
+        """The field square hides a while after the arrows were last used."""
+        nav = self.nav
+        if nav.cell is not None and self.clock() - nav.cell_at > CELL_SHOW_S:
+            self.instrument.nav_cell = None
+            nav.cell = None
+            nav.changed()
 
     def _on_selector_pad(self, e: ControlEvent) -> None:
         if e.kind == "press" and e.control == "pad" and e.y == self.selector_row \
@@ -553,6 +708,7 @@ class PlaySession:
             self._advance_glides(now)
         if not self.switching:
             self.instrument.update(now)
+        self.update_nav()
         if now - self._last_led_flush >= self.led_interval:
             self._last_led_flush = now
             self.flush_leds()
@@ -615,14 +771,19 @@ class PlaySession:
         page = self.nav.page
         if action in PAGE_ACTIONS:
             return page == PAGE_ACTIONS[action]
+        view = self.nav.view
+        playing_nav = page is None and (view == "controls" or self.instrument.field_nav)
+        if action == "page_controls":
+            return page is None and view == "controls"
         if action in ("nav_left", "nav_right"):
-            return page == "instruments"
+            return page in ("instruments", "samples") or playing_nav
         if action == "nav_up" or action == "nav_down":
-            return False
+            return page == "samples" or playing_nav
         if action == "back":
-            return page is not None
+            return page is not None or (page is None and view == "controls") or \
+                self.nav.cell is not None
         if action == "ok":
-            return page in (None, "instruments")
+            return page in (None, "instruments", "samples")
         return True
 
     def _selector_leds(self, driver) -> dict[int, tuple]:
