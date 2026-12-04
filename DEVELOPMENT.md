@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+**Each voice its own knobs (0.4.2rc1).** Proposed after Roy's test of 0.4.1rc1 and
+chosen by him on 2026-12-04 ("Yes, build that set"). Built and tested in the cloud;
+**waiting for Roy's test** (TESTING.md "Each voice its own knobs"). AD-43. The 0.4.0
+approval and the SEDIMENT decision are still Roy's to make.
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 368 tests pass (5 new in `tests/test_voice_knobs.py`) | Tested (cloud), JACK dummy driver |
+| Each voice, four organisms, real scsynth, peak output with its knobs at default / all 0 / all 1: Drone 0.22/0.31/0.16, Mist 0.23/0.20/0.20, Pluck 0.20/0.07/0.28, Pulse 0.20/0.24/0.29, Bloom 0.16/0.34/0.37, Wanderer 0.19/0.14/0.11, Resonator 0.17/0.05/0.25; all below the ceiling, none silent, no server errors | Measured (cloud). Bloom's fast settings peak higher in a short window (its swells open more often) |
+| How each knob sounds, on Roy's controllers | Waiting for Roy |
+
 **WEB-A: phone and iPad page (version 0.4.1rc1).** Asked for by Roy on 2026-12-04 ("would
 you be able to also make the html interface that will let me see the visual feedback
 and control settings etc from I phone or iPad without relying on screen sharing"),

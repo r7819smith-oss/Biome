@@ -655,6 +655,18 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-43 Each voice its own knobs. Adopted 2026-12-04 (0.4.2rc1, Roy's choice).
+`CHARACTER` (mycelium_sound.py) lists each synth voice's own sound controls, all 0-1,
+parameters `mycelium.<key>_<species>`, sent to its SynthDef as new arguments
+(`SYNTH_ARG` renames `gate` to `gate_len` and `drift` to `wander`, which the SynthDefs
+already use); `VOICE_KNOBS` (mycelium.py) says which six a strip's knobs are, on the two
+layers. Width, Fade and Detune exist only where they are on a voice's knobs. Defaults
+reproduce the earlier sound; new UGens: BHiPass (Mist air), CombC (Pluck echo, bounded
+4 s), PulseCount and DelayN.kr (Pulse swing), DynKlank (Resonator metal; SuperCollider
+help "DynKlank"). Gains are evened so the extremes stay near the default level.
+*Why:* Roy: the shared Tone/Octave and Width/Fade/Detune knobs were "not the most
+inspiring or useful choices". Tone and Octave stay on the Controls page.
+
 ### AD-42 Phone and iPad page. Adopted 2026-12-04 (WEB-A, 0.4.1rc1).
 Roy asked for "the html interface that will let me see the visual feedback and control
 settings etc from iPhone or iPad without relying on screen sharing". `biome/web/`

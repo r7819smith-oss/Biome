@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 0.4.2rc1 (each voice its own knobs, 2026-12-04)
+
+- Roy found the strip knobs the same for every voice and "not the most inspiring". Each
+  synth voice now has six knobs of its own (tap Shift for the second three):
+  - **Drone**: Motion, Shimmer (a glow of a fifth and two octaves up), Sub (an octave
+    below) / Drift (the note wanders slowly), Width, Fade.
+  - **Mist**: Breath, Air (airy hiss above), Focus (wide wash to almost a whistle) /
+    Width, Swell, Detune.
+  - **Pluck**: Activity, Ring (how long it rings), Body (dark to bright string) / Echo
+    (a soft repeat), Width, Detune.
+  - **Pulse**: Chaos, Gate (ticks to long notes), Swing / Accent (some pulses louder and
+    brighter), Width, Tone.
+  - **Bloom**: Motion, Chord (open fifths, the glassy chord, a beating cluster), Unfold
+    (how slowly it opens) / Width, Fade, Detune.
+  - **Wanderer**: Drift, Smear (short grains to long washes), Reach (how far around its
+    point it reads) / Pitch scatter, Reverse (some grains backwards), Width.
+  - **Resonator**: Strikes, Ring, Metal (in tune, the small bar, a clanging bell) /
+    Damping (upper partials die sooner, darker), Width, Detune.
+- Tone and Octave are on each voice's Controls tab (screen and phone). Grain mode keeps
+  its knobs (Density, Size, Octave / Spray, Position, Pitch scatter).
+- At their middle or zero settings the new knobs leave each voice as it was, so presets
+  sound the same. Width, Fade or Detune a voice no longer has were at their defaults in
+  every factory preset; in your own presets they are ignored.
+
 ## 0.4.1rc2 (phone and iPad page fits the screen, sounds, 2026-12-04)
 
 - Roy's test: "layout should fit to screen size" and "no sample choice options". The

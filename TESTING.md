@@ -152,6 +152,23 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Each voice its own knobs (0.4.2rc1)
+
+Deploy from the MacBook as usual. MYCELIUM, a few organisms of the voice on a strip.
+For each voice, turn its three knobs, then tap Shift and turn the next three (the knob
+names show in the message line and on the phone):
+
+1. Drone: Motion, Shimmer, Sub / Drift, Width, Fade.
+2. Mist: Breath, Air, Focus / Width, Swell, Detune.
+3. Pluck: Activity, Ring, Body / Echo, Width, Detune.
+4. Pulse: Chaos, Gate, Swing (swing shows with chaos at 0) / Accent, Width, Tone.
+5. Bloom: Motion, Chord, Unfold / Width, Fade, Detune.
+6. Wanderer: Drift, Smear, Reach / Pitch scatter, Reverse, Width.
+7. Resonator: Strikes, Ring, Metal / Damping, Width, Detune.
+8. Does each knob do something you can hear? Any that jump in level, click, or that you
+   would swap for something else?
+9. Recall a factory preset and one of your own: they should sound as before.
+
 ## Phone and iPad page (0.4.1rc1, after the 0.4.0rc1 test)
 
 Deploy from the MacBook as usual once Claude has pushed it. Phone or iPad on the same
