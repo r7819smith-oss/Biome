@@ -51,6 +51,13 @@ cmd_deploy() {
   if [[ "$ref" == "HEAD" ]] && [[ -n "$(git -C "$REPO" status --porcelain --untracked-files=no)" ]]; then
     echo "Note: uncommitted changes are not deployed; only the last commit ($short) is."
   fi
+  local running_sha
+  running_sha="$("${SSH[@]}" 'sed -n "s/^commit *//p" ~/BIOME/current/DEPLOYED.txt 2>/dev/null' || true)"
+  if [[ "$running_sha" == "$sha" ]] && [[ "${2:-}" != "--again" ]]; then
+    echo "The mini already has this build: BIOME $version ($short, $(git -C "$REPO" log -1 --format=%s "$sha" | cut -c1-60))."
+    echo "Nothing new to deploy. (To copy it again anyway: macmini.sh deploy $ref --again)"
+    return
+  fi
   name="$(date +%Y%m%d-%H%M%S)-v$version-$short"
   echo "Deploying BIOME $version ($short, $(git -C "$REPO" log -1 --format=%s "$sha" | cut -c1-60)) as $name"
   sync_tools
