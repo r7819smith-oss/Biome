@@ -55,7 +55,13 @@ so far is in PR #1.
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
 
-## Launchpad layout v2 (0.3.11)
+## Launchpad layout v2 (0.3.11), approved; follow-up 0.3.12
+
+**Approved by Roy on 2026-12-04** on the mini: "tried all new buttons and working well.
+LAyout more logical." He asked that Record stay for recording samples only (it is: it
+only records line in, and freeze is Shift + pad) and noted the fifth seed button looked
+empty. It was mapped (Bloom) but lit at 20% of a pale teal, which reads as off on the
+Pro, so 0.3.12 lights idle seed buttons at 40%.
 
 Roy, 2026-12-04: "I think the select seed could be moved to replace the mutes on the
 launchpad. This frees up the space on the far left column ... keeping play/record as

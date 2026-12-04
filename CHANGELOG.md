@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.3.12 (layout v2 follow-up, 2026-12-04)
+
+- The seed buttons on the Launchpad's bottom row are lit brighter when idle. The Bloom
+  seed button (under the fifth species button) looked empty on Roy's Launchpad; it was
+  there, but too dim. They still flash bright when they seed.
+
 ## 0.3.11 (Launchpad layout v2 for MYCELIUM, 2026-12-04)
 
 Roy's layout: the species move to the row under the grid, so the left column keeps its

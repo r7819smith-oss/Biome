@@ -299,7 +299,7 @@ class Mycelium(Instrument):
             return _scale(colour, 0.08 + 0.92 * max(self.gain))
         if action in SEED_ACTIONS:                    # dim; flashes bright when it seeds
             i = SEED_ACTIONS[action]
-            return _scale(SPECIES_LED[i], 1.0 if self._now - self._seed_flash[i] < SEED_FLASH_S else 0.2)
+            return _scale(SPECIES_LED[i], 1.0 if self._now - self._seed_flash[i] < SEED_FLASH_S else 0.4)   # 0.2 looked off on the Pro (Roy)
         return colour
 
     def handle_touch(self, name: str, value) -> None:
