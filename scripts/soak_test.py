@@ -18,6 +18,11 @@ and then leaves it alone (no MIDI, no screen), as Roy might leave it growing for
 hour. It also reports the population and output level, and checks that the field stays
 within its limits, keeps living and keeps sounding.
 
+Since SG-F, `--autonomous` plants all eight species with Mist and Bloom on grains, and
+once a minute flips a species' Synth/Grains switch or gives a species another demo
+sound, so sounds are loaded and freed all along; it checks the number of sounds in the
+server stays bounded.
+
 Plays sound at a low level (master -30 dB): turn monitoring down. Real controllers are
 not used, so it can run while they are unplugged.
 """
@@ -122,7 +127,11 @@ def plant_mycelium(control) -> None:
     control.command("select_instrument", "mycelium")
     time.sleep(2.0)                                   # the switching fade
     control.command("preset_defaults")
-    for species, (x, y) in enumerate(((1, 6), (3, 4), (5, 5), (6, 2), (2, 1))):
+    # Second growth (SG-F): all eight species, Mist and Bloom on grains.
+    control.command("set", "mycelium.grains_mist", 1)
+    control.command("set", "mycelium.grains_bloom", 1)
+    for species, (x, y) in enumerate(((1, 6), (3, 4), (5, 5), (6, 2), (2, 1), (0, 3),
+                                      (7, 7), (4, 0))):
         control.command("set", "mycelium.species", species)
         control.command("touch", "pad", (x, y, True))
         control.command("touch", "pad", (x, y, False))
@@ -234,6 +243,9 @@ def main() -> int:
     worst_loop = worst_peak = 0.0
     print(" min   DSP avg/peak  late  loop ms  voices  synths  RSS MB  errors  instrument")
     field = FieldWatch() if args.autonomous else None
+    growth_rng = random.Random(args.seed + 2000)
+    next_growth = time.monotonic() + 60
+    most_sounds = 0
     while time.monotonic() < end:
         if app:
             app.processEvents()
@@ -253,6 +265,18 @@ def main() -> int:
             print("Audio state changed to", s.audio, s.audio_detail)
         if field:
             field.watch(s, control.engine.synth_count if control.engine else -1)
+            most_sounds = max(most_sounds, len(control.bank.loaded()))
+            if time.monotonic() >= next_growth:         # SG-F: switches and sound changes
+                next_growth = time.monotonic() + 60
+                from biome.instruments.ecosystem import SPECIES
+                name = growth_rng.choice([n for n in SPECIES if n != "spore"])
+                if growth_rng.random() < 0.5:
+                    on = int({p.id: p.value for p in s.params}.get(f"mycelium.grains_{name}", 0))
+                    control.command("set", f"mycelium.grains_{name}", 1 - on)
+                else:
+                    sounds = [x.rel for x in control.samples.samples]
+                    if sounds:
+                        control.command("use_sample", name, growth_rng.choice(sounds))
             time.sleep(0.02)
             continue
         if time.monotonic() >= next_screen:
@@ -284,6 +308,8 @@ def main() -> int:
     ok = synths == 3 and not failures and s.internal_errors == 0
     if field:
         ok = field.report() and ok
+        print(f"Most sounds loaded at once: {most_sounds} (at most 8, one per species).")
+        ok = ok and most_sounds <= 8 + 2           # plus ones fading out after a change
     print(f"Synths left: {synths} (expected 3: effects, input stage and master). Server errors: {failures or 'none'}.")
     print("SOAK TEST PASSED" if ok else "SOAK TEST FAILED")
     return 0 if ok else 1
