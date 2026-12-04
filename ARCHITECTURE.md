@@ -551,6 +551,17 @@ Shift (instrument action `shift`) turns track left/right into key steps. *Why:* 
 plan agreed with Roy (Claude Doc, 2026-12-02); moving only between whole squares keeps
 pitches in the scale and the field readable on the Launchpad.
 
+### AD-36 MYCELIUM contest. Adopted 2026-12-04 (SG-B).
+`Ecosystem._contest`: for each pair from `relations()` (grown neighbours of different
+species), with probability CONTEST_PER_S x contest x dt, both roll `randint(1, 20)` plus
+`round(3 x energy)`; the loser's `species` becomes the winner's at once (it reacts and
+spreads as its new kind) and `was` keeps the old one for CONVERT_S (15 s) so the
+picture and LEDs can blend. `SpeciesVoices` notices a species change and crossfades:
+the old synth is released over CROSSFADE_S (8 s) into the bounded releasing pool, the
+new one starts with that attack. MAX_CONVERTING = 4. Movement and Contest each have an
+Off/On parameter (Roy). *Why:* Roy's own design (2026-12-02) with the defaults he
+approved in the plan; the simulation results are in DEVELOPMENT.md.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

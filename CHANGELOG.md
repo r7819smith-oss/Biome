@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.3.7 (milestone SG-B, Contest, 2026-12-04)
+
+- MYCELIUM organisms of different species that sit next to each other now and then
+  roll dice. The loser slowly turns into the winner's species: its colour blends over
+  15 seconds and its sound crossfades into the new voice. One species may come to rule
+  the field for a while, but never predictably.
+- New Contest setting on the Controls page (how often they roll), and Off/On switches
+  for Movement and Contest. All are saved in presets.
+
 ## 0.3.6 (milestone SG-A, Movement, 2026-12-03)
 
 - MYCELIUM organisms now move now and then: one glides to a free square next to it over

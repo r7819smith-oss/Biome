@@ -2,6 +2,12 @@
 
 ## Current milestone
 
+**SG-B: Contest (version 0.3.7).** Authorised by Roy on 2026-12-04 ("yes please. With
+the fight and movement they should both have an on off switch in the settings"). Built
+and tested in the cloud, deployed to the Mac mini; **waiting for Roy's test** (TESTING.md
+"Milestone SG-B test"). Next: AO-A (audio output chooser), then NAV-A, each after
+Roy's go.
+
 **SG-A: Movement (version 0.3.6), the first step of MYCELIUM second growth.** Authorised
 by Roy on 2026-12-03 ("Brilliant. Lets take the next step", to be worked on overnight).
 Approved by Roy on 2026-12-04 on the Mac mini ("yes that all worked"). SG-B (Contest)
@@ -37,6 +43,36 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SG-B (0.3.7)
+
+- **Contest** (AD-36; Roy's dice-roll idea): each pair of grown neighbours of different
+  species rolls now and then (at Contest 0.5 about once every 30 seconds per pair). Each
+  rolls a d20 plus up to 3 for its energy; the higher wins, a tie does nothing, and no
+  species gets a better die. The loser keeps its square, energy and age and becomes the
+  winner's species over 15 seconds: its colour blends on the screen and the Launchpad,
+  and its old voice fades out over 8 s while the new species' voice fades in. Frozen
+  organisms, seedlings and organisms already converting take no part; at most four
+  conversions at once, so the synth count stays bounded.
+- **Contest** setting (0-1, default 0.5) on the Controls page, and **Off/On switches**
+  for Movement and Contest (Roy), all saved in presets. Factory presets: Still pond 0.2,
+  Sparse dew 0.3, Glass garden 0.4, Pulse colony 0.5, Dense mat 0.6.
+- **Simulation** (8 one-hour runs per setting, default ecosystem, Movement 0.5): one
+  species held 80% or more of the field for 43% of the time with Contest 0, 60% at
+  0.25, 55% at 0.5 and 62% at 1. The longest reign was 14 to 18 minutes at every
+  setting, and the ruling species differed from run to run (every species led at some
+  point). About 17 conversions an hour at 0.5 and 26 at 1. The field never died out.
+  So Contest makes takeovers a little more common, but not permanent or predictable.
+
+## Test status for SG-B
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 293 tests pass (8 new) | Tested (cloud), JACK dummy driver |
+| Contest: none at 0; about once per pair per 30 s at 0.5; slow conversion keeps its square; fair dice over 400 contests; frozen and seedlings left alone; at most four at once; crossfaded voice; switches stop movement and contests | Tested (cloud) |
+| Five-minute autonomous soak with the window: passed, no late messages, at most 16 synths. One short audio-load peak near 50%, also seen with Contest off (see Known issues) | Tested (cloud) |
+| Screenshots of a conversion and the switches (project files, `milestone-SG-B/`) | Checked (cloud, offscreen) |
+| How contests look and sound on the Mac mini | **Not yet tested** (needs Roy) |
 
 ## Completed in SG-A (0.3.6)
 
@@ -228,7 +264,8 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-C | Samples page on the touchscreen | Approved 2026-12-03 (0.3.3) |
 | SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 approved |
 | SG-A | Movement | Approved 2026-12-04 (0.3.6) |
-| SG-B | Contest | |
+| SG-B | Contest | Built 2026-12-04 (0.3.7), waiting for Roy's test |
+| AO-A | Audio output chooser on the System page, so BIOME follows headphones, speakers or the UMC22 without a restart (Roy, 2026-12-04, after the Mac mini kept playing through its speaker) | After SG-B, before NAV-A |
 | NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | After SG-B, on this branch |
 | SG-C to SG-F | Strip slots (with the new left column: only five species buttons, showing the five species on the strips); Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 
@@ -899,6 +936,13 @@ Roy approved the overnight recommendations (proposal in the project files,
   Wi-Fi network from the Pi or a travel router (desk check, not tried).
 
 ## Known issues and limitations
+
+- **Short audio-load peaks of about 50% (found 2026-12-04, SG-B):** in some cloud soak
+  runs one status reading shows a peak near 50% (and once an average near 45%) for a
+  moment, then back to 3-5%. No late messages, no errors. It follows the field's random
+  path: it appears with Contest switched off too (seeds 3 and 4), and not with others.
+  Engine calls around it are ordinary level and brightness changes. Not yet explained;
+  to watch on the Mac mini. Likely the cloud machine, but not proven.
 
 Stage 2 (2A-2F):
 - The effects are one shared reverb and one delay (no per-instrument effect chains).

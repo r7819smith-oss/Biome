@@ -152,6 +152,23 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone SG-B test on the Mac mini (Contest, 0.3.7)
+
+Already deployed to the mini by Claude (or deploy as below). Choose MYCELIUM.
+
+1. Plant organisms of two or three species next to each other and let them grow.
+2. Watch for a contest: one organism slowly changes colour to its neighbour's, over
+   about 15 seconds, on the screen and the Launchpad. Listen: its sound crossfades
+   into the new species' voice. (At the default Contest, each touching pair rolls
+   about once every 30 seconds, and about one roll in 20 is a tie.)
+3. Controls page: set Contest to 1 for many contests, then the Contest switch to Off:
+   no more changes. Movement switch Off: nothing moves, whatever the Movement knob says.
+4. Freeze an organism: it never loses a contest.
+5. Save a preset with the switches Off, load another, then load yours again: they come
+   back Off.
+6. Leave it for twenty minutes: does one species take over? Does it feel like a fight
+   worth hearing, too fast, or too slow?
+
 ## Milestone SG-A test on the Mac mini (Movement, 0.3.6)
 
 Deploy from the MacBook (`deploy/macmini/macmini.sh deploy`, or the `.worktrees/macmini/`
