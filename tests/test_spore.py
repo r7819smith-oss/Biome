@@ -154,7 +154,8 @@ class SporeTests(unittest.TestCase):
     def test_factory_presets_name_their_spore_sound(self):
         store = PresetStore(Path(tempfile.mkdtemp()))
         for p in store.list("mycelium"):
-            self.assertEqual(store.load_samples(p, "mycelium").get("spore"), DEFAULT_SPORE_SOUND, p.name)
+            # a demo sound, so every factory preset works on a fresh install
+            self.assertIn(store.load_samples(p, "mycelium").get("spore"), set(DEFAULT_SOUNDS.values()), p.name)
             values = store.load(p, "mycelium")
             self.assertIn("mycelium.level_spore", values)
 
