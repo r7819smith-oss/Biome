@@ -138,6 +138,8 @@ class PlaySession:
         self._led_sent: dict[str, dict[int, tuple]] = {}
         self._last_led_flush = 0.0
         self._changed: dict[str, float] = {}   # parameter id -> time changed, for the log
+        self._shift_held: dict[str, bool] = {}  # controller diagnostics (SG-D2)
+        self._diag_seen: set = set()
         self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
@@ -287,7 +289,29 @@ class PlaySession:
 
     # Events -----------------------------------------------------------------
 
+    DIAG_LINES = 40             # at most this many controller diagnostics per session
+
+    def _diagnose(self, e: ControlEvent) -> None:
+        """Log what a controller sends while its Shift is held, and messages BIOME does
+        not recognise, each once (SG-D2: Roy found Shift + knob did nothing), so the
+        log shows what the hardware really does."""
+        if e.control == "shift" and e.kind in ("press", "release"):
+            self._shift_held[e.device] = e.kind == "press"
+            return
+        if e.kind == "unmapped" and e.device != "MIDI":
+            key, text = (e.device, "unmapped", e.control), f"{e.device} sent a message BIOME does not use: {e.control}"
+        elif self._shift_held.get(e.device) and e.kind in ("press", "turn", "position"):
+            key = (e.device, "shift", e.control, e.x, e.y, e.kind)
+            where = "" if e.x is None else f" {e.x + 1}" + ("" if e.y is None else f", row {e.y + 1}")
+            text = f"With Shift held, {e.device} sent: {e.control}{where} {e.kind}"
+        else:
+            return
+        if key not in self._diag_seen and len(self._diag_seen) < self.DIAG_LINES:
+            self._diag_seen.add(key)
+            self.log(text)
+
     def handle(self, e: ControlEvent) -> None:
+        self._diagnose(e)
         if e.kind == "connected":
             self._led_sent.pop(e.device, None)          # send the full LED state again
             return
