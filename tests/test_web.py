@@ -141,6 +141,26 @@ class Served(unittest.TestCase):
         self.assertTrue(self.command("preset_recall", name, kind))
         self.assertTrue(wait_for(lambda: self.c.snapshot().preset == name))
 
+    def test_sounds_for_each_species(self):
+        """Roy, 2026-12-04: "no sample choice options for phone or iPad"."""
+        status, _, body = self.call("/sounds")
+        listed = json.loads(body)
+        self.assertEqual(status, 200)
+        rels = [s[0] for s in listed["sounds"]]
+        self.assertIn("Drone low.wav", rels)
+        state = json.loads(self.call("/state")[2])
+        self.assertEqual(state["sounds_key"], listed["key"])
+        self.assertEqual([s[0] for s in state["slots"]][-2:], ["wanderer", "resonator"])
+        self.assertTrue(self.command("use_sample", "wanderer", "Drone low.wav"))
+        self.assertTrue(wait_for(lambda: dict((s, r) for s, _, r in self.c.snapshot().sample_slots)
+                                 ["wanderer"] == "Drone low.wav"))
+        self.assertTrue(self.command("audition", "Mist.wav"))
+        self.assertTrue(self.command("audition_stop"))
+        self.assertFalse(self.command("use_sample", "wanderer", "../../etc/passwd"))
+        self.assertFalse(self.command("use_sample", "nobody", "Mist.wav"))
+        self.assertFalse(self.command("audition", "/Users/roy/secret.wav"))
+        self.assertEqual(self.call("/sounds", cookie=False)[0], 401)
+
     def test_anything_else_is_refused(self):
         for name, args in (("set_position", ["input.dry", 1.0]),      # feedback risk
                            ("set_position", ["master.volume", 2.0]),  # out of range

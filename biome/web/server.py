@@ -127,6 +127,7 @@ class WebRemote:
         self._choices: dict[str, tuple] = {}             # instrument id -> {pid: labels}
         self._lock = threading.Lock()
         self._addresses: list[str] | None = None
+        self._sounds_cache = None
 
     @property
     def running(self) -> bool:
@@ -290,7 +291,26 @@ class WebRemote:
             "messages": list(snap.messages[-3:]),
             "dsp": [round(snap.dsp_avg, 1), round(snap.dsp_peak, 1)],
             "controllers": list(snap.controllers),
+            # Sounds (Roy, 2026-12-04: "no sample choice options for phone or iPad")
+            "slots": [[slot, label, rel] for slot, label, rel in snap.sample_slots],
+            "slot_focus": snap.sample_focus,
+            "sounds_key": self._sounds(snap)[0],
+            "audition": list(snap.audition[:2]),
         }
+
+    def _sounds(self, snap) -> tuple[str, list]:
+        """The library list, sent only when the page asks (/sounds): it can be long.
+        Its key changes when the library does, so the page knows to ask again."""
+        sounds = snap.samples.sounds if snap.samples else ()
+        if self._sounds_cache is None or self._sounds_cache[0] is not sounds:
+            listed = [[v.rel, v.name, v.category, round(v.seconds, 1)] for v in sounds]
+            key = hashlib.sha1(json.dumps(listed).encode()).hexdigest()[:12]
+            self._sounds_cache = (sounds, key, listed)
+        return self._sounds_cache[1], self._sounds_cache[2]
+
+    def sounds(self) -> dict:
+        key, listed = self._sounds(self.control.snapshot())
+        return {"key": key, "sounds": listed}
 
     # What the page may do --------------------------------------------------------------
 
@@ -320,6 +340,13 @@ class WebRemote:
         elif name == "preset_recall" and len(args) == 2 and \
                 [args[0], args[1]] in [[p.name, p.kind] for p in snap.presets]:
             self.control.command(name, args[0], args[1])
+        elif name in ("use_sample", "audition") and \
+                len(args) == (2 if name == "use_sample" else 1) and \
+                (name == "audition" or args[0] in {slot for slot, _, _ in snap.sample_slots}) and \
+                args[-1] in {v.rel for v in (snap.samples.sounds if snap.samples else ())}:
+            self.control.command(name, *args)
+        elif name == "audition_stop" and not args:
+            self.control.command(name)
         elif name == "touch" and len(args) == 2 and args[0] in TOUCH_NAMES:
             value = args[1]
             if args[0] == "pad":
@@ -389,11 +416,12 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             self._send(HTTPStatus.OK, PAGE.read_bytes(), "text/html; charset=utf-8")
-        elif path == "/state":
+        elif path in ("/state", "/sounds"):
             if not self.remote.signed_in(self.headers.get("Cookie")):
                 self._json(HTTPStatus.UNAUTHORIZED, {"signed_in": False})
             else:
-                self._json(HTTPStatus.OK, self.remote.state())
+                self._json(HTTPStatus.OK, self.remote.state() if path == "/state"
+                           else self.remote.sounds())
         else:
             self._send(HTTPStatus.NOT_FOUND, b"", "text/plain")
 
