@@ -20,6 +20,9 @@ Playing (spec §7.1 "Launchpad interaction", agreed with Roy 2026-12-02):
 
 Movement (second growth, SG-A): now and then an organism glides to a free square next
 to it (ecosystem.py); the Movement knob sets how often.
+Contest (SG-B): neighbours of different species now and then roll dice; the loser
+slowly turns into the winner's species, its colour and sound crossing over. Contest
+sets how often; Movement and Contest each have an Off/On switch (Roy, 2026-12-04).
 
 Lights: each organism shows its species colour, brighter with more energy, gently
 pulsing (faster with more energy; BIOME's own brightness updates, R4). A frozen
@@ -37,6 +40,7 @@ from .base import Instrument
 from .ecosystem import MAX_ORGANISMS, SPECIES, SPECIES_NAMES, Ecosystem
 from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SWITCH_RELEASE_S, SpeciesVoices
 
+ON_OFF = ("Off", "On")
 STEP_S = 0.05               # the ecosystem advances 20 times a second
 LONG_PRESS_S = 0.6          # holding an organism this long removes it
 
@@ -106,6 +110,11 @@ class Mycelium(Instrument):
             Parameter("mycelium.tempo", "Pulse tempo", 40.0, 160.0, 72.0, unit="bpm", step=1),
             # Second growth (SG-A, Roy): organisms move now and then; 0 = still.
             Parameter("mycelium.movement", "Movement", 0.0, 1.0, 0.5),
+            Parameter("mycelium.movement_on", "Movement switch", 0, 1, 1, step=1,
+                      labels=ON_OFF),
+            # SG-B (Roy's dice-roll contests); both switches at Roy's request, 2026-12-04.
+            Parameter("mycelium.contest", "Contest", 0.0, 1.0, 0.5),
+            Parameter("mycelium.contest_on", "Contest switch", 0, 1, 1, step=1, labels=ON_OFF),
             # One strip per species on the Launch Control (2G, Roy): level, activity,
             # tone and octave, listed together on the Controls page.
             *[p for s, n in zip(SPECIES, SPECIES_NAMES) for p in _species_strip(s, n)],
@@ -341,7 +350,9 @@ class Mycelium(Instrument):
         self.eco.step(dt, v("mycelium.growth"), int(v("mycelium.population")),
                       spread=v("mycelium.spread"), mutation=v("mycelium.mutation"),
                       resources=v("mycelium.resources"), harmony=v("mycelium.harmony"),
-                      lifespan=v("mycelium.lifespan"), movement=v("mycelium.movement"))
+                      lifespan=v("mycelium.lifespan"),
+                      movement=v("mycelium.movement") if v("mycelium.movement_on") else 0.0,
+                      contest=v("mycelium.contest") if v("mycelium.contest_on") else 0.0)
         if self.selected not in self.eco.organisms:
             self.selected = None
         self.voices.sync(now, force=self._resend)
@@ -368,6 +379,10 @@ class Mycelium(Instrument):
                     _scale(SPECIES_LED[r.species], k)
         for o in self.eco.organisms.values():
             colour = SPECIES_LED[o.species]
+            k = o.converting
+            if k is not None:                          # turning into the winner (SG-B)
+                old = SPECIES_LED[o.was]
+                colour = tuple(int(a + (b - a) * k) for a, b in zip(old, colour))
             if o.frozen:                               # paler: mixed towards white
                 colour = tuple(int(c * 0.6 + 127 * 0.4) for c in colour)
             k = self._brightness(o)
@@ -401,7 +416,9 @@ class Mycelium(Instrument):
                    for n in self.eco.neighbours(selected)):
                 words.append("fed")
             near = ", ".join(words)
-        return {"field": field, "residues": residues, "selected": self.selected,
+        converting = {o.id: (o.was, round(o.converting, 2))
+                      for o in self.eco.organisms.values() if o.was is not None}
+        return {"field": field, "converting": converting, "residues": residues, "selected": self.selected,
                 "info": info, "near": near, "species": self.species, "links": links, "relations": relations,
                 "palette": tuple(zip(SPECIES_NAMES, SPECIES_RGB)),
                 "gain": tuple(round(g, 2) for g in self.gain),

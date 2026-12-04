@@ -26,6 +26,8 @@ changes; every value is smoothed in the SynthDef, so nothing clicks.
   or brighter) and an octave (-2 to +2; folded up if it would fall below 40 Hz).
 - **Neighbour reactions** (2G follow-up): neighbours of other species shade an
   organism's brightness, activity and motion (ecosystem.py, `reactions`).
+- **Contest** (SG-B): an organism that loses a dice roll changes species; its old
+  synth fades out over CROSSFADE_S while one of the new species fades in.
 - **Mutation** (2C): a seedling's tuning offset bends its pitch by up to 40 cents and
   its tone shifts its brightness; harmonic attraction pulls the tuning back in.
 
@@ -58,6 +60,7 @@ CLOCK = "biome_myc_clock"
 MAX_RELEASING = MAX_ORGANISMS
 SET_INTERVAL_S = 0.15
 SWITCH_RELEASE_S = 1.0      # fade when switching away (matches the switch fade)
+CROSSFADE_S = 8.0           # a converted organism's old voice fades out and its new one in (SG-B)
 
 
 def note_to_hz(note: float) -> float:
@@ -100,6 +103,7 @@ class SpeciesVoices:
         self.inst = instrument
         self.nodes: dict[int, int] = {}              # organism id -> node
         self.sent: dict[int, tuple[float, dict]] = {}  # organism id -> (time, last values)
+        self.kind: dict[int, int] = {}               # organism id -> species its synth plays
         self.releasing: list[tuple[float, int]] = []  # (expected end, node), oldest first
         self.clock: int | None = None                # the shared pulse clock (2D)
 
@@ -154,9 +158,16 @@ class SpeciesVoices:
             self.engine.synth_set(self.clock, {"tempo": self.inst.params.value("mycelium.tempo")})
         for oid, o in organisms.items():
             values = self._values(o)
+            attack = ATTACK[o.species]
+            if oid in self.nodes and self.kind.get(oid) != o.species:
+                # Converted by a contest (SG-B): the old voice fades out while the new
+                # species' voice fades in, in the same place.
+                self._release(oid, CROSSFADE_S, now)
+                attack = CROSSFADE_S
             if oid not in self.nodes:
                 self.nodes[oid] = self.engine.synth_on(
-                    SYNTHDEFS[o.species], dict(values, attack=ATTACK[o.species]))
+                    SYNTHDEFS[o.species], dict(values, attack=attack))
+                self.kind[oid] = o.species
                 self.sent[oid] = (now, values)
                 continue
             last_time, last = self.sent[oid]
@@ -170,6 +181,7 @@ class SpeciesVoices:
     def _release(self, oid: int, release: float, now: float) -> None:
         node = self.nodes.pop(oid)
         self.sent.pop(oid, None)
+        self.kind.pop(oid, None)
         self.engine.synth_release(node, release)
         self._limit_tails(MAX_RELEASING - 1, now)
         self.releasing.append((now + release + 0.05, node))
@@ -201,6 +213,7 @@ class SpeciesVoices:
         self.clock = None
         self.nodes.clear()
         self.sent.clear()
+        self.kind.clear()
         self.releasing.clear()
 
     @property

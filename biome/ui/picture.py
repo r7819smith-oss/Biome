@@ -204,8 +204,15 @@ class InstrumentPicture(QWidget):
                     p.setPen(QPen(QColor(*colours[species]), max(1.5, 2.5 * self.scale)))
                     p.setBrush(Qt.NoBrush)
                     p.drawEllipse(centre(x, y), cell * 0.47, cell * 0.47)
+        converting = v.get("converting", {})
         for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
             c = QColor(*colours[species])
+            if oid in converting:                # losing a contest (SG-B): blends over
+                was, k = converting[oid]
+                o_ = QColor(*colours[was])
+                c = QColor(int(o_.red() + (c.red() - o_.red()) * k),
+                           int(o_.green() + (c.green() - o_.green()) * k),
+                           int(o_.blue() + (c.blue() - o_.blue()) * k))
             fade = 1.0 if life < 0.8 else max(0.25, 1.0 - (life - 0.8) / 0.2 * 0.75)
             gains = v.get("gain", ())                # a species faded from its button (2G)
             if species < len(gains):
