@@ -281,6 +281,14 @@ class AudioEngine:
                                                    buf=(100, 899))
     INSTRUMENT_SYNTHS["biome_myc_resonator"] = dict(INSTRUMENT_SYNTHS["biome_myc_pluck"],
                                                     buf=(100, 899))
+    # Each voice's own sound controls (0.4.2, Roy's choice): all 0-1.
+    for _name, _keys in {"drone": ("shimmer", "sub", "wander"), "mist": ("air", "focus"),
+                         "pluck": ("ring", "body", "echo"), "pulse": ("gate_len", "swing", "accent"),
+                         "bloom": ("chord", "unfold"),
+                         "wanderer": ("smear", "reach", "reverse", "scatter"),
+                         "resonator": ("ring", "metal", "damping")}.items():
+        INSTRUMENT_SYNTHS[f"biome_myc_{_name}"] = dict(INSTRUMENT_SYNTHS[f"biome_myc_{_name}"],
+                                                       **{k: (0.0, 1.0) for k in _keys})
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses

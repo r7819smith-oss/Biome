@@ -82,6 +82,21 @@ ATTACK = (3.0, 2.0, 0.3, 0.5, 4.0, 2.0, 3.0, 0.3)
 RATE = ((0.2, 1.2), (0.15, 0.9), (0.12, 2.5), (2.4, 5.7), (0.15, 1.0), (4.0, 24.0),
         (0.05, 0.3), (0.1, 1.2))
 SAMPLE_VOICES = ("wanderer", "resonator")   # their own voices read their sound (SG-E)
+#: Each voice's own sound controls (Roy chose on 2026-12-04, after finding the shared
+#: Tone/Octave and Width/Fade/Detune knobs uninspiring): (key, name, default). The
+#: defaults leave each voice sounding as before, so older presets sound the same.
+#: Parameter ids are "mycelium.<key>_<species>".
+#: Knobs whose SynthDef argument has another name ("gate" and "drift" are taken).
+SYNTH_ARG = {"gate": "gate_len", "drift": "wander"}
+CHARACTER = {
+    "drone": (("shimmer", "shimmer", 0.0), ("sub", "sub", 0.0), ("drift", "drift", 0.0)),
+    "mist": (("air", "air", 0.0), ("focus", "focus", 0.5)),
+    "pluck": (("ring", "ring", 0.5), ("body", "body", 0.5), ("echo", "echo", 0.0)),
+    "pulse": (("gate", "gate", 0.5), ("swing", "swing", 0.0), ("accent", "accent", 0.0)),
+    "bloom": (("chord", "chord", 0.5), ("unfold", "unfold", 0.5)),
+    "wanderer": (("smear", "smear", 0.5), ("reach", "reach", 0.0), ("reverse", "reverse", 0.0)),
+    "resonator": (("ring", "ring", 0.5), ("metal", "metal", 0.25), ("damping", "damping", 0.5)),
+}
 CLOCK = "biome_myc_clock"
 
 MAX_RELEASING = MAX_ORGANISMS
@@ -160,9 +175,10 @@ class SpeciesVoices:
         freq *= 2 ** (o.detune / 1200)                    # mutation, pulled in by harmony (2C)
         grains = self._grains(o)
         if not grains:              # Detune (SG-D2 second layer): each organism its own offset
-            freq *= 2 ** (_spread(o.id) * p(f"mycelium.detune_{name}") ** 2 * DETUNE_CENTS / 1200)
+            freq *= 2 ** (_spread(o.id) * self._opt(f"mycelium.detune_{name}", 0.0) ** 2
+                          * DETUNE_CENTS / 1200)
         freq = octave_shift(freq, int(p(f"mycelium.octave_{name}")))
-        width = 1.0 if grains else p(f"mycelium.width_{name}") / 0.8
+        width = 1.0 if grains else self._opt(f"mycelium.width_{name}", 0.8) / 0.8
         bright = o.energy + o.tone + 0.5 * p(f"mycelium.tone_{name}") + tone_near
         values = {"freq": round(freq, 3),
                   "amp": round(LEVEL[o.species] * level * self._gain(o.species) * o.energy ** 1.3, 5),
@@ -182,6 +198,10 @@ class SpeciesVoices:
             return values
         if name in ("drone", "mist", "bloom", "wanderer"):   # Motion (2G); Wanderer drift (SG-E)
             values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
+        for key, _, _ in CHARACTER.get(name, ()):        # each voice's own controls (0.4.2)
+            values[SYNTH_ARG.get(key, key)] = round(p(f"mycelium.{key}_{name}"), 3)
+        if name == "wanderer":                           # its pitch scatter, as in grains
+            values["scatter"] = round(p("mycelium.scatter_wanderer"), 3)
         if name in SAMPLE_VOICES:                        # SG-E: their own voice reads the sound
             values["buf"] = self.inst.grain_buffer(o.species)
         if name == "resonator":                          # strike rate (its top knob)
@@ -199,7 +219,13 @@ class SpeciesVoices:
         """The Fade setting (SG-D2 second layer) for a synth voice; grains: 1."""
         if not kind or kind[1]:
             return 1.0
-        return self.inst.params.value(f"mycelium.fade_{SPECIES[kind[0]]}")
+        return self._opt(f"mycelium.fade_{SPECIES[kind[0]]}", 1.0)
+
+    def _opt(self, pid: str, default: float) -> float:
+        """A setting a voice may not have (0.4.2: Width, Fade and Detune only where they
+        are on the voice's knobs); its neutral value otherwise."""
+        params = self.inst.params
+        return params.value(pid) if pid in params.ids() else default
 
     def _near_shift(self, o) -> float:
         """A random grain position offset from o's neighbours, kept until they change."""

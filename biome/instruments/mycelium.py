@@ -39,7 +39,7 @@ from ..core.parameters import Parameter
 from .base import Instrument
 from .ecosystem import MAX_ORGANISMS, NEIGHBOURS, SPECIES, SPECIES_NAMES, Ecosystem
 from .mycelium_grains import FREE_AFTER_S, MAX_S, GrainSound
-from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SWITCH_RELEASE_S, SpeciesVoices
+from .mycelium_sound import CHARACTER, KEY_NAMES, SCALE_NAMES, SWITCH_RELEASE_S, SpeciesVoices
 
 ON_OFF = ("Off", "On")
 STEP_S = 0.05               # the ecosystem advances 20 times a second
@@ -70,26 +70,56 @@ SEED_ACTIONS = {f"seed_{k + 1}": k for k in range(STRIPS)}
 ROLES = ("top", "tone", "octave", "level")
 
 
+#: The strip knobs, per voice: (layer 1, layer 2), each (top, middle, bottom knob), as
+#: keys of "mycelium.<key>_<species>". Layer 1 starts with the voice's own activity
+#: knob ("own"); Tone and Octave are on the Controls page (screen and phone).
+VOICE_KNOBS = {
+    "drone": (("own", "shimmer", "sub"), ("drift", "width", "fade")),
+    "mist": (("own", "air", "focus"), ("width", "fade", "detune")),
+    "pluck": (("own", "ring", "body"), ("echo", "width", "detune")),
+    "pulse": (("own", "gate", "swing"), ("accent", "width", "tone")),
+    "bloom": (("own", "chord", "unfold"), ("width", "fade", "detune")),
+    "wanderer": (("own", "smear", "reach"), ("scatter", "reverse", "width")),
+    "resonator": (("own", "ring", "metal"), ("damping", "width", "detune")),
+}
+#: Names that read better than the generic ones for a voice.
+RENAMED = {"mycelium.motion_mist": "Mist breath", "mycelium.fade_mist": "Mist swell"}
+
+
+def own_knob(s: str) -> str:
+    """A voice's activity knob: Motion, Pluck activity, Pulse chaos, Wanderer drift or
+    Resonator strikes."""
+    return {"pluck": "mycelium.pluck_density", "pulse": "mycelium.pulse_chaos"}.get(
+        s, f"mycelium.motion_{s}")
+
+
+def voice_parameter(s: str, key: str) -> str:
+    return own_knob(s) if key == "own" else f"mycelium.{key}_{s}"
+
+
+def synth_extras(s: str) -> tuple:
+    """Which of Width, Fade and Detune a voice has (only those on its knobs)."""
+    keys = [k for layer in VOICE_KNOBS.get(s, ()) for k in layer]
+    return tuple(k for k in ("width", "fade", "detune") if k in keys)
+
+
 def strip_parameters(species: int, grains: bool = False, shift: bool = False) -> dict:
     """What a strip's controls change for `species` (the mapping's roles: top, middle
-    ("tone"), bottom ("octave") knob, and fader). In grain mode (SG-D2, Roy's choice)
-    the knobs are Density, Size and Octave; on the second layer (a tap of the Launch
-    Control's Shift), Spray, Position and Pitch scatter. Tone is then on the Controls page
-    only. A synth's second layer is Width, Fade and Detune."""
+    ("tone"), bottom ("octave") knob, and fader). Synth: the voice's own knobs
+    (VOICE_KNOBS; a tap of the Launch Control's Shift for the second layer). In grain
+    mode (SG-D2, Roy's choice) the knobs are Density, Size and Octave; on the second
+    layer Spray, Position and Pitch scatter."""
     s = SPECIES[species]
-    if shift and not (grains or s == "spore"):       # synth second layer (Roy)
-        return {"top": f"mycelium.width_{s}", "tone": f"mycelium.fade_{s}",
-                "octave": f"mycelium.detune_{s}", "level": f"mycelium.level_{s}"}
+    level = f"mycelium.level_{s}"
     if grains or s == "spore":
         if shift:
             return {"top": f"mycelium.spray_{s}", "tone": f"mycelium.position_{s}",
-                    "octave": f"mycelium.scatter_{s}", "level": f"mycelium.level_{s}"}
+                    "octave": f"mycelium.scatter_{s}", "level": level}
         return {"top": f"mycelium.density_{s}", "tone": f"mycelium.size_{s}",
-                "octave": f"mycelium.octave_{s}", "level": f"mycelium.level_{s}"}
-    top = {"pluck": "mycelium.pluck_density", "pulse": "mycelium.pulse_chaos"}.get(
-        s, f"mycelium.motion_{s}")
-    return {"top": top, "tone": f"mycelium.tone_{s}", "octave": f"mycelium.octave_{s}",
-            "level": f"mycelium.level_{s}"}
+                "octave": f"mycelium.octave_{s}", "level": level}
+    keys = VOICE_KNOBS[s][1 if shift else 0]
+    return dict(zip(("top", "tone", "octave"), (voice_parameter(s, k) for k in keys)),
+                level=level)
 FIELD_ACTIONS = ("pause", "scale_next", "scale_previous", "fade_all", "thin_out", "shift")
 FADE_S = 4.0
 #: Each species' grain sound (SG-D, SG-D2) until one is chosen: BIOME's demo sounds.
@@ -136,14 +166,22 @@ def _species_strip(s: str, n: str) -> list:
         strip.append(Parameter(f"mycelium.motion_{s}", f"{n} motion", 0.0, 1.0, 0.3))
     strip += [Parameter(f"mycelium.tone_{s}", f"{n} tone", -1.0, 1.0, 0.0),
               Parameter(f"mycelium.octave_{s}", f"{n} octave", -2, 2, 0, step=1)]
+    # Each voice's own sound controls (CHARACTER).
+    strip += [Parameter(f"mycelium.{key}_{s}", f"{n} {name}", 0.0, 1.0, default)
+              for key, name, default in CHARACTER.get(s, ())]
     # Grain mode (SG-D2): Sound switch (Spore always plays grains) and grain controls.
     if s != "spore":
         strip.append(Parameter(f"mycelium.grains_{s}", f"{n} sound", 0, 1, 0, step=1,
                                labels=SOUND_NAMES))
         # The synth's second knob layer (Roy, 2026-12-04: "6 controls for each strip").
-        strip += [Parameter(f"mycelium.width_{s}", f"{n} width", 0.0, 1.0, 0.8),
-                  Parameter(f"mycelium.fade_{s}", f"{n} fade", 0.25, 4.0, 1.0, "exp", "x"),
-                  Parameter(f"mycelium.detune_{s}", f"{n} detune", 0.0, 1.0, 0.0)]
+        # Since 0.4.2 only the ones on the voice's knobs (synth_extras).
+        extras = {"width": Parameter(f"mycelium.width_{s}", f"{n} width", 0.0, 1.0, 0.8),
+                  "fade": Parameter(f"mycelium.fade_{s}", f"{n} fade", 0.25, 4.0, 1.0, "exp", "x"),
+                  "detune": Parameter(f"mycelium.detune_{s}", f"{n} detune", 0.0, 1.0, 0.0)}
+        strip += [extras[k] for k in synth_extras(s)]
+    for p in strip:
+        if p.id in RENAMED:
+            p.name = RENAMED[p.id]
     strip += [Parameter(f"mycelium.density_{s}", f"{n} grain density", 0.25, 4.0, 1.0, "exp", "x"),
               Parameter(f"mycelium.size_{s}", f"{n} grain size", 0.02, 0.5, 0.15, "exp", "s"),
               Parameter(f"mycelium.spray_{s}", f"{n} grain spray", 0.0, 1.0, 0.4),
@@ -206,12 +244,12 @@ class Mycelium(Instrument):
                 "fades the whole field. Bottom row: seed each strip's species. Left column: "
                 "Clear + pad removes, Duplicate + pad copies, Quantise steps the scale "
                 "(Shift: key), Fixed Length thins out, Play pauses, Record records. Launch "
-                "Control: strips 1-5 are the strips' species (top knob motion, activity or "
-                "chaos; middle tone; bottom octave; fader level; upper button fades, lower "
+                "Control: strips 1-5 are the strips' species (each voice's own three knobs, "
+                "e.g. Drone motion, shimmer, sub; fader level; upper button fades, lower "
                 "seeds); strips 6-8 the ecosystem; faders 6 and 7 delay and reverb. Page "
                 "arrows step presets, with Shift the species of the strip touched last. "
-                "A tap of Shift switches the strip knobs to their second layer (synth: width, "
-                "fade, detune; grains: spray, position, pitch scatter), where the upper "
+                "A tap of Shift switches the strip knobs to their second layer (three more of "
+                "the voice's own; grains: spray, position, pitch scatter), where the upper "
                 "buttons switch a species between Synth and Grains. Eight species: Drone, "
                 "Mist, Pluck, Pulse, Bloom, and three that play sound files: Spore cloud "
                 "(grains), Wanderer (walks through a recording), Resonator (a sound strikes "
@@ -223,7 +261,8 @@ class Mycelium(Instrument):
     PER_SPECIES = ("mycelium.level_", "mycelium.motion_", "mycelium.tone_", "mycelium.octave_",
                    "mycelium.grains_", "mycelium.density_", "mycelium.size_", "mycelium.spray_",
                    "mycelium.position_", "mycelium.scatter_", "mycelium.width_",
-                   "mycelium.fade_", "mycelium.detune_")
+                   "mycelium.fade_", "mycelium.detune_",
+                   *sorted({f"mycelium.{key}_" for v in CHARACTER.values() for key, _, _ in v}))
 
     def control_species(self, pid: str) -> int | None:
         for prefix in self.PER_SPECIES:
@@ -510,17 +549,17 @@ class Mycelium(Instrument):
                   ("Strips", None, ("mycelium.species",) +
                    tuple(f"mycelium.strip_{k + 1}" for k in range(STRIPS)))]
         for i, (s, n) in enumerate(zip(SPECIES, SPECIES_NAMES)):
-            synth = strip_parameters(i)
             pids = [f"mycelium.level_{s}"]
             if s != "spore":
-                pids += [synth["top"], f"mycelium.grains_{s}"]
-            pids += [f"mycelium.tone_{s}", f"mycelium.octave_{s}"]
+                pids += [own_knob(s), f"mycelium.grains_{s}"]
             if self.grains(i):
+                pids += [f"mycelium.tone_{s}", f"mycelium.octave_{s}"]
                 pids += [f"mycelium.{g}_{s}" for g in ("density", "size", "spray", "position",
                                                          "scatter")]
-            else:
-                pids += [f"mycelium.{g}_{s}" for g in ("width", "fade", "detune")]
-            groups.append((n, SPECIES_RGB[i], tuple(pids)))
+            else:                    # the voice's own knobs, in strip order, then Tone, Octave
+                pids += [voice_parameter(s, k) for layer in VOICE_KNOBS[s] for k in layer]
+                pids += [f"mycelium.tone_{s}", f"mycelium.octave_{s}"]
+            groups.append((n, SPECIES_RGB[i], tuple(dict.fromkeys(pids))))
         return tuple(groups)
 
     # Grain mode (SG-D, SG-D2) ---------------------------------------------------------
