@@ -152,6 +152,28 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Phone and iPad page (0.4.1rc1, after the 0.4.0rc1 test)
+
+Deploy from the MacBook as usual once Claude has pushed it. Phone or iPad on the same
+Wi-Fi as the mini.
+
+1. On the mini: System page, tap "Phone and iPad page: off" so it says on. Under it:
+   "In Safari on the same Wi-Fi: http://...:8765" and an access code. If macOS asks
+   whether Python may accept incoming network connections, choose Allow.
+2. On the iPhone, open that address in Safari (if the name does not work, try the
+   address in brackets). Type the code. Expected: the field as on the screen, species
+   buttons, meters, presets and the tabs.
+3. Plant a few organisms from the phone (choose a species, tap a square): they appear on
+   the mini's screen and sound. Freeze one.
+4. Slide a bar (for example a species' level): it moves by how far you slide, never
+   jumps; the mini's screen follows. Pluck sound: tap Synth / Grains.
+5. Recall a preset from the phone; Mute and unmute.
+6. Same on the iPad (two columns in landscape). Optional: Share > Add to Home Screen.
+7. Leave the phone page open while playing for a while: does the sound stay clean?
+   Turn the phone's Wi-Fi off and on: the page says "Not connected" and comes back.
+8. "New access code" on the mini: the phone asks for the code again.
+9. Switch it off on the System page: the phone page stops updating.
+
 ## MYCELIUM second growth release candidate on the Mac mini (0.4.0rc1, tonight)
 
 Deploy from the MacBook: `cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy`.

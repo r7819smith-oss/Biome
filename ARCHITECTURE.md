@@ -44,6 +44,7 @@ Audio is generated only inside `scsynth`. Python never processes audio samples.
 | `biome/core/` | Application framework | Parameter registry, controller mappings, lifecycle, mode manager, presets | 0D onward |
 | `biome/ui/` | Visual engine | PySide6 windows and visualisations; reads snapshots only | 0E |
 | `biome/instruments/` | Instrument modules | One sub-package per instrument, implementing the module contract (spec §4) | Stage 1–2 |
+| `biome/web/` | Remote page (WEB-A) | The phone and iPad page: a small local web server that reads snapshots and sends the screen's own commands (AD-42) | WEB-A |
 | `config/` | Platform configuration | `defaults.json` plus a per-platform overlay | 0A |
 
 Modules are added when a milestone needs them, not in advance.
@@ -653,6 +654,34 @@ buttons, in two columns, remembering the tab per instrument. The groups may chan
 with the instrument's state (MYCELIUM shows grain controls only on a species in grain
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
+
+### AD-42 Phone and iPad page. Adopted 2026-12-04 (WEB-A, 0.4.1rc1).
+Roy asked for "the html interface that will let me see the visual feedback and control
+settings etc from iPhone or iPad without relying on screen sharing". `biome/web/`
+serves one page (`page.html`, plain HTML and JavaScript, no outside files) with
+Python's own `http.server` (`ThreadingHTTPServer`, daemon threads), on port 8765 by
+default. The page asks `/state` about 8 times a second for a JSON copy of the
+snapshot (field, meters, presets, parameters with their tabs, `control_groups`, plus a
+"Main" tab for the master volume) and posts to `/command`. The server passes only the
+screen's own commands to `ControlThread.command()` (AD-3): set a parameter it knows,
+mute, all off, a planted pad or Freeze, recall a listed preset, defaults, save and save
+as new. Never: input gain or dry monitoring (feedback risk, System page only), deleting
+or renaming, files, settings, switching instruments, restarting audio. It draws the
+field itself in a canvas, following `picture.py`.
+
+Safety on the network: off until switched on (System page; remembered as
+`web.enabled`). It answers only private, link-local and loopback addresses. A six-digit
+access code (made once, kept in the user settings, shown on the System page, "New
+access code" changes it) gives the phone a cookie made from it (HMAC), HttpOnly and
+SameSite=Strict, so another web site on the phone cannot send commands; commands must
+also be JSON. Five wrong codes from one device: a minute's wait. Plain HTTP: anyone on
+the home network can read the traffic, acceptable for a home instrument (the code is
+against accidental or casual use, not a determined attacker on Roy's own Wi-Fi).
+Bars on the page move by how far the finger slides, as on the screen, never jumping to
+the touched point (safer for the volume); commands are sent one at a time in order.
+*Why:* no new dependency, nothing in the audio path, and a slow phone or a dropped
+connection cannot hold up the control thread. *Rejected:* WebSockets (would need a
+dependency or a hand-written protocol; polling at 8 Hz is light), a native app.
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's

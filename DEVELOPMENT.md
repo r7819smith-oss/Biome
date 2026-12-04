@@ -2,6 +2,14 @@
 
 ## Current milestone
 
+**WEB-A: phone and iPad page (version 0.4.1rc1).** Asked for by Roy on 2026-12-04 ("would
+you be able to also make the html interface that will let me see the visual feedback
+and control settings etc from I phone or iPad without relying on screen sharing"),
+passed on with the note to keep tonight's 0.4.0rc1 test undisturbed. Built and tested
+in the cloud on top of 0.4.0rc1, **held back from the branch until Roy has tested
+0.4.0rc1 or says to push it** (TESTING.md "Phone and iPad page"). 0.4.0rc1 (commit
+2b7acb6) stays the fallback. Nothing of SEDIMENT or NAV-B onward is started.
+
 **SG-E (Wanderer and Resonator) and SG-F (release candidate 0.4.0rc1).** Authorised by
 Roy on 2026-12-04 ("Can you develop the rest of the mycelium so I can test tonight. I am
 confident in the recent changes"), to be built without stopping between them. Built and
@@ -90,6 +98,22 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in WEB-A (0.4.1rc1)
+
+- `biome/web/server.py`: the page's web server (AD-42), started by the window and by
+  `./run_mac.sh play` when switched on; `biome/web/page.html`: the page.
+- System page: "Phone and iPad page: on/off", "New access code", the address and code.
+- Settings: `"web": {"enabled": false, "port": 8765, "code": ""}` in
+  `config/defaults.json`; the code is made on first start and kept.
+
+## Test status for WEB-A
+
+| Test | Result |
+|------|--------|
+| Whole suite: 362 tests pass, 13 new in `tests/test_web.py` (local-only check, codes and waiting, cookie, every allowed and refused command, planting and presets through the server, off by default, busy port, System page switch) | Tested (cloud) |
+| The page in Chromium emulating an iPhone 13 and an iPad Pro 11 (landscape) against a running control thread: sign in (wrong code refused), field drawn, tabs, a bar dragged changed Pluck level, a species chosen and a square tapped planted it, no page errors (screenshots in project files, `milestone-WEB-A/`) | Tested (cloud, emulated) |
+| Safari on Roy's iPhone and iPad, over his Wi-Fi to the mini; the Mac's firewall question | Waiting for Roy |
 
 ## Completed in SG-E and SG-F (0.4.0rc1)
 

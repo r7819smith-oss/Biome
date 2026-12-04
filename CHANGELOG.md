@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.4.1rc1 (phone and iPad page, 2026-12-04)
+
+- **Phone and iPad page.** Switch it on on the System page; it shows an address (for
+  example http://mini.local:8765) and a six-digit access code. Open the address in
+  Safari on an iPhone or iPad on the same Wi-Fi and type the code once. The page shows
+  the field (tap a square to plant, as on the screen), the species to plant, Freeze,
+  the meters, the presets (recall, defaults, save, save as new), Mute and the same
+  settings tabs as the Controls page, plus a Main tab for the volume.
+- It only answers devices on your home network, and only after the code. "New access
+  code" signs every phone out. Off until you switch it on; BIOME remembers the choice.
+- Input gain and dry monitoring stay on the screen only (feedback risk).
+
 ## 0.4.0rc1 (MYCELIUM second growth release candidate, 2026-12-04)
 
 - Two more species that play your sound files. **Wanderer** (pale stone) walks slowly
