@@ -156,7 +156,7 @@ plugged in. Volume low to start.
 
 Already deployed to the mini by Claude. Labels are the ones printed on the Launchpad Pro.
 
-1. Top row while playing: the buttons are dim, except Session (OK) a little brighter.
+1. Top row while playing: the buttons are dim, except Session (OK), lit green.
 2. Press Chord: the top pad row shows the instruments in their colours and the screen
    shows the home screen. The current instrument's pad pulses (white and its colour),
    and its tile on the screen has a white frame.
