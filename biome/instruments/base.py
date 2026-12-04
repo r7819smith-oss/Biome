@@ -148,6 +148,12 @@ class Instrument:
     def choose_sample(self, slot: str, rel: str) -> None:
         """The person chose a sound for a slot (Samples page)."""
 
+    def control_groups(self) -> tuple:
+        """Tabs for the Controls page (Roy, 2026-12-04: "group and use a more economical
+        presentation"): ((label, RGB colour or None, (parameter ids...)), ...). Empty:
+        one page of every control, as before."""
+        return ()
+
     def sample_focus(self) -> str:
         """The slot the Samples page's "Use for" button chooses for (SG-D2): by default
         the first."""

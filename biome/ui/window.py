@@ -83,6 +83,12 @@ class MainWindow(QWidget):
         self.notice.hide()
         self._instrument_id = None
         self._param_ids: tuple = ()
+        # Tabs (Roy, 2026-12-04): an instrument that groups its controls shows one
+        # group at a time, chosen by a row of buttons above the bars.
+        self.tab_row = QHBoxLayout()
+        self.tab_buttons: dict[str, TouchButton] = {}
+        self._groups: tuple = ()
+        self._tab: dict[str, str] = {}           # instrument id -> tab shown last
 
         # Right column: meters and play buttons.
         self.meters = [LevelMeter("In L"), LevelMeter("In R"), LevelMeter("Out L"), LevelMeter("Out R")]
@@ -108,6 +114,7 @@ class MainWindow(QWidget):
 
         params_box = QVBoxLayout()
         params_box.addWidget(self.notice)
+        params_box.addLayout(self.tab_row)
         params_box.addLayout(self.grid)
         params_box.addStretch(1)
         inner = QWidget()
@@ -265,13 +272,60 @@ class MainWindow(QWidget):
         if len(placed) != len(ids):              # not the test voice: two columns in order
             half = (len(ids) + 1) // 2
             placed = [(pid, i % half, i // half) for i, pid in enumerate(ids)]
+        self._placed = placed
         for pid, row, col in placed:
             slider = ParamSlider(pid, names[pid])
             slider.moved.connect(lambda p, pos: self.control.command("set_position", p, pos))
             slider.set_scale(self.scale)
             self.sliders[pid] = slider
-            self.grid.addWidget(slider, row, col)
         self._param_ids = tuple(v.id for v in snap.params)
+        self._groups = None                      # tabs and placement follow
+
+    def _build_tabs(self, snap) -> None:
+        for b in self.tab_buttons.values():
+            self.tab_row.removeWidget(b)
+            b.hide()
+            b.setParent(None)
+        self.tab_buttons = {}
+        self._groups = snap.control_groups
+        for label, rgb, _ in self._groups:
+            colour = "#%02x%02x%02x" % tuple(rgb) if rgb else theme.ACCENT
+            b = TouchButton(label, colour)
+            b.set_scale(self.scale, 0.85)
+            b.clicked.connect(lambda label=label: self.show_tab(label))
+            self.tab_buttons[label] = b
+            self.tab_row.addWidget(b)
+        self._place_sliders()
+
+    def show_tab(self, label: str) -> None:
+        if label in self.tab_buttons:
+            self._tab[self._instrument_id] = label
+            self._place_sliders()
+
+    @property
+    def current_tab(self) -> str:
+        labels = [g[0] for g in self._groups or ()]
+        tab = self._tab.get(self._instrument_id)
+        return tab if tab in labels else (labels[0] if labels else "")
+
+    def _place_sliders(self) -> None:
+        """Only the current tab's bars, in two columns (top to bottom, then right)."""
+        for slider in self.sliders.values():
+            self.grid.removeWidget(slider)
+            slider.hide()
+        if not self._groups:
+            placed = self._placed
+        else:
+            tab = self.current_tab
+            pids = next(g[2] for g in self._groups if g[0] == tab)
+            pids = [pid for pid in pids if pid in self.sliders]
+            half = max(1, (len(pids) + 1) // 2)
+            placed = [(pid, i % half, i // half) for i, pid in enumerate(pids)]
+            for label, b in self.tab_buttons.items():
+                b.set_checked(label == tab)
+        for pid, row, col in placed:
+            self.grid.addWidget(self.sliders[pid], row, col)
+            self.sliders[pid].show()
 
     # Drag and drop (SL-D): sound files or folders dropped anywhere on the window are
     # copied into the library's Imported folder; the Samples page opens to show them.
@@ -323,6 +377,9 @@ class MainWindow(QWidget):
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.mute.set_scale(scale, 1.1)
         self.mute.setFixedWidth(int(150 * scale))
+        for b in self.tab_buttons.values():
+            b.set_scale(scale, 0.85)
+        self.tab_row.setSpacing(int(4 * scale))
         for w in list(self.sliders.values()) + self.meters + [self.audio_light, self.load_light,
                                                               *self.midi_lights.values()]:
             w.set_scale(scale)
@@ -352,6 +409,8 @@ class MainWindow(QWidget):
             self.notice.setText(f"{snap.instrument} is not built yet, so it makes no sound. "
                                 "Tap its name at the top to choose another." if placeholder else "")
             self.notice.setVisible(placeholder)
+        if snap.control_groups != self._groups:     # an instrument or Sound switch changed
+            self._build_tabs(snap)
         self.note.setVisible("screen_note" in snap.visual)
         if snap.page_serial != self._page_serial:   # changed by a controller (or our echo)
             self._page_serial, self._page = snap.page_serial, snap.page

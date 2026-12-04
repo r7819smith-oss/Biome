@@ -428,6 +428,38 @@ class Mycelium(Instrument):
         for sound in self.sounds:
             sound.release()
 
+    # Controls page tabs (Roy, 2026-12-04) ----------------------------------------------
+
+    FIELD_CONTROLS = ("mycelium.growth", "mycelium.population", "mycelium.lifespan",
+                      "mycelium.spread", "mycelium.mutation", "mycelium.resources",
+                      "mycelium.harmony")
+    MOVES_CONTROLS = ("mycelium.movement", "mycelium.movement_on", "mycelium.contest",
+                      "mycelium.contest_on")
+    SOUND_CONTROLS = ("mycelium.key", "mycelium.scale", "mycelium.tempo", "fx.delay",
+                      "fx.delay_time", "fx.delay_feedback", "fx.reverb", "fx.reverb_size",
+                      "master.volume")
+
+    def control_groups(self) -> tuple:
+        """Field, Moves (movement and contest), Sound, Strips (and the species to plant),
+        then one tab per species in its colour: level, its own
+        knob, tone, octave and the Sound switch, plus the grain controls only while it
+        plays grains."""
+        groups = [("Field", None, self.FIELD_CONTROLS), ("Moves", None, self.MOVES_CONTROLS),
+                  ("Sound", None, self.SOUND_CONTROLS),
+                  ("Strips", None, ("mycelium.species",) +
+                   tuple(f"mycelium.strip_{k + 1}" for k in range(STRIPS)))]
+        for i, (s, n) in enumerate(zip(SPECIES, SPECIES_NAMES)):
+            synth = strip_parameters(i)
+            pids = [f"mycelium.level_{s}"]
+            if s != "spore":
+                pids += [synth["top"], f"mycelium.grains_{s}"]
+            pids += [f"mycelium.tone_{s}", f"mycelium.octave_{s}"]
+            if self.grains(i):
+                pids += [f"mycelium.{g}_{s}" for g in ("density", "size", "spray", "position",
+                                                         "scatter")]
+            groups.append((n, SPECIES_RGB[i], tuple(pids)))
+        return tuple(groups)
+
     # Grain mode (SG-D, SG-D2) ---------------------------------------------------------
 
     sample_slots = dict(zip(SPECIES, SOUND_LABELS))
