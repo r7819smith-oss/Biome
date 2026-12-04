@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.3.8 (milestone AO-A, audio output chooser, 2026-12-04)
+
+- BIOME now follows the Mac's sound output: plug in headphones or change the output in
+  the Mac's Sound settings and BIOME moves its sound there within a few seconds (a
+  short gap while the audio server restarts; the music carries on).
+- New "Sound out" button at the top of the System page: tap to step through the Mac's
+  outputs, or back to "the Mac's setting". BIOME remembers the choice. If that output
+  is unplugged, BIOME uses the Mac's setting and says so.
+
 ## 0.3.7 (milestone SG-B, Contest, 2026-12-04)
 
 - MYCELIUM organisms of different species that sit next to each other now and then

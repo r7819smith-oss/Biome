@@ -2,11 +2,16 @@
 
 ## Current milestone
 
+**AO-A: audio output chooser (version 0.3.8).** Authorised by Roy on 2026-12-04 ("Do
+the next stage as well", after "yes" to an output chooser on the System page). Built
+and tested in the cloud, device listing and separate input/output checked on Roy's
+MacBook, deployed to the Mac mini; **waiting for Roy's test** (TESTING.md "Milestone
+AO-A test"). Next: NAV-A (authorised: "Also the controller changes").
+
 **SG-B: Contest (version 0.3.7).** Authorised by Roy on 2026-12-04 ("yes please. With
 the fight and movement they should both have an on off switch in the settings"). Built
 and tested in the cloud, deployed to the Mac mini; **waiting for Roy's test** (TESTING.md
-"Milestone SG-B test"). Next: AO-A (audio output chooser), then NAV-A, each after
-Roy's go.
+"Milestone SG-B test").
 
 **SG-A: Movement (version 0.3.6), the first step of MYCELIUM second growth.** Authorised
 by Roy on 2026-12-03 ("Brilliant. Lets take the next step", to be worked on overnight).
@@ -43,6 +48,30 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in AO-A (0.3.8)
+
+- **Follows the Mac's sound output** (AD-37): every 2 seconds BIOME asks macOS which
+  output and input are the defaults; when either changes it restarts only the audio
+  server, so headphones plugged in or a new choice in the Mac's Sound settings take
+  over within a few seconds.
+- **"Sound out" on the System page**: steps through "the Mac's setting" and each output
+  the Mac has; the choice is sent 1.5 s after the last tap (so stepping past several
+  outputs restarts once), saved in the user settings, and falls back to the Mac's
+  setting if that output is missing.
+- Device names come from Core Audio itself (ctypes, nothing new installed); the Pi and
+  Linux keep the system default as before.
+
+## Test status for AO-A
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 301 tests pass (8 new) | Tested (cloud), JACK dummy driver |
+| Device list, defaults, following the default, chosen output saved and kept, missing output falls back, both names always passed to scsynth | Tested (cloud, with a fake Core Audio) |
+| Core Audio listing on Roy's MacBook: all 10 devices with the right input/output sides, defaults read | Tested (MacBook, by Claude, read-only) |
+| scsynth with separate input and output names on the MacBook ("USB Audio CODEC" in, "MacBook Pro Speakers" out): server ready at 48 kHz | Tested (MacBook, by Claude, silent) |
+| Screenshots of the System page (project files, `milestone-AO-A/`) | Checked (cloud, offscreen) |
+| Sound actually moving to headphones, speakers or the UMC22 on the Mac mini | **Not yet tested** (needs Roy) |
 
 ## Completed in SG-B (0.3.7)
 
@@ -265,7 +294,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SL-D | Record and import; demo folder (samples in presets moved to second growth) | Approved 2026-12-03 (0.3.4); rename and delete follow-up 0.3.5 approved |
 | SG-A | Movement | Approved 2026-12-04 (0.3.6) |
 | SG-B | Contest | Built 2026-12-04 (0.3.7), waiting for Roy's test |
-| AO-A | Audio output chooser on the System page, so BIOME follows headphones, speakers or the UMC22 without a restart (Roy, 2026-12-04, after the Mac mini kept playing through its speaker) | After SG-B, before NAV-A |
+| AO-A | Audio output chooser on the System page, so BIOME follows headphones, speakers or the UMC22 without a restart (Roy, 2026-12-04, after the Mac mini kept playing through its speaker) | Built 2026-12-04 (0.3.8), waiting for Roy's test |
 | NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | After SG-B, on this branch |
 | SG-C to SG-F | Strip slots (with the new left column: only five species buttons, showing the five species on the strips); Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 

@@ -152,6 +152,23 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone AO-A test on the Mac mini (audio output chooser, 0.3.8)
+
+Already deployed to the mini by Claude. Volume low to start. Play something on MYCELIUM.
+
+1. System page: the top-left button reads "Sound out: the Mac's setting (...)" with the
+   output the Mac uses now.
+2. Plug in headphones (or choose another output in the Mac's Sound settings): within a
+   few seconds the sound moves there, after a short gap. The music carries on.
+3. Unplug them: the sound goes back to the speaker in the same way.
+4. Tap "Sound out" to step to a named output (UMC22 = "USB Audio CODEC"). Stop tapping:
+   after a moment the sound moves there. Change the Mac's setting now: BIOME stays on
+   your choice.
+5. Quit and start BIOME again: it remembers the choice.
+6. With the UMC22 chosen, unplug it, then restart BIOME: it says the output is not
+   connected and uses the Mac's setting. Step back to "the Mac's setting" at the end.
+7. Line in (recording, dry monitoring) still works after a change.
+
 ## Milestone SG-B test on the Mac mini (Contest, 0.3.7)
 
 Already deployed to the mini by Claude (or deploy as below). Choose MYCELIUM.

@@ -562,6 +562,23 @@ new one starts with that attack. MAX_CONVERTING = 4. Movement and Contest each h
 Off/On parameter (Roy). *Why:* Roy's own design (2026-12-02) with the defaults he
 approved in the plan; the simulation results are in DEVELOPMENT.md.
 
+### AD-37 Audio devices and the output chooser. Adopted 2026-12-04 (AO-A).
+`biome/hal/audio_devices.py` asks macOS for its audio devices and its default input and
+output through Core Audio (`AudioObjectGetPropertyDataSize` / `AudioObjectGetPropertyData`
+from CoreAudio.framework, called with ctypes from the standard library: no new
+dependency). Elsewhere it returns nothing and BIOME behaves as before. The control
+thread polls every 2 s (`ControlLoop._follow_devices`). Following the Mac's setting
+(the default, `audio.output_device` null): when the Mac's default output or input
+changes, only `scsynth` is stopped (0.3 s fade) and started again with the usual
+restart path; instruments, presets and the window carry on. Choosing an output on the
+System page saves it in the user settings and starts `scsynth` with `-H <Mac's default
+input> <chosen output>`; if the chosen device is missing, BIOME falls back to the Mac's
+setting and says so. scsynth always gets both names: checked on Roy's MacBook on
+2026-12-04, two names open separate devices (and the two halves of a USB interface that
+share one name), while one name is used for input too and fails on a device that cannot
+record. *Why:* Roy, 2026-12-04: the Mac mini kept playing through the monitor's speaker
+after he chose headphones, because `scsynth` keeps the device it opened at start.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).
