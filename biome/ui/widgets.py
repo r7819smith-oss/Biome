@@ -3,7 +3,7 @@
 import math
 
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from . import theme
@@ -35,6 +35,7 @@ class ParamSlider(QWidget):
         self._grab_x = 0.0
         self._grab_pos = 0.0
         self.scale = 1.0
+        self.focus = ""                 # NAV-B: "selected" or "grabbed" by the Launchpad arrows
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setAttribute(Qt.WA_AcceptTouchEvents, False)   # Qt turns touches into mouse events
         self.set_scale(1.0)
@@ -49,6 +50,13 @@ class ParamSlider(QWidget):
             return
         if abs(position - self.position) > 1e-4 or text != self.text:
             self.position, self.text = position, text
+            self.update()
+
+    def set_focus(self, focus: str) -> None:
+        """NAV-B: outlined while the Launchpad arrows are on it, filled brighter while
+        OK has grabbed it (◄ ► then change it)."""
+        if focus != self.focus:
+            self.focus = focus
             self.update()
 
     def mousePressEvent(self, e):
@@ -78,13 +86,21 @@ class ParamSlider(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         radius = 6 * self.scale
-        p.setPen(QColor(theme.BORDER if not self.dragging else theme.ACCENT))
+        active = self.dragging or self.focus == "grabbed"
+        p.setPen(QColor(theme.BORDER if not (active or self.focus) else theme.ACCENT))
         p.setBrush(QColor(theme.TRACK))
         p.drawRoundedRect(r, radius, radius)
         fill = QRectF(r.x(), r.y(), r.width() * self.position, r.height())
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(theme.ACCENT_DIM if not self.dragging else theme.ACCENT))
+        p.setBrush(QColor(theme.ACCENT_DIM if not active else theme.ACCENT))
         p.drawRoundedRect(fill, radius, radius)
+        if self.focus:                                  # NAV-B: a thick outline on top
+            pen = QPen(QColor(theme.TEXT if self.focus == "grabbed" else theme.ACCENT))
+            pen.setWidthF(3 * self.scale)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(r.adjusted(1.5 * self.scale, 1.5 * self.scale,
+                                         -1.5 * self.scale, -1.5 * self.scale), radius, radius)
         p.setPen(QColor(theme.TEXT))
         p.setFont(_font(theme.BASE_FONT * self.scale))
         pad = 10 * self.scale
@@ -193,6 +209,7 @@ class TouchButton(QWidget):
         self.checkable, self.hold = checkable, hold
         self.checked, self.pressed, self.scale = False, False, 1.0
         self.long_press_ms = 0
+        self.outlined = False               # NAV-B: the Launchpad arrows are on it
         self.font_factor = 1.1              # text size, as a share of the base font
         self._long_timer: QTimer | None = None
         self._long_fired, self._press_at = False, None
@@ -267,4 +284,16 @@ class TouchButton(QWidget):
         p.setPen(QColor("#ffffff" if on else theme.TEXT if self.isEnabled() else theme.BORDER))
         p.setFont(_font(theme.BASE_FONT * self.font_factor * self.scale, bold=on))
         p.drawText(r, Qt.AlignCenter, self.on_text if on else self.text)
+        if self.outlined:
+            pen = QPen(QColor(theme.TEXT))
+            pen.setWidthF(3 * self.scale)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            m = 1.5 * self.scale
+            p.drawRoundedRect(r.adjusted(m, m, -m, -m), radius, radius)
         p.end()
+
+    def set_outlined(self, outlined: bool) -> None:
+        if outlined != self.outlined:
+            self.outlined = outlined
+            self.update()

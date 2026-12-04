@@ -80,6 +80,7 @@ class SamplesPage(QWidget):
         self.control = control
         self.scale = 1.0
         self.category = ALL
+        self._nav_sample = ""            # NAV-B: the sound the Launchpad arrows are on
         self.heading = QLabel("Samples")
         self.back_button = TouchButton("Back", theme.ACCENT)
         self.back_button.clicked.connect(self.back.emit)
@@ -214,6 +215,9 @@ class SamplesPage(QWidget):
         if v.sounds != self._sounds or tuple(v.categories) != tuple(self._cats()):
             self._sounds = v.sounds
             self._rebuild_categories(v)
+        nav = getattr(snap, "nav_sample", "")
+        if nav and nav != self._nav_sample and nav not in self.sound_rows:
+            self.category = ALL                  # NAV-B: the arrows walk the whole library
         if (self._sounds, self.category) != self._shown:
             self._rebuild_sounds(v)
         for name, row in self.cat_rows.items():
@@ -221,6 +225,11 @@ class SamplesPage(QWidget):
         state, rel, how = snap.audition
         for key, row in self.sound_rows.items():
             row.set_checked((state in ("loading", "playing") and key == rel) or key == self.editing)
+            row.set_outlined(key == nav)
+        if nav != self._nav_sample:              # NAV-B: keep the highlighted sound in view
+            self._nav_sample = nav
+            if nav in self.sound_rows:
+                self.sound_scroll.ensureWidgetVisible(self.sound_rows[nav])
         self.level.show_value(level_position(snap.audition_db), f"{snap.audition_db:+.0f} dB"
                               if snap.audition_db else "0 dB")
         recording, seconds, name = snap.recording

@@ -248,6 +248,7 @@ class MainWindow(QWidget):
     def _update_view(self) -> None:
         bars = self.show_controls or not self.picture_enabled
         self.view.setCurrentWidget(self.controls_page if bars else self.picture)
+        self.control.command("nav_view", "controls" if bars else "picture")   # NAV-B
         self.controls_button.setVisible(self.picture_enabled)
         self.controls_button.text = self.controls_button.on_text = "Picture" if bars else "Controls"
         self.controls_button.update()
@@ -311,6 +312,7 @@ class MainWindow(QWidget):
         if label in self.tab_buttons:
             self._tab[self._instrument_id] = label
             self._place_sliders()
+            self.control.command("nav_tab", label)     # NAV-B: the arrows start here
 
     @property
     def current_tab(self) -> str:
@@ -426,6 +428,7 @@ class MainWindow(QWidget):
         self.note.setVisible("screen_note" in snap.visual)
         if snap.page_serial != self._page_serial:   # changed by a controller (or our echo)
             self._page_serial, self._page = snap.page_serial, snap.page
+            self._follow_nav(snap)
         self.home.set_cursor(snap.nav_cursor)
         page = {"instruments": self.home, "presets": self.presets, "system": self.system,
                 "samples": self.samples}.get(self._page, self.play_page)
@@ -449,6 +452,8 @@ class MainWindow(QWidget):
             slider = self.sliders.get(view.id)
             if slider:
                 slider.show_value(view.position, view.text)
+                slider.set_focus("" if view.id != snap.nav_control else
+                                 "grabbed" if snap.nav_grab else "selected")
         self.mute.set_checked(snap.muted)
         if not self.note.pressed:
             self.note.set_checked(snap.screen_note)
@@ -474,6 +479,15 @@ class MainWindow(QWidget):
                              snap.messages[-1] if snap.messages else
                              snap.midi_error if snap.midi_error else
                              "Drag a bar to change it. Hold the play button, or play the Launchpad.")
+
+    def _follow_nav(self, snap) -> None:
+        """NAV-B: the Launchpad's Chord button swaps picture and controls, its arrows
+        change the Controls tab; the screen follows (its own changes come back the same)."""
+        if self.picture_enabled and (snap.nav_view == "controls") != self.show_controls:
+            self.show_controls = snap.nav_view == "controls"
+            self._update_view()
+        if snap.nav_tab and snap.nav_tab != self.current_tab and snap.nav_tab in self.tab_buttons:
+            self.show_tab(snap.nav_tab)
 
     def _update_load(self, snap) -> None:
         """Audio server load (CPU %), late messages and control-loop delay (0F)."""

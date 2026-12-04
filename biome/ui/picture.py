@@ -235,6 +235,13 @@ class InstrumentPicture(QWidget):
                 p.setBrush(Qt.NoBrush)
                 p.drawRect(QRectF(left + round(x) * cell, top + round(y) * cell, cell, cell)
                            .adjusted(2, 2, -2, -2))
+        cursor = v.get("cursor")
+        if cursor is not None:                   # NAV-B: the square the Launchpad arrows are on
+            cx, cy = cursor
+            p.setPen(QPen(QColor(255, 255, 255), max(2.0, 3 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(left + cx * cell, top + cy * cell, cell, cell)
+                              .adjusted(1, 1, -1, -1), cell * 0.12, cell * 0.12)
         # Side buttons: species to plant, and freeze; information on the right.
         self._chips = {}
         width = min(left - r.left() - 12 * self.scale, 150 * self.scale)

@@ -350,6 +350,10 @@ function draw() {
       ctx.setLineDash([]);
     }
   }
+  if (v.cursor) {           // the square the Launchpad arrows are on (NAV-B)
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3 * s;
+    ctx.strokeRect(left + v.cursor[0] * cell + 1, top + v.cursor[1] * cell + 1, cell - 2, cell - 2);
+  }
 }
 
 // Touching the field: the same as touching the pads on the screen --------------------

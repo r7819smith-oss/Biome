@@ -54,7 +54,8 @@ LEFT_OUT = ("input.gain", "input.dry")   # stay on the System page (feedback ris
 # Visual state the page draws (picture.py's field and pads); anything else stays home.
 VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "gain",
                "converting", "selected", "species", "info", "near", "population", "limit",
-               "resources", "paused", "fights", "held", "roots", "placeholder", "stage")
+               "resources", "paused", "fights", "held", "roots", "placeholder", "stage",
+               "cursor")
 TOUCH_NAMES = ("pad", "freeze")
 PRESET_ACTIONS = ("preset_recall", "preset_defaults", "preset_save", "preset_save_new")
 
