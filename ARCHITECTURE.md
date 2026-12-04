@@ -560,7 +560,12 @@ picture and LEDs can blend. `SpeciesVoices` notices a species change and crossfa
 the old synth is released over CROSSFADE_S (8 s) into the bounded releasing pool, the
 new one starts with that attack. MAX_CONVERTING = 4. Movement and Contest each have an
 Off/On parameter (Roy). *Why:* Roy's own design (2026-12-02) with the defaults he
-approved in the plan; the simulation results are in DEVELOPMENT.md.
+approved in the plan; the simulation results are in DEVELOPMENT.md. **Revised
+2026-12-04 (0.3.10, Roy): group fights.** For each free organism touching another
+species, with probability CONTEST_PER_S x contest x dt / 2, it and its free neighbours
+fight: one side per species, each rolling d20 + round(3 x mean energy) + ALLY_BONUS (3)
+x (members - 1); a tie at the top does nothing, the lowest side's members that touch a
+winner convert. `Ecosystem.results` lists each fight for MYCELIUM's readout.
 
 ### AD-37 Audio devices and the output chooser. Adopted 2026-12-04 (AO-A).
 `biome/hal/audio_devices.py` asks macOS for its audio devices and its default input and

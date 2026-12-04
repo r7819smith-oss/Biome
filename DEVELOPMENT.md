@@ -55,6 +55,28 @@ so far is in PR #1.
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
 
+## SG-B follow-up: group fights and contest readout (0.3.10)
+
+Roy, 2026-12-04: "if multiple seeds are next to each other this should contribute to the
+fight. Ie two orange vs one green, but perhaps more interesting, 1 orange, 1 green and 1
+blue are all adjacent and fighting each other. Chance then plays its role". Now a fight
+centres on an organism and its free neighbours; each species present is a side rolling
+d20 + up to 3 for average energy + ALLY_BONUS 3 per extra member. Highest wins, a tie at
+the top does nothing, the lowest side's members touching a winner convert (middle side
+of a three-way fight untouched). Same average rate for a single pair as before. Tests:
+two against one wins clearly more often; each species wins some three-way fights.
+Simulation (8 one-hour runs per setting, as for SG-B): one species held 80% or more for
+61% of the time at Contest 0.25 and 0.5 and 63% at 1 (43% at 0); longest reign 15 to 21
+minutes; about 14 conversions an hour at 0.5 and 20 at 1. The ruling species still
+changes between runs, so takeovers stay possible but not predictable.
+
+Roy, 2026-12-04, testing SG-B on the mini: "noticed one seed change colour so think fight
+is working, though adding detail to the text readout would make it clearer when a fight
+is happening". Now each roll goes to the status line, and the text beside the field lists
+conversions under way ("Pulse 19 beat Pluck 9: turning 41%"), a tie for 5 s, and
+"Contests so far N, won M". Tested in the cloud (one new test, screenshot in
+`milestone-SG-B-followup/`); **waiting for Roy's look on the mini**.
+
 ## Completed in NAV-A (0.3.9)
 
 - **Navigation core** (AD-38): one open page and cursor in the control thread, shared

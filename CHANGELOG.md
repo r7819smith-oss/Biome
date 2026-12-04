@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.3.10 (SG-B follow-up, group fights and contest readout, 2026-12-04)
+
+- Contests are now group fights (Roy: "if multiple seeds are next to each other this
+  should contribute to the fight"). A fight breaks out around an organism and takes in
+  all its neighbours; each species there is one side and rolls a d20, plus a little for
+  energy, plus 3 for every extra member. Two Plucks against one Drone win more often,
+  but not always. With three species touching, all three roll: the highest wins, the
+  lowest loses and its organisms next to a winner turn, the middle one is left alone.
+
+- MYCELIUM shows its contests (Roy: "adding detail to the text readout would make it
+  clearer when a fight is happening"). Each roll is reported in the status line ("Contest:
+  Pulse 19 vs Pluck 9. 1 Pluck becomes Pulse.", or a tie). Beside the field: every
+  conversion under way with its rolls and how far it has turned, a tie for five seconds,
+  and how many contests so far and how many were won.
+
 ## 0.3.9 (milestone NAV-A, controller navigation, 2026-12-04)
 
 - The Launchpad Pro's top row is now navigation in every instrument: ◄ ► move, Session
