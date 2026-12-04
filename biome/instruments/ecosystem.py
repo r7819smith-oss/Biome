@@ -59,6 +59,13 @@ left alone always died out, after 7 to 39 minutes in ten simulated hours):
 - All notes off, switching away and planting nothing leave no spores: an empty field
   stays empty until something is planted.
 
+Contest (second growth, SG-B; Roy's dice-roll idea): neighbours of different species
+now and then roll a d20 each (plus a little for energy); the loser turns into the
+winner's species over CONVERT_S. Its `species` is the new one from the moment it loses
+(so it reacts and spreads as the winner's kind), and `was` remembers the old one while
+its colour and sound cross over. One species can come to rule the field, but not
+predictably; mutation and spores can still bring others back.
+
 Movement (second growth, SG-A; Roy, 2026-12-02: organisms move "now and then"): with
 `movement` above 0 a grown organism sometimes glides to a free neighbouring square over
 MOVE_S (at 0.5 about once every one to two minutes each; at 1 about every 20 s). It
@@ -98,6 +105,10 @@ REACTION_CAP = 3            # at most this many neighbours count for each kind
 WEAK_VIGOUR = 0.7          # a seedling less vigorous than this fades instead of growing
 MAX_DETUNE = 40.0           # cents
 LINK_S = 12.0               # how long a seedling is shown linked to its parent
+CONTEST_PER_S = 1 / 15      # rolls per second per touching pair at Contest 1 (SG-B)
+CONVERT_S = 15.0            # a loser becomes the winner's species over this long
+ENERGY_BONUS = 3            # added to a d20 roll at full energy
+MAX_CONVERTING = 4          # at most this many conversions at once
 MOVE_PER_S = 0.044          # chance per second of a move at Movement 1 (SG-A)
 MOVE_S = 3.0                # a move glides over this long
 NEIGHBOURS = tuple((dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
@@ -123,6 +134,8 @@ class Organism:
     origin: tuple | None = None  # moving (SG-A): the square it left, until it arrives
     dest: tuple | None = None    # moving: the square it is gliding to (kept free for it)
     moved: float = 0.0           # seconds into the glide
+    was: int | None = None       # converting (SG-B): the species it is turning from
+    converted: float = 0.0       # seconds into the conversion
 
     @property
     def cell(self) -> tuple[int, int]:
@@ -131,6 +144,11 @@ class Organism:
         if self.origin is not None:
             return self.origin
         return int(round(self.x)), int(round(self.y))
+
+    @property
+    def converting(self) -> float | None:
+        """How far a conversion has gone, 0-1, or None (SG-B)."""
+        return min(1.0, self.converted / CONVERT_S) if self.was is not None else None
 
     @property
     def home(self) -> tuple[int, int]:
@@ -168,6 +186,8 @@ class Ecosystem:
         self.died = 0
         self.spread_count = 0
         self.moved_count = 0
+        self.contests = 0
+        self.conversions = 0
 
     # Changes from the player ----------------------------------------------------
 
@@ -243,10 +263,11 @@ class Ecosystem:
     def step(self, dt: float, growth: float = 1.0, limit: int = MAX_ORGANISMS,
              spread: float = 0.0, mutation: float = 0.0, resources: float = 1.0,
              harmony: float = 0.0, lifespan: float | None = None,
-             movement: float = 0.0) -> list[int]:
+             movement: float = 0.0, contest: float = 0.0) -> list[int]:
         """Advance by `dt` seconds. `growth` scales how fast energy changes (1 = normal);
         `spread` (0-1+), `mutation` (0-1), `resources` (0-1) and `harmony` (0-1) shape the
-        interactions (2C); `movement` (0-1) how often organisms move (SG-A); `lifespan` is the setting seedlings start from. Returns the ids
+        interactions (2C); `movement` (0-1) how often organisms move (SG-A); `contest`
+        (0-1) how often neighbours of different species roll for each other (SG-B); `lifespan` is the setting seedlings start from. Returns the ids
         of organisms that died in this step."""
         dt = max(0.0, min(0.5, dt))       # a long stall must not age everything at once
         dead = []
@@ -292,6 +313,7 @@ class Ecosystem:
         if spread > 0:
             self._spread(dt, spread, mutation, limit, lifespan)
         self._move(dt, movement)
+        self._contest(dt, contest)
         # Over the population limit (it was turned down): the weakest withers.
         self._cull_wait = max(0.0, self._cull_wait - dt)
         if len(self.organisms) > limit and self._cull_wait == 0.0:
@@ -305,6 +327,42 @@ class Ecosystem:
             r.left -= dt
         self.residues = [r for r in self.residues if r.left > 0]
         return dead
+
+    def _contest(self, dt: float, contest: float) -> None:
+        """Contest (SG-B; Roy, 2026-12-02: "like a dnd dice roll, between Bloom and
+        Mist, if Mist wins, then the Bloom gradually becomes another Mist"). Each pair
+        of grown neighbours of different species rolls now and then: a d20 each, plus up
+        to ENERGY_BONUS for energy; the higher wins, a tie does nothing. No species gets
+        a better die. The loser keeps its square, energy and age and turns into the
+        winner's species over CONVERT_S. Frozen organisms, seedlings and organisms
+        already converting take no part."""
+        for o in self.organisms.values():              # conversions under way
+            if o.was is not None and not o.frozen:
+                o.converted += dt
+                if o.converted >= CONVERT_S:
+                    o.was, o.converted = None, 0.0
+                    self.conversions += 1
+        c = max(0.0, min(1.0, contest))
+        if c <= 0:
+            return
+        busy = sum(1 for o in self.organisms.values() if o.was is not None)
+        chance = CONTEST_PER_S * c * dt
+        for a, b in self.relations():
+            if busy >= MAX_CONVERTING:
+                return
+            if a.frozen or b.frozen or a.was is not None or b.was is not None:
+                continue
+            if self.rng.random() >= chance:
+                continue
+            self.contests += 1
+            ra = self.rng.randint(1, 20) + int(round(ENERGY_BONUS * a.energy))
+            rb = self.rng.randint(1, 20) + int(round(ENERGY_BONUS * b.energy))
+            if ra == rb:
+                continue
+            winner, loser = (a, b) if ra > rb else (b, a)
+            loser.was, loser.converted = loser.species, 0.0
+            loser.species = winner.species
+            busy += 1
 
     def _move(self, dt: float, movement: float) -> None:
         """Movement (SG-A; Roy, 2026-12-02: "now and then"): a grown, unfrozen organism
