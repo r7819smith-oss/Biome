@@ -131,6 +131,27 @@ class Instrument:
         """A button that this instrument's mapping file gives an action of its own (any
         action except the shared mute, all_off and selector), pressed or released."""
 
+    @classmethod
+    def default_resolve(cls, pid: str) -> str:
+        """What `resolve` gives with the default settings (for checking mapping files)."""
+        return pid
+
+    def resolve(self, pid: str, touched: bool = False) -> str:
+        """The parameter a mapping's `pid` stands for now. Lets an instrument give
+        controls a meaning that changes (MYCELIUM's strip slots, SG-C: "strip_1.tone"
+        is the tone of whichever species sits on strip 1). `touched`: a control was
+        just moved by hand. Default: the id itself."""
+        return pid
+
+    def control_colour(self, pid: str, colour: tuple) -> tuple:
+        """The LED colour for an encoder mapped to `pid` (as the mapping names it)."""
+        return colour
+
+    def intercept_shared(self, action: str) -> bool:
+        """A shared button (preset arrows, ...) was pressed. Return True to use it for
+        the instrument instead (for example with a modifier held)."""
+        return False
+
     def control_species(self, pid: str) -> int | None:
         """Which of the instrument's voices or species a parameter belongs to, for the
         screen's cue and colour (2G); None if it is not one voice's."""

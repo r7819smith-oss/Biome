@@ -162,13 +162,13 @@ class PlaySession:
         self.fader_map = {(a["device"], a["strip"] - 1): a for a in mapping["faders"]["assign"]}
         self.button_map = {(a["device"], a["control"], a.get("strip", 0) - 1 if "strip" in a else None): a
                            for a in mapping["buttons"]["assign"]}
-        for a in list(self.encoder_map.values()) + list(self.fader_map.values()):
-            if a["parameter"] not in params:
-                raise ValueError(f"mapping names an unknown parameter: {a['parameter']}")
         self.ticks_full = float(mapping["encoders"]["ticks_for_full_range"])
         self.encoder_glide_s = float(mapping["encoders"].get("glide_s", 0.0))
         self.max_ticks = int(mapping["encoders"].get("max_ticks_per_message", 64))
         self.instrument = instrument_cls(self)
+        for a in list(self.encoder_map.values()) + list(self.fader_map.values()):
+            if self.instrument.resolve(a["parameter"]) not in params:
+                raise ValueError(f"mapping names an unknown parameter: {a['parameter']}")
         self.apply_effects()
         self.instrument.activate()
 
@@ -307,24 +307,27 @@ class PlaySession:
             return
         if e.control == "encoder":
             a = self.encoder_map.get((e.device, e.y, e.x))
+            pid = self.instrument.resolve(a["parameter"], touched=True) if a else None
             if a:
-                self._adjusting = (a["parameter"], self.clock())
+                self._adjusting = (pid, self.clock())
             if a and e.kind == "turn":
-                self._turn(a["parameter"], e.value)
+                self._turn(pid, e.value)
             elif a and e.kind == "position":     # encoder in absolute mode: treat as a fader
-                self._absolute(("enc", e.device, a["parameter"], e.x, e.y), a["parameter"], e.value)
+                self._absolute(("enc", e.device, pid, e.x, e.y), pid, e.value)
             return
         if e.control == "fader":
             a = self.fader_map.get((e.device, e.x))
             if a:
-                self._adjusting = (a["parameter"], self.clock())
-                self._absolute((e.device, e.x, a["parameter"]), a["parameter"], e.value)
+                pid = self.instrument.resolve(a["parameter"], touched=True)
+                self._adjusting = (pid, self.clock())
+                self._absolute((e.device, e.x, pid), pid, e.value)
             return
         if e.kind in ("press", "release"):
             a = (self.button_map.get((e.device, e.control, e.x))
                  or self.button_map.get((e.device, e.control, None)))
             if a and a["action"] in SHARED_ACTIONS:
-                if e.kind == "press":
+                if e.kind == "press" and not (not self.switching and
+                                              self.instrument.intercept_shared(a["action"])):
                     self._action(a["action"])
             elif a and not self.switching:       # the instrument's own button (2A)
                 self.instrument.handle_button(a["action"], e.kind == "press")
@@ -563,7 +566,8 @@ class PlaySession:
             if dev == device:
                 index = driver.led_index("encoder", strip, row)
                 if index is not None:
-                    leds[index] = tuple(a.get("colour", OFF))
+                    colour = tuple(a.get("colour", OFF))
+                    leds[index] = tuple(self.instrument.control_colour(a["parameter"], colour))
         for (dev, control, strip), a in self.button_map.items():
             if dev == device:
                 index = driver.led_index(control, strip, None)
