@@ -152,6 +152,31 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone SG-D2 test on the Mac mini (grain mode and Controls tabs, 0.3.15)
+
+Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+
+1. Controls page: tabs along the top (Field, Moves, Sound, Strips, then one per
+   species in its colour). Each tab fits without scrolling.
+2. Plant a few Mists. Hold Shift on the Launch Control and press strip 2's upper button:
+   the Mists crossfade from their synth to grains of the Mist demo sound. The fade
+   button does not fade while Shift is held. Press again: back to the synth.
+   (If nothing happens, the Launch Control may send something else while Shift is held:
+   use the Mist tab's "Mist sound" bar instead and tell me.)
+3. With Mist in grains, strip 2's knobs: top Density, middle Grain size, bottom Octave.
+   Hold Shift: the knob lights turn paler, and the knobs are Spray, Position and Pitch
+   scatter. Turn each and listen. (Again, tell me if Shift + knob does nothing.)
+4. Mist tab: the grain controls appear while Mist plays grains, and go when it is back
+   to Synth.
+5. Turn a strip 2 knob, then open the Samples page: the button reads "Use for Mist". Tap
+   one of your sounds and use it: the Mist grains change to it.
+6. Put two grain organisms next to each other: each reads a different part of its
+   sound (it changes when one moves away or dies).
+7. Save a preset with grain Mists and your sound, load a factory preset, then yours:
+   the Sound switch and sound come back.
+8. A full field with several species in grains: does the mini keep up (DSP figure at the
+   top), and are the levels right?
+
 ## Milestone SG-D test on the Mac mini (Spore cloud, 0.3.14)
 
 Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.

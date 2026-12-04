@@ -627,6 +627,21 @@ so a preset still works after the folder moves; a missing sound is explained onc
 the species stays silent. The engine accepts `buf` only in BIOME's sample buffer range
 (100-899). *Why:* the second-growth plan Roy approved (SG-D: Spore cloud, the first
 sound-file species; saving a chosen sample in a preset moved here from SL-D).
+*SG-D2 (Roy, 2026-12-04):* every MYCELIUM species has a slot (named by the species id,
+`mycelium_grains.GrainSound`) and a Sound switch (`mycelium.grains_<species>`, Synth or
+Grains); a species in Grains plays the grain SynthDef on its own sample, loaded only
+while it plays grains and freed after the fade when switched back. Presets from SG-D,
+with only a "spore" sound, give the other species their demo sounds. The snapshot's
+`sample_focus` names the slot the Samples page's "Use for" button chooses for (the
+species of the strip touched last, or the species chosen to plant).
+
+### AD-41 Controls page tabs. Adopted 2026-12-04.
+`Instrument.control_groups()` returns ((label, colour, parameter ids), ...); the
+snapshot carries it and the window shows one group at a time under a row of tab
+buttons, in two columns, remembering the tab per instrument. The groups may change
+with the instrument's state (MYCELIUM shows grain controls only on a species in grain
+mode); the window re-places its bars when they do. No groups: one page, as before.
+*Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's

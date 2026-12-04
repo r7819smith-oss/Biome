@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.3.15 (grain mode on any strip, Controls page tabs, 2026-12-04)
+
+- Any MYCELIUM species can play grains: each has a Sound switch (Synth or Grains) and
+  its own sample. Hold Shift on the Launch Control and press a strip's upper button to
+  switch it, or use the species' tab on the Controls page.
+- In Grains, a strip's knobs are Density, Grain size and Octave. Hold Shift for Spray,
+  Position and Pitch scatter (the knob lights turn paler). Tone stays on the Controls
+  page. Spore cloud's "Spore spread" became its Spray.
+- Neighbours in grain mode nudge each other's grain position at random, so clouds of
+  the same sound read different parts of it.
+- The Samples page's button chooses for the strip you touched last ("Use for Mist").
+  Presets remember a sound for every species.
+- The Controls page is in tabs: Field, Moves, Sound, Strips, and one per species.
+
 ## 0.3.14 (milestone SG-D, Spore cloud, 2026-12-04)
 
 - MYCELIUM has a sixth species, Spore cloud (violet). It plays tiny grains of a sound

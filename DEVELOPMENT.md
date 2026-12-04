@@ -2,6 +2,13 @@
 
 ## Current milestone
 
+**SG-D2: grain mode on any strip, and the Controls page in tabs (version 0.3.15).**
+Asked for by Roy on 2026-12-04 after testing SG-D ("consider how any of the 5 voices
+could be a spore"); he chose the proposal with Pitch scatter in place of Tone on the
+Shift layer, and added neighbour effects in grain mode and tabs for the Controls page
+("Go for it"). Built and tested in the cloud; **waiting for Roy's test on the mini**
+(TESTING.md "Milestone SG-D2 test"). Next: SG-E (Wanderer and Resonator) after Roy's go.
+
 **SG-D: Spore cloud (version 0.3.14).** Authorised by Roy on 2026-12-04 ("Start SG-D
 now" on the decision card). Built and tested in the cloud. **Approved by Roy on 2026-12-04**
 on the mini ("Spore is working well"). Next: Roy asked for a proposal for grain mode on
@@ -69,6 +76,40 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SG-D2 (0.3.15)
+
+- **Grain mode on any species**: a Sound switch per species (Synth or Grains; Spore is
+  always grains). In Grains the species keeps its colour and life, and its voice plays
+  grains of its own sample (demo sounds by default: Drone low, Mist, Pluck rain, Pulse,
+  Bloom chord). Switching crossfades over 1.5 s. A Pulse in grains does not use the
+  pulse clock.
+- **Grain controls** per species: density (0.25-4x, energy still lifts it), grain size
+  (20-500 ms, longer with age), spray (jumps through the sound, wander, stereo width),
+  position (where in the sound), pitch scatter (random detune per grain, up to an
+  octave at full). "Spore spread" became Spore's spray.
+- **Launch Control**: a strip in grain mode has Density, Size, Octave on its knobs; with
+  Shift held, Spray, Position, Pitch scatter, and its knob lights turn paler. Shift + a
+  strip's upper button switches its species between Synth and Grains (no fade).
+- **Neighbours** (Roy): a grain organism with neighbours reads from a randomly shifted
+  place in its sound (up to 0.2 of the sound per neighbour, at most 0.45), rolled again
+  when its neighbours change.
+- **Samples page**: "Use for <species>" chooses for the species of the strip touched
+  last (or the species chosen to plant). Presets save a sound per species.
+- **Controls page in tabs** (AD-41): Field, Moves (movement and contest), Sound (key,
+  scale, tempo, effects, master), Strips (species to plant and strips 1-5), and one tab
+  per species in its colour. Grain controls show only while a species plays grains.
+
+## Test status for SG-D2
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 338 tests pass (14 new) | Tested (cloud), JACK dummy driver |
+| Sound switch crossfade and sample freeing, knob layers with Shift, Shift + upper button, paler lights, Use for, neighbour position shift, presets with six sounds, tabs | Tested (cloud, fake engine and controllers) |
+| Sixteen grain organisms of all six species, full level, density and size, 0 dB master, real scsynth: below the ceiling, no server errors, audio load about 7% (a full synth field: about 5.4%) | Tested (cloud, JACK dummy; the mini is slower) |
+| Screenshots of the tabs (project files, `milestone-SG-D2/`) | Checked (cloud, offscreen) |
+| Whether the Launch Control's knobs and upper buttons still send while Shift is held | Waiting for Roy |
+| How grain mode sounds, the knob layout, the tabs on the mini | Waiting for Roy |
 
 ## Completed in SG-D (0.3.14)
 
@@ -438,6 +479,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | Approved 2026-12-04 (0.3.9) |
 | SG-C | Strip slots: species per strip, saved in presets; hold species + seed to swap; Shift + page on the Launch Control | Approved 2026-12-04 (0.3.13) |
 | SG-D | Spore cloud: grains of a chosen sound, saved in presets | Approved 2026-12-04 (0.3.14) |
+| SG-D2 | Grain mode on any strip, Controls page tabs | Built 2026-12-04 (0.3.15), waiting for Roy |
 | SG-E to SG-F | Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
