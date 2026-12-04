@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.3.9 (milestone NAV-A, controller navigation, 2026-12-04)
+
+- The Launchpad Pro's top row is now navigation in every instrument: ◄ ► move, Session
+  is OK, Note is Back, Chord opens the Instruments page, Custom the Samples page and
+  Projects the Presets page (press again to close). ▲ ▼ are the two top left-column
+  buttons. Buttons are bright when they do something.
+- Instruments page on the pads: the instruments on the top row, a pulsing cursor; move
+  with ◄ ► and press OK to switch, or press a pad. OK while playing reopens the page used
+  last. The screen follows, with a white frame on the instrument under the cursor.
+- MYCELIUM: freeze is now Shift + pad; the species buttons moved down two (Clear to
+  Play); the Record button records line in, as on the Launch Control.
+- Launchpad X: the arrows, Session = OK, Note = Back, Custom = Samples, Capture MIDI =
+  Presets.
+
 ## 0.3.8 (milestone AO-A, audio output chooser, 2026-12-04)
 
 - BIOME now follows the Mac's sound output: plug in headphones or change the output in

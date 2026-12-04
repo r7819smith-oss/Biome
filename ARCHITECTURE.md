@@ -579,6 +579,20 @@ share one name), while one name is used for input too and fails on a device that
 record. *Why:* Roy, 2026-12-04: the Mac mini kept playing through the monitor's speaker
 after he chose headphones, because `scsynth` keeps the device it opened at start.
 
+### AD-38 Shared navigation. Adopted 2026-12-04 (NAV-A).
+`biome/core/navigation.py` holds the one "where am I": the open page (None = playing,
+"instruments", "samples", "presets", "system"), the cursor and the page OK reopens.
+`PlaySession` owns it and changes it only on the control thread, from controller actions
+(`nav_left`/`right`/`up`/`down`, `ok`, `back`, `page_*`, all in `global.json`, so an
+instrument file cannot reuse those buttons) or from the screen's `page` command. The
+snapshot carries `page`, a `page_serial` that counts every change (so the window never
+misses a quick open-and-close) and `nav_cursor`. The window shows a tapped page at once
+and otherwise follows the snapshot. The Instruments page replaces the Stage 1 selector
+(the old `selector` action still works); in NAV-A only it has a pad version, Samples and
+Presets open on the screen while the pads keep playing (their pad pages are NAV-D and
+NAV-C). *Why:* Roy's controller-first goal; plan and the seven defaults he approved in
+`/mnt/project-files/overnight/controller-navigation-proposal.md`.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

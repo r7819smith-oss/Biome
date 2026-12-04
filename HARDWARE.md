@@ -58,6 +58,12 @@ not in the project files)
 - Surrounding buttons (confirmed on Roy's device, 2026-12-01): CC on channel 1, 127/0.
   Top row 91-98, top-left corner 90, right column 89-19 and left column 80-10 (top to
   bottom), track select row under the grid 101-108, outer bottom row 1-8 (left to right).
+- Printed labels (user guide, "Hardware Overview" p.11): top-left corner Shift; top row
+  ◄ ► Session Note Chord Custom Sequencer Projects; left column ▲ ▼ then Clear,
+  Duplicate, Quantise, Fixed Length, Play, Record. BIOME's use since NAV-A: top row and
+  ▲ ▼ are navigation (global.json), Record records line in, Shift is MYCELIUM's freeze
+  modifier, Clear to Play its five species. Programmer mode addresses the full 9x9 of
+  buttons and pads, so these LEDs are BIOME's to set (user guide A.1.9, p.63).
 - Sends MIDI clock continuously; BIOME ignores it by default.
 - AFT page (Roy's device, 2026-12-01): the pressure-mode row reads red = off, then
   channel, then polyphonic; the lit one is selected. Polyphonic tested by Roy: per-pad

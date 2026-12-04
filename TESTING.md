@@ -152,6 +152,28 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Milestone NAV-A test on the Mac mini (controller navigation, 0.3.9)
+
+Already deployed to the mini by Claude. Labels are the ones printed on the Launchpad Pro.
+
+1. Top row while playing: the buttons are dim, except Session (OK) a little brighter.
+2. Press Chord: the top pad row shows the instruments in their colours and the screen
+   shows the home screen. The current instrument's pad pulses (white and its colour),
+   and its tile on the screen has a white frame.
+3. ◄ ►: the pulsing cursor moves along the row and the frame on the screen follows;
+   nothing switches yet. At the ends it stops.
+4. Session (OK): switches to the instrument under the cursor; the page closes.
+5. Press Session (OK) while playing: the Instruments page opens again. Note (Back), or
+   Chord again: closes it without switching. Pressing a lit pad still switches at once.
+6. Custom: the screen shows the Samples page, the pads keep playing. Projects: the
+   Presets page. Press it again (or Note): back to playing. The screen's own buttons
+   still work, and the Launchpad's page button lights while its page is open.
+7. MYCELIUM: hold **Shift** (top-left corner) and press an organism: it freezes (Shift
+   lights while held). Species are now Clear, Duplicate, Quantise, Fixed Length, Play
+   (Drone, Mist, Pluck, Pulse, Bloom). The two top left buttons (▲ ▼) do nothing yet.
+8. Record (bottom of the left column): starts and stops a recording, lit while
+   recording, like the Launch Control's Record.
+
 ## Milestone AO-A test on the Mac mini (audio output chooser, 0.3.8)
 
 Already deployed to the mini by Claude. Volume low to start. Play something on MYCELIUM.

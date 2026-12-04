@@ -2,11 +2,17 @@
 
 ## Current milestone
 
+**NAV-A: controller navigation core (version 0.3.9).** Authorised by Roy on 2026-12-04
+("Also the controller changes"), built to the plan with the defaults he approved ("Happy
+with your default answers"). Built and tested in the cloud, deployed to the Mac mini;
+**waiting for Roy's test** (TESTING.md "Milestone NAV-A test"). Next: SG-C (strip
+slots, designed around the new left column) after Roy's go; NAV-B to NAV-G later.
+
 **AO-A: audio output chooser (version 0.3.8).** Authorised by Roy on 2026-12-04 ("Do
 the next stage as well", after "yes" to an output chooser on the System page). Built
 and tested in the cloud, device listing and separate input/output checked on Roy's
 MacBook, deployed to the Mac mini; **waiting for Roy's test** (TESTING.md "Milestone
-AO-A test"). Next: NAV-A (authorised: "Also the controller changes").
+AO-A test").
 
 **SG-B: Contest (version 0.3.7).** Authorised by Roy on 2026-12-04 ("yes please. With
 the fight and movement they should both have an on off switch in the settings"). Built
@@ -48,6 +54,35 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in NAV-A (0.3.9)
+
+- **Navigation core** (AD-38): one open page and cursor in the control thread, shared
+  with the screen through the snapshot. The screen follows the Launchpad and the
+  Launchpad follows the screen's page buttons.
+- **Launchpad Pro top row** (global.json): ◄ ► (top 1-2), Session = OK, Note = Back,
+  Chord = Instruments, Custom = Samples, Projects = Presets; Sequencer spare. ▲ ▼ (left
+  1-2) are mapped but have nothing to move yet. Record (left 8) records line in. Bright
+  when they act, dim otherwise. Launchpad X: arrows, Session, Note, Custom, Capture MIDI.
+- **Instruments page** replaces the selector: top pad row, own colours, the cursor
+  pulses between white and the instrument's colour; ◄ ► move (stopping at the ends), OK
+  switches, a pad switches at once, Back or Chord again closes. OK while playing reopens
+  the last page. The home screen frames the cursor's tile in white.
+- **Samples and Presets buttons** open those pages on the screen; the pads keep playing
+  the instrument (pad versions are NAV-D and NAV-C, as planned).
+- **MYCELIUM left column** (mycelium.json): freeze modifier on Shift (CC 90); Drone,
+  Mist, Pluck, Pulse, Bloom on left 3-7.
+
+## Test status for NAV-A
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 304 tests pass (3 new, 5 updated for the new buttons) | Tested (cloud), JACK dummy driver |
+| Arrows stop at the ends, the cursor pulses, OK switches, Back and page buttons, OK reopens the last page, pads still play on Samples, the screen follows the controller and the reverse | Tested (cloud, fake Launchpad) |
+| All instrument mappings load with the new shared buttons (no clash) | Tested (cloud) |
+| Screenshot of the Instruments page with the cursor (project files, `milestone-NAV-A/`) | Checked (cloud, offscreen) |
+| The buttons and LEDs on Roy's Launchpad Pro, including Shift's LED and freeze on Shift | **Not yet tested** (needs Roy) |
+| Soak test | Not run: nothing in the audio path changed |
 
 ## Completed in AO-A (0.3.8)
 
@@ -295,7 +330,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SG-A | Movement | Approved 2026-12-04 (0.3.6) |
 | SG-B | Contest | Built 2026-12-04 (0.3.7), waiting for Roy's test |
 | AO-A | Audio output chooser on the System page, so BIOME follows headphones, speakers or the UMC22 without a restart (Roy, 2026-12-04, after the Mac mini kept playing through its speaker) | Built 2026-12-04 (0.3.8), waiting for Roy's test |
-| NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | After SG-B, on this branch |
+| NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | Built 2026-12-04 (0.3.9), waiting for Roy's test |
 | SG-C to SG-F | Strip slots (with the new left column: only five species buttons, showing the five species on the strips); Spore cloud; Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
