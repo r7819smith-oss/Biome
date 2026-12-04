@@ -15,7 +15,7 @@ diagnostics, so problems can be looked at without the Terminal.
 
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from .. import __version__
@@ -66,7 +66,20 @@ class SystemPage(QWidget):
         self.samples = QLabel("")
         self.samples.setWordWrap(True)
 
+        # Sound output (AO-A): tap to step through the Mac's setting and each output;
+        # the choice is used a moment after the last tap, so stepping past a device
+        # does not restart the sound for it.
+        self.output = TouchButton("Sound out: the Mac's setting", theme.ACCENT)
+        self.output.clicked.connect(self._step_output)
+        self._outputs: tuple = ()
+        self._output_pick = None            # what the button shows; None = the Mac's setting
+        self._output_sent = None
+        self._output_timer = QTimer(self)
+        self._output_timer.setSingleShot(True)
+        self._output_timer.timeout.connect(self._send_output)
+
         left = QVBoxLayout()
+        left.addWidget(self.output)
         for slider in self.sliders.values():
             left.addWidget(slider)
         left.addWidget(self.input_note)
@@ -131,8 +144,33 @@ class SystemPage(QWidget):
             w.set_scale(scale)
         self.picture.set_scale(scale)
         self.rate.set_scale(scale)
+        self.output.set_scale(scale)
+
+    OUTPUT_APPLY_MS = 1500
+
+    def _step_output(self) -> None:
+        choices = [None, *self._outputs]
+        i = choices.index(self._output_pick) if self._output_pick in choices else 0
+        self._output_pick = choices[(i + 1) % len(choices)]
+        self._show_output(self._output_pick, "")
+        self._output_timer.start(self.OUTPUT_APPLY_MS)
+
+    def _send_output(self) -> None:
+        self._output_sent = self._output_pick
+        self.control.command("audio_output", self._output_pick)
+
+    def _show_output(self, pick, now: str) -> None:
+        if pick is None:
+            self.output.text = "Sound out: the Mac's setting" + (f" ({now})" if now else "")
+        else:
+            self.output.text = f"Sound out: {pick.strip()}"
+        self.output.update()
 
     def show_snapshot(self, snap) -> None:
+        self._outputs = tuple(getattr(snap, "outputs", ()))
+        if not self._output_timer.isActive():        # not in the middle of choosing
+            self._output_pick = getattr(snap, "output_choice", None)
+            self._show_output(self._output_pick, getattr(snap, "output_now", ""))
         for view in snap.params:
             if view.id in self.sliders:
                 self.sliders[view.id].show_value(view.position, view.text)

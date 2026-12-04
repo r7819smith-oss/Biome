@@ -101,6 +101,9 @@ class Snapshot:
     audition_db: float = -12.0           # audition level before the master (SL-C)
     recording: tuple = (False, 0.0, "")  # (recording, seconds, file name) (SL-D)
     importing: bool = False              # files are being copied into the library (SL-D)
+    outputs: tuple = ()                  # (AO-A) the computer's output devices, by name
+    output_choice: str | None = None     # the chosen output, or None: follow the Mac's setting
+    output_now: str = ""                 # the output the audio server is using
 
 
 def _value_text(p) -> str:
@@ -116,6 +119,12 @@ class ControlThread:
                  snapshot_hz: float = 30.0, log=None, engine_factory=None):
         self.config = config
         self.device = device
+        self.output_choice = config.get("audio", {}).get("output_device") or None   # AO-A
+        self._outputs: tuple = ()
+        self._output_now = ""
+        self._devices_at = -1e9
+        self._started_defaults = (None, None)
+        self._given_engine_used = engine is not None    # a test's engine: never moved
         self._given_engine = engine     # tests may pass a fake engine
         self._engine_factory = engine_factory or self._real_engine
         self._midi = midi
@@ -244,13 +253,80 @@ class ControlThread:
         scsynth = find_scsynth(self.config)
         if scsynth is None:
             raise RuntimeError("SuperCollider was not found")
-        engine = AudioEngine(ScsynthServer(scsynth, self.config, self.device), self.config)
+        engine = AudioEngine(ScsynthServer(scsynth, self.config, self._device_for_start()),
+                             self.config)
         try:
             engine.start()
         except Exception:
             engine.server.stop()
             raise
         return engine
+
+    # Audio devices (AO-A) ----------------------------------------------------
+
+    DEVICE_POLL_S = 2.0
+
+    def _device_for_start(self):
+        """What the audio server opens: a device named when BIOME was started, else the
+        output chosen on the System page (with the Mac's default input), else the Mac's
+        defaults (no -H, as before)."""
+        from ..hal import audio_devices
+        self._started_defaults = audio_devices.defaults()
+        choice = self.output_choice
+        if self.device:
+            self._output_now = str(self.device).strip()
+            return self.device
+        if choice:
+            names = [d.name for d in audio_devices.devices() if d.outputs]
+            if choice not in names:
+                self.log(f"The output {choice.strip()} is not connected: using the Mac's "
+                         "sound setting instead.")
+            else:
+                self._output_now = choice.strip()
+                return (self._started_defaults[0] or choice, choice)
+        self._output_now = (self._started_defaults[1] or "").strip()
+        return None
+
+    def _follow_devices(self, session: PlaySession, now: float) -> None:
+        """Every DEVICE_POLL_S: refresh the device list, and when following the Mac's
+        setting, move the sound if the Mac's default output or input changed."""
+        if now - self._devices_at < self.DEVICE_POLL_S:
+            return
+        self._devices_at = now
+        from ..hal import audio_devices
+        self._outputs = tuple(d.name for d in audio_devices.devices() if d.outputs)
+        if self.engine is None or self.device or self._given_engine_used or \
+                not hasattr(self.engine, "server"):
+            return
+        current = audio_devices.defaults()
+        if self.output_choice is None and current != (None, None) and \
+                current != self._started_defaults:
+            out = (current[1] or "").strip()
+            self._move_audio(session, f"The Mac's sound output is now {out}: moving "
+                                      "BIOME's sound there.")
+
+    def _move_audio(self, session: PlaySession, message: str) -> None:
+        """Restart only the audio server, on another device. Notes stop; the
+        instruments, presets and controllers carry on."""
+        self.log(message)
+        engine = self.engine
+        self._use_engine(session, None)
+        try:
+            engine.stop(fade_s=0.3)
+        except Exception:
+            pass
+        self._audio, self._audio_detail = "restarting", ""
+        self._restart_at = time.monotonic()
+
+    def _choose_output(self, session: PlaySession, name) -> None:
+        choice = str(name) if name else None
+        if choice == self.output_choice:
+            return
+        self.output_choice = choice
+        self._save_settings({"audio": {"output_device": choice}})
+        if self.engine is not None and hasattr(self.engine, "server") and not self.device:
+            label = choice.strip() if choice else "the Mac's sound setting"
+            self._move_audio(session, f"Sound output: {label}.")
 
     def _start_audio(self):
         if self._given_engine is not None:
@@ -362,6 +438,7 @@ class ControlThread:
 
     def _step(self, session: PlaySession, midi, now: float) -> None:
         self._check_audio(session, now)
+        self._follow_devices(session, now)
         midi.poll()
         for event in midi.drain():
             if event.kind in ("connected", "disconnected"):
@@ -441,6 +518,8 @@ class ControlThread:
                     db = self.audition.set_level(float(args[0]))
                     if len(args) > 1 and args[1]:       # the drag ended: save it once
                         self._save_settings({"samples": {"audition_db": round(db, 1)}})
+                elif name == "audio_output":            # a device name, or None: the Mac's
+                    self._choose_output(session, args[0] if args else None)
                 elif name == "restart_audio":           # retry after a failed start
                     if self.engine is None and self._restart_at is None:
                         self._restarts.clear()
@@ -610,6 +689,8 @@ class ControlThread:
             audition_db=self.audition.level_db,
             recording=self.recorder.view(),
             importing=self.importer.busy,
+            outputs=self._outputs, output_choice=self.output_choice,
+            output_now=self._output_now if self.engine is not None else "",
         )
         with self._snapshot_lock:
             self._snapshot = snap

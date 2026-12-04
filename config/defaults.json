@@ -7,6 +7,7 @@
     "input_channels": 2,
     "output_channels": 2,
     "device": null,
+    "output_device": null,
     "initial_master_db": -18.0,
     "limiter_ceiling_db": -1.0,
     "event_latency_s": 0.03
