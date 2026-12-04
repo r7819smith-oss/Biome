@@ -39,8 +39,9 @@ MIST, PULSE, SPORE = SPECIES.index("mist"), SPECIES.index("pulse"), SPECIES.inde
 class GrainModeTests(unittest.TestCase):
     def setUp(self):
         d = Path(tempfile.mkdtemp())
-        self.samples = {s: info(wav(d / f"{s}.wav", 1, 48000, 4800), rel)
-                        for s, rel in DEFAULT_SOUNDS.items() if s != "spore"}
+        files = {rel: info(wav(d / f"{i}.wav", 1, 48000, 4800), rel)
+                 for i, rel in enumerate(sorted(set(DEFAULT_SOUNDS.values())))}
+        self.samples = {s: files[rel] for s, rel in DEFAULT_SOUNDS.items()}
         self.mine = info(wav(d / "mine.wav", 1, 48000, 4800), "Mine/mine.wav")
         self.clock = Clock()
         self.logged = []
@@ -56,7 +57,7 @@ class GrainModeTests(unittest.TestCase):
         self.bank = SampleBank(MemoryBudget(64))
         self.bank.attach(self.buffers)
         self.s.sample_bank = self.bank
-        self.s.sample_library = Library(*self.samples.values(), self.mine)
+        self.s.sample_library = Library(*files.values(), self.mine)
         self.m = self.s.instrument
 
     def advance(self, seconds, dt=0.01):
@@ -296,7 +297,7 @@ class RealServerGrainFieldTests(unittest.TestCase):
         try:
             engine.set_master_db(0)
             d = Path(tempfile.mkdtemp())
-            sounds = [RealServerTests.noisy(None, d / f"n{i}.wav", 1, 48000, 3.0) for i in range(6)]
+            sounds = [RealServerTests.noisy(None, d / f"n{i}.wav", 1, 48000, 3.0) for i in range(len(SPECIES))]
             bank = SampleBank(MemoryBudget(64))
             bank.attach(engine)
             midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
