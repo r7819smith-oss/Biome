@@ -2,6 +2,13 @@
 
 ## Current milestone
 
+**SG-E (Wanderer and Resonator) and SG-F (release candidate 0.4.0rc1).** Authorised by
+Roy on 2026-12-04 ("Can you develop the rest of the mycelium so I can test tonight. I am
+confident in the recent changes"), to be built without stopping between them. Built and
+tested in the cloud; **waiting for Roy's test tonight** (TESTING.md "MYCELIUM second
+growth release candidate, 0.4.0rc1"). After it Roy decides whether to move to Stage 3
+(SEDIMENT); nothing of Stage 3 or NAV-B onward is started.
+
 **SG-D2 follow-up: second knob layer for every strip (version 0.3.16).** Roy found 0.3.15
 "works well and sound good" but Shift + knob did nothing on Spore; the mini's log showed
 no second-layer changes, and the Launch Control's programmer's reference says Shift +
@@ -83,6 +90,35 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in SG-E and SG-F (0.4.0rc1)
+
+- **Wanderer** (pale stone): plays a recording from a slowly drifting point, as long
+  overlapping grains (4 a second, 1 s each) so it stays smooth; its top knob "Wanderer
+  drift" sets how fast the point travels (0 lingers, 1 about real time). Pitched by its
+  square within an octave either way. Recordings up to 5 minutes.
+- **Resonator** (gold): short random slices of its sound strike five slightly
+  inharmonic resonators tuned to its note; top knob "Resonator strikes" sets how often.
+- Both have the synth second layer (width, fade, detune), a Sound switch to grains, a
+  Controls tab, their own sample (demo: Mist and Pluck rain) and work on strips,
+  presets, contests and mutation like the others. Levels matched in a real server to
+  Spore cloud and Pluck.
+- Controls tabs go to two rows when there are many (species on the second row).
+- **SG-F**: two factory presets using the new species, "Field walk" (Wanderer,
+  Resonator, Drone, Mist, Spore) and "Grain garden" (Mist, Bloom and Pluck on grains,
+  Spore, Resonator); the autonomous soak plants all eight species, puts two on grains
+  and flips switches and sounds once a minute; release candidate 0.4.0rc1.
+
+## Test status for SG-E and SG-F
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 349 tests pass | Tested (cloud), JACK dummy driver |
+| Four Wanderers and four Resonators in a real scsynth: below the ceiling, no server errors, clean end | Tested (cloud) |
+| Level of each species alone, four organisms, real scsynth (peaks): Drone 0.21, Mist 0.19, Pluck 0.14, Pulse 0.14, Bloom 0.25, Spore 0.08, Wanderer 0.10, Resonator 0.11 (test noise at about -12 dBFS; real sounds louder) | Measured (cloud) |
+| 30-minute autonomous soak, all eight species, switches and sound changes | **Passed** (cloud, JACK dummy): field alive and sounding 100% of the time, at most 12 organisms and 25 synths (limit 36), never over a limit, at most 4 sounds loaded at once, no internal or server errors, 3 synths left as expected. Audio load 3-6% average; one peak of 52% at 19.5 minutes (a single 30-second report, likely the shared cloud machine; the mini's soak will show), 1 late message, worst control-loop pass 38 ms. Left alone the field became all Mist by the end, by chance |
+| Screenshots: eight species buttons, two rows of tabs (project files, `milestone-SG-E/`) | Checked (cloud, offscreen) |
+| Sound, levels, controllers, the hour-long soak on the mini, Roy's playing session | Waiting for Roy (tonight) |
 
 ## Completed in the SG-D2 follow-up (0.3.16)
 
@@ -505,7 +541,8 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | SG-C | Strip slots: species per strip, saved in presets; hold species + seed to swap; Shift + page on the Launch Control | Approved 2026-12-04 (0.3.13) |
 | SG-D | Spore cloud: grains of a chosen sound, saved in presets | Approved 2026-12-04 (0.3.14) |
 | SG-D2 | Grain mode on any strip, Controls page tabs; second knob layer for every strip | 0.3.15 sounds good (Roy); 0.3.16 waiting for Roy |
-| SG-E to SG-F | Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
+| SG-E | Wanderer and Resonator | Built 2026-12-04 (0.4.0rc1), waiting for Roy |
+| SG-F | Release candidate: new factory presets, soak, Roy's playing session | 0.4.0rc1 built 2026-12-04, waiting for Roy |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)
 

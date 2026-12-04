@@ -152,6 +152,42 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## MYCELIUM second growth release candidate on the Mac mini (0.4.0rc1, tonight)
+
+Deploy from the MacBook: `cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy`.
+One list for everything since 0.3.15. Note anything odd; nothing here needs doing in order.
+
+**A. Second knob layer (0.3.16)**
+1. Tap Shift on the Launch Control: "Knob layer 2" in the message line, knob lights
+   paler. Synth strips: Width, Fade, Detune. Grain strips: Spray, Position, Pitch
+   scatter. Upper buttons switch Synth/Grains. Tap again to return.
+2. Hold Shift + page up/down: still steps a strip's species.
+
+**B. Wanderer and Resonator (SG-E)**
+3. Screen: eight species buttons, Wanderer (pale stone) and Resonator (gold) at the end.
+   Plant some of each: Wanderer is a slowly moving texture from the Mist demo sound,
+   Resonator a ringing, bell-like strike now and then.
+4. Put Wanderer on a strip (Controls page, Strips tab, or Shift + page). Top knob
+   "Wanderer drift": at 0 it lingers in one spot, turned up it travels through the
+   recording. Then the Samples page: "Use for Wanderer" with one of your field
+   recordings (up to 5 minutes).
+5. Resonator on a strip: top knob "Resonator strikes" (how often). Give it one of your
+   sounds: each strike is a short slice of it, ringing at the organism's note.
+6. Both on layer 2 (tap Shift): Width, Fade, Detune; their upper buttons switch them to
+   grains of the same sound.
+
+**C. Release candidate (SG-F)**
+7. Factory presets "Field walk" and "Grain garden": recall each, plant a few, listen.
+8. Levels: is any species clearly too loud or too quiet next to the others?
+9. The Controls page: two rows of tabs, everything readable, nothing scrolls.
+10. Play for a while as you would: anything that sounds wrong, clicks, or that you
+    would change before calling MYCELIUM finished?
+11. If you have time: the hour-long soak with the window, from the MacBook
+    (`.worktrees/macmini/deploy/macmini/macmini.sh soak 60 --window --autonomous`, BIOME
+    stopped first; it plays quietly by itself and prints PASSED or FAILED at the end).
+
+Then: approve 0.4.0 (MYCELIUM finished) and decide on Stage 3 (SEDIMENT).
+
 ## SG-D2 follow-up test on the Mac mini (second knob layer, 0.3.16)
 
 1. Tap Shift on the Launch Control (press and let go): the message line says "Knob

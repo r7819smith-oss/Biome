@@ -640,6 +640,12 @@ display (programmer's reference, display config bit 5), so BIOME latches the sec
 knob layer on a short tap of Shift instead; synth voices' second layer (width, fade,
 detune) uses only controls their SynthDefs already have.
 
+*SG-E:* Wanderer and Resonator (`SAMPLE_SPECIES`) are species whose own voices read
+their sound (GrainBuf travelling through it; Klank struck by PlayBuf slices), so they
+load it in Synth mode too, and Wanderer accepts recordings up to 5 minutes (loaded
+whole, mono: about 58 MB at 48 kHz). Eight species in all; mutation and contests can
+produce any of them.
+
 ### AD-41 Controls page tabs. Adopted 2026-12-04.
 `Instrument.control_groups()` returns ((label, colour, parameter ids), ...); the
 snapshot carries it and the window shows one group at a time under a row of tab

@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.4.0rc1 (MYCELIUM second growth release candidate, 2026-12-04)
+
+- Two more species that play your sound files. **Wanderer** (pale stone) walks slowly
+  through a recording, up to 5 minutes long; its top knob sets how fast. **Resonator**
+  (gold) strikes tuned resonators with short slices of a sound; its top knob sets how
+  often. Choose their sounds on the Samples page.
+- Two new factory presets: Field walk and Grain garden.
+- The Controls page puts the species tabs on a second row.
+- Everything from 0.3.6 to 0.3.16: Movement, Contest, the output chooser, navigation,
+  the new Launchpad layout, strip slots, Spore cloud, grain mode, Controls tabs and the
+  second knob layer.
+
 ## 0.3.16 (second knob layer for every strip, 2026-12-04)
 
 - Roy found Shift + knob did nothing: the Launch Control keeps Shift + turn for its own
