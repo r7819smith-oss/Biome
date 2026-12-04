@@ -72,6 +72,8 @@ class InstrumentPicture(QWidget):
             self._placeholder(p, r)
         elif "field" in self.visual:
             self._field(p, r)
+        elif "strata" in self.visual:
+            self._strata(p, r)
         elif "held" in self.visual:
             self._pads(p, r)
         else:
@@ -81,6 +83,43 @@ class InstrumentPicture(QWidget):
         if self.adjusting:
             self._cue(p, r)
         p.end()
+
+    def _strata(self, p: QPainter, r: QRectF) -> None:
+        """SEDIMENT (SD-A): the memory as eight bands of earth, newest at the top, laid
+        out as the pads are; each slice lit by how loud it was, coloured by how bright.
+        The time each band covers is written beside it. (The full cross-section is SD-E.)"""
+        v = self.visual
+        slices = v.get("strata", ())
+        length = float(v.get("memory_length", 120.0))
+        pad = 12 * self.scale
+        label_w = 110 * self.scale
+        area = r.adjusted(pad, pad, -pad - label_w, -pad * 3)
+        band_h = area.height() / 8
+        cell_w = area.width() / 8
+        p.setFont(_font(theme.BASE_FONT * 0.9 * self.scale))
+        for y in range(8):
+            top = area.top() + y * band_h
+            for x in range(8):
+                level, bright = slices[y * 8 + x] if y * 8 + x < len(slices) else (0.0, 0.0)
+                b = max(0.0, min(1.0, bright))
+                base = [60 + (236 - 60) * b, 34 + (170 - 34) * b, 16 + (64 - 16) * b]
+                ground = (30, 22, 16)
+                c = QColor(*[int(g + (cc - g) * level) for g, cc in zip(ground, base)])
+                p.setPen(Qt.NoPen)
+                p.setBrush(c)
+                p.drawRect(QRectF(area.left() + x * cell_w, top, cell_w - 1, band_h - 2))
+            newest, oldest = y * length / 8, (y + 1) * length / 8
+            text = "now to %.0f s ago" % oldest if y == 0 else "%.0f to %.0f s ago" % (newest, oldest)
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.drawText(QRectF(area.right() + 8 * self.scale, top, label_w, band_h),
+                       Qt.AlignVCenter | Qt.AlignLeft, text)
+        filled = float(v.get("memory_filled", 0.0))
+        note = ("Listening: sound enters at the top right and settles down. "
+                f"{filled:.0f} of 120 s recorded." if v.get("listening")
+                else "Not listening: no audio input yet.")
+        p.setPen(QColor(theme.TEXT_DIM))
+        p.drawText(QRectF(area.left(), area.bottom() + 4, area.width() + label_w, pad * 2.5),
+                   Qt.AlignLeft | Qt.AlignVCenter, note)
 
     def adjusting_colour(self) -> QColor:
         species = self.adjusting[2] if len(self.adjusting) > 2 else None

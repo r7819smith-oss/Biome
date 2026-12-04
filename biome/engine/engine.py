@@ -83,6 +83,9 @@ class AudioEngine:
         # Sample buffers and players (SL-B): replies from the server, in arrival order,
         # for the control thread to take in (SampleBank.poll). Filled by the OSC thread.
         self.sample_events: queue.SimpleQueue = queue.SimpleQueue()
+        # SEDIMENT's memory reports (SD-A): (write frame, peak, brightness, arrival time).
+        self.memory_events: queue.SimpleQueue = queue.SimpleQueue()
+        self.memory_node: int | None = None
         self._sample_nodes: set[int] = set()
         audio = config["audio"]
         # First private audio bus comes after the hardware output and input buses.
@@ -100,6 +103,7 @@ class AudioEngine:
         self.client.add_handler("/status.reply", self._on_status)
         self.client.add_handler("/done", self._on_done)
         self.client.add_handler("/n_end", self._on_node_end)
+        self.client.add_handler("/biome/sed", self._on_memory)
         if self.client.request("/notify", (1,), "/done", 2.0,
                                match=lambda p: p and p[0] == "/notify") is None:
             raise RuntimeError("The audio server did not accept BIOME as a client.")
@@ -464,6 +468,51 @@ class AudioEngine:
         if params and int(params[0]) in self._sample_nodes:
             self._sample_nodes.discard(int(params[0]))
             self.sample_events.put(("end", int(params[0])))
+
+    # SEDIMENT's memory (SD-A, AD-46) ---------------------------------------------
+    # One stereo buffer that the line input is written into continuously, round and
+    # round (biome_sed_memory: Phasor + BufWr). /b_alloc runs on the server's own thread;
+    # the writer starts as its completion message, so it never writes to a buffer that
+    # is not there yet (Server Command Reference: /b_alloc's completion message).
+
+    MEMORY_RANGES = {"rec": (0.0, 1.0)}
+
+    def memory_start(self, buf: int, seconds: float, rec: float = 1.0) -> int:
+        """Allocate the memory (`seconds` long, two channels) and start writing the
+        input into it. Returns the writer's node id."""
+        rate = self.server.sample_rate or self.config["audio"]["sample_rate"]
+        frames = int(round(float(rate) * max(1.0, float(seconds))))
+        node = next(self._node_ids)
+        start = build_message("/s_new", "biome_sed_memory", node, 3, int(self.meter_node),
+                              "in_bus", self.input_bus, "buf", int(buf),
+                              "rec", clamp(float(rec), *self.MEMORY_RANGES["rec"]))
+        self.client.send("/b_alloc", int(buf), frames, 2, start)
+        self.memory_node = node
+        return node
+
+    def memory_set(self, node: int, params: dict) -> None:
+        if node == self.memory_node:
+            args = []
+            for name, value in params.items():
+                args += [name, clamp(float(value), *self.MEMORY_RANGES[name])]
+            self.client.send("/n_set", int(node), *args)
+
+    def memory_stop(self, node: int, buf: int) -> None:
+        """Stop writing and free the memory (the buffer a moment later, so nothing that
+        reads it is cut off mid-block)."""
+        if node == self.memory_node:
+            self.memory_node = None
+        self.client.send("/n_free", int(node))
+        self.client.send_bundle(self.latency + 0.25, [("/b_free", int(buf))])
+
+    def memory_frames_per_second(self) -> float:
+        return float(self.server.sample_rate or self.config["audio"]["sample_rate"])
+
+    def _on_memory(self, _address: str, params: list) -> None:
+        # SendReply params: node id, reply id, then write position, peak, brightness.
+        if len(params) >= 5 and self.memory_node is not None and int(params[0]) == self.memory_node:
+            self.memory_events.put((float(params[2]), float(params[3]), float(params[4]),
+                                    time.monotonic()))
 
     # Replies from scsynth --------------------------------------------------
 

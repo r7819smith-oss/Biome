@@ -37,8 +37,6 @@ def _placeholder(iid, name, concept, stage, palette):
                  "__doc__": f"Placeholder for {name} ({concept}), built in Stage {stage}."})
 
 
-Sediment = _placeholder("sediment", "SEDIMENT", "Audio memory and erosion", 3,
-                        ((184, 138, 64), (140, 128, 116)))          # ochre, warm grey
 Orbital = _placeholder("orbital", "ORBITAL", "Gravitational composition", 4,
                        ((40, 70, 150), (150, 215, 225)))            # deep blue, pale cyan
 Prism = _placeholder("prism", "PRISM", "Sound decomposition", 6,
@@ -46,4 +44,4 @@ Prism = _placeholder("prism", "PRISM", "Sound decomposition", 6,
 Resonance = _placeholder("resonance", "RESONANCE", "Virtual acoustic sculpture", 5,
                          ((196, 188, 168), (170, 176, 180)))        # stone, ivory, metal
 
-PLACEHOLDERS = (Sediment, Orbital, Prism, Resonance)
+PLACEHOLDERS = (Orbital, Prism, Resonance)    # SEDIMENT: instruments/sediment.py (Stage 3)
