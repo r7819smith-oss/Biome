@@ -50,6 +50,13 @@
     "mycelium.strip_2": 1,
     "mycelium.strip_3": 2,
     "mycelium.strip_4": 3,
-    "mycelium.strip_5": 4
+    "mycelium.strip_5": 4,
+    "mycelium.level_spore": 0.7,
+    "mycelium.motion_spore": 0.4,
+    "mycelium.tone_spore": 0.0,
+    "mycelium.octave_spore": 0
+  },
+  "samples": {
+    "spore": "Bloom chord.wav"
   }
 }

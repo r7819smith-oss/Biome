@@ -49,9 +49,11 @@ SPECIES_LED = ((60, 110, 20),    # Drone: moss green
                (40, 70, 120),    # Mist: blue-grey
                (127, 60, 8),     # Pluck: amber
                (120, 15, 60),    # Pulse: rose (2D)
-               (70, 120, 110))   # Bloom: pale teal (2D)
+               (70, 120, 110),   # Bloom: pale teal (2D)
+               (95, 45, 125))    # Spore cloud: violet (SG-D)
 #: Screen colours, 0-255.
-SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40), (230, 70, 130), (150, 225, 210))
+SPECIES_RGB = ((120, 200, 70), (110, 150, 220), (240, 140, 40), (230, 70, 130), (150, 225, 210),
+               (185, 120, 235))
 STRIPS = 5                  # species strips on the Launch Control (2G)
 #: Strip slots (SG-C): button actions name a strip (1-5), not a species; the species on
 #: each strip is a parameter saved in presets ("mycelium.strip_1" ... "_5").
@@ -73,6 +75,10 @@ def strip_parameters(species: int) -> dict:
             "level": f"mycelium.level_{s}"}
 FIELD_ACTIONS = ("pause", "scale_next", "scale_previous", "fade_all", "thin_out", "shift")
 FADE_S = 4.0
+#: Spore cloud's sound (SG-D) until one is chosen: one of BIOME's demo sounds.
+DEFAULT_SPORE_SOUND = "Bloom chord.wav"
+SPORE_MAX_S = 120.0         # Spore grains need the whole sound loaded: at most 2 minutes
+SPORE_FREE_AFTER_S = 3.0    # an old sound is freed after its grains have faded
 SEED_FLASH_S = 0.4
 
 
@@ -86,6 +92,8 @@ def _species_strip(s: str, n: str) -> list:
         strip.append(Parameter("mycelium.pluck_density", "Pluck activity", 0.1, 2.0, 0.5, "exp", "x"))
     elif s == "pulse":      # a Pulse's activity is its chaos (2D follow-up)
         strip.append(Parameter("mycelium.pulse_chaos", "Pulse chaos", 0.0, 1.0, 0.5))
+    elif s == "spore":      # SG-D: how widely its grains scatter in the sound and stereo
+        strip.append(Parameter("mycelium.motion_spore", "Spore spread", 0.0, 1.0, 0.4))
     else:
         # Motion (2G follow-up, Roy: activity did little on the sustained voices)
         strip.append(Parameter(f"mycelium.motion_{s}", f"{n} motion", 0.0, 1.0, 0.3))
@@ -187,6 +195,10 @@ class Mycelium(Instrument):
         self._last_strip = 0                    # strip whose control was touched last
         self._species_held: list[int] = []      # species buttons held (strip numbers)
         self._fixing = False
+        self.spore_rel = DEFAULT_SPORE_SOUND    # the sound Spore cloud plays (SG-D)
+        self._spore = None                      # its Loaded entry in the sample bank
+        self._spore_problem = ""
+        self._spore_old: list = []              # (time to free, Loaded) after a change
 
     # Parameters -------------------------------------------------------------------
 
@@ -381,10 +393,82 @@ class Mycelium(Instrument):
         now = self.clock()
         self.voices.release_all(0.1, now)          # nothing should be left; be sure
         self.voices.end_tails(now)
+        bank = getattr(self.host, "sample_bank", None)
+        for _, loaded in self._spore_old:
+            if bank is not None:
+                bank.release(loaded)
+        if bank is not None and self._spore is not None:
+            bank.release(self._spore)
+        self._spore, self._spore_old = None, []
+
+    # Spore cloud's sound (SG-D) -------------------------------------------------------
+
+    sample_slots = {"spore": "Spore cloud"}
+
+    def spore_buffer(self) -> int | None:
+        """The buffer Spore grains read, once loaded; None until then (Spores stay
+        silent rather than read an empty buffer). Loads the chosen sound on first use."""
+        bank = getattr(self.host, "sample_bank", None)
+        library = getattr(self.host, "sample_library", None)
+        if bank is None or library is None or not bank.ready:
+            return None
+        if self._spore is None or self._spore.state == "failed":
+            if self._spore is not None:              # failed: say so once, then try no more
+                if not self._spore_problem:
+                    self._spore_problem = self._spore.problem or "it could not be loaded"
+                    self.log(f"Spore cloud's sound {self.spore_rel}: {self._spore_problem}")
+                return None
+            sample = library.find(self.spore_rel)
+            if sample is None:
+                if not self._spore_problem:
+                    self._spore_problem = "not in the sample library"
+                    self.log(f"Spore cloud's sound {self.spore_rel} is not in the sample "
+                             "library: choose another on the Samples page.")
+                return None
+            if sample.seconds > SPORE_MAX_S:
+                if not self._spore_problem:
+                    self._spore_problem = "too long"
+                    self.log(f"{self.spore_rel} is too long for Spore cloud (at most "
+                             f"{SPORE_MAX_S / 60:.0f} minutes).")
+                return None
+            self._spore = bank.acquire(sample, mono=True, stream=False)
+            if self._spore is None:
+                self._spore_problem = bank.problem
+                self.log(f"Spore cloud's sound could not be loaded: {bank.problem}")
+                return None
+        return self._spore.buf if self._spore.state == "ready" else None
+
+    def sample_choices(self) -> dict:
+        return {"spore": self.spore_rel}
+
+    def use_samples(self, choices: dict) -> None:
+        self._set_spore(str(choices.get("spore") or DEFAULT_SPORE_SOUND))
+
+    def choose_sample(self, slot: str, rel: str) -> None:
+        if slot == "spore":
+            self._set_spore(rel)
+            self.log(f"Spore cloud plays {rel}")
+
+    def _set_spore(self, rel: str) -> None:
+        if rel == self.spore_rel and self._spore is not None:
+            return
+        self.spore_rel, self._spore_problem = rel, ""
+        if self._spore is not None:                 # its grains fade out first
+            self._spore_old.append((self.clock() + SPORE_FREE_AFTER_S, self._spore))
+            self._spore = None
+            self._resend = True
+
+    def _free_old_spores(self, now: float) -> None:
+        bank = getattr(self.host, "sample_bank", None)
+        while self._spore_old and self._spore_old[0][0] <= now:
+            _, loaded = self._spore_old.pop(0)
+            if bank is not None:
+                bank.release(loaded)
 
     def engine_replaced(self) -> None:
         # The organisms live on; their synths are started again on the new server.
         self.voices.forget()
+        self._spore, self._spore_old = None, []     # the bank forgot them with the server
 
     # Strip slots (SG-C) -------------------------------------------------------------
 
@@ -463,6 +547,8 @@ class Mycelium(Instrument):
             if removable and now - since >= LONG_PRESS_S and oid in self.eco.organisms:
                 self.eco.remove(oid)
                 self._held[key] = (since, oid, False)
+        if self._spore_old:
+            self._free_old_spores(now)
         if self._last_step is None:
             self._last_step = now
             return

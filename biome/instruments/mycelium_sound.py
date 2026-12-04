@@ -50,11 +50,12 @@ ROW_DEGREES = 2             # each row up is this many scale notes higher
 
 #: Per species: loudest level (SynthDef amp at full energy and level 1), fade-in time,
 #: and movement rate at no energy and at full energy.
-LEVEL = (0.18, 0.2, 0.19, 0.17, 0.25)
-ATTACK = (3.0, 2.0, 0.3, 0.5, 4.0)
+LEVEL = (0.18, 0.2, 0.19, 0.17, 0.25, 0.2)
+ATTACK = (3.0, 2.0, 0.3, 0.5, 4.0, 2.0)
 #: Pulse's rate picks its gap between pulses (biome_myc_pulse.scd): about 2.4 = half
 #: notes, 4 = quarter notes, 5.6 = eighths.
-RATE = ((0.2, 1.2), (0.15, 0.9), (0.12, 2.5), (2.4, 5.7), (0.15, 1.0))
+#: Spore cloud (SG-D): grains a second.
+RATE = ((0.2, 1.2), (0.15, 0.9), (0.12, 2.5), (2.4, 5.7), (0.15, 1.0), (4.0, 24.0))
 CLOCK = "biome_myc_clock"
 
 MAX_RELEASING = MAX_ORGANISMS
@@ -136,7 +137,10 @@ class SpeciesVoices:
                   "bright": round(max(0.0, min(1.0, bright)), 3),
                   "pan": round(pan_for(o.x), 3),
                   "rate": round(max(0.05, rate), 3)}
-        if name in ("drone", "mist", "bloom"):           # Motion (2G follow-up)
+        if name == "spore":                              # SG-D: grains of a sound file
+            values["buf"] = self.inst.spore_buffer()
+            values["grain"] = round(0.06 + 0.24 * min(1.0, o.life), 3)   # longer with age
+        if name in ("drone", "mist", "bloom", "spore"):  # Motion (2G follow-up)
             values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
         if SPECIES[o.species] == "pulse":                # bouncing Pulses (Roy, 2D)
             values["tempo"] = p("mycelium.tempo")
@@ -157,6 +161,10 @@ class SpeciesVoices:
         elif self.clock is not None and force:
             self.engine.synth_set(self.clock, {"tempo": self.inst.params.value("mycelium.tempo")})
         for oid, o in organisms.items():
+            if SPECIES[o.species] == "spore" and self.inst.spore_buffer() is None:
+                if oid in self.nodes:                    # its sound went away: fade out
+                    self._release(oid, 2.0, now)
+                continue                                 # silent until its sound is loaded
             values = self._values(o)
             attack = ATTACK[o.species]
             if oid in self.nodes and self.kind.get(oid) != o.species:
