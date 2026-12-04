@@ -45,9 +45,12 @@ def build_command(scsynth: Path, config: dict, device=None) -> list[str]:
         cmd += ["-Z", str(audio["hardware_buffer_size"])]
     device = device or audio["device"]
     if isinstance(device, (tuple, list)):
+        # Always both names (input, output), even when equal: checked on Roy's MacBook
+        # 2026-12-04, scsynth matches the input name among devices that can record and
+        # the output name among those that can play, so "USB Audio CODEC" twice opens its
+        # two halves; one name alone is used for both and fails ("could not initialize
+        # audio") when that device cannot record, such as the built-in speakers.
         names = [str(n) for n in device if n]
-        if len(names) == 2 and names[0] == names[1]:
-            names = names[:1]
         if names:
             cmd += ["-H", *names]
     elif device:

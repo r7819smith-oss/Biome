@@ -283,7 +283,10 @@ class ControlThread:
                          "sound setting instead.")
             else:
                 self._output_now = choice.strip()
-                return (self._started_defaults[0] or choice, choice)
+                if self._started_defaults[0]:
+                    return (self._started_defaults[0], choice)
+                self.log("The Mac has no sound input set, so BIOME uses the Mac's sound "
+                         "setting.")
         self._output_now = (self._started_defaults[1] or "").strip()
         return None
 

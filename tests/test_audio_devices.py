@@ -69,9 +69,10 @@ class CommandTests(unittest.TestCase):
         i = cmd.index("-H")
         self.assertEqual(cmd[i + 1:i + 3], ["USB Audio CODEC ", "Built-in Output"])
 
-    def test_one_name_when_both_are_the_same_and_none_by_default(self):
-        cmd = build_command(Path("scsynth"), self.config, ("BlackHole 2ch", "BlackHole 2ch"))
-        self.assertEqual(cmd[cmd.index("-H") + 1:], ["BlackHole 2ch"])
+    def test_both_names_even_when_the_same_and_none_by_default(self):
+        # A USB interface shows up as two devices with one name (input half, output half)
+        cmd = build_command(Path("scsynth"), self.config, ("USB Audio CODEC", "USB Audio CODEC"))
+        self.assertEqual(cmd[cmd.index("-H") + 1:], ["USB Audio CODEC", "USB Audio CODEC"])
         self.assertNotIn("-H", build_command(Path("scsynth"), self.config, None))
 
 
