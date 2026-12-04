@@ -162,16 +162,16 @@ class MyceliumTests(unittest.TestCase):
         r = self.s.instrument.resolve                # SG-C: strips stand for their species
         params = {r(a["parameter"]) for a in self.s.mapping["encoders"]["assign"]}
         # 2G (Roy): one strip per species, then three ecosystem strips.
-        species = {f"mycelium.{kind}_{s}" for s in SPECIES for kind in ("tone", "octave")}
+        species = {f"mycelium.{kind}_{s}" for s in SPECIES[:5] for kind in ("tone", "octave")}  # SG-D: Spore not on a strip by default
         species |= {f"mycelium.motion_{s}" for s in ("drone", "mist", "bloom")}
         species |= {"mycelium.pluck_density", "mycelium.pulse_chaos"}
         self.assertEqual(params, species | {"mycelium." + n for n in (
             "growth", "population", "spread", "mutation", "lifespan", "resources", "harmony",
             "tempo", "movement")})       # SG-A: Movement in place of Key
         faders = {r(a["parameter"]) for a in self.s.mapping["faders"]["assign"]}
-        self.assertEqual(faders, {f"mycelium.level_{s}" for s in SPECIES} | {"fx.delay", "fx.reverb", "master.volume"})
+        self.assertEqual(faders, {f"mycelium.level_{s}" for s in SPECIES[:5]} | {"fx.delay", "fx.reverb", "master.volume"})
         strips = {(a["strip"], a["row"]): a for a in self.s.mapping["encoders"]["assign"]}
-        for i, s in enumerate(SPECIES):         # each species strip lit in its colour
+        for i, s in enumerate(SPECIES[:5]):     # each species strip lit in its colour
             for row in (1, 2, 3):
                 self.assertEqual(self.s.instrument.control_species(r(strips[(i + 1, row)]["parameter"])), i)
                 self.assertEqual(tuple(strips[(i + 1, row)]["colour"]), SPECIES_LED[i])
@@ -677,16 +677,16 @@ class SoundTests(unittest.TestCase):
         self.assertEqual(self.s.params.value("mycelium.scale"), (scale - 1) % 4, "wraps round")
         press("button_upper", 5)                               # fade the whole field
         self.advance(4.5)
-        self.assertEqual(m.gain, [0.0] * 5)
+        self.assertEqual(m.gain, [0.0] * len(SPECIES))
         press("button_upper", 5)
         self.advance(4.5)
-        self.assertEqual(m.gain, [1.0] * 5)
+        self.assertEqual(m.gain, [1.0] * len(SPECIES))
         weakest = min(m.eco.organisms.values(), key=lambda o: o.energy).id
         press("button_lower", 5)                               # thin out
         self.assertNotIn(weakest, m.eco.organisms)
         self.assertEqual(len(m.eco.organisms), 1)
         self.s.handle(ControlEvent(LPP_, "press", "track_select_6", 127))   # Launchpad: field fade
-        self.assertEqual(m.gain_target, [0.0] * 5)
+        self.assertEqual(m.gain_target, [0.0] * len(SPECIES))
         self.s.handle(ControlEvent(LPP_, "press", "bottom_5", 127))         # Launchpad: Bloom seed
         self.assertIn(4, [o.species for o in m.eco.organisms.values()])
 
