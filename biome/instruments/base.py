@@ -148,6 +148,11 @@ class Instrument:
     def choose_sample(self, slot: str, rel: str) -> None:
         """The person chose a sound for a slot (Samples page)."""
 
+    def sample_focus(self) -> str:
+        """The slot the Samples page's "Use for" button chooses for (SG-D2): by default
+        the first."""
+        return next(iter(self.sample_slots), "")
+
     @classmethod
     def default_resolve(cls, pid: str) -> str:
         """What `resolve` gives with the default settings (for checking mapping files)."""

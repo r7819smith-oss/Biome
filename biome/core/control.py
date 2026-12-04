@@ -79,6 +79,7 @@ class Snapshot:
     page_serial: int = 0               # changes whenever the page is opened or closed
     nav_cursor: str = ""               # the instrument under the pad cursor (Instruments page)
     sample_slots: tuple = ()           # (slot, label, chosen path) the instrument plays (SG-D)
+    sample_focus: str = ""             # the slot "Use for" chooses for now (SG-D2)
     switching: bool = False            # fading from one instrument to another
     presets: tuple = ()                # PresetView for the active instrument
     preset: str = ""                   # name of the preset last recalled or saved, or ""
@@ -699,6 +700,7 @@ class ControlThread:
             sample_slots=tuple((slot, label, session.instrument.sample_choices().get(slot, ""))
                                for slot, label in session.instrument.sample_slots.items())
             if session else (),
+            sample_focus=session.instrument.sample_focus() if session else "",
             switching=bool(session.switching) if session else False,
             presets=presets, preset=preset, preset_kind=preset_kind, preset_modified=modified,
             visual=visual,

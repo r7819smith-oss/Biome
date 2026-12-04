@@ -121,6 +121,7 @@ class SamplesPage(QWidget):
         self.use_button.hide()
         self._tapped = ""
         self._slots: tuple = ()
+        self._focus = None               # (slot, label, chosen) "Use for" chooses for
         self.status = QLabel("")
         self.status.setWordWrap(True)
         controls = QHBoxLayout()
@@ -229,8 +230,10 @@ class SamplesPage(QWidget):
         self.import_button.text = "Copying..." if snap.importing else "Import"
         self.import_button.update()
         self._slots = snap.sample_slots
-        if self._slots:
-            slot, label, chosen = self._slots[0]
+        self._focus = next((s for s in self._slots if s[0] == snap.sample_focus),
+                           self._slots[0] if self._slots else None)
+        if self._focus:                  # the species of the strip touched last (SG-D2)
+            slot, label, chosen = self._focus
             self.use_button.text = self.use_button.on_text = \
                 "In use" if self._tapped and self._tapped == chosen else f"Use for {label.split()[0]}"
             self.use_button.update()
@@ -347,8 +350,8 @@ class SamplesPage(QWidget):
         self.close_edit()
 
     def _use(self) -> None:
-        if self._slots and self._tapped:
-            self.control.command("use_sample", self._slots[0][0], self._tapped)
+        if self._focus and self._tapped:
+            self.control.command("use_sample", self._focus[0], self._tapped)
 
     def _tap(self, rel: str) -> None:
         self._tapped = rel
