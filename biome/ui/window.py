@@ -34,7 +34,7 @@ SHORT_NAMES = {"Launch Control XL 3": "Launch Control", "Launchpad Pro MK3": "La
 
 class MainWindow(QWidget):
     def __init__(self, control, max_fps: int = 30, show_picture: bool = True,
-                 remember: bool = False, remote=None):
+                 remember: bool = False, remote=None, updater=None):
         """`remember`: save picture and screen-update choices in the user settings (the
         real window does; tests do not). `remote`: the phone and iPad page's server
         (WEB-A), switched on and off on the System page."""
@@ -153,7 +153,8 @@ class MainWindow(QWidget):
         # Presets page (1C) and System page (1D).
         self.presets = PresetPage(control)
         self.presets.back.connect(lambda: self._show_page(None))
-        self.system = SystemPage(control, remote)
+        self.updater = updater                   # UPD-A: updates from GitHub (Mac mini)
+        self.system = SystemPage(control, remote, updater=updater)
         self.system.back.connect(lambda: self._show_page(None))
         self.system.picture_changed.connect(self._picture_chosen)
         self.system.rate_changed.connect(self._rate_chosen)
@@ -472,6 +473,7 @@ class MainWindow(QWidget):
         self.retry.setVisible(snap.audio == "failed")
         self._update_load(snap)
         self._update_midi(snap)
+        self._show_update_flag()
         word = snap.voices_word
         alive = "alive" if word == "organism" else "sounding"
         self.voices.setText(f"{snap.voices} {word}{'s' if snap.voices != 1 else ''} {alive}")
@@ -488,6 +490,15 @@ class MainWindow(QWidget):
             self._update_view()
         if snap.nav_tab and snap.nav_tab != self.current_tab and snap.nav_tab in self.tab_buttons:
             self.show_tab(snap.nav_tab)
+
+    def _show_update_flag(self) -> None:
+        """UPD-A: the System button says when a newer build is waiting on GitHub."""
+        u = self.updater
+        state = u.view()[0] if u is not None and u.available else ""
+        text = "Update" if state in ("available", "ready") else "System"
+        if self.system_button.text != text:
+            self.system_button.text = self.system_button.on_text = text
+            self.system_button.update()
 
     def _update_load(self, snap) -> None:
         """Audio server load (CPU %), late messages and control-loop delay (0F)."""

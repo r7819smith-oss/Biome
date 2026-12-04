@@ -9,12 +9,16 @@ diagnostics, so problems can be looked at without the Terminal.
   control-loop pass, synths, memory, controllers and recent messages.
 - Trying sounds: on the Samples page (SL-C; SL-B had buttons here).
 - The phone and iPad page (WEB-A): on or off, where to find it and its access code.
+- Updates from GitHub (UPD-A, Mac mini only): check, download, restart into the new
+  version (a second tap confirms), or go back to the previous one.
 - The sample library (SL-A): how many sounds were found, in which categories, which
   files cannot be used. Opening the page looks through the folders again, so new
   sounds appear without restarting BIOME.
 """
 
 from pathlib import Path
+
+import time
 
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
@@ -31,10 +35,13 @@ class SystemPage(QWidget):
     picture_changed = Signal(bool)
     rate_changed = Signal(int)
 
-    def __init__(self, control, remote=None, parent=None):
+    CONFIRM_S = 4.0             # a second tap within this time confirms a restart
+
+    def __init__(self, control, remote=None, parent=None, updater=None):
         super().__init__(parent)
         self.control = control
         self.remote = remote
+        self.updater = updater
         self.heading = QLabel("System")
         self.back_button = TouchButton("Back", theme.ACCENT)
         self.back_button.clicked.connect(self.back.emit)
@@ -108,6 +115,21 @@ class SystemPage(QWidget):
             self.web.set_checked(remote.running)
             self._show_web()
         self.web_row = web_row             # placed on the right, under the diagnostics
+        # Updates from GitHub (UPD-A, AD-45): only on the Mac mini's release folders.
+        self.update = TouchButton("Check for update", theme.ACCENT)
+        self.update.clicked.connect(self._update_tapped)
+        self.go_back = TouchButton("Go back", theme.ACCENT)
+        self.go_back.clicked.connect(self._go_back_tapped)
+        self.update_note = QLabel("")
+        self.update_note.setWordWrap(True)
+        update_row = QHBoxLayout()
+        update_row.addWidget(self.update, 2)
+        update_row.addWidget(self.go_back, 1)
+        self.update_row = update_row
+        self._confirm = ("", 0.0)          # (which button, when) waiting for a second tap
+        if updater is None or not updater.available:
+            for w in (self.update, self.go_back, self.update_note):
+                w.hide()
         left.addStretch(1)
 
         self.info = QLabel("")
@@ -118,6 +140,8 @@ class SystemPage(QWidget):
         right.addWidget(self.info)
         right.addLayout(self.web_row)
         right.addWidget(self.web_note)
+        right.addLayout(self.update_row)
+        right.addWidget(self.update_note)
         right.addWidget(self.samples)
         right.addWidget(self.log)
         right.addStretch(1)
@@ -181,8 +205,11 @@ class SystemPage(QWidget):
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.web_row.setSpacing(gap)
+        self.update_row.setSpacing(gap)
+        self.update.set_scale(scale)
+        self.go_back.set_scale(scale)
         for label in (self.input_note, self.picture_note, self.rate_note, self.info, self.log,
-                      self.samples, self.web_note):
+                      self.samples, self.web_note, self.update_note):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.info.setStyleSheet(f"color: {theme.TEXT};")
@@ -216,8 +243,89 @@ class SystemPage(QWidget):
             self.output.text = f"Sound out: {pick.strip()}"
         self.output.update()
 
+    # Updates (UPD-A) ---------------------------------------------------------
+
+    def _confirmed(self, which: str) -> bool:
+        """True on the second tap of `which` within CONFIRM_S; the first only asks."""
+        name, at = self._confirm
+        if name == which and time.monotonic() - at < self.CONFIRM_S:
+            self._confirm = ("", 0.0)
+            return True
+        self._confirm = (which, time.monotonic())
+        self.show_update()
+        return False
+
+    def _update_tapped(self) -> None:
+        u = self.updater
+        state = u.view()[0]
+        if state in ("idle", "latest", "problem"):
+            u.check()
+        elif state == "available":
+            u.download()
+        elif state == "ready" and self._confirmed("restart"):
+            u.restart()
+        self.show_update()
+
+    def _go_back_tapped(self) -> None:
+        if self._confirmed("back"):
+            self.updater.go_back()
+        self.show_update()
+
+    def show_update(self) -> None:
+        u = self.updater
+        if u is None or not u.available:
+            return
+        state, problem, latest, ready = u.view()
+        asking, at = self._confirm
+        if asking and time.monotonic() - at >= self.CONFIRM_S:
+            self._confirm, asking = ("", 0.0), ""
+        here = u.running()
+        lines = [f"Playing {here['version'] or '?'}"
+                 + (f" ({here['commit'][:7]})" if here["commit"] else "") + "."]
+        new = latest.get("version", "")
+        if not u.has_key:
+            text = "Check for update"
+            lines.append("Updates need the read-only GitHub key once: "
+                         "python -m biome --github-key on the mini.")
+        else:
+            text = {"idle": "Check for update", "checking": "Checking...",
+                    "latest": "Check for update", "problem": "Check again",
+                    "available": f"Download {new}", "downloading": "Downloading...",
+                    "ready": f"Restart into {new}", "restarting": "Restarting..."}.get(state, "Check for update")
+            if state == "ready" and asking == "restart":
+                text = "Tap again to restart"
+            if state == "latest":
+                lines.append("This is the newest build on GitHub.")
+            elif state in ("available", "downloading", "ready") and latest:
+                lines.append(f"Update available: {new} ({latest['sha'][:7]}), "
+                             f"\"{latest['subject']}\".")
+            if state == "downloading":
+                lines.append("Copying and preparing it; what is playing is not touched.")
+            elif state == "ready":
+                lines.append("Ready. Restarting fades out first; if the new version does not "
+                             "start properly, BIOME goes back to this one by itself.")
+            elif state == "problem":
+                lines.append(problem + ".")
+        failed = u.failed_update()
+        if failed and failed != here["name"]:
+            lines.append(f"The last update ({failed}) did not start properly, so BIOME "
+                         "went back to this version.")
+        previous = u.previous()
+        self.go_back.setVisible(bool(previous))
+        self.go_back.text = "Tap again to go back" if asking == "back" else "Go back"
+        if previous:
+            lines.append(f"Go back: returns to {previous}.")
+        self.update.text = self.update.on_text = text
+        self.update.setEnabled(state not in ("checking", "downloading", "restarting"))
+        self.update.update()
+        self.go_back.update()
+        joined = "\n".join(lines)
+        if self.update_note.text() != joined:
+            self.update_note.setText(joined)
+
     def show_snapshot(self, snap) -> None:
         self._show_web()
+        self.show_update()
         self._outputs = tuple(getattr(snap, "outputs", ()))
         if not self._output_timer.isActive():        # not in the middle of choosing
             self._output_pick = getattr(snap, "output_choice", None)

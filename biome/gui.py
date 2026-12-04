@@ -21,6 +21,8 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
         return 1
     from .core.control import ControlThread
     from .ui.window import MainWindow
+    from .config import detect_platform, user_settings_path
+    from .hal.updates import OK_AFTER_S, Updater
     from .web.server import WebRemote
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
@@ -28,9 +30,11 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     control = ControlThread(config, device, log=lambda text: print(text, flush=True))
     control.start()
     remote = WebRemote.from_config(control, config)      # phone and iPad page (WEB-A)
+    updater = Updater(config, user_settings_path(detect_platform()),     # UPD-A
+                      log=lambda text: print(text, flush=True))
     window = MainWindow(control, max_fps=config["ui"]["max_fps"],
                         show_picture=config["ui"].get("show_picture", True), remember=True,
-                        remote=remote)
+                        remote=remote, updater=updater)
     if fullscreen if fullscreen is not None else config["ui"]["fullscreen"]:
         window.showFullScreen()
     else:
@@ -45,6 +49,12 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     tick = QTimer()
     tick.timeout.connect(lambda: None)
     tick.start(200)
+    if updater.available:
+        # The window has been open a few seconds: this release started properly (the
+        # update helper waits for this), then the startup check for a newer build.
+        QTimer.singleShot(int(OK_AFTER_S * 1000), updater.confirm_started)
+        if updater.check_at_start and updater.has_key:
+            QTimer.singleShot(15000, updater.check)
 
     print("BIOME window open. Close it (or press Ctrl-C here) to quit.", flush=True)
     try:
