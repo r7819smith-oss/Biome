@@ -62,7 +62,8 @@ not in the project files)
   ◄ ► Session Note Chord Custom Sequencer Projects; left column ▲ ▼ then Clear,
   Duplicate, Quantise, Fixed Length, Play, Record. BIOME's use since NAV-A: top row and
   ▲ ▼ are navigation (global.json), Record records line in, Shift is MYCELIUM's freeze
-  modifier, Clear to Play its five species. Programmer mode addresses the full 9x9 of
+  modifier; since 0.3.11 the row under the grid chooses its species and Clear, Duplicate,
+  Quantise, Fixed Length and Play keep jobs close to their labels (mycelium.json). Programmer mode addresses the full 9x9 of
   buttons and pads, so these LEDs are BIOME's to set (user guide A.1.9, p.63).
 - Sends MIDI clock continuously; BIOME ignores it by default.
 - AFT page (Roy's device, 2026-12-01): the pressure-mode row reads red = off, then

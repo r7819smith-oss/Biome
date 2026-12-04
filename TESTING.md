@@ -152,6 +152,17 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## Launchpad layout v2 test on the Mac mini (MYCELIUM, 0.3.11)
+
+1. Row under the grid: buttons 1-5 choose the species (the current one bright); button 6
+   fades the whole field out, press again to bring it back.
+2. Hold Clear and press an organism: it goes at once. Hold Duplicate and press one: a
+   copy of the same species appears on a free square beside it.
+3. Quantise steps the scale; hold Shift and press Quantise: the key steps.
+4. Fixed Length removes the weakest organism. Play pauses the field (dim) and resumes it.
+5. Record still records; Shift + pad still freezes; the bottom row still seeds.
+6. Launch Control unchanged: its upper buttons still fade single species.
+
 ## Milestone NAV-A test on the Mac mini (controller navigation, 0.3.9)
 
 Already deployed to the mini by Claude. Labels are the ones printed on the Launchpad Pro.
@@ -169,8 +180,8 @@ Already deployed to the mini by Claude. Labels are the ones printed on the Launc
    Presets page. Press it again (or Note): back to playing. The screen's own buttons
    still work, and the Launchpad's page button lights while its page is open.
 7. MYCELIUM: hold **Shift** (top-left corner) and press an organism: it freezes (Shift
-   lights while held). Species are now Clear, Duplicate, Quantise, Fixed Length, Play
-   (Drone, Mist, Pluck, Pulse, Bloom). The two top left buttons (▲ ▼) do nothing yet.
+   lights while held). Species: see "Launchpad layout v2" (0.3.11). The two top left
+   buttons (▲ ▼) do nothing yet.
 8. Record (bottom of the left column): starts and stops a recording, lit while
    recording, like the Launch Control's Record.
 

@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.3.11 (Launchpad layout v2 for MYCELIUM, 2026-12-04)
+
+Roy's layout: the species move to the row under the grid, so the left column keeps its
+printed meanings.
+- Row under the grid: buttons 1-5 choose the species to plant, button 6 fades the whole
+  field out and in. Fading single species stays on the Launch Control.
+- Left column: Clear (hold + press an organism: remove it at once), Duplicate (hold +
+  press an organism: a copy appears beside it), Quantise (step the scale; with Shift,
+  the key), Fixed Length (thin out the weakest), Play (pause or resume the field),
+  Record (record line in). ▲ ▼ stay navigation, Shift stays freeze.
+
 ## 0.3.10 (SG-B follow-up, group fights and contest readout, 2026-12-04)
 
 - Contests are now group fights (Roy: "if multiple seeds are next to each other this

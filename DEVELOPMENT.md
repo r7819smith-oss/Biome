@@ -55,6 +55,17 @@ so far is in PR #1.
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
 
+## Launchpad layout v2 (0.3.11)
+
+Roy, 2026-12-04: "I think the select seed could be moved to replace the mutes on the
+launchpad. This frees up the space on the far left column ... keeping play/record as
+their intended purpose ... Suggest logical purpose for the buttons freed up." Proposed
+table approved on the decision card the same morning ("Build it as proposed"). Built in
+`mycelium.json` (row under the grid: species 1-5, field fade 6; left column: Clear,
+Duplicate, Quantise = scale (Shift: key), Fixed Length = thin out, Play = pause) and two
+new held actions in MYCELIUM (`clear`, `duplicate`). Tests updated and one new; **waiting
+for Roy's test** (TESTING.md "Launchpad layout v2 test").
+
 ## SG-B follow-up: group fights and contest readout (0.3.10)
 
 Roy, 2026-12-04: "if multiple seeds are next to each other this should contribute to the
