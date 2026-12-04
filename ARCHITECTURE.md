@@ -635,6 +635,11 @@ with only a "spore" sound, give the other species their demo sounds. The snapsho
 `sample_focus` names the slot the Samples page's "Use for" button chooses for (the
 species of the strip touched last, or the species chosen to plant).
 
+*Follow-up (0.3.16):* the Launch Control XL 3 keeps Shift + rotate for its own "touch"
+display (programmer's reference, display config bit 5), so BIOME latches the second
+knob layer on a short tap of Shift instead; synth voices' second layer (width, fade,
+detune) uses only controls their SynthDefs already have.
+
 ### AD-41 Controls page tabs. Adopted 2026-12-04.
 `Instrument.control_groups()` returns ((label, colour, parameter ids), ...); the
 snapshot carries it and the window shows one group at a time under a row of tab

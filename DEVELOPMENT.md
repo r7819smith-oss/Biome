@@ -2,6 +2,13 @@
 
 ## Current milestone
 
+**SG-D2 follow-up: second knob layer for every strip (version 0.3.16).** Roy found 0.3.15
+"works well and sound good" but Shift + knob did nothing on Spore; the mini's log showed
+no second-layer changes, and the Launch Control's programmer's reference says Shift +
+rotate is its own "touch" display. A tap of Shift now latches the layer; Roy asked for
+six controls on every strip ("similar expanded for all the voices"), so synth voices get
+Width, Fade and Detune. **Waiting for Roy's test** (TESTING.md "SG-D2 follow-up test").
+
 **SG-D2: grain mode on any strip, and the Controls page in tabs (version 0.3.15).**
 Asked for by Roy on 2026-12-04 after testing SG-D ("consider how any of the 5 voices
 could be a spore"); he chose the proposal with Pitch scatter in place of Tone on the
@@ -76,6 +83,24 @@ so far is in PR #1.
 
 Long runs go on Roy's Mac (Roy's choice, 2026-12-02), started by Roy in Terminal: audio
 started remotely does not start there (see test status for 2F).
+
+## Completed in the SG-D2 follow-up (0.3.16)
+
+- **Tap Shift** (under 0.5 s, nothing else touched) latches the second knob layer; tap
+  again to return. Held Shift still works as before where the controller sends (Shift +
+  page). On the second layer the upper buttons are the Sound switches (pale = grains).
+- **Synth second layer**: `mycelium.width_<s>` (0-1, 0.8 = the old spread), `fade_<s>`
+  (0.25-4x of the fade-in and the death fade-out, capped at 8 s and 10 s), `detune_<s>`
+  (0-1, squared, up to 100 cents, a fixed random direction per organism). No SynthDef
+  changes: they use the existing pan, attack, release and freq controls.
+- **Diagnostics**: the log records each distinct control a controller sends while its
+  Shift is held, and each unrecognised message (at most 40 lines a session).
+
+| Test | Result |
+|------|--------|
+| Whole suite with the real audio server: 342 tests pass (4 new) | Tested (cloud), JACK dummy driver |
+| Tap latches, a hold or Shift + page does not, width/fade/detune values, log lines | Tested (cloud, fake controllers) |
+| Tap Shift on the real Launch Control, how the new controls sound | Waiting for Roy |
 
 ## Completed in SG-D2 (0.3.15)
 
@@ -479,7 +504,7 @@ Full plan: the Claude Doc "BIOME plans: sample library and MYCELIUM second growt
 | NAV-A | Controller navigation core (plan: `/mnt/project-files/overnight/controller-navigation-proposal.md`, all defaults approved by Roy 2026-12-04, "Happy with your default answers"): Launchpad Pro top row as navigation; MYCELIUM left column changes (freeze on Shift CC 90, species on left_3-left_7, left_8 records, left_1/left_2 become up/down) | Approved 2026-12-04 (0.3.9) |
 | SG-C | Strip slots: species per strip, saved in presets; hold species + seed to swap; Shift + page on the Launch Control | Approved 2026-12-04 (0.3.13) |
 | SG-D | Spore cloud: grains of a chosen sound, saved in presets | Approved 2026-12-04 (0.3.14) |
-| SG-D2 | Grain mode on any strip, Controls page tabs | Built 2026-12-04 (0.3.15), waiting for Roy |
+| SG-D2 | Grain mode on any strip, Controls page tabs; second knob layer for every strip | 0.3.15 sounds good (Roy); 0.3.16 waiting for Roy |
 | SG-E to SG-F | Wanderer and Resonator (choosing a sample uses the Samples page's OK); release candidate | |
 
 ## Stage 2 plan (agreed with Roy 2026-12-02)

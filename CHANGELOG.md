@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.3.16 (second knob layer for every strip, 2026-12-04)
+
+- Roy found Shift + knob did nothing: the Launch Control keeps Shift + turn for its own
+  screen, so it sends BIOME nothing. Now a quick **tap** of Shift switches the knobs to
+  their second layer (lights paler) and taps back. On the second layer the upper buttons
+  switch Synth/Grains. Holding Shift + page still steps a strip's species.
+- Six controls per strip for every voice. Synth voices' second layer: **Width** (how far
+  across the stereo field), **Fade** (fade-in, and the fade-out when it dies), **Detune**
+  (each organism slightly off its note, up to a semitone, for a chorus). Grains: Spray,
+  Position, Pitch scatter as before. They are also on each species' Controls tab.
+- The log now notes what the Launch Control sends while Shift is held, and any message
+  BIOME does not recognise, once each.
+
 ## 0.3.15 (grain mode on any strip, Controls page tabs, 2026-12-04)
 
 - Any MYCELIUM species can play grains: each has a Sound switch (Synth or Grains) and

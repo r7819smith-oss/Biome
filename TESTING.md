@@ -152,6 +152,18 @@ plugged in. Volume low to start.
       middle settings.
 - [ ] Your impression: is the layout easy to follow in performance? Anything to move?
 
+## SG-D2 follow-up test on the Mac mini (second knob layer, 0.3.16)
+
+1. Tap Shift on the Launch Control (press and let go): the message line says "Knob
+   layer 2" and strips 1-5's knob lights turn paler. Tap again: back to layer 1.
+2. On layer 2, a synth strip's knobs are Width, Fade and Detune; a grain strip's (Spore,
+   or a species switched to Grains) are Spray, Position and Pitch scatter.
+3. On layer 2, a strip's upper button switches its species between Synth and Grains
+   (lit pale when on grains).
+4. Width: 0 puts that species in the middle, full spreads it wide. Fade: longer swells
+   in and longer tails when organisms die. Detune: a chorus as organisms drift apart.
+5. Hold Shift and press page up/down: still steps the strip's species (no layer change).
+
 ## Milestone SG-D2 test on the Mac mini (grain mode and Controls tabs, 0.3.15)
 
 Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
