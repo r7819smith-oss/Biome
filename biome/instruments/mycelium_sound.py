@@ -28,6 +28,15 @@ changes; every value is smoothed in the SynthDef, so nothing clicks.
   organism's brightness, activity and motion (ecosystem.py, `reactions`).
 - **Contest** (SG-B): an organism that loses a dice roll changes species; its old
   synth fades out over CROSSFADE_S while one of the new species fades in.
+- **Grain mode** (SG-D2): a species switched to Grains (Spore cloud always) plays the
+  grain SynthDef on its own sample: Density scales grains a second (energy still lifts
+  it), Size sets grain length (age lengthens it a little), Spray scatters grains through
+  the sound and the stereo field, Position places the cloud in the sound, Pitch scatter
+  detunes each grain at random. The pitch still comes from the square and Octave.
+  Switching fades the old voice out and the new one in over MODE_FADE_S.
+  Neighbours (Roy, SG-D2): a grain organism with neighbours reads from a randomly
+  shifted place in its sound (up to NEAR_SHIFT per neighbour, rolled again whenever its
+  neighbours change), so neighbouring clouds of one sample read different parts of it.
 - **Mutation** (2C): a seedling's tuning offset bends its pitch by up to 40 cents and
   its tone shifts its brightness; harmonic attraction pulls the tuning back in.
 
@@ -39,9 +48,18 @@ SET_INTERVAL_S apart per organism.
 
 from __future__ import annotations
 
+import random
+
 from .ecosystem import MAX_ORGANISMS, RESIDUE_S, SPECIES
 
 SYNTHDEFS = tuple(f"biome_myc_{s}" for s in SPECIES)
+GRAINS = "biome_myc_spore"   # the grain SynthDef any species can play (SG-D2)
+GRAIN_LEVEL = 0.2           # loudest grain level (Spore cloud's, which Roy found right)
+GRAIN_ATTACK = 2.0
+GRAIN_RATE = (4.0, 24.0)    # grains a second at no and full energy, before Density
+NEAR_SHIFT = 0.2            # grain position offset per neighbour, at most NEAR_SHIFT_MAX
+NEAR_SHIFT_MAX = 0.45
+MODE_FADE_S = 1.5           # Synth <-> Grains: the old voice fades out, the new one in
 SCALE_NAMES = ("Minor pentatonic", "Major pentatonic", "Dorian", "Harmonic series")
 SCALES = ((0, 3, 5, 7, 10), (0, 2, 4, 7, 9), (0, 2, 3, 5, 7, 9, 10), None)
 KEY_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -104,9 +122,11 @@ class SpeciesVoices:
         self.inst = instrument
         self.nodes: dict[int, int] = {}              # organism id -> node
         self.sent: dict[int, tuple[float, dict]] = {}  # organism id -> (time, last values)
-        self.kind: dict[int, int] = {}               # organism id -> species its synth plays
+        self.kind: dict[int, tuple] = {}             # organism id -> (species, grains) it plays
         self.releasing: list[tuple[float, int]] = []  # (expected end, node), oldest first
         self.clock: int | None = None                # the shared pulse clock (2D)
+        self.rng = random.Random()                   # its own, so the ecosystem's stays repeatable
+        self.near: dict[int, tuple] = {}             # organism id -> (neighbour ids, position shift)
 
     @property
     def engine(self):
@@ -137,15 +157,41 @@ class SpeciesVoices:
                   "bright": round(max(0.0, min(1.0, bright)), 3),
                   "pan": round(pan_for(o.x), 3),
                   "rate": round(max(0.05, rate), 3)}
-        if name == "spore":                              # SG-D: grains of a sound file
-            values["buf"] = self.inst.spore_buffer()
-            values["grain"] = round(0.06 + 0.24 * min(1.0, o.life), 3)   # longer with age
-        if name in ("drone", "mist", "bloom", "spore"):  # Motion (2G follow-up)
+        if self._grains(o):                              # grains of a sound file (SG-D/D2)
+            low, high = GRAIN_RATE
+            values["amp"] = round(GRAIN_LEVEL * level * self._gain(o.species) * o.energy ** 1.3, 5)
+            values["rate"] = round(max(1.0, (low + (high - low) * o.energy) * rate_near
+                                       * p(f"mycelium.density_{name}")), 3)
+            values["buf"] = self.inst.grain_buffer(o.species)
+            values["grain"] = round(p(f"mycelium.size_{name}") * (0.6 + 0.8 * min(1.0, o.life)), 3)
+            values["spray"] = round(min(1.0, p(f"mycelium.spray_{name}") + motion_near), 3)
+            values["position"] = round((p(f"mycelium.position_{name}") + self._near_shift(o)) % 1.0, 3)
+            values["scatter"] = round(p(f"mycelium.scatter_{name}"), 3)
+            return values
+        if name in ("drone", "mist", "bloom"):           # Motion (2G follow-up)
             values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
         if SPECIES[o.species] == "pulse":                # bouncing Pulses (Roy, 2D)
             values["tempo"] = p("mycelium.tempo")
             values["chaos"] = round(p("mycelium.pulse_chaos"), 3)
         return values
+
+    def _grains(self, o) -> bool:
+        grains = getattr(self.inst, "grains", None)
+        return bool(grains(o.species)) if grains else SPECIES[o.species] == "spore"
+
+    def _near_shift(self, o) -> float:
+        """A random grain position offset from o's neighbours, kept until they change."""
+        ids = frozenset(n.id for n in self.inst.eco.neighbours(o) if not n.seedling)
+        known = self.near.get(o.id)
+        if known is None or known[0] != ids:
+            span = min(NEAR_SHIFT_MAX, NEAR_SHIFT * len(ids))
+            known = (ids, self.rng.uniform(-span, span) if ids else 0.0)
+            self.near[o.id] = known
+        return known[1]
+
+    def _kind(self, o) -> tuple:
+        """What the organism's voice plays: its species, and grains or synth."""
+        return (o.species, self._grains(o))
 
     def sync(self, now: float, force: bool = False) -> None:
         """Start synths for new organisms, update changed ones, release the dead."""
@@ -153,7 +199,10 @@ class SpeciesVoices:
         self.releasing = [(end, node) for end, node in self.releasing if end > now]
         for oid in [oid for oid in self.nodes if oid not in organisms]:
             self._release(oid, RESIDUE_S, now)
-        pulses = any(SPECIES[o.species] == "pulse" for o in organisms.values())
+        for oid in [oid for oid in self.near if oid not in organisms]:
+            del self.near[oid]
+        pulses = any(SPECIES[o.species] == "pulse" and not self._grains(o)
+                     for o in organisms.values())
         if self.clock is None and pulses:
             self.clock = self.engine.synth_on(CLOCK, {"tempo": self.inst.params.value("mycelium.tempo")})
         elif self.clock is not None and not pulses:     # the last Pulse died: stop after its tail
@@ -161,21 +210,27 @@ class SpeciesVoices:
         elif self.clock is not None and force:
             self.engine.synth_set(self.clock, {"tempo": self.inst.params.value("mycelium.tempo")})
         for oid, o in organisms.items():
-            if SPECIES[o.species] == "spore" and self.inst.spore_buffer() is None:
+            kind = self._kind(o)
+            grains = kind[1]
+            if grains and self.inst.grain_buffer(o.species) is None:
                 if oid in self.nodes:                    # its sound went away: fade out
-                    self._release(oid, 2.0, now)
+                    self._release(oid, 2.0 if self.kind.get(oid) == kind else MODE_FADE_S, now)
                 continue                                 # silent until its sound is loaded
             values = self._values(o)
-            attack = ATTACK[o.species]
-            if oid in self.nodes and self.kind.get(oid) != o.species:
-                # Converted by a contest (SG-B): the old voice fades out while the new
-                # species' voice fades in, in the same place.
-                self._release(oid, CROSSFADE_S, now)
-                attack = CROSSFADE_S
+            attack = GRAIN_ATTACK if grains else ATTACK[o.species]
+            if oid in self.nodes and self.kind.get(oid) != kind:
+                if self.kind[oid][0] != o.species:
+                    # Converted by a contest (SG-B): the old voice fades out while the
+                    # new species' voice fades in, in the same place.
+                    self._release(oid, CROSSFADE_S, now)
+                    attack = CROSSFADE_S
+                else:                                    # Synth <-> Grains (SG-D2)
+                    self._release(oid, MODE_FADE_S, now)
+                    attack = MODE_FADE_S
             if oid not in self.nodes:
                 self.nodes[oid] = self.engine.synth_on(
-                    SYNTHDEFS[o.species], dict(values, attack=attack))
-                self.kind[oid] = o.species
+                    GRAINS if grains else SYNTHDEFS[o.species], dict(values, attack=attack))
+                self.kind[oid] = kind
                 self.sent[oid] = (now, values)
                 continue
             last_time, last = self.sent[oid]

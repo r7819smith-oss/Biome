@@ -38,6 +38,7 @@ import random
 from ..core.parameters import Parameter
 from .base import Instrument
 from .ecosystem import MAX_ORGANISMS, NEIGHBOURS, SPECIES, SPECIES_NAMES, Ecosystem
+from .mycelium_grains import FREE_AFTER_S, MAX_S, GrainSound
 from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SWITCH_RELEASE_S, SpeciesVoices
 
 ON_OFF = ("Off", "On")
@@ -67,18 +68,33 @@ SEED_ACTIONS = {f"seed_{k + 1}": k for k in range(STRIPS)}
 ROLES = ("top", "tone", "octave", "level")
 
 
-def strip_parameters(species: int) -> dict:
+def strip_parameters(species: int, grains: bool = False, shift: bool = False) -> dict:
+    """What a strip's controls change for `species` (the mapping's roles: top, middle
+    ("tone"), bottom ("octave") knob, and fader). In grain mode (SG-D2, Roy's choice)
+    the knobs are Density, Size and Octave; with the Launch Control's Shift held, Spray,
+    Position and Pitch scatter. Tone is then on the Controls page only."""
     s = SPECIES[species]
+    if grains or s == "spore":
+        if shift:
+            return {"top": f"mycelium.spray_{s}", "tone": f"mycelium.position_{s}",
+                    "octave": f"mycelium.scatter_{s}", "level": f"mycelium.level_{s}"}
+        return {"top": f"mycelium.density_{s}", "tone": f"mycelium.size_{s}",
+                "octave": f"mycelium.octave_{s}", "level": f"mycelium.level_{s}"}
     top = {"pluck": "mycelium.pluck_density", "pulse": "mycelium.pulse_chaos"}.get(
         s, f"mycelium.motion_{s}")
     return {"top": top, "tone": f"mycelium.tone_{s}", "octave": f"mycelium.octave_{s}",
             "level": f"mycelium.level_{s}"}
 FIELD_ACTIONS = ("pause", "scale_next", "scale_previous", "fade_all", "thin_out", "shift")
 FADE_S = 4.0
-#: Spore cloud's sound (SG-D) until one is chosen: one of BIOME's demo sounds.
-DEFAULT_SPORE_SOUND = "Bloom chord.wav"
-SPORE_MAX_S = 120.0         # Spore grains need the whole sound loaded: at most 2 minutes
-SPORE_FREE_AFTER_S = 3.0    # an old sound is freed after its grains have faded
+#: Each species' grain sound (SG-D, SG-D2) until one is chosen: BIOME's demo sounds.
+DEFAULT_SOUNDS = {"drone": "Drone low.wav", "mist": "Mist.wav", "pluck": "Pluck rain.wav",
+                  "pulse": "Pulse.wav", "bloom": "Bloom chord.wav", "spore": "Bloom chord.wav"}
+DEFAULT_SPORE_SOUND = DEFAULT_SOUNDS["spore"]
+SPORE_MAX_S = MAX_S
+SPORE_FREE_AFTER_S = FREE_AFTER_S
+SOUND_NAMES = ("Synth", "Grains")
+#: Names in sound messages and on the Samples page's "Use for" button.
+SOUND_LABELS = tuple("Spore cloud" if s == "spore" else n for s, n in zip(SPECIES, SPECIES_NAMES))
 SEED_FLASH_S = 0.4
 
 
@@ -92,13 +108,22 @@ def _species_strip(s: str, n: str) -> list:
         strip.append(Parameter("mycelium.pluck_density", "Pluck activity", 0.1, 2.0, 0.5, "exp", "x"))
     elif s == "pulse":      # a Pulse's activity is its chaos (2D follow-up)
         strip.append(Parameter("mycelium.pulse_chaos", "Pulse chaos", 0.0, 1.0, 0.5))
-    elif s == "spore":      # SG-D: how widely its grains scatter in the sound and stereo
-        strip.append(Parameter("mycelium.motion_spore", "Spore spread", 0.0, 1.0, 0.4))
+    elif s == "spore":      # always grains (SG-D): its knobs are the grain controls
+        pass
     else:
         # Motion (2G follow-up, Roy: activity did little on the sustained voices)
         strip.append(Parameter(f"mycelium.motion_{s}", f"{n} motion", 0.0, 1.0, 0.3))
     strip += [Parameter(f"mycelium.tone_{s}", f"{n} tone", -1.0, 1.0, 0.0),
               Parameter(f"mycelium.octave_{s}", f"{n} octave", -2, 2, 0, step=1)]
+    # Grain mode (SG-D2): Sound switch (Spore always plays grains) and grain controls.
+    if s != "spore":
+        strip.append(Parameter(f"mycelium.grains_{s}", f"{n} sound", 0, 1, 0, step=1,
+                               labels=SOUND_NAMES))
+    strip += [Parameter(f"mycelium.density_{s}", f"{n} grain density", 0.25, 4.0, 1.0, "exp", "x"),
+              Parameter(f"mycelium.size_{s}", f"{n} grain size", 0.02, 0.5, 0.15, "exp", "s"),
+              Parameter(f"mycelium.spray_{s}", f"{n} grain spray", 0.0, 1.0, 0.4),
+              Parameter(f"mycelium.position_{s}", f"{n} grain position", 0.0, 1.0, 0.5),
+              Parameter(f"mycelium.scatter_{s}", f"{n} pitch scatter", 0.0, 1.0, 0.0)]
     return strip
 
 
@@ -159,12 +184,17 @@ class Mycelium(Instrument):
                 "Control: strips 1-5 are the strips' species (top knob motion, activity or "
                 "chaos; middle tone; bottom octave; fader level; upper button fades, lower "
                 "seeds); strips 6-8 the ecosystem; faders 6 and 7 delay and reverb. Page "
-                "arrows step presets, with Shift the species of the strip touched last.")
+                "arrows step presets, with Shift the species of the strip touched last. "
+                "Shift + a strip's upper button switches its species between Synth and "
+                "Grains (Spore cloud is always grains); in Grains the knobs are density, "
+                "grain size and octave, with Shift held spray, position and pitch scatter.")
 
     #: Parameters that belong to one species (2G): the screen's cue lights that species.
     SPECIES_PARAMETERS = {"mycelium.pluck_density": 2, "mycelium.tempo": 3,
                           "mycelium.pulse_chaos": 3}
-    PER_SPECIES = ("mycelium.level_", "mycelium.motion_", "mycelium.tone_", "mycelium.octave_")
+    PER_SPECIES = ("mycelium.level_", "mycelium.motion_", "mycelium.tone_", "mycelium.octave_",
+                   "mycelium.grains_", "mycelium.density_", "mycelium.size_", "mycelium.spray_",
+                   "mycelium.position_", "mycelium.scatter_")
 
     def control_species(self, pid: str) -> int | None:
         for prefix in self.PER_SPECIES:
@@ -195,10 +225,10 @@ class Mycelium(Instrument):
         self._last_strip = 0                    # strip whose control was touched last
         self._species_held: list[int] = []      # species buttons held (strip numbers)
         self._fixing = False
-        self.spore_rel = DEFAULT_SPORE_SOUND    # the sound Spore cloud plays (SG-D)
-        self._spore = None                      # its Loaded entry in the sample bank
-        self._spore_problem = ""
-        self._spore_old: list = []              # (time to free, Loaded) after a change
+        # Each species' grain sound (SG-D, SG-D2), and the species the Samples page's
+        # "Use for" button chooses for: the strip touched last or the species chosen.
+        self.sounds = [GrainSound(self, n, DEFAULT_SOUNDS[s]) for s, n in zip(SPECIES, SOUND_LABELS)]
+        self.sample_focus_species = self.species
 
     # Parameters -------------------------------------------------------------------
 
@@ -297,6 +327,8 @@ class Mycelium(Instrument):
             # SG-C: hold a species button and press a strip's seed button: that strip
             # takes the held species (the two strips swap, so all five stay).
             self.set_strip(SEED_ACTIONS[action], self.strips[self._species_held[-1]])
+        elif action in FADE_ACTIONS and pressed and self.shift:   # Sound switch (SG-D2)
+            self.toggle_grains(self.strips[FADE_ACTIONS[action]])
         elif action in FADE_ACTIONS and pressed:      # toggle: fade out, or back in
             i = self.strips[FADE_ACTIONS[action]]
             self.gain_target[i] = 0.0 if self.gain_target[i] > 0.5 else 1.0
@@ -393,82 +425,70 @@ class Mycelium(Instrument):
         now = self.clock()
         self.voices.release_all(0.1, now)          # nothing should be left; be sure
         self.voices.end_tails(now)
-        bank = getattr(self.host, "sample_bank", None)
-        for _, loaded in self._spore_old:
-            if bank is not None:
-                bank.release(loaded)
-        if bank is not None and self._spore is not None:
-            bank.release(self._spore)
-        self._spore, self._spore_old = None, []
+        for sound in self.sounds:
+            sound.release()
 
-    # Spore cloud's sound (SG-D) -------------------------------------------------------
+    # Grain mode (SG-D, SG-D2) ---------------------------------------------------------
 
-    sample_slots = {"spore": "Spore cloud"}
+    sample_slots = dict(zip(SPECIES, SOUND_LABELS))
+
+    def grains(self, species: int) -> bool:
+        """True if the species plays grains of its sound (Spore cloud always does)."""
+        name = SPECIES[species]
+        return name == "spore" or int(self.params.value(f"mycelium.grains_{name}")) == 1
+
+    def grain_buffer(self, species: int) -> int | None:
+        return self.sounds[species].buffer()
 
     def spore_buffer(self) -> int | None:
-        """The buffer Spore grains read, once loaded; None until then (Spores stay
-        silent rather than read an empty buffer). Loads the chosen sound on first use."""
-        bank = getattr(self.host, "sample_bank", None)
-        library = getattr(self.host, "sample_library", None)
-        if bank is None or library is None or not bank.ready:
-            return None
-        if self._spore is None or self._spore.state == "failed":
-            if self._spore is not None:              # failed: say so once, then try no more
-                if not self._spore_problem:
-                    self._spore_problem = self._spore.problem or "it could not be loaded"
-                    self.log(f"Spore cloud's sound {self.spore_rel}: {self._spore_problem}")
-                return None
-            sample = library.find(self.spore_rel)
-            if sample is None:
-                if not self._spore_problem:
-                    self._spore_problem = "not in the sample library"
-                    self.log(f"Spore cloud's sound {self.spore_rel} is not in the sample "
-                             "library: choose another on the Samples page.")
-                return None
-            if sample.seconds > SPORE_MAX_S:
-                if not self._spore_problem:
-                    self._spore_problem = "too long"
-                    self.log(f"{self.spore_rel} is too long for Spore cloud (at most "
-                             f"{SPORE_MAX_S / 60:.0f} minutes).")
-                return None
-            self._spore = bank.acquire(sample, mono=True, stream=False)
-            if self._spore is None:
-                self._spore_problem = bank.problem
-                self.log(f"Spore cloud's sound could not be loaded: {bank.problem}")
-                return None
-        return self._spore.buf if self._spore.state == "ready" else None
+        return self.grain_buffer(SPECIES.index("spore"))
+
+    @property
+    def spore_rel(self) -> str:
+        return self.sounds[SPECIES.index("spore")].rel
+
+    def toggle_grains(self, species: int) -> None:
+        name = SPECIES[species]
+        if name == "spore":
+            self.log("Spore cloud always plays grains.")
+            return
+        on = not self.grains(species)
+        self.host.set_from_screen(f"mycelium.grains_{name}", 1 if on else 0)
 
     def sample_choices(self) -> dict:
-        return {"spore": self.spore_rel}
+        return {s: sound.rel for s, sound in zip(SPECIES, self.sounds)}
+
+    def sample_focus(self) -> str:
+        return SPECIES[self.sample_focus_species]
 
     def use_samples(self, choices: dict) -> None:
-        self._set_spore(str(choices.get("spore") or DEFAULT_SPORE_SOUND))
+        for s, sound in zip(SPECIES, self.sounds):
+            sound.choose(str(choices.get(s) or sound.default))
+        self._resend = True
 
     def choose_sample(self, slot: str, rel: str) -> None:
-        if slot == "spore":
-            self._set_spore(rel)
-            self.log(f"Spore cloud plays {rel}")
-
-    def _set_spore(self, rel: str) -> None:
-        if rel == self.spore_rel and self._spore is not None:
+        if slot not in SPECIES:
             return
-        self.spore_rel, self._spore_problem = rel, ""
-        if self._spore is not None:                 # its grains fade out first
-            self._spore_old.append((self.clock() + SPORE_FREE_AFTER_S, self._spore))
-            self._spore = None
-            self._resend = True
+        species = SPECIES.index(slot)
+        self.sounds[species].choose(rel)
+        self._resend = True
+        name = SOUND_LABELS[species]
+        if self.grains(species):
+            self.log(f"{name} grains play {rel}")
+        else:
+            self.log(f"{name} grains will play {rel}: {name} is set to Synth "
+                     "(Launch Control: Shift + its upper button switches it)")
 
-    def _free_old_spores(self, now: float) -> None:
-        bank = getattr(self.host, "sample_bank", None)
-        while self._spore_old and self._spore_old[0][0] <= now:
-            _, loaded = self._spore_old.pop(0)
-            if bank is not None:
-                bank.release(loaded)
+    def _free_old_sounds(self, now: float) -> None:
+        for sound in self.sounds:
+            if sound.old:
+                sound.free_old(now)
 
     def engine_replaced(self) -> None:
         # The organisms live on; their synths are started again on the new server.
         self.voices.forget()
-        self._spore, self._spore_old = None, []     # the bank forgot them with the server
+        for sound in self.sounds:                   # the bank forgot them with the server
+            sound.forget()
 
     # Strip slots (SG-C) -------------------------------------------------------------
 
@@ -476,13 +496,17 @@ class Mycelium(Instrument):
         if pid.startswith("mycelium.strip_") and pid.count(".") == 2:
             _, slot, role = pid.split(".")
             k = int(slot[len("strip_"):]) - 1
+            species = self.strips[k]
             if touched:
                 self._last_strip = k
-            return strip_parameters(self.strips[k])[role]
+                self.sample_focus_species = species
+            return strip_parameters(species, self.grains(species), self.shift)[role]
         if touched:
             s = self.control_species(pid)
             if s is not None and s in self.strips:
                 self._last_strip = self.strips.index(s)
+            if s is not None:
+                self.sample_focus_species = s
         return pid
 
     @classmethod
@@ -494,7 +518,12 @@ class Mycelium(Instrument):
 
     def control_colour(self, pid: str, colour: tuple) -> tuple:
         if pid.startswith("mycelium.strip_") and pid.count(".") == 2:
-            return SPECIES_LED[self.strips[int(pid.split(".")[1][len("strip_"):]) - 1]]
+            species = self.strips[int(pid.split(".")[1][len("strip_"):]) - 1]
+            colour = SPECIES_LED[species]
+            if self.shift and self.grains(species) and not pid.endswith(".level"):
+                # the Shift layer (SG-D2): paler, so the other knob meanings show
+                colour = tuple(int(c + (127 - c) * 0.55) for c in colour)
+            return colour
         return colour
 
     def intercept_shared(self, action: str) -> bool:
@@ -535,6 +564,14 @@ class Mycelium(Instrument):
         if pid.startswith("mycelium.strip_"):
             self._strip_changed(int(pid[len("mycelium.strip_"):]) - 1)
             return
+        if pid == "mycelium.species":
+            self.sample_focus_species = self.species
+        if pid.startswith("mycelium.grains_"):       # Sound switch (SG-D2)
+            species = SPECIES.index(pid[len("mycelium.grains_"):])
+            on = self.grains(species)
+            if not on:                               # freed once its grains have faded
+                self.sounds[species].let_go()
+            self.log(f"{SPECIES_NAMES[species]}: {'grains of ' + self.sounds[species].rel if on else 'synth'}")
         if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density",
                    "mycelium.tempo", "mycelium.pulse_chaos") or \
                 pid.startswith(self.PER_SPECIES):
@@ -547,8 +584,7 @@ class Mycelium(Instrument):
             if removable and now - since >= LONG_PRESS_S and oid in self.eco.organisms:
                 self.eco.remove(oid)
                 self._held[key] = (since, oid, False)
-        if self._spore_old:
-            self._free_old_spores(now)
+        self._free_old_sounds(now)
         if self._last_step is None:
             self._last_step = now
             return
