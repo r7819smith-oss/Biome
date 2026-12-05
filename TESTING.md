@@ -169,6 +169,19 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## Sample grid SP-A: the grid and choosing (0.5.0b3)
+
+1. Press **Custom** on the Launchpad: the pads show your sounds in colours, the screen the
+   same grid with names. The first time it fills itself from your library.
+2. Press a coloured pad: it plays, the tile is outlined on the screen and its name, slot and
+   length show underneath. Press it again: it stops.
+3. Move with the arrows: the pulsing pad follows. **Session** plays the selected sound;
+   **Session** again while it plays gives it to the voice the screen names (Use for).
+   Hold **Shift** and press ◄ ► to choose which voice.
+4. On the screen, tap tiles to hear them; hold one to rename it (it stays in its slot) or
+   delete it (the slot empties).
+5. **Note** (or Custom again) goes back to playing. Restart BIOME: the grid is the same.
+
 ## SEDIMENT: keep what you're hearing (0.5.0b2)
 
 1. Play a pad (or a loop between two pads). When it sounds good, press Shift (top-left)

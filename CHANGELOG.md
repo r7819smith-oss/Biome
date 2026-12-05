@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.5.0b3 (sample grid SP-A: the grid and choosing, 2026-12-05)
+
+- Roy: the Samples page was "a mess to look at and not helpful for navigation"; he asked
+  for grid-based slots instead. **The Samples page is now a grid of 64 slots**, the same
+  on the Launchpad's pads and on the screen. Each sound has its own colour and its name
+  on its tile.
+- The first time, the grid fills itself from the sample library: demo sounds first, then
+  your recordings and imports (up to 64). Your files stay where they are; the grid is a
+  small list kept beside BIOME's settings (`sample-grid.json`).
+- **Custom** (Samples) opens it on the Launchpad: the pads show the slots in their colours
+  and the selected one pulses. Press a pad to select it and hear it, again to stop.
+  The arrows move around the grid; **Session** plays the selected slot, and pressed while
+  it plays gives it to the voice the screen names ("Use for"). **Shift + ◄ ►** choose that
+  voice. Note or Custom returns to playing; the instrument keeps sounding meanwhile.
+- On the screen: tap a tile to select and hear it, hold it to rename or delete the sound.
+  Renaming keeps its slot; deleting empties it.
+- Next (SP-B): record into a slot (Shift + pad), import into a slot, Clear + pad to delete
+  with Session/Note to confirm, and the grid on the iPad page.
+
 ## 0.5.0b2 (keep what you're hearing as a fossil, 2026-12-05)
 
 - Roy: "much better if heard something cool while playing and then save it as a

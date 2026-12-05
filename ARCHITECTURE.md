@@ -655,6 +655,20 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-47 The sample grid (SP-A). Adopted 2026-12-05.
+`biome/core/sample_grid.py` (`SampleGrid`) holds 64 slots, each a path under a sample
+folder plus a colour (one of 16), in `sample-grid.json` beside the user settings
+(`BIOME_SAMPLE_GRID` overrides it). The files themselves are not moved; presets still
+name sounds by file. The control thread owns the grid; the first time (no file) it fills
+it from the library once the first scan is in. The Samples page is a pad page: while it
+is open the session sends pad presses to the grid (select, play or stop through the
+audition) and draws the slot colours, and the instrument keeps sounding. The navigation's
+`sample` is the selected slot (0-63) and the arrows move it on the 8x8 grid; Shift + ◄ ►
+choose the "Use for" voice. The snapshot carries `sample_grid` (SlotView per slot) and
+`nav_slot`, and the screen draws the same grid. *Why:* Roy, 2026-12-05: the list was "a
+mess to look at and not helpful for navigation". *Rejected:* moving files into numbered
+folders (it would break presets and other tools that use the files).
+
 ### AD-46 SEDIMENT's memory and map. Adopted 2026-12-04 (SD-A).
 One stereo buffer (number 98, below the recorder's 99 and the sample bank) holds 120 s of
 the input bus. `biome_sed_memory` writes it with Phasor and BufWr, placed after the input

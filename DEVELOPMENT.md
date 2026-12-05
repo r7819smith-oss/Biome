@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+**Sample grid SP-A: the grid and choosing (0.5.0b3).** Roy asked on 2026-12-05 to replace
+the Samples list with grid-based slots; plan doc "BIOME: sample grid plan" (folds in the
+NAV-G sample-slot idea). He chose "Sample grid first" (before SD-D), then "go for it then
+build SD-D". Built and tested in the cloud; **waiting for Roy's test on the mini**
+(TESTING.md "Sample grid SP-A"). AD-47. Next: SP-B (record, import and delete in slots,
+the iPad grid), then SEDIMENT SD-D.
+
+| Test | Result |
+|------|--------|
+| `tests/test_sample_grid.py` (4 new): first fill (demo first, once), more than 64, colours, rename, missing files, a damaged file | Tested (cloud) |
+| Pads and arrows on the Samples page, Shift + ◄ ► voice, OK uses (`tests/test_nav_b.py`, 2); the screen grid, tap, hold to rename or delete (`test_samples_page.py`, `test_sample_files.py`, updated) | Tested (cloud) |
+| On the mini: the Launchpad grid and colours, choosing, Use for | Waiting for Roy |
+
 **SEDIMENT SD-C: fossils and loops (0.5.0b1), Stage 3.** Roy said "I want SD-C" on
 2026-12-05 after approving SD-B. Shift + pad keeps a fossil (never recorded over, saved
 as a stereo WAV in the sample library's Fossils folder, remembered by presets), the
