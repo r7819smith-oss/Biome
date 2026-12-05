@@ -108,13 +108,22 @@ class InstrumentPicture(QWidget):
                 p.setPen(Qt.NoPen)
                 p.setBrush(c)
                 p.drawRect(QRectF(area.left() + x * cell_w, top, cell_w - 1, band_h - 2))
+            for index, where in v.get("layers", ()):      # SD-B: playing layers
+                if where is not None and where[1] == y:
+                    colours = ((64, 200, 190), (236, 96, 128), (150, 120, 245), (150, 225, 90))
+                    pen = QPen(QColor(*colours[index % 4]), max(2.0, 3 * self.scale))
+                    p.setPen(pen)
+                    p.setBrush(Qt.NoBrush)
+                    p.drawRect(QRectF(area.left() + where[0] * cell_w + 2, top + 2,
+                                      cell_w - 5, band_h - 6))
             newest, oldest = y * length / 8, (y + 1) * length / 8
             text = "now to %.0f s ago" % oldest if y == 0 else "%.0f to %.0f s ago" % (newest, oldest)
             p.setPen(QColor(theme.TEXT_DIM))
             p.drawText(QRectF(area.right() + 8 * self.scale, top, label_w, band_h),
                        Qt.AlignVCenter | Qt.AlignLeft, text)
         filled = float(v.get("memory_filled", 0.0))
-        note = ("Listening: sound enters at the top right and settles down. "
+        note = ("Listening: sound enters at the top right and settles down; press a pad to "
+                "bring that moment back. "
                 f"{filled:.0f} of 120 s recorded." if v.get("listening")
                 else "Not listening: no audio input yet.")
         p.setPen(QColor(theme.TEXT_DIM))

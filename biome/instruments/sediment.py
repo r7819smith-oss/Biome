@@ -14,7 +14,14 @@ the grid:
 - a pad's brightness is the loudest moment in its slice, its colour goes from earth
   (dark, low sound) to ochre (bright sound); silence is dark.
 
-Nothing plays yet: pads, fossils and layers come in SD-B and SD-C. Which input is
+SD-B: playing. Press a pad and that moment comes back as a grain cloud (biome_sed_layer)
+on one of four layers, each with its own colour, knobs (Launch Control strips 1-4:
+speed, grain size, scatter) and fader. Velocity sets how loud it enters, pressure makes
+it denser and more present, release fades it over the Release time. A pressed pad locks
+on to its moment: the light follows that sound down the grid as it ages, and the sound
+stays the same. A fifth press takes over the quietest layer. The newest half second is
+never played, so a sound cannot instantly record itself again. Fossils, loops between
+two pads and the left column come in SD-C. Which input is
 recorded is chosen on the System page ("Sound in"), the UMC22 or the Mac's own line in.
 """
 
@@ -23,10 +30,16 @@ from __future__ import annotations
 import collections
 import math
 
+from dataclasses import dataclass
+
 from ..core.parameters import Parameter
 from .base import Instrument
 
-MEMORY_BUFFER = 98             # below the recorder's 99 and the sample bank's 100-899
+MEMORY_BUFFER = 98             # left; 97 right. Below the recorder's 99 and the samples
+LAYERS = 4                     # spec §7.2 minimum viable version: four playback layers
+LAYER_COLOURS = ((64, 200, 190), (236, 96, 128), (150, 120, 245), (150, 225, 90))  # 0-255
+NEWEST_S = 0.5                 # the newest stretch never played (no instant feedback)
+LAYER_AMP = 0.12               # a layer's level at full fader, velocity and pressure
 MEMORY_S = 120.0               # the memory's full length (spec §7.2: about 120 seconds)
 REPORTS_PER_S = 4              # biome_sed_memory's report_rate
 ROWS = COLS = 8
@@ -53,6 +66,18 @@ def colour_of(level: float, bright: float) -> tuple:
     return tuple(int(round(c * level)) for c in base)
 
 
+@dataclass
+class Layer:
+    index: int                 # 0-3: colour, knobs and fader
+    node: int | None
+    pad: tuple                 # (device, x, y) that holds it
+    ago: float                 # how old the moment was when pressed (seconds)
+    at: float                  # when it was pressed (clock)
+    span_s: float              # the moment's length
+    velocity: float            # 0-1
+    pressure: float = 0.0      # 0-1
+
+
 class Sediment(Instrument):
     id = "sediment"
     name = "SEDIMENT"
@@ -68,24 +93,44 @@ class Sediment(Instrument):
         self.slices = [(0.0, 0.0)] * (ROWS * COLS)        # (level, bright), row by row
         self._started_at: float | None = None
         self._active = False
+        self.layers: dict[int, Layer] = {}             # by layer index
+        self._frame: tuple | None = None               # (write frame, clock when reported)
 
     # Description --------------------------------------------------------------
 
     @classmethod
     def parameters(cls) -> list:
-        return [
+        out = []
+        for n in range(1, LAYERS + 1):
+            out += [Parameter(f"sediment.speed_{n}", f"Layer {n} speed", 0.25, 2.0, 1.0,
+                              curve="exp", unit="x"),
+                    Parameter(f"sediment.size_{n}", f"Layer {n} grain size", 0.02, 1.0, 0.15,
+                              curve="exp", unit="s"),
+                    Parameter(f"sediment.scatter_{n}", f"Layer {n} scatter", 0.0, 1.0, 0.2),
+                    Parameter(f"sediment.level_{n}", f"Layer {n} level", 0.0, 1.0, 0.8)]
+        return out + [
             Parameter("sediment.memory_in", "Memory in", 0.0, 1.0, 1.0),
             Parameter("sediment.length", "Memory length", 30.0, MEMORY_S, MEMORY_S,
                       unit="s", step=15.0),
+            Parameter("sediment.release", "Release", 0.05, 8.0, 1.5, curve="exp", unit="s"),
         ]
 
     @classmethod
     def describe_controls(cls, mapping: dict) -> str:
-        return ("SEDIMENT (SD-A): the pads show the last two minutes of the line input, "
-                "newest at the top right. Nothing plays yet.")
+        return ("SEDIMENT: the pads show the last two minutes of the input, newest at the "
+                "top right. Press a pad to bring that moment back; hold and press harder "
+                "for more.")
 
     def control_groups(self) -> tuple:
-        return (("Memory", None, ("sediment.memory_in", "sediment.length")),)
+        groups = [("Memory", None, ("sediment.memory_in", "sediment.length", "sediment.release"))]
+        for n in range(1, LAYERS + 1):
+            groups.append((f"Layer {n}", LAYER_COLOURS[n - 1],
+                           tuple(f"sediment.{k}_{n}" for k in ("level", "speed", "size", "scatter"))))
+        return tuple(groups)
+
+    def control_species(self, pid: str) -> int | None:
+        tail = pid.rsplit("_", 1)[-1]
+        return int(tail) - 1 if pid.startswith("sediment.") and tail.isdigit() else None
 
     # Life cycle ---------------------------------------------------------------
 
@@ -103,6 +148,8 @@ class Sediment(Instrument):
     def engine_replaced(self) -> None:
         self.node = None                     # the new server has no memory: start again
         self.reports.clear()
+        self.layers.clear()                  # their synths went with the old server
+        self._frame = None
 
     def reset(self) -> None:
         self.reports.clear()
@@ -139,8 +186,9 @@ class Sediment(Instrument):
         events = getattr(e, "memory_events", None) if e is not None else None
         fresh = False
         while events is not None and not events.empty():
-            _frame, peak, bright, _at = events.get_nowait()
+            frame, peak, bright, _at = events.get_nowait()
             self.reports.append((peak, bright))
+            self._frame = (frame, now)
             fresh = True
         if fresh:
             self._refresh()
@@ -169,10 +217,118 @@ class Sediment(Instrument):
         self.slices = out
 
     def parameter_changed(self, pid: str) -> None:
-        if pid == "sediment.memory_in" and self.node is not None and self.engine is not None:
+        if pid.startswith(("sediment.speed_", "sediment.size_", "sediment.scatter_",
+                           "sediment.level_")):
+            n = int(pid.rsplit("_", 1)[1]) - 1
+            layer = self.layers.get(n)
+            if layer is not None:
+                self.engine.synth_set(layer.node, self._layer_args(layer))
+        elif pid == "sediment.memory_in" and self.node is not None and self.engine is not None:
             self.engine.memory_set(self.node, {"rec": self.params.value(pid)})
         elif pid == "sediment.length":
             self._refresh()
+
+    # Playing (SD-B) -----------------------------------------------------------
+
+    def _pad_slice(self, x: int, y: int) -> tuple:
+        """(seconds ago of the pad's newest edge, its length) for the current length."""
+        length = self.params.value("sediment.length")
+        per_pad = length / ROWS / COLS
+        return y * length / ROWS + (COLS - 1 - x) * per_pad, per_pad
+
+    def _sr(self) -> float:
+        e = self.engine
+        return float(e.memory_frames_per_second()) if hasattr(e, "memory_frames_per_second") else 48000.0
+
+    def _layer_args(self, layer: Layer) -> dict:
+        n = layer.index + 1
+        v = self.params.value
+        p = layer.pressure
+        return {"speed": v(f"sediment.speed_{n}"), "grain": v(f"sediment.size_{n}"),
+                "scatter": v(f"sediment.scatter_{n}"), "density": 8 + 28 * p,
+                "amp": LAYER_AMP * v(f"sediment.level_{n}") * (0.3 + 0.7 * layer.velocity)
+                * (0.75 + 0.25 * p)}
+
+    def handle_pad(self, event) -> None:
+        if event.x is None or event.y is None:
+            return
+        key = (event.device, event.x, event.y)
+        if event.kind == "press":
+            self._press(key, event.x, event.y, max(1, event.value) / 127)
+        elif event.kind == "release":
+            for layer in list(self.layers.values()):
+                if layer.pad == key:
+                    self._release(layer)
+
+    def _press(self, key: tuple, x: int, y: int, velocity: float) -> None:
+        if self.node is None or self._frame is None:
+            return                            # nothing recorded yet
+        ago, span = self._pad_slice(x, y)
+        ago = max(ago, NEWEST_S)
+        filled = len(self.reports) / REPORTS_PER_S
+        if ago >= filled:
+            return                            # nothing recorded that long ago yet
+        free = [i for i in range(LAYERS) if i not in self.layers]
+        if free:
+            index = free[0]
+        else:                                 # a fifth press takes the quietest layer
+            quietest = min(self.layers.values(), key=lambda l: (
+                self.params.value(f"sediment.level_{l.index + 1}") * l.velocity, -l.at))
+            index = quietest.index
+            self._release(quietest, quick=True)
+        sr = self._sr()
+        frames = MEMORY_S * sr
+        frame, at = self._frame
+        now_frame = frame + (self.clock() - at) * sr
+        start = ((now_frame - (ago + span) * sr) / frames) % 1.0
+        layer = Layer(index, None, key, ago, self.clock(), span, velocity)
+        args = self._layer_args(layer)
+        args.update({"bufl": MEMORY_BUFFER, "bufr": MEMORY_BUFFER - 1, "start": start,
+                     "span": span * sr / frames, "pan": (index - 1.5) * 0.25,
+                     "attack": 0.02, "release": self.params.value("sediment.release")})
+        layer.node = self.engine.synth_on("biome_sed_layer", args)
+        self.layers[index] = layer
+
+    def _release(self, layer: Layer, quick: bool = False) -> None:
+        if self.layers.get(layer.index) is layer:
+            del self.layers[layer.index]
+        if layer.node is not None and self.engine is not None:
+            if quick:
+                self.engine.synth_kill(layer.node, 0.1)
+            else:
+                self.engine.synth_release(layer.node, self.params.value("sediment.release"))
+
+    def handle_pressure(self, event) -> None:
+        value = max(0, min(127, event.value)) / 127
+        for layer in self.layers.values():
+            if event.control == "pads" or layer.pad == (event.device, event.x, event.y):
+                if abs(layer.pressure - value) > 0.02:
+                    layer.pressure = value
+                    self.engine.synth_set(layer.node, self._layer_args(layer))
+
+    def release_all(self) -> None:
+        for layer in list(self.layers.values()):
+            self._release(layer)
+
+    def device_disconnected(self, device: str) -> None:
+        for layer in list(self.layers.values()):
+            if layer.pad[0] == device:
+                self._release(layer)
+
+    @property
+    def sounding(self) -> int:
+        return len(self.layers)
+
+    def _layer_pad(self, layer: Layer, now: float) -> tuple | None:
+        """Where that moment is on the grid now (it settles down as it ages)."""
+        length = self.params.value("sediment.length")
+        age = layer.ago + (now - layer.at)
+        if age >= length:
+            return None
+        per_row = length / ROWS
+        y = int(age // per_row)
+        x = COLS - 1 - int((age - y * per_row) // (per_row / COLS))
+        return max(0, min(COLS - 1, x)), y
 
     # Output -------------------------------------------------------------------
 
@@ -183,6 +339,14 @@ class Sediment(Instrument):
                 level, bright = self.slices[y * COLS + x]
                 r, g, b = colour_of(level, bright)
                 leds[driver.led_index("pad", x, y)] = (r // 2, g // 2, b // 2)   # 0-127
+        now = self.clock()
+        pulse = 0.65 + 0.35 * math.sin(now * 2 * math.pi * 2)   # BIOME's own pulse (R4)
+        for layer in self.layers.values():
+            where = self._layer_pad(layer, now)
+            if where is not None:
+                k = pulse * (0.7 + 0.3 * layer.pressure)
+                leds[driver.led_index("pad", *where)] = tuple(
+                    int(c * k) // 2 for c in LAYER_COLOURS[layer.index])
         return leds
 
     def visual_state(self) -> dict:
@@ -192,4 +356,5 @@ class Sediment(Instrument):
             "memory_length": length,
             "memory_filled": min(MEMORY_S, len(self.reports) / REPORTS_PER_S),
             "listening": self.node is not None,
+            "layers": tuple((l.index, self._layer_pad(l, self.clock())) for l in self.layers.values()),
         }

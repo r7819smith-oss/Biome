@@ -157,7 +157,113 @@ class SedimentTests(unittest.TestCase):
     def test_mapping_uses_the_planned_knobs(self):
         enc = {(a["strip"], a["row"]): a["parameter"] for a in self.s.mapping["encoders"]["assign"]
                if a["device"] == "Launch Control XL 3" and a["parameter"].startswith("sediment.")}
-        self.assertEqual(enc, {(5, 2): "sediment.memory_in", (7, 1): "sediment.length"})
+        expected = {(n, r): f"sediment.{k}_{n}" for n in range(1, 5)
+                    for r, k in ((1, "speed"), (2, "size"), (3, "scatter"))}
+        expected.update({(5, 2): "sediment.memory_in", (5, 3): "sediment.release",
+                         (7, 1): "sediment.length"})
+        self.assertEqual(enc, expected)
+        faders = {a["strip"]: a["parameter"] for a in self.s.mapping["faders"]["assign"]
+                  if a["parameter"].startswith("sediment.")}
+        self.assertEqual(faders, {n: f"sediment.level_{n}" for n in range(1, 5)})
+
+
+class PlayingTests(SedimentTests):
+    """SD-B: pads bring moments back as grain clouds on four layers."""
+
+    def record(self, seconds, peak=0.3, frame0=0.0):
+        n = int(seconds * REPORTS_PER_S)
+        for i in range(n):
+            self.engine.memory_events.put((frame0 + (i + 1) * 48000 / REPORTS_PER_S, peak, 0.5, 0.0))
+        self.tick()
+
+    def press(self, x, y, velocity=100):
+        from biome.hal.events import ControlEvent
+        self.s.handle(ControlEvent(LPP, "press", "pad", velocity, x, y))
+
+    def release(self, x, y):
+        from biome.hal.events import ControlEvent
+        self.s.handle(ControlEvent(LPP, "release", "pad", 0, x, y))
+
+    def layers_on(self):
+        return [c for c in self.engine.calls if c[0] == "synth_on" and c[2] == "biome_sed_layer"]
+
+    def test_press_plays_that_moment(self):
+        self.record(60)
+        self.press(3, 1)                       # 15 s + 4 pads (~7.5 s) ago
+        on = self.layers_on()
+        self.assertEqual(len(on), 1)
+        args = on[0][3]
+        self.assertEqual((args["bufl"], args["bufr"]), (MEMORY_BUFFER, MEMORY_BUFFER - 1))
+        write = 60 * 48000
+        start_s = (args["start"] * MEMORY_S * 48000 - write) / 48000
+        self.assertAlmostEqual(start_s, -(15 + 4 * 1.875 + 1.875), delta=0.05)
+        self.assertAlmostEqual(args["span"], 1.875 / MEMORY_S, places=5)
+        self.assertEqual(self.m.sounding, 1)
+        self.release(3, 1)
+        self.assertEqual(self.m.sounding, 0)
+        self.assertEqual(self.engine.calls[-1][0], "synth_release")
+
+    def test_nothing_recorded_there_yet(self):
+        self.record(10)
+        self.press(0, 7)                       # nearly two minutes ago
+        self.assertEqual(self.layers_on(), [])
+        self.press(7, 0)                       # newest: allowed, but never the last 0.5 s
+        start = self.layers_on()[0][3]["start"] * MEMORY_S
+        self.assertLessEqual(start + self.layers_on()[0][3]["span"] * MEMORY_S, 10 - 0.5 + 1e-6)
+
+    def test_velocity_and_pressure(self):
+        self.record(60)
+        self.press(5, 0, velocity=40)
+        self.press(5, 1, velocity=127)
+        soft, loud = (c[3]["amp"] for c in self.layers_on())
+        self.assertLess(soft, loud)
+        from biome.hal.events import ControlEvent
+        self.s.handle(ControlEvent(LPP, "pressure", "pad", 127, 5, 1))
+        sets = [c for c in self.engine.calls if c[0] == "synth_set"]
+        self.assertGreater(sets[-1][2]["density"], self.layers_on()[1][3]["density"])
+        self.assertGreater(sets[-1][2]["amp"], loud)
+
+    def test_four_layers_then_the_quietest_is_taken(self):
+        self.record(60)
+        self.s.set_from_screen("sediment.level_2", 0.1)
+        for x in range(4):
+            self.press(x, 2)
+        self.assertEqual(sorted(self.m.layers), [0, 1, 2, 3])
+        self.press(6, 2)
+        self.assertEqual(self.m.sounding, 4)
+        self.assertEqual(self.m.layers[1].pad[1:], (6, 2), "layer 2 (quietest) taken over")
+        self.assertIn("synth_kill", [c[0] for c in self.engine.calls])
+
+    def test_knobs_reach_the_layer(self):
+        self.record(60)
+        self.press(2, 2)
+        self.s.set_from_screen("sediment.speed_1", 0.5)
+        self.s.set_from_screen("sediment.size_1", 0.6)
+        last = [c for c in self.engine.calls if c[0] == "synth_set"][-1][2]
+        self.assertEqual((last["speed"], last["grain"]), (0.5, 0.6))
+
+    def test_held_moment_light_follows_it_down(self):
+        self.record(60)
+        self.press(7, 0)
+        before = self.m.visual_state()["layers"][0][1]
+        self.clock.t += 15.0
+        after = self.m.visual_state()["layers"][0][1]
+        self.assertEqual(after[1], before[1] + 1, "one row down after 15 s")
+        driver = self.midi.driver(LPP)
+        leds = self.s.desired_leds(LPP)
+        r, g, b = leds[driver.led_index("pad", *after)]
+        self.assertGreater(g + b, r, "lit in layer 1's teal")
+
+    def test_all_off_restart_and_tabs(self):
+        self.record(60)
+        self.press(1, 1)
+        self.m.release_all()
+        self.assertEqual(self.m.sounding, 0)
+        self.press(1, 1)
+        self.m.engine_replaced()
+        self.assertEqual(self.m.sounding, 0, "forgotten with the old server")
+        labels = [g[0] for g in self.m.control_groups()]
+        self.assertEqual(labels, ["Memory", "Layer 1", "Layer 2", "Layer 3", "Layer 4"])
 
 
 class PictureTests(unittest.TestCase):
@@ -172,6 +278,7 @@ class PictureTests(unittest.TestCase):
         pic = Picture()
         pic.resize(900, 600)
         visual = {"strata": tuple((i / 64, (i % 8) / 7) for i in range(64)),
+                  "layers": ((0, (3, 2)), (2, (7, 0)), (1, None)),
                   "memory_length": 120.0, "memory_filled": 37.0, "listening": True}
         pic.show_state("SEDIMENT", (184, 138, 64), visual)
         image = pic.grab().toImage()
@@ -218,6 +325,57 @@ class RealServerTests(unittest.TestCase):
             self.assertEqual(engine.failures, [])
             print(f"\n  memory reports: quiet peak {max(q[1] for q in quiet):.4f}, "
                   f"tone peak {min(q[1] for q in loud):.3f}, brightness {loud[-1][2]:.2f}")
+        finally:
+            engine.stop(fade_s=0.1)
+
+    def test_layer_plays_back_what_was_recorded(self):
+        """SD-B: a tone recorded into the memory comes back from a layer, within the
+        ceiling at gentle and extreme settings; silence played back stays silent."""
+        from biome.config import find_scsynth
+        from biome.engine.engine import SOURCES_GROUP, AudioEngine
+        from biome.engine.server import ScsynthServer
+        config = load_config()
+        ceiling = 10 ** (config["audio"]["limiter_ceiling_db"] / 20) + 1e-3
+        engine = AudioEngine(ScsynthServer(find_scsynth(config), config), config)
+        engine.start()
+        try:
+            engine.set_master_db(0)
+            node = engine.memory_start(MEMORY_BUFFER, MEMORY_S)
+            time.sleep(1.0)                              # 1 s of silence first
+            tone = 7000
+            engine.client.send("/s_new", "biome_test_voice", tone, 0, SOURCES_GROUP,
+                               "out", engine.input_bus, "amp", 0.3, "attack", 0.01)
+            time.sleep(2.0)
+            engine.client.send("/n_free", tone)
+            engine.memory_set(node, {"rec": 0.0})        # keep what is there
+            frames = MEMORY_S * engine.memory_frames_per_second()
+            base = {"bufl": MEMORY_BUFFER, "bufr": MEMORY_BUFFER - 1,
+                    "span": 1.0 / MEMORY_S, "attack": 0.02, "release": 0.2}
+            report = []
+            for name, extra in (("tone, gentle", {"start": 1.5 / MEMORY_S, "amp": 0.12}),
+                                ("tone, extreme", {"start": 1.5 / MEMORY_S, "amp": 0.25,
+                                                   "speed": 2.0, "grain": 1.0, "density": 40,
+                                                   "scatter": 1.0}),
+                                ("silence", {"start": 0.05 / MEMORY_S, "span": 0.4 / MEMORY_S,
+                                             "amp": 0.25, "scatter": 0.0})):
+                layer = engine.synth_on("biome_sed_layer", dict(base, **extra))
+                loudest, end = 0.0, time.monotonic() + 1.5
+                while time.monotonic() < end:
+                    if time.monotonic() > end - 1.0:
+                        loudest = max(loudest, *engine.output_levels)
+                    time.sleep(0.01)
+                engine.synth_kill(layer, 0.05)
+                time.sleep(0.4)
+                report.append(f"{name} {loudest:.3f}")
+                self.assertLessEqual(loudest, ceiling, name)
+                if name == "silence":
+                    self.assertLess(loudest, 0.01, "silence stays silent")
+                else:
+                    self.assertGreater(loudest, 0.02, f"{name}: the tone comes back")
+            engine.memory_stop(node, MEMORY_BUFFER)
+            self.assertEqual(engine.failures, [])
+            self.assertGreater(frames, 0)
+            print("\n  layer peaks: " + ", ".join(report))
         finally:
             engine.stop(fade_s=0.1)
 

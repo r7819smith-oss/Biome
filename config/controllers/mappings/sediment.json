@@ -1,5 +1,5 @@
 {
-  "_note": "SEDIMENT mapping (Stage 3, plan agreed by Roy 2026-12-04). SD-A: the pads show the memory (the last two minutes of the line input, newest at the top right); they do not play yet. Playing pads, the fossil row, the left column and the Launch Control strips arrive in SD-B to SD-D. Shared controls (navigation, mute, all off, master volume, record) are in global.json.",
+  "_note": "SEDIMENT mapping (Stage 3, plan agreed by Roy 2026-12-04). Pads: the memory, the last two minutes of the input, newest at the top right; press a pad to play that moment as a grain cloud (SD-B), hold and press harder for more. Launch Control strips 1-4: the four playing layers, each in its colour: top speed, middle grain size, bottom scatter; faders 1-4 their levels. Strip 5: middle Memory in, bottom Release. Strip 7 top: Memory length. The fossil row, the left column and strips 6-8 arrive in SD-C and SD-D. Shared controls (navigation, mute, all off, master volume, record) are in global.json.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -10,9 +10,152 @@
     "assign": [
       {
         "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 1,
+        "parameter": "sediment.speed_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 1,
+        "parameter": "sediment.size_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 1,
+        "parameter": "sediment.scatter_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 2,
+        "parameter": "sediment.speed_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 2,
+        "parameter": "sediment.size_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 2,
+        "parameter": "sediment.scatter_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 3,
+        "parameter": "sediment.speed_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 3,
+        "parameter": "sediment.size_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 3,
+        "parameter": "sediment.scatter_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 4,
+        "parameter": "sediment.speed_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 4,
+        "parameter": "sediment.size_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 4,
+        "parameter": "sediment.scatter_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
         "row": 2,
         "strip": 5,
         "parameter": "sediment.memory_in",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 5,
+        "parameter": "sediment.release",
         "colour": [
           110,
           70,
@@ -29,6 +172,30 @@
           70,
           20
         ]
+      }
+    ]
+  },
+  "faders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "strip": 1,
+        "parameter": "sediment.level_1"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 2,
+        "parameter": "sediment.level_2"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 3,
+        "parameter": "sediment.level_3"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 4,
+        "parameter": "sediment.level_4"
       }
     ]
   }
