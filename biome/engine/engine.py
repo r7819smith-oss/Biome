@@ -92,6 +92,7 @@ class AudioEngine:
         # First private audio bus comes after the hardware output and input buses.
         self.mix_bus = audio["output_channels"] + audio["input_channels"]
         self.input_bus = self.mix_bus + 2
+        self.resample_bus = self.input_bus + 2      # SEDIMENT's layers, fed back (SD-D)
         self.latency = audio["event_latency_s"]
 
     # Lifecycle -------------------------------------------------------------
@@ -300,7 +301,8 @@ class AudioEngine:
         "bufl": (80, 98), "bufr": (80, 98), "dir": (-1.0, 1.0), "start": (0.0, 1.0), "span": (0.0001, 1.0),
         "speed": (0.25, 2.0), "grain": (0.02, 1.0), "scatter": (0.0, 1.0),
         "density": (2.0, 40.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
-        "attack": (0.005, 5.0), "release": (0.05, 8.0)}
+        "attack": (0.005, 5.0), "release": (0.05, 8.0),
+        **{k: (0.0, 1.0) for k in ("erode", "tone", "width", "move", "drift", "sat", "diffuse")}}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -326,6 +328,8 @@ class AudioEngine:
         if len(self._synth_defs) > 256:
             for old in list(self._synth_defs)[:128]:
                 del self._synth_defs[old]
+        if synthdef == "biome_sed_layer":          # SD-D: also onto the resample bus
+            args += ["fb_bus", self.resample_bus]
         self.client.send_bundle(self.latency, [
             ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus,
              "clock_bus", self.CLOCK_BUS, *args)])
@@ -487,9 +491,9 @@ class AudioEngine:
     # the writer starts as its completion message, so it never writes to a buffer that
     # is not there yet (Server Command Reference: /b_alloc's completion message).
 
-    MEMORY_RANGES = {"rec": (0.0, 1.0)}
+    MEMORY_RANGES = {"rec": (0.0, 1.0), "resample": (0.0, 0.7)}
 
-    def memory_start(self, buf: int, seconds: float, rec: float = 1.0) -> int:
+    def memory_start(self, buf: int, seconds: float, rec: float = 1.0, resample: float = 0.0) -> int:
         """Allocate the memory (`seconds` long, as two mono buffers: `buf` left and
         `buf - 1` right) and start writing the input into it. Returns the writer's node."""
         rate = self.server.sample_rate or self.config["audio"]["sample_rate"]
@@ -497,7 +501,9 @@ class AudioEngine:
         node = next(self._node_ids)
         start = build_message("/s_new", "biome_sed_memory", node, 3, int(self.meter_node),
                               "in_bus", self.input_bus, "bufl", int(buf), "bufr", int(buf) - 1,
-                              "rec", clamp(float(rec), *self.MEMORY_RANGES["rec"]))
+                              "rec", clamp(float(rec), *self.MEMORY_RANGES["rec"]),
+                              "fb_bus", self.resample_bus,
+                              "resample", clamp(float(resample), *self.MEMORY_RANGES["resample"]))
         self.client.send("/b_alloc", int(buf) - 1, frames, 1)
         self.client.send("/b_alloc", int(buf), frames, 1, start)
         self.memory_node = node

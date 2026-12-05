@@ -6,13 +6,22 @@
 // (biome_sed_layer), reads mono buffers only (SuperCollider help "GrainBuf": sndbuf).
 //   rec: how strongly new sound is written, 0-1 (Memory in), smoothed. At 0 the memory
 //        is still written, with silence, so time keeps moving down the grid.
+//   resample: 0-0.7 (SD-D): how much of SEDIMENT's own layers (fb_bus, written by
+//        biome_sed_layer, which runs earlier in the same block; In gives silence when no
+//        layer wrote it) is written back in.
+//        While the layers are loud the input is turned down a little, so a speaker
+//        playing into a microphone cannot build up; a Limiter (0.9) bounds what is written.
 //   Reply '/biome/sed': [write position in frames, peak level, brightness 0-1].
 // UGens: In, Phasor, BufWr, PeakFollower, HPF, Peak, SendReply (SuperCollider help).
-SynthDef(\biome_sed_memory, { |in_bus = 0, bufl = 0, bufr = 0, rec = 1, report_rate = 4|
-	var sig, frames, phase, level, trig, mono, peak, high, bright;
+SynthDef(\biome_sed_memory, { |in_bus = 0, bufl = 0, bufr = 0, rec = 1, report_rate = 4, fb_bus = 1000,
+		resample = 0|
+	var sig, fb, duck, frames, phase, level, trig, mono, peak, high, bright;
 	sig = In.ar(in_bus, 2);
 	level = Lag.kr(rec.clip(0, 1), 0.2);
-	sig = sig * level;
+	fb = In.ar(fb_bus, 2);
+	duck = 1 - ((Amplitude.kr((fb[0].abs + fb[1].abs) * 0.5, 0.01, 0.5) * 3 - 0.3).clip(0, 0.6));
+	sig = (sig * level * duck) + (fb * Lag.kr(resample.clip(0, 0.7), 0.2));
+	sig = Limiter.ar(sig, 0.9, 0.01);
 	frames = BufFrames.kr(bufl);
 	phase = Phasor.ar(0, BufRateScale.kr(bufl), 0, frames);
 	BufWr.ar(sig[0], bufl, phase, 1);
