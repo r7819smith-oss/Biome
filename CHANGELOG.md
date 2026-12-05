@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.5.0rc1 (SEDIMENT release candidate, 2026-12-05)
+
+- **Seven factory presets** for SEDIMENT: Clear water, Slow strata, Crumbling, Reverse
+  tide, Dust and echo, Deep layers, Short memory (Sequencer, or page up/down).
+- **Fewer voices at once:** at most 8 released layers fade out together. One more cuts the
+  oldest fade short (0.1 s), so fast playing with a long Release cannot pile up voices. A
+  fade about to end on its own is left alone. After an audio-server restart, fades from the
+  old server are forgotten, so a new layer is never cut by mistake.
+- **SEDIMENT soak test:** `soak 60 --window --sediment` plays SEDIMENT by itself for an hour
+  (pads, loops, fossils, presets, screen touches) with a changing tone on the input.
+- **Playing checklist** for the whole instrument: TESTING.md, "SEDIMENT release candidate
+  on the Mac mini (0.5.0rc1)".
+
 ## 0.5.0b11 (SEDIMENT SD-E: the picture, 2026-12-05)
 
 - The screen's picture is now a **cross-section of earth**: eight bands, newest at the top,

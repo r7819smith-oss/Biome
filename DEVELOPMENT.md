@@ -2,6 +2,26 @@
 
 ## Current milestone
 
+**SEDIMENT SD-F: release candidate 0.5.0rc1.** Roy asked (2026-12-05, heading out) for
+SD-E then SD-F, held back from deployment until he is back. Seven factory presets in
+`presets/sediment/`; `scripts/soak_test.py --sediment` (simulated playing, test tone on the
+input, SEDIMENT limits checked: 4 layers, 8 fossils, synths). The hour soaks found three
+things, all fixed in `sediment.py`: released layers fading out were unbounded (25 synths,
+now `MAX_FADING` = 8, the oldest cut in 0.1 s); after an audio-server restart the fading
+list kept old nodes; a fade ending within half a second could be cut after it had gone
+("node not found"). The cloud's JACK dummy server also dropped scsynth on two runs; BIOME
+restarted it by itself each time. Small decisions: 8 fading layers; the soak re-creates its
+tone after a restart. **Waiting for Roy's playing checklist** (TESTING.md), then his
+decision on approving 0.5.0.
+
+| Test | Result |
+|------|--------|
+| `tests/test_presets.py`: the seven presets load and belong to SEDIMENT | Tested (cloud) |
+| `tests/test_sediment.py`: fading layers bounded, forgotten after a restart | Tested (cloud) |
+| Full suite, 520 tests | Tested (cloud) |
+| Hour soak `--sediment --window`, final run: worst pass 59.5 ms, DSP peak 64.7%, 0 late, most synths 19 (limit 21), 3 left, no server errors | Passed (cloud, JACK dummy) |
+| Playing checklist and hour soak on the mini | Waiting for Roy |
+
 **SEDIMENT SD-E: the picture (0.5.0b11).** Roy approved SP-C trimming and the b9 access
 code on 2026-12-05 ("That works really well ... Please work on the next steps") and asked
 to be bold with smaller ideas. Built in the cloud and **held back for Roy's test** (he
