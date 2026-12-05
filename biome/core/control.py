@@ -437,6 +437,19 @@ class ControlThread:
         device = getattr(engine, "device", None) or getattr(getattr(engine, "server", None), "device", None)
         if isinstance(device, (tuple, list)) and len(device) == 2:
             self._last_good = tuple(device)
+        # Roy, 2026-12-05: the input sounded fuzzy until BIOME was restarted. Each start
+        # now leaves a line in the log (devices and the rate scsynth really runs at), so
+        # if it happens again the log shows what the audio was running on.
+        rate = getattr(getattr(engine, "server", None), "sample_rate", None)
+        if isinstance(rate, (int, float)) and rate:
+            pair = (f"{device[0].strip()} in, {device[1].strip()} out"
+                    if isinstance(device, (tuple, list)) and len(device) == 2
+                    else "the Mac's sound setting")
+            self.log(f"Audio running: {pair}, {rate / 1000:g} kHz.")
+            want = self.config["audio"].get("sample_rate")
+            if want and abs(rate - want) > 1:
+                self.log(f"The audio devices run at {rate / 1000:g} kHz, not {want / 1000:g} kHz. "
+                         "If the sound is gritty, set both to the same rate in Audio MIDI Setup.")
         return engine
 
     def _use_engine(self, session: PlaySession, engine) -> None:

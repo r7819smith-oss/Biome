@@ -80,7 +80,8 @@ class ServerEngine(FakeEngine):
     def __init__(self, device):
         super().__init__()
         self.device = device
-        self.server = type("S", (), {"running": True, "stop": lambda s: None})()
+        self.server = type("S", (), {"running": True, "stop": lambda s: None,
+                                     "sample_rate": 48000.0})()
         self.stopped = False
 
     def stop(self, fade_s=0.5):
@@ -221,6 +222,16 @@ class FollowTests(unittest.TestCase):
                                                for m in self.c.snapshot().messages)))
         self.assertEqual(self.engines[-1].device, ("Built-in Input", "Built-in Output"))
         self.assertEqual(self.c.snapshot().audio, "running")
+
+    def test_each_start_logs_the_devices_and_rate(self):
+        """Roy, 2026-12-05: the input was fuzzy until a restart; the log now shows
+        what the audio ran on."""
+        self.assertTrue(self.until(lambda: any("Audio running: the Mac's sound setting, 48 kHz"
+                                               in m for m in self.c.snapshot().messages)))
+        self.c.command("audio_output", "Built-in Output")
+        self.assertTrue(self.until(lambda: any(
+            "Audio running: Built-in Input in, Built-in Output out, 48 kHz" in m
+            for m in self.c.snapshot().messages)))
 
 
 if __name__ == "__main__":
