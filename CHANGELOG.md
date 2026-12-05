@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 0.5.0b1 (SEDIMENT SD-C: fossils and loops, 2026-12-05)
+
+- **Fossils.** Hold Shift (Launchpad Pro, top-left) and press a pad: that moment is kept
+  as a fossil and is never recorded over. The row under the grid holds eight, lit gold.
+  Press one to play it like a pad (it takes a layer and its strip); Shift or Clear +
+  a fossil button clears it. Fader 5 is the fossil level. On the Launchpad X the side
+  buttons 1-6 play fossils.
+- Each fossil is also saved as a stereo WAV in the sample library's **Fossils** folder,
+  so any instrument can use it. Presets remember the fossils: loading a preset with
+  fossils brings its set back; a preset without any leaves the current ones alone.
+- **Loops between two pads.** Hold a pad and press another in the same row: that layer
+  loops the stretch between them. Its other end glows in the layer's colour.
+- **The left column** (printed labels): **Clear** (hold + pad stops that layer),
+  **Duplicate = Latch** (pads keep playing after you let go; press again to stop),
+  **Quantise = Reverse** (the next presses play backwards), **Fixed Length = Loop length**
+  (free, 1, 2 or 4 beats at the Tempo, brighter for longer), **Play = Hold still** (the
+  map stops moving so you can find a sound; recording carries on underneath). The
+  Launch Control's Play button is Hold still too.
+- Two new settings on the Controls page's Memory tab: **Fossil level** and **Tempo**
+  (for Loop length; 90 bpm to start, a knob comes in SD-D).
+
 ## 0.5.0a5 (SEDIMENT's memory knobs together on strip 8, 2026-12-05)
 
 - Roy asked whether Memory in, Release and Memory length would be better together on

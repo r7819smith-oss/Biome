@@ -169,6 +169,30 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## SEDIMENT SD-C: fossils and loops (0.5.0b1)
+
+Deploy, headphones on, something going into the line input; let it listen for 30 s.
+
+1. **Keep a fossil:** hold Shift (Launchpad Pro, top-left) and press a lit pad. The
+   first button in the row under the grid turns gold. A few seconds later the message
+   line says it was saved to the sample library (Samples page, Fossils folder).
+2. Wait until that moment has moved off the grid (or turn Memory in down and back up),
+   then press the gold button: the fossil plays like a pad, held and with pressure.
+   Fader 5 sets the fossil level.
+3. **Loop:** hold a pad and press another in the same row: the sound loops between
+   them and both ends glow. Let go of the first pad to stop.
+4. **Latch** (Duplicate): press it, tap a pad, let go: it keeps playing. Tap the same
+   pad again to stop it. Press Latch again to turn it off.
+5. **Reverse** (Quantise): the next presses play backwards.
+6. **Loop length** (Fixed Length): each press steps free, 1, 2, 4 beats (brighter each
+   time). A pad then plays exactly that length. Tempo is on the Controls page.
+7. **Hold still** (Play, or Play on the Launch Control): the lights stop moving. Press a
+   pad you can see: you get the sound it shows. Press Play again to let it move.
+8. **Clear:** hold it and press a playing pad to stop that layer; hold it and press a
+   gold fossil button to clear the slot (its file stays in the sample library).
+9. **Presets:** save a preset with fossils, clear them, load the preset: they come back.
+10. Any clicks, stuck layers or loud surprises?
+
 ## SEDIMENT SD-B: playing the memory (0.5.0a3)
 
 Deploy, headphones on, the volume low to start, something going into the line input.

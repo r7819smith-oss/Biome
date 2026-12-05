@@ -677,6 +677,20 @@ works out the start from the newest reported frame, sends it once, and then only
 changes speed, size, scatter, density and level. At most four layers (bounded voices),
 each with an amp of at most 0.12 (a test tone peaked at about 0.1), and all go through
 the safety synth.
+*SD-C addendum (2026-12-05):* fossils are pairs of mono buffers 80-95 (fossil n: 80 + 2n
+left, 81 + 2n right). `AudioEngine.fossil_keep` sends /b_alloc, then /b_gen "copy" from
+the memory (two copies across the wrap point), then /b_write of each half (24-bit WAV)
+to a temporary folder. These run in the order sent on the server's own thread, and
+their replies go to `fossil_events`, not the sample bank. When both halves are written,
+a worker thread (`sediment_fossils.Joiner`) joins them into one stereo WAV in
+`<sample folder>/Fossils` with Python's `wave` module and the library rescans. Presets
+store fossils like chosen sounds (`sample_choices`: `fossil_N` to a library path), so
+no preset format change was needed. Fossils play through the same `biome_sed_layer`
+(new `dir` argument for Reverse) and share the four layers, so at most four layers
+sound. Loops between two pads re-send start and span to the playing layer. Hold still
+stops the map and adds the time since to each press. *Why:* the agreed plan (R9).
+*Rejected:* a stereo fossil buffer written directly (GrainBuf reads mono buffers only),
+and storing sound inside preset files (they stay small text files).
 
 ### AD-45 Updates from GitHub on the Mac mini (UPD-A). Adopted 2026-12-04.
 `biome/hal/updates.py` (`Updater`) uses GitHub's REST API over HTTPS with Python's own

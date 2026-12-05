@@ -2,6 +2,23 @@
 
 ## Current milestone
 
+**SEDIMENT SD-C: fossils and loops (0.5.0b1), Stage 3.** Roy said "I want SD-C" on
+2026-12-05 after approving SD-B. Shift + pad keeps a fossil (never recorded over, saved
+as a stereo WAV in the sample library's Fossils folder, remembered by presets), the
+row under the grid plays them, two pads in a row loop between them, and the left
+column is Clear, Latch, Reverse, Loop length and Hold still. Built and tested in the
+cloud; **waiting for Roy's test on the mini** (TESTING.md "SEDIMENT SD-C"). AD-46 SD-C
+addendum. Small decisions made (reversible): fossils share the four layers rather than
+adding eight more voices; a preset without fossils leaves the current ones; Tempo is a
+Controls-page setting until its knob in SD-D; Shift + Quantise ("tune to the key") and
+saving through the Record button wait for SD-D. Next: SD-D (shaping), after Roy's go.
+
+| Test | Result |
+|------|--------|
+| Full suite 460 tests OK. `tests/test_sediment.py` (9 new): keeping a fossil (where, how long, which buffers), playing and clearing it, eight slots and the fossil level, loops between two pads, Latch, Reverse, Loop length, Clear, Hold still, presets, Launchpad X side buttons, joining the two halves into one file | Tested (cloud) |
+| Real audio server: a fossil copied across the memory's wrap point, saved (file peak 0.37), and played backwards after the memory recorded silence over the original (0.054) | Tested (cloud), JACK dummy driver |
+| On the mini: feel, lights, Launch Control, saving to the library | Waiting for Roy |
+
 **SEDIMENT SD-B: playing the memory (0.5.0a3), Stage 3.** Roy chose "Yes, build SD-B"
 on 2026-12-05. Pads play a moment of the memory as a grain cloud (press, hold, pressure,
 release), up to four coloured layers, knobs and faders per layer. Built and tested in
