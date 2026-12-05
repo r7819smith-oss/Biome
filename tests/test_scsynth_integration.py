@@ -67,6 +67,21 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertEqual(reply[2], 0, "released voices freed themselves")
         self.assertEqual(self.engine.failures, [])
 
+    def test_each_lane_is_heard_at_its_own_level(self):
+        """BG-A: a note on a lane is heard through the lane synth; the lane's level
+        fades it out and back without touching the note."""
+        self.engine.set_master_db(0)
+        lane = self.engine.lane(1)
+        node = lane.note_on({"freq": 220.0, "amp": 0.3, "cutoff": 4000})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.05), "lane not heard")
+        self.engine.set_lane_amp(1, 0.0)
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3), "lane level ignored")
+        self.engine.set_lane_amp(1, 1.0)
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.05), "lane did not return")
+        lane.note_off(node, 0.05)
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4), "note did not end")
+        self.assertEqual(self.engine.failures, [])
+
     def test_simulated_controllers_play_through_the_session(self):
         """0D: simulated Launchpad and Launch Control events drive the real server."""
         from biome.core.parameters import build_parameters

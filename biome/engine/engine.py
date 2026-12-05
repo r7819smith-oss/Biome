@@ -18,6 +18,7 @@ import math
 import queue
 import threading
 import time
+import types
 from pathlib import Path
 
 from .osc import build_message
@@ -93,6 +94,11 @@ class AudioEngine:
         self.mix_bus = audio["output_channels"] + audio["input_channels"]
         self.input_bus = self.mix_bus + 2
         self.resample_bus = self.input_bus + 2      # SEDIMENT's layers, fed back (SD-D)
+        # BG-A (AD-49): one stereo lane bus per running instrument, mixed in at its level
+        self.lane_buses = tuple(self.resample_bus + 2 + 2 * i for i in range(self.LANES))
+        self.lane_amps = [1.0] * self.LANES
+        self.lane_nodes: list = [None] * self.LANES
+        self._lane_views: dict = {}
         self.latency = audio["event_latency_s"]
 
     # Lifecycle -------------------------------------------------------------
@@ -124,6 +130,10 @@ class AudioEngine:
         self.fx_node = next(self._node_ids)
         self.client.send("/s_new", "biome_fx", self.fx_node, 0, OUTPUT_GROUP,
                          "bus", self.mix_bus, *self._fx_args())
+        for i, bus in enumerate(self.lane_buses):   # BG-A: at the head, before the effects
+            self.lane_nodes[i] = next(self._node_ids)
+            self.client.send("/s_new", "biome_lane", self.lane_nodes[i], 0, OUTPUT_GROUP,
+                             "in_bus", bus, "out", self.mix_bus, "amp", self.lane_amps[i])
         self.master_node = next(self._node_ids)
         audio = self.config["audio"]
         self.client.send("/s_new", "biome_master", self.master_node, 1, OUTPUT_GROUP,
@@ -145,6 +155,26 @@ class AudioEngine:
                 pass
         self.server.stop()
         self.client = None
+
+    # Instrument lanes (BG-A, AD-49) --------------------------------------------
+
+    LANES = 3      # the instrument in front, one in the background, one fading out
+
+    def lane(self, index: int) -> "LaneEngine":
+        """The engine as instrument `index`'s lane sees it: the same in every way, except
+        that what it plays goes to its own lane bus, which the lane synth mixes in."""
+        view = self._lane_views.get(index)
+        if view is None:
+            view = self._lane_views[index] = LaneEngine(self, index)
+        return view
+
+    def set_lane_amp(self, index: int, amp: float) -> None:
+        amp = clamp(float(amp), 0.0, 1.0)
+        if self.lane_amps[index] == amp:
+            return
+        self.lane_amps[index] = amp
+        if self.client and self.lane_nodes[index] is not None:
+            self.client.send("/n_set", self.lane_nodes[index], "amp", amp)
 
     # Master ----------------------------------------------------------------
 
@@ -623,3 +653,34 @@ class AudioEngine:
                                     str(params[1]) if len(params) > 1 else ""))
             return
         self.failures.append(" ".join(str(p) for p in params))
+
+
+class LaneEngine:
+    """One instrument's view of the engine (BG-A, AD-49). Every method and value is the
+    engine's own, except `mix_bus`: an instrument's synths, sample players and grains
+    write to its lane bus, so its level can change as a whole (in front: 1; in the
+    background: the Bed level) without touching each synth. Anything set on the view is
+    set on the engine itself."""
+
+    def __init__(self, engine: AudioEngine, index: int):
+        object.__setattr__(self, "_engine", engine)
+        object.__setattr__(self, "lane_index", index)
+
+    @property
+    def mix_bus(self) -> int:
+        return self._engine.lane_buses[self.lane_index]
+
+    def __getattr__(self, name):
+        engine = object.__getattribute__(self, "_engine")
+        for klass in type(engine).__mro__:
+            if name in klass.__dict__:
+                attr = klass.__dict__[name]
+                if isinstance(attr, types.FunctionType):
+                    return types.MethodType(attr, self)     # runs with this view's mix_bus
+                if isinstance(attr, property):
+                    return attr.fget(self)
+                break
+        return getattr(engine, name)
+
+    def __setattr__(self, name, value):
+        setattr(self._engine, name, value)
