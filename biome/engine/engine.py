@@ -293,6 +293,12 @@ class AudioEngine:
                          "resonator": ("ring", "metal", "damping")}.items():
         INSTRUMENT_SYNTHS[f"biome_myc_{_name}"] = dict(INSTRUMENT_SYNTHS[f"biome_myc_{_name}"],
                                                        **{k: (0.0, 1.0) for k in _keys})
+    # SEDIMENT's playing layers (SD-B): grains of the memory buffers (97 right, 98 left).
+    INSTRUMENT_SYNTHS["biome_sed_layer"] = {
+        "bufl": (97, 98), "bufr": (97, 98), "start": (0.0, 1.0), "span": (0.0001, 1.0),
+        "speed": (0.25, 2.0), "grain": (0.02, 1.0), "scatter": (0.0, 1.0),
+        "density": (2.0, 40.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
+        "attack": (0.005, 5.0), "release": (0.05, 8.0)}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -478,15 +484,16 @@ class AudioEngine:
     MEMORY_RANGES = {"rec": (0.0, 1.0)}
 
     def memory_start(self, buf: int, seconds: float, rec: float = 1.0) -> int:
-        """Allocate the memory (`seconds` long, two channels) and start writing the
-        input into it. Returns the writer's node id."""
+        """Allocate the memory (`seconds` long, as two mono buffers: `buf` left and
+        `buf - 1` right) and start writing the input into it. Returns the writer's node."""
         rate = self.server.sample_rate or self.config["audio"]["sample_rate"]
         frames = int(round(float(rate) * max(1.0, float(seconds))))
         node = next(self._node_ids)
         start = build_message("/s_new", "biome_sed_memory", node, 3, int(self.meter_node),
-                              "in_bus", self.input_bus, "buf", int(buf),
+                              "in_bus", self.input_bus, "bufl", int(buf), "bufr", int(buf) - 1,
                               "rec", clamp(float(rec), *self.MEMORY_RANGES["rec"]))
-        self.client.send("/b_alloc", int(buf), frames, 2, start)
+        self.client.send("/b_alloc", int(buf) - 1, frames, 1)
+        self.client.send("/b_alloc", int(buf), frames, 1, start)
         self.memory_node = node
         return node
 
@@ -503,7 +510,7 @@ class AudioEngine:
         if node == self.memory_node:
             self.memory_node = None
         self.client.send("/n_free", int(node))
-        self.client.send_bundle(self.latency + 0.25, [("/b_free", int(buf))])
+        self.client.send_bundle(self.latency + 0.25, [("/b_free", int(buf)), ("/b_free", int(buf) - 1)])
 
     def memory_frames_per_second(self) -> float:
         return float(self.server.sample_rate or self.config["audio"]["sample_rate"])
