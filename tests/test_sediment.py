@@ -40,6 +40,17 @@ class MemoryEngine(FakeEngine):
     def memory_stop(self, node, buf):
         self.memory.append(("stop", node, buf))
 
+    fossil_events = queue.SimpleQueue()
+
+    def fossil_keep(self, pairs, start, frames, total, paths=None):
+        self.memory.append(("keep", tuple(pairs), start, frames, total, paths))
+
+    def fossil_load(self, bufl, bufr, path, channels):
+        self.memory.append(("load", bufl, bufr, path, channels))
+
+    def fossil_free(self, bufl, bufr):
+        self.memory.append(("free", bufl, bufr))
+
     def report(self, peak, bright=0.5, count=1):
         for _ in range(count):
             self.memory_events.put((0.0, peak, bright, 0.0))
@@ -164,7 +175,8 @@ class SedimentTests(unittest.TestCase):
         self.assertEqual(enc, expected)
         faders = {a["strip"]: a["parameter"] for a in self.s.mapping["faders"]["assign"]
                   if a["parameter"].startswith("sediment.")}
-        self.assertEqual(faders, {n: f"sediment.level_{n}" for n in range(1, 5)})
+        self.assertEqual(faders, {**{n: f"sediment.level_{n}" for n in range(1, 5)},
+                                  5: "sediment.fossil_level"})
 
 
 class PlayingTests(SedimentTests):
@@ -224,14 +236,14 @@ class PlayingTests(SedimentTests):
         self.assertGreater(sets[-1][2]["amp"], loud)
 
     def test_four_layers_then_the_quietest_is_taken(self):
-        self.record(60)
+        self.record(90)
         self.s.set_from_screen("sediment.level_2", 0.1)
-        for x in range(4):
-            self.press(x, 2)
+        for y in range(4):                     # one row each (two in a row would loop, SD-C)
+            self.press(2, y)
         self.assertEqual(sorted(self.m.layers), [0, 1, 2, 3])
-        self.press(6, 2)
+        self.press(6, 4)
         self.assertEqual(self.m.sounding, 4)
-        self.assertEqual(self.m.layers[1].pad[1:], (6, 2), "layer 2 (quietest) taken over")
+        self.assertEqual(self.m.layers[1].pad[1:], (6, 4), "layer 2 (quietest) taken over")
         self.assertIn("synth_kill", [c[0] for c in self.engine.calls])
 
     def test_knobs_reach_the_layer(self):
@@ -264,6 +276,173 @@ class PlayingTests(SedimentTests):
         self.assertEqual(self.m.sounding, 0, "forgotten with the old server")
         labels = [g[0] for g in self.m.control_groups()]
         self.assertEqual(labels, ["Memory", "Layer 1", "Layer 2", "Layer 3", "Layer 4"])
+
+
+class FossilAndLoopTests(PlayingTests):
+    """SD-C: fossils, loops between two pads and the left column."""
+
+    def button(self, control, pressed=True, device=LPP):
+        from biome.hal.events import ControlEvent
+        self.s.handle(ControlEvent(device, "press" if pressed else "release", control,
+                                   127 if pressed else 0))
+
+    def keeps(self):
+        return [m for m in self.engine.memory if m[0] == "keep"]
+
+    def test_shift_and_pad_keeps_a_fossil_that_plays_from_its_button(self):
+        self.record(60)
+        self.button("corner_top_left")
+        self.press(3, 1)
+        self.button("corner_top_left", False)
+        self.assertEqual(self.layers_on(), [], "keeping does not play")
+        (keep,) = self.keeps()
+        _, pairs, start, frames, total, paths = keep
+        self.assertEqual(pairs, ((80, MEMORY_BUFFER), (81, MEMORY_BUFFER - 1)))
+        self.assertEqual(total, int(MEMORY_S * 48000))
+        self.assertAlmostEqual((60 * 48000 - start) / 48000, 15 + 5 * 1.875, delta=0.05)
+        self.assertEqual(frames, int(round(1.875 * 48000)))
+        self.assertIsNone(paths, "no sample library in this test: kept in memory only")
+        driver = self.midi.driver(LPP)
+        leds = self.s.desired_leds(LPP)
+        self.assertGreater(sum(leds[driver.led_index("track_select_1")]),
+                           3 * sum(leds[driver.led_index("track_select_2")]), "slot 1 gold")
+        self.button("track_select_1")
+        on = self.layers_on()[-1][3]
+        self.assertEqual((on["bufl"], on["bufr"], on["start"], on["span"]), (80, 81, 0.0, 1.0))
+        self.assertEqual(self.m.sounding, 1)
+        self.button("track_select_1", False)
+        self.assertEqual(self.m.sounding, 0)
+        self.button("left_3")                                   # Clear + fossil forgets it
+        self.button("track_select_1")
+        self.button("left_3", False)
+        self.assertIn(("free", 80, 81), self.engine.memory)
+        self.assertEqual(self.m.fossils, {})
+
+    def test_fossil_level_and_eight_slots(self):
+        self.record(60)
+        self.button("corner_top_left")
+        for x in range(8):
+            self.press(x, 2)
+            self.release(x, 2)
+        self.press(0, 3)
+        self.button("corner_top_left", False)
+        self.assertEqual(len(self.keeps()), 8)
+        self.assertTrue(any("All 8 fossils" in m for m in self.logged))
+        self.button("track_select_8")
+        before = self.layers_on()[-1][3]["amp"]
+        self.s.set_from_screen("sediment.fossil_level", 0.4)
+        after = [c for c in self.engine.calls if c[0] == "synth_set"][-1][2]["amp"]
+        self.assertAlmostEqual(after, before / 2, places=6)
+
+    def test_two_pads_in_a_row_loop_between_them(self):
+        self.record(60)
+        self.press(6, 1)
+        self.press(2, 1)                        # held: the layer now loops from 2 to 6
+        self.assertEqual(len(self.layers_on()), 1, "no second layer")
+        loop = [c for c in self.engine.calls if c[0] == "synth_set"][-1][2]
+        self.assertAlmostEqual(loop["span"] * MEMORY_S, 5 * 1.875, delta=0.05)
+        write = 60 * 48000
+        self.assertAlmostEqual((write - loop["start"] * MEMORY_S * 48000) / 48000,
+                               15 + 5 * 1.875 + 1.875, delta=0.05)
+        self.release(2, 1)
+        self.assertEqual(self.m.sounding, 1, "the second pad only marks the end")
+        self.release(6, 1)
+        self.assertEqual(self.m.sounding, 0)
+
+    def test_latch_reverse_and_loop_length(self):
+        self.record(60)
+        self.button("left_4")                   # Latch
+        self.button("left_5")                   # Reverse
+        self.button("left_6")                   # Loop length: 1 beat at 90 bpm
+        self.press(4, 1)
+        self.release(4, 1)
+        self.assertEqual(self.m.sounding, 1, "latched")
+        on = self.layers_on()[-1][3]
+        self.assertEqual(on["dir"], -1)
+        self.assertAlmostEqual(on["span"] * MEMORY_S, 60 / 90, places=4)
+        self.press(4, 1)                         # press again: stops
+        self.release(4, 1)
+        self.assertEqual(self.m.sounding, 0)
+        self.press(5, 2)
+        self.button("left_4")                   # Latch off: what no hand holds is let go
+        self.assertEqual(self.m.sounding, 1, "still held")
+        self.release(5, 2)
+        self.assertEqual(self.m.sounding, 0)
+        for _ in range(3):
+            self.button("left_6")
+        self.assertEqual(self.m.loop_beats, 0, "free again after 1, 2, 4")
+
+    def test_clear_and_pad_stops_that_layer(self):
+        self.record(60)
+        self.button("left_4")
+        self.press(1, 1)
+        self.release(1, 1)
+        self.button("left_3")
+        self.press(1, 1)
+        self.button("left_3", False)
+        self.assertEqual(self.m.sounding, 0)
+
+    def test_hold_still_keeps_the_map_and_plays_what_it_shows(self):
+        self.record(60, peak=0.0)
+        self.record(2, peak=0.5)                # a loud moment, now at the top right
+        lit = self.pads()[(7, 0)]
+        self.button("left_7")
+        self.clock.t += 20
+        self.record(20, peak=0.0, frame0=62 * 48000)
+        self.assertEqual(self.pads()[(7, 0)], lit, "the map does not move")
+        self.press(7, 0)
+        on = self.layers_on()[-1][3]
+        newest = 82 * 48000
+        self.assertAlmostEqual((newest - on["start"] * MEMORY_S * 48000) / 48000,
+                               20 + 1.875, delta=0.1, msg="20 s older than shown")
+        self.button("left_7")
+        self.assertNotEqual(self.pads()[(7, 0)], lit, "moving again")
+
+    def test_fossils_in_presets(self):
+        self.m.fossils[2] = __import__("biome.instruments.sediment_fossils",
+                                       fromlist=["Fossil"]).Fossil(2, 1.9, "Fossils/a.wav")
+        self.assertEqual(self.m.sample_choices(), {"fossil_3": "Fossils/a.wav"})
+        self.m.use_samples({})
+        self.assertIn(2, self.m.fossils, "a preset without fossils leaves them")
+
+        class Lib:
+            user_folder = "/x"
+
+            def find(self, rel):
+                return type("S", (), {"seconds": 2.0, "path": f"/x/{rel}", "channels": 2})() \
+                    if rel == "Fossils/b.wav" else None
+        self.s.sample_library = Lib()
+        self.m.use_samples({"fossil_1": "Fossils/b.wav", "fossil_2": "Fossils/gone.wav"})
+        self.assertEqual(list(self.m.fossils), [0])
+        self.assertIn(("load", 80, 81, "/x/Fossils/b.wav", 2), self.engine.memory)
+        self.assertTrue(any("not in the sample library" in m for m in self.logged))
+
+    def test_launchpad_x_side_buttons_play_fossils(self):
+        self.record(60)
+        self.button("corner_top_left")
+        self.press(3, 1)
+        self.button("corner_top_left", False)
+        self.button("scene_1", device="Launchpad X")
+        self.assertEqual(self.m.sounding, 1)
+
+
+class JoinTests(unittest.TestCase):
+    def test_two_mono_parts_become_one_stereo_file(self):
+        import tempfile
+        import wave
+        from pathlib import Path
+        from biome.instruments.sediment_fossils import join_parts
+        d = Path(tempfile.mkdtemp())
+        for name, byte in (("l.wav", 1), ("r.wav", 2)):
+            with wave.open(str(d / name), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(3)
+                w.setframerate(48000)
+                w.writeframes(bytes([byte, 0, 0]) * 10)
+        join_parts(d / "l.wav", d / "r.wav", d / "Fossils" / "f.wav")
+        with wave.open(str(d / "Fossils" / "f.wav"), "rb") as w:
+            self.assertEqual((w.getnchannels(), w.getsampwidth(), w.getnframes()), (2, 3, 10))
+            self.assertEqual(w.readframes(1), bytes([1, 0, 0, 2, 0, 0]))
 
 
 class PictureTests(unittest.TestCase):
@@ -376,6 +555,70 @@ class RealServerTests(unittest.TestCase):
             self.assertEqual(engine.failures, [])
             self.assertGreater(frames, 0)
             print("\n  layer peaks: " + ", ".join(report))
+        finally:
+            engine.stop(fade_s=0.1)
+
+    def test_fossil_is_copied_saved_and_plays(self):
+        """SD-C: /b_gen copy takes a moment out of the memory (across the wrap point),
+        /b_write saves both halves, the joined file holds the tone, and the fossil plays
+        after the memory has recorded silence over the original."""
+        import tempfile
+        import wave
+        from pathlib import Path
+        from biome.config import find_scsynth
+        from biome.engine.engine import SOURCES_GROUP, AudioEngine
+        from biome.engine.server import ScsynthServer
+        from biome.instruments.sediment_fossils import join_parts
+        config = load_config()
+        engine = AudioEngine(ScsynthServer(find_scsynth(config), config), config)
+        engine.start()
+        d = Path(tempfile.mkdtemp())
+        try:
+            engine.set_master_db(0)
+            seconds = 3.0                               # a short memory, so it wraps soon
+            node = engine.memory_start(MEMORY_BUFFER, seconds)
+            sr = engine.memory_frames_per_second()
+            total = int(round(seconds * sr))
+            tone = 7000
+            engine.client.send("/s_new", "biome_test_voice", tone, 0, SOURCES_GROUP,
+                               "out", engine.input_bus, "amp", 0.3, "attack", 0.01)
+            time.sleep(4.0)                             # tone throughout, wrapped once
+            engine.client.send("/n_free", tone)
+            parts = (str(d / "l.wav"), str(d / "r.wav"))
+            engine.fossil_keep([(80, MEMORY_BUFFER), (81, MEMORY_BUFFER - 1)],
+                               total - int(0.5 * sr), int(1.0 * sr), total, parts)
+            written, end = set(), time.monotonic() + 5
+            while len(written) < 2 and time.monotonic() < end:
+                try:
+                    kind, command, buf = engine.fossil_events.get(timeout=0.1)[:3]
+                except queue.Empty:
+                    continue
+                self.assertEqual(kind, "done", command)
+                if command == "/b_write":
+                    written.add(buf)
+            self.assertEqual(written, {80, 81})
+            join_parts(Path(parts[0]), Path(parts[1]), d / "f.wav")
+            with wave.open(str(d / "f.wav"), "rb") as w:
+                self.assertEqual((w.getnchannels(), w.getnframes()), (2, int(1.0 * sr)))
+                raw = w.readframes(w.getnframes())
+            peak = max(abs(int.from_bytes(raw[i:i + 3], "little", signed=True))
+                       for i in range(0, len(raw), 3)) / 2 ** 23
+            self.assertGreater(peak, 0.05, "the tone is in the file, both sides of the wrap")
+            time.sleep(3.5)                             # the memory is all silence now
+            layer = engine.synth_on("biome_sed_layer", {"bufl": 80, "bufr": 81, "start": 0,
+                                                        "span": 1, "amp": 0.12, "dir": -1})
+            loudest, end = 0.0, time.monotonic() + 1.5
+            while time.monotonic() < end:
+                if time.monotonic() > end - 1.0:
+                    loudest = max(loudest, *engine.output_levels)
+                time.sleep(0.01)
+            engine.synth_kill(layer, 0.05)
+            time.sleep(0.3)
+            engine.fossil_free(80, 81)
+            engine.memory_stop(node, MEMORY_BUFFER)
+            self.assertGreater(loudest, 0.02, "the fossil plays (backwards) after the memory moved on")
+            self.assertEqual(engine.failures, [])
+            print(f"\n  fossil: file peak {peak:.3f}, played back {loudest:.3f}")
         finally:
             engine.stop(fade_s=0.1)
 
