@@ -5,16 +5,16 @@
 **SEDIMENT SD-A: the memory (0.5.0a1), Stage 3.** Roy agreed the stage plan on 2026-12-04
 ("Yes and happy with you suggestions"; DESIGN_SPEC R9, proposal doc "SEDIMENT: stage
 proposal") and asked for a choice of input ("umc22 external interface or the Mac mini
-line in"). Built and tested in the cloud; **waiting for Roy's test** (TESTING.md
-"SEDIMENT SD-A"). AD-46. Next: SD-B (playing), after Roy's go.
+line in"). Built and tested in the cloud. **Approved by Roy on 2026-12-05** on the mini
+("sediment tests passed"). AD-46. Next: SD-B (playing), after Roy's go.
 
 | Test | Result |
 |------|--------|
 | `tests/test_sediment.py` (12): the map (top right newest, a row per 15 s, colour by brightness), Memory in and length, restarts and switching, the knobs, the screen drawing | Tested (cloud) |
 | Real audio server: the memory reports four times a second, a tone on the input bus is heard (peak 0.225), Memory in at 0 writes silence | Tested (cloud), JACK dummy driver |
 | Sound in chooser: follows or overrides the Mac's input, saved; output still follows the Mac (`tests/test_audio_devices.py`, 2 new) | Tested (cloud, stand-in Core Audio) |
-| On the mini with real sound, the Launchpad lights, Sound in with the UMC22 and the line in | Waiting for Roy |
-| 0.5.0a2: Roy's mini went silent after changing Sound in/out (2026-12-05). Fixed: a device pair that fails falls back to the Mac's setting, choosing again always retries, start-up faults never stop the control thread. 1 new test. The exact cause on the mini is not confirmed until his log is read | Tested (cloud, stand-in devices) |
+| On the mini with real sound, the Launchpad lights, Sound in | Roy, 2026-12-05: "sediment tests passed" |
+| 0.5.0a2: Roy's mini went silent after changing Sound in/out (2026-12-05). Fixed: a device pair that fails falls back to the Mac's setting, choosing again always retries, start-up faults never stop the control thread. 1 new test. Cause from his log: the UMC22's input with the built-in output stops scsynth ("could not initialize audio"); now it goes back to the last working pair | Tested (cloud, stand-in devices) |
 
 **UPD-A: updates from GitHub (0.4.4rc1).** Roy approved the plan and the startup
 check on 2026-12-04 ("I like the startup option"). He chose to build it after his
