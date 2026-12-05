@@ -197,7 +197,8 @@ class FollowTests(unittest.TestCase):
         self.assertTrue(self.until(lambda: self.c.snapshot().audio == "running"
                                    and len(self.engines) >= 2))
         self.assertIsNone(self.engines[-1].device, "nothing worked before: the Mac's setting")
-        self.assertTrue(any("Back to the Mac's sound setting" in m for m in self.c.snapshot().messages))
+        self.assertTrue(self.until(lambda: any("Back to the Mac's sound setting" in m
+                                               for m in self.c.snapshot().messages)))
         self.assertEqual(self.c.input_choice, "USB Audio CODEC ", "the choice is kept")
         self.fail_with = "everything"
         self.c.command("audio_output", "Built-in Output")
