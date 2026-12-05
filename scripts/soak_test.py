@@ -331,9 +331,6 @@ def main() -> int:
         time.sleep(2.5)
         from biome.engine.engine import SOURCES_GROUP
         tone = 990000
-        control.engine.client.send("/s_new", "biome_test_voice", tone, 0, SOURCES_GROUP,
-                                   "out", control.engine.input_bus, "amp", 0.25, "attack", 0.5,
-                                   "mod_rate", 0.3, "mod_depth", 1.5)
         threading.Thread(target=sediment_player, args=(backend, stop, random.Random(args.seed)),
                          daemon=True).start()
     else:
@@ -377,6 +374,7 @@ def main() -> int:
     field = FieldWatch() if args.autonomous else None
     sed = SedimentWatch() if args.sediment else None
     next_tone = time.monotonic() + 4
+    tone_engine, tone_started, restarts = None, 0, 0
     growth_rng = random.Random(args.seed + 2000)
     next_growth = time.monotonic() + 60
     most_sounds = 0
@@ -400,6 +398,13 @@ def main() -> int:
         if sed:
             sed.watch(s, control.engine.synth_count if control.engine else -1)
             now = time.monotonic()
+            if control.engine is not None and control.engine is not tone_engine:
+                tone_engine = control.engine                         # (again after a restart)
+                restarts += tone_started
+                tone_started = 1
+                control.engine.client.send("/s_new", "biome_test_voice", tone, 0, SOURCES_GROUP,
+                                           "out", control.engine.input_bus, "amp", 0.25,
+                                           "attack", 0.5, "mod_rate", 0.3, "mod_depth", 1.5)
             if now >= next_tone and control.engine is not None:     # the input changes
                 next_tone = now + screen_rng.uniform(1, 5)
                 control.engine.client.send("/n_set", tone, "freq", screen_rng.choice(
@@ -463,6 +468,8 @@ def main() -> int:
         window.close()
     control.stop()
     print(f"\nScreen actions: {screen_actions}.")
+    if sed:
+        print(f"Audio server restarts during the run: {restarts}.")
     print(f"Worst control-loop pass {worst_loop:.1f} ms, worst DSP peak {worst_peak:.1f}%, "
           f"late messages {s.late_messages}, internal errors {s.internal_errors}.")
     # Every played synth must have freed itself: only the output group's own synths

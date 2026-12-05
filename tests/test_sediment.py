@@ -262,6 +262,8 @@ class PlayingTests(SedimentTests):
         self.assertEqual(len(self.engine.of("synth_release")), MAX_FADING + 3)
         self.assertEqual(len(self.m._fading), MAX_FADING)
         self.assertEqual(len(self.engine.of("synth_kill")), 3, "the three oldest fades cut short")
+        self.m.engine_replaced()                # a new audio server: old nodes are gone
+        self.assertEqual(len(self.m._fading), 0)
 
     def test_knobs_reach_the_layer(self):
         self.record(60)

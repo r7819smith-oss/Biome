@@ -235,6 +235,7 @@ class Sediment(Instrument):
         self.node = None                     # the new server has no memory: start again
         self.reports.clear()
         self.layers.clear()                  # their synths went with the old server
+        self._fading.clear()                 # so did the fading ones: never cut a new node
         self._frame = None
         self._reload = True                  # and the fossils' buffers went too
 
