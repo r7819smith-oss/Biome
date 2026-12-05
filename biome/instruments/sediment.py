@@ -71,6 +71,7 @@ MIN_LIT = 0.12                 # any sound above QUIET_DB lights at least this m
 LOOP_BEATS = (0, 1, 2, 4)      # Loop length: free (the pad's own stretch), or beats
 FOSSIL_VELOCITY = 0.8          # a fossil button has no velocity
 MAX_FOSSIL_S = 30.0            # a fossil (for example a long loop) keeps at most this much
+MAX_FADING = 8                 # released layers fading out at once; more cuts the oldest short
 FLASH_S = 0.8                  # a newly kept fossil's button flashes white this long
 SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
 ERODE_EVERY_S = 1.0            # how often a playing layer's wear is brought up to date
@@ -135,6 +136,7 @@ class Sediment(Instrument):
         self._started_at: float | None = None
         self._active = False
         self.layers: dict[int, Layer] = {}             # by layer index
+        self._fading: collections.deque = collections.deque()  # (node, fades until), oldest first
         self._frame: tuple | None = None               # (write frame, clock when reported)
         self.fossils: dict[int, Fossil] = {}           # by slot (SD-C)
         self.modifier = False                          # Shift (Pro MK3 top-left) held
@@ -505,7 +507,19 @@ class Sediment(Instrument):
             if quick:
                 self.engine.synth_kill(layer.node, 0.1)
             else:
-                self.engine.synth_release(layer.node, self.params.value("sediment.release"))
+                release = self.params.value("sediment.release")
+                self.engine.synth_release(layer.node, release)
+                self._bound_fading(layer.node, release)
+
+    def _bound_fading(self, node: int, release: float) -> None:
+        """Fast playing with a long Release must not pile up voices (SD-F soak)."""
+        now = self.clock()
+        while self._fading and self._fading[0][1] <= now:
+            self._fading.popleft()
+        self._fading.append((node, now + release))
+        while len(self._fading) > MAX_FADING:
+            oldest, _ = self._fading.popleft()
+            self.engine.synth_kill(oldest, 0.1)
 
     def _clear_pad(self, key: tuple, x: int, y: int) -> None:
         """Clear + pad: stop the layer held or latched there, or whose moment is there now."""

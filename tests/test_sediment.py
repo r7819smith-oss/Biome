@@ -252,6 +252,17 @@ class PlayingTests(SedimentTests):
         self.assertEqual(self.m.layers[1].pad[1:], (6, 4), "layer 2 (quietest) taken over")
         self.assertIn("synth_kill", [c[0] for c in self.engine.calls])
 
+    def test_fading_layers_are_bounded(self):
+        from biome.instruments.sediment import MAX_FADING
+        self.record(90)
+        self.s.set_from_screen("sediment.release", 1.0)    # the longest Release
+        for i in range(MAX_FADING + 3):
+            self.press(2 + i % 6, i % 4)
+            self.release(2 + i % 6, i % 4)
+        self.assertEqual(len(self.engine.of("synth_release")), MAX_FADING + 3)
+        self.assertEqual(len(self.m._fading), MAX_FADING)
+        self.assertEqual(len(self.engine.of("synth_kill")), 3, "the three oldest fades cut short")
+
     def test_knobs_reach_the_layer(self):
         self.record(60)
         self.press(2, 2)

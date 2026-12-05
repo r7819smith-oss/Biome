@@ -195,7 +195,8 @@ def sediment_player(backend, stop, rng):
 class SedimentWatch:
     """Follows SEDIMENT's layers, fossils and synths (SD-F)."""
 
-    MAX_SYNTHS = 3 + 1 + 4 + 16         # output group, memory, layers, layers fading out
+    MAX_SYNTHS = 3 + 1 + 1 + 4 + 8 + 4  # output group, memory, test tone, layers, fading (MAX_FADING),
+                                        # and up to 4 quick 0.1 s cuts still ending
 
     def __init__(self):
         self.samples = self.sounding = self.over = 0
