@@ -13,6 +13,7 @@ addendum. Next: SD-C (fossils and loops), after Roy's go.
 | Full suite 432 tests OK. `tests/test_sediment.py` (30 in all, 8 new): press needs a recorded moment, start position, four layers and taking the quietest, pressure, release, knobs, the pulsing pad that follows its moment, the screen outlines | Tested (cloud) |
 | Real audio server: a layer plays back what was recorded (tone peaks: gentle 0.061, firm 0.108; silence 0.000) | Tested (cloud), JACK dummy driver |
 | On the mini: how it sounds and feels, the lights, Launch Control | Waiting for Roy |
+| 0.5.0a4: Roy heard the input fuzzy (2026-12-05), clean again after a restart; cause unknown. Each audio start now logs devices and rate (1 new test) | Tested (cloud); watching for a repeat |
 
 **SEDIMENT SD-A: the memory (0.5.0a1), Stage 3.** Roy agreed the stage plan on 2026-12-04
 ("Yes and happy with you suggestions"; DESIGN_SPEC R9, proposal doc "SEDIMENT: stage

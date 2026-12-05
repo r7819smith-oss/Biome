@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.5.0a4 (audio start in the log, 2026-12-05)
+
+- Roy heard the input fuzzy on SD-B until he restarted BIOME; after the restart it was
+  clean. The cause is not known yet (the input path did not change). Every audio start
+  now logs the devices and the rate it really runs at, and warns when that is not
+  48 kHz, so if it happens again the log shows what the audio was running on.
+
 ## 0.5.0a3 (SEDIMENT SD-B: playing the memory, 2026-12-05)
 
 - **The pads play.** Press a lit pad and that moment of the memory comes back as a
