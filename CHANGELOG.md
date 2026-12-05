@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.5.0b8 (SEDIMENT: Launch Control layout 2, 2026-12-05)
+
+- Roy: "Group the delay and reverb settings above the relevant sliders ... Tempo can be
+  moved ... Think about the best layout for the shaping controls." The strips now read:
+
+  | Strip | Top | Middle | Bottom | Fader |
+  |---|---|---|---|---|
+  | 1-4 | Speed | Grain size | Scatter | Layer level |
+  | 5 | Erosion | Resample | Saturation | Fossil level |
+  | 6 | Delay time | Delay feedback | Movement | Delay send |
+  | 7 | Reverb size | Diffusion | Pitch drift | Reverb send |
+  | 8 | Memory length | Memory in | Release | Master |
+
+  Top and middle of strips 6 and 7 shape the effect on that fader; the bottom row of
+  5-7 holds the sound's character (Saturation, Movement, Drift).
+- **Tempo** moved to the Launch Control's **track ◄ ►**: 1 bpm a press, 10 with Shift
+  held. Page up/down stay as presets, as in every instrument.
+- The **Shift layer** now only changes strips 1-4 (Direction, Tone, Width), so strips 5-8
+  never change meaning.
+
 ## 0.5.0b7 (sample grid: hear what you are about to record, 2026-12-05)
 
 - Roy: the Record flow worked, "but there was not audio preview". While a slot is armed

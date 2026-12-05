@@ -169,6 +169,15 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## SEDIMENT Launch Control layout 2 (0.5.0b8)
+
+1. Strip 6: top Delay time, middle Delay feedback, bottom Movement; fader 6 the delay.
+2. Strip 7: top Reverb size, middle Diffusion, bottom Pitch drift; fader 7 the reverb.
+3. Strip 5: Erosion, Resample, Saturation; fader 5 fossil level.
+4. Track ◄ ►: Tempo down/up by 1 (message line shows it). Hold Shift: by 10 (tell me if
+   nothing happens with Shift held).
+5. Tap Shift: only strips 1-4 change (Direction, Tone, Width).
+
 ## Grid preview (0.5.0b7)
 
 Headphones on. Select a pad, press **Record**: you hear the line input (and see the meter).

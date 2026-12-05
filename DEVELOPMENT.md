@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+**SEDIMENT Launch Control layout 2 (0.5.0b8).** Roy asked while testing 0.5.0b4 to group
+delay and reverb above their faders, move Tempo off the knobs and rethink the shaping
+knobs; plan posted 2026-12-05 and the coordinator relayed his go-ahead. Mapping in
+`config/controllers/mappings/sediment.json` only, plus `tempo_down`/`tempo_up` actions
+and a smaller Shift layer (strips 1-4). Small decision: Tempo went to track ◄ ► rather
+than page up/down, because page up/down are presets in every instrument (as MYCELIUM
+puts Scale on track ◄ ►). Not confirmed on Roy's unit: whether the Launch Control sends
+track ◄ ► while its Shift is held (the 10 bpm step). Tests: `tests/test_sediment.py`
+mapping, Shift layer and new tempo test (cloud). **Waiting for Roy's test.** Next: SP-C
+trimming.
+
 **0.5.0b7: armed slot preview.** Roy tested 0.5.0b6: "that worked, but there was not
 audio preview, though usefully the launchpad became a level meter". While a grid slot is
 armed or recording, dry monitoring is raised to at least -12 dB (session `PREVIEW_DB`,
