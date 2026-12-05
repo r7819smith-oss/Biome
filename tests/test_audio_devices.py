@@ -1,0 +1,238 @@
+"""The audio output chooser and following the Mac's sound setting (milestone AO-A)."""
+
+import os
+import struct
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from biome.engine.server import build_command
+from biome.hal import audio_devices as ad
+from test_session import FakeEngine
+
+
+class FakeCoreAudio:
+    """Answers like Core Audio for a Mac mini: built-in input and output, HDMI, and
+    the UMC22 as two devices with a trailing space in the name."""
+
+    def __init__(self):
+        self.devs = {10: ("Built-in Input", 1, 0), 11: ("Built-in Output", 0, 1),
+                     12: ("HDMI", 0, 1), 13: ("USB Audio CODEC ", 1, 0),
+                     14: ("USB Audio CODEC ", 0, 1)}
+        self.default_in, self.default_out = 10, 12
+
+    def data(self, obj, selector, scope=ad.GLOBAL):
+        if obj == ad.SYSTEM_OBJECT:
+            ids = {ad.DEVICES: list(self.devs), ad.DEFAULT_IN: [self.default_in],
+                   ad.DEFAULT_OUT: [self.default_out]}[selector]
+            return struct.pack(f"<{len(ids)}I", *ids)
+        if selector == ad.NAME:
+            return self.devs[obj][0].encode() + b"\0"
+        return b""
+
+    def size(self, obj, selector, scope=ad.GLOBAL):
+        if selector == ad.STREAMS:
+            name, ins, outs = self.devs[obj]
+            return 8 * (ins if scope == ad.INPUT else outs)
+        return len(self.data(obj, selector, scope))
+
+
+class DeviceListTests(unittest.TestCase):
+    def test_lists_devices_and_defaults_with_exact_names(self):
+        api = FakeCoreAudio()
+        devs = ad.devices(api)
+        self.assertEqual([d.name for d in devs if d.outputs],
+                         ["Built-in Output", "HDMI", "USB Audio CODEC "])
+        self.assertEqual([d.name for d in devs if d.inputs], ["Built-in Input", "USB Audio CODEC "])
+        self.assertEqual(devs[3].label, "USB Audio CODEC")
+        self.assertEqual(ad.defaults(api), ("Built-in Input", "HDMI"))
+
+    def test_nothing_off_the_mac(self):
+        with mock.patch.object(ad.sys, "platform", "linux"):
+            self.assertEqual(ad.devices(), [])
+            self.assertEqual(ad.defaults(), (None, None))
+
+    def test_four_character_codes(self):
+        self.assertEqual(ad.DEFAULT_OUT, 0x644F7574)          # 'dOut'
+        self.assertEqual(ad.DEVICES, 0x64657623)              # 'dev#'
+
+
+class CommandTests(unittest.TestCase):
+    def setUp(self):
+        from biome.config import load_config
+        self.config = load_config(use_user_settings=False)
+
+    def test_separate_input_and_output(self):
+        cmd = build_command(Path("scsynth"), self.config, ("USB Audio CODEC ", "Built-in Output"))
+        i = cmd.index("-H")
+        self.assertEqual(cmd[i + 1:i + 3], ["USB Audio CODEC ", "Built-in Output"])
+
+    def test_both_names_even_when_the_same_and_none_by_default(self):
+        # A USB interface shows up as two devices with one name (input half, output half)
+        cmd = build_command(Path("scsynth"), self.config, ("USB Audio CODEC", "USB Audio CODEC"))
+        self.assertEqual(cmd[cmd.index("-H") + 1:], ["USB Audio CODEC", "USB Audio CODEC"])
+        self.assertNotIn("-H", build_command(Path("scsynth"), self.config, None))
+
+
+class ServerEngine(FakeEngine):
+    def __init__(self, device):
+        super().__init__()
+        self.device = device
+        self.server = type("S", (), {"running": True, "stop": lambda s: None,
+                                     "sample_rate": 48000.0})()
+        self.stopped = False
+
+    def stop(self, fade_s=0.5):
+        self.stopped = True
+
+
+class FollowTests(unittest.TestCase):
+    def setUp(self):
+        from biome.config import load_config
+        from biome.core.control import ControlThread
+        from biome.hal.midi import MidiManager
+        from test_midi import FakeBackend
+        self.api = FakeCoreAudio()
+        self.patch = mock.patch.object(ad, "_api", lambda: self.api)
+        self.patch.start()
+        tmp = Path(tempfile.mkdtemp())
+        self.env = mock.patch.dict(os.environ, {"BIOME_SETTINGS": str(tmp / "s.json"),
+                                                "BIOME_SAMPLES": str(tmp / "samples")})
+        self.env.start()
+        self.engines = []
+        config = load_config()
+        config["presets"]["user_dir"] = str(tmp / "presets")
+
+        self.fail_with = None
+
+        def factory():
+            device = self.c._device_for_start()
+            if self.fail_with == "everything" or (self.fail_with and device == self.fail_with):
+                raise RuntimeError("could not initialize audio")
+            engine = ServerEngine(device)
+            self.engines.append(engine)
+            return engine
+        self.c = ControlThread(config, midi=MidiManager(backend=FakeBackend([], []),
+                                                        poll_interval=60),
+                               engine_factory=factory)
+        self.c.DEVICE_POLL_S = 0.05
+        self.c.start()
+        self.assertTrue(self.until(lambda: self.engines))
+
+    def tearDown(self):
+        self.c.stop()
+        self.patch.stop()
+        self.env.stop()
+
+    def until(self, predicate, timeout=3.0):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if predicate():
+                return True
+            time.sleep(0.02)
+        return False
+
+    def test_follows_the_macs_default_output(self):
+        self.assertIsNone(self.engines[0].device)               # the Mac's defaults
+        self.assertTrue(self.until(lambda: self.c.snapshot().outputs ==
+                                   ("Built-in Output", "HDMI", "USB Audio CODEC ")))
+        self.assertEqual(self.c.snapshot().output_now, "HDMI")
+        self.api.default_out = 11                                # headphones chosen on the Mac
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertTrue(self.engines[0].stopped)
+        self.assertTrue(self.until(lambda: self.c.snapshot().output_now == "Built-in Output"))
+        self.assertTrue(any("now Built-in Output" in m for m in self.c.snapshot().messages))
+
+    def test_chosen_output_is_used_saved_and_kept(self):
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertEqual(self.engines[1].device, ("Built-in Input", "USB Audio CODEC "))
+        settings = Path(os.environ["BIOME_SETTINGS"])
+        self.assertTrue(self.until(lambda: settings.exists() and
+                                   '"output_device": "USB Audio CODEC "' in settings.read_text()))
+        self.api.default_out = 11                                # the Mac changes: BIOME stays
+        time.sleep(0.4)
+        self.assertEqual(len(self.engines), 2)
+        self.c.command("audio_output", None)                     # back to the Mac's setting
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        self.assertIsNone(self.engines[2].device)
+
+    def test_a_missing_chosen_output_falls_back(self):
+        self.c.command("audio_output", "Studio Monitor")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertIsNone(self.engines[1].device)
+        self.assertTrue(self.until(lambda: any("not connected" in m
+                                               for m in self.c.snapshot().messages)))
+
+    def test_chosen_input_with_the_macs_output(self):
+        """SD-A: the UMC22 or the mini's own line in, whichever the Mac's setting says."""
+        self.assertTrue(self.until(lambda: self.c.snapshot().inputs ==
+                                   ("Built-in Input", "USB Audio CODEC ")))
+        self.assertEqual(self.c.snapshot().input_now, "Built-in Input")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertEqual(self.engines[1].device, ("USB Audio CODEC ", "HDMI"))
+        self.assertTrue(self.until(lambda: self.c.snapshot().input_now == "USB Audio CODEC"))
+        self.api.default_out = 11                                # output still follows the Mac
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        self.assertEqual(self.engines[2].device, ("USB Audio CODEC ", "Built-in Output"))
+        self.api.default_in = 13                                 # input chosen: not followed
+        time.sleep(0.4)
+        self.assertEqual(len(self.engines), 3)
+        self.c.command("audio_input", None)
+        self.assertTrue(self.until(lambda: len(self.engines) == 4))
+        self.assertIsNone(self.engines[3].device)
+
+    def test_follows_the_macs_default_input(self):
+        self.api.default_in = 13
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertTrue(self.until(lambda: any("input is now USB Audio CODEC" in m
+                                               for m in self.c.snapshot().messages)))
+
+    def test_devices_that_cannot_start_fall_back_and_can_be_changed_back(self):
+        """Roy, 2026-12-05: audio went off after changing Sound in/out on the mini."""
+        self.fail_with = ("USB Audio CODEC ", "HDMI")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio == "running"
+                                   and len(self.engines) >= 2))
+        self.assertIsNone(self.engines[-1].device, "nothing worked before: the Mac's setting")
+        self.assertTrue(self.until(lambda: any("Back to the Mac's sound setting" in m
+                                               for m in self.c.snapshot().messages)))
+        self.assertEqual(self.c.input_choice, "USB Audio CODEC ", "the choice is kept")
+        self.fail_with = "everything"
+        self.c.command("audio_output", "Built-in Output")
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio == "failed"))
+        self.fail_with = None
+        self.c.command("audio_output", None)                     # choosing again brings it back
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio == "running"))
+        self.assertEqual(self.engines[-1].device, ("USB Audio CODEC ", "HDMI"))
+
+    def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):
+        """Roy's mini, 2026-12-05: Built-in Input + Built-in Output worked, then the
+        UMC22's input with the built-in output stopped scsynth ("could not initialize
+        audio")."""
+        self.c.command("audio_output", "Built-in Output")
+        self.c.command("audio_input", "Built-in Input")
+        self.assertTrue(self.until(lambda: self.engines[-1].device == ("Built-in Input", "Built-in Output")))
+        self.fail_with = ("USB Audio CODEC ", "Built-in Output")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: any("Back to Built-in Input and Built-in Output" in m
+                                               for m in self.c.snapshot().messages)))
+        self.assertEqual(self.engines[-1].device, ("Built-in Input", "Built-in Output"))
+        self.assertEqual(self.c.snapshot().audio, "running")
+
+    def test_each_start_logs_the_devices_and_rate(self):
+        """Roy, 2026-12-05: the input was fuzzy until a restart; the log now shows
+        what the audio ran on."""
+        self.assertTrue(self.until(lambda: any("Audio running: the Mac's sound setting, 48 kHz"
+                                               in m for m in self.c.snapshot().messages)))
+        self.c.command("audio_output", "Built-in Output")
+        self.assertTrue(self.until(lambda: any(
+            "Audio running: Built-in Input in, Built-in Output out, 48 kHz" in m
+            for m in self.c.snapshot().messages)))
+
+
+if __name__ == "__main__":
+    unittest.main()

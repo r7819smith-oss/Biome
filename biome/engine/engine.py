@@ -1,0 +1,612 @@
+"""High-level control of the audio engine for milestone 0B.
+
+Node tree inside scsynth (root node 0):
+
+    group 100  sources   test voice (later: the active instrument)
+    group 200  output    biome_fx (shared reverb and delay, 2E), biome_input (gain,
+                         meter, dry monitoring), then biome_master
+                         (always last)
+
+Sources write to a private stereo mix bus. Only biome_master writes to the hardware
+outputs, so every sound passes the safety chain (ARCHITECTURE.md AD-2). Hardware inputs
+1-2 pass the input gain into a second private stereo bus, the input bus, for instruments
+that listen (Stage 3 onwards); dry monitoring (off by default) adds them to the mix bus.
+"""
+
+import itertools
+import math
+import queue
+import threading
+import time
+from pathlib import Path
+
+from .osc import build_message
+from .server import ScsynthServer
+
+SYNTHDEF_DIR = Path(__file__).resolve().parent.parent.parent / "sc" / "synthdefs"
+
+SOURCES_GROUP = 100
+OUTPUT_GROUP = 200
+MASTER_DB_RANGE = (-60.0, 0.0)
+INPUT_GAIN_DB_RANGE = (-24.0, 24.0)
+DRY_DB_RANGE = (-60.0, 0.0)          # the minimum means off (silent)
+
+# Safe ranges for the Stage 0 test voice. The SynthDef clamps the same ranges again.
+TEST_VOICE_RANGES = {
+    "freq": (20.0, 2000.0),
+    "cutoff": (40.0, 12000.0),
+    "rq": (0.05, 1.0),
+    "amp": (0.0, 0.5),
+    "mod_rate": (0.01, 10.0),
+    "mod_depth": (0.0, 3.0),
+}
+
+
+def db_to_amp(db: float) -> float:
+    return 10 ** (db / 20)
+
+
+def clamp(value: float, low: float, high: float) -> float:
+    if math.isnan(value):
+        return low
+    return max(low, min(high, value))
+
+
+class AudioEngine:
+    def __init__(self, server: ScsynthServer, config: dict):
+        self.server = server
+        self.config = config
+        self.client = None
+        self._node_ids = itertools.count(1000)
+        self.master_node: int | None = None
+        self.meter_node: int | None = None      # the biome_input synth
+        self.voice_node: int | None = None
+        self.fx_node: int | None = None
+        self.fx = {"reverb": 0.0, "delay": 0.0, "size": 0.75, "time": 0.45, "feedback": 0.4}
+        self.voice_params = {"freq": 110.0, "cutoff": 1200.0, "rq": 0.5, "amp": 0.2,
+                             "mod_rate": 0.1, "mod_depth": 0.5}
+        self.master_db = config["audio"]["initial_master_db"]
+        self.muted = False
+        self.input_gain_db = 0.0
+        self.dry_db = DRY_DB_RANGE[0]
+        self.input_levels = [0.0, 0.0]
+        self.output_levels = [0.0, 0.0]
+        self.failures: list[str] = []
+        # Resource monitoring (0F), from scsynth's /status.reply:
+        # 1, UGens, synths, groups, SynthDefs, average CPU %, peak CPU %, rates.
+        self.dsp_avg = 0.0
+        self.dsp_peak = 0.0
+        self.synth_count = 0
+        self.status_time = 0.0       # time.monotonic() of the last reply
+        self._note_starts: dict[int, float] = {}   # node -> scheduled start (time.time())
+        self._synth_defs: dict[int, str] = {}      # instrument synth node -> SynthDef (2B)
+        # Sample buffers and players (SL-B): replies from the server, in arrival order,
+        # for the control thread to take in (SampleBank.poll). Filled by the OSC thread.
+        self.sample_events: queue.SimpleQueue = queue.SimpleQueue()
+        # SEDIMENT's memory reports (SD-A): (write frame, peak, brightness, arrival time).
+        self.memory_events: queue.SimpleQueue = queue.SimpleQueue()
+        self.fossil_events: queue.SimpleQueue = queue.SimpleQueue()   # SD-C
+        self.memory_node: int | None = None
+        self._sample_nodes: set[int] = set()
+        audio = config["audio"]
+        # First private audio bus comes after the hardware output and input buses.
+        self.mix_bus = audio["output_channels"] + audio["input_channels"]
+        self.input_bus = self.mix_bus + 2
+        self.resample_bus = self.input_bus + 2      # SEDIMENT's layers, fed back (SD-D)
+        self.latency = audio["event_latency_s"]
+
+    # Lifecycle -------------------------------------------------------------
+
+    def start(self) -> None:
+        self.client = self.server.start()
+        self.client.add_handler("/biome/input", self._on_input_level)
+        self.client.add_handler("/biome/output", self._on_output_level)
+        self.client.add_handler("/fail", self._on_fail)
+        self.client.add_handler("/status.reply", self._on_status)
+        self.client.add_handler("/done", self._on_done)
+        self.client.add_handler("/n_end", self._on_node_end)
+        self.client.add_handler("/biome/sed", self._on_memory)
+        if self.client.request("/notify", (1,), "/done", 2.0,
+                               match=lambda p: p and p[0] == "/notify") is None:
+            raise RuntimeError("The audio server did not accept BIOME as a client.")
+        reply = self.client.request("/d_loadDir", (str(SYNTHDEF_DIR),), "/done", 5.0,
+                                    match=lambda p: p and p[0] == "/d_loadDir")
+        if reply is None:
+            raise RuntimeError(f"Could not load sound definitions from {SYNTHDEF_DIR}.")
+        self.client.send("/g_new", SOURCES_GROUP, 0, 0)        # head of root
+        self.client.send("/g_new", OUTPUT_GROUP, 3, SOURCES_GROUP)  # after sources
+        self.meter_node = next(self._node_ids)
+        self.client.send("/s_new", "biome_input", self.meter_node, 0, OUTPUT_GROUP,
+                         "input_bus", self.input_bus, "mix_bus", self.mix_bus,
+                         "gain", db_to_amp(self.input_gain_db), "dry", self._dry_amp())
+        # Shared effects (2E): at the head of the output group, before the input stage,
+        # so dry monitoring stays dry; master stays last.
+        self.fx_node = next(self._node_ids)
+        self.client.send("/s_new", "biome_fx", self.fx_node, 0, OUTPUT_GROUP,
+                         "bus", self.mix_bus, *self._fx_args())
+        self.master_node = next(self._node_ids)
+        audio = self.config["audio"]
+        self.client.send("/s_new", "biome_master", self.master_node, 1, OUTPUT_GROUP,
+                         "in_bus", self.mix_bus, "out", 0,
+                         "gain", db_to_amp(self.master_db),
+                         "ceiling", db_to_amp(audio["limiter_ceiling_db"]),
+                         "fade_in", 1.0)
+        # Confirm the nodes exist before reporting success.
+        if self.client.request("/sync", (1,), "/synced", 2.0) is None:
+            raise RuntimeError("The audio server did not confirm start-up.")
+
+    def stop(self, fade_s: float = 0.5) -> None:
+        """Fade out, then shut the server down."""
+        if self.client and self.master_node is not None:
+            try:
+                self.client.send("/n_set", self.master_node, "gain", 0.0)
+                threading.Event().wait(fade_s)
+            except OSError:
+                pass
+        self.server.stop()
+        self.client = None
+
+    # Master ----------------------------------------------------------------
+
+    def set_master_db(self, db: float) -> float:
+        self.master_db = clamp(db, *MASTER_DB_RANGE)
+        self.client.send("/n_set", self.master_node, "gain", db_to_amp(self.master_db))
+        return self.master_db
+
+    def _dry_amp(self) -> float:
+        return 0.0 if self.dry_db <= DRY_DB_RANGE[0] else db_to_amp(self.dry_db)
+
+    def set_input(self, gain_db: float, dry_db: float) -> None:
+        """Input gain (-24 to +24 dB) and dry monitoring level (-60 dB = off, up to 0 dB)."""
+        self.input_gain_db = clamp(gain_db, *INPUT_GAIN_DB_RANGE)
+        self.dry_db = clamp(dry_db, *DRY_DB_RANGE)
+        if self.client and self.meter_node is not None:
+            self.client.send("/n_set", self.meter_node, "gain", db_to_amp(self.input_gain_db),
+                             "dry", self._dry_amp())
+
+    FX_RANGES = {"reverb": (0.0, 1.0), "delay": (0.0, 1.0), "size": (0.0, 1.0),
+                 "time": (0.05, 2.0), "feedback": (0.0, 0.85)}
+
+    def _fx_args(self) -> list:
+        args = []
+        for name, value in self.fx.items():
+            low, high = self.FX_RANGES[name]
+            args += [name, clamp(float(value), low, high)]
+        return args
+
+    def set_effects(self, values: dict) -> None:
+        """Shared reverb and delay (2E): any of reverb, delay (send levels 0-1), size,
+        time (s) and feedback. Values are clamped; the SynthDef smooths them."""
+        self.fx.update({k: float(v) for k, v in values.items() if k in self.FX_RANGES})
+        if self.client and self.fx_node is not None:
+            self.client.send("/n_set", self.fx_node, *self._fx_args())
+
+    def set_mute(self, muted: bool) -> None:
+        self.muted = muted
+        self.client.send("/n_set", self.master_node, "mute", 1 if muted else 0)
+
+    # Test voice ------------------------------------------------------------
+
+    def voice_on(self) -> bool:
+        if self.voice_node is not None:
+            return False
+        self.voice_node = next(self._node_ids)
+        args = [item for kv in self.voice_params.items() for item in kv]
+        # Timestamped bundle: scsynth starts the voice exactly `latency` from now.
+        self.client.send_bundle(self.latency, [
+            ("/s_new", "biome_test_voice", self.voice_node, 0, SOURCES_GROUP,
+             "out", self.mix_bus, *args)])
+        return True
+
+    def voice_off(self) -> bool:
+        if self.voice_node is None:
+            return False
+        # Releasing the gate lets the envelope fade; the synth then frees itself.
+        self.client.send_bundle(self.latency, [("/n_set", self.voice_node, "gate", 0)])
+        self.voice_node = None
+        return True
+
+    def set_voice(self, name: str, value: float) -> float:
+        if name not in TEST_VOICE_RANGES:
+            raise KeyError(name)
+        value = clamp(value, *TEST_VOICE_RANGES[name])
+        self.voice_params[name] = value
+        if self.voice_node is not None:
+            self.client.send("/n_set", self.voice_node, name, value)
+        return value
+
+    # Played notes (milestone 0D) -------------------------------------------
+    # Each pad press starts its own biome_test_voice synth. Every note message is a
+    # timestamped bundle with the same latency (AD-4), so scsynth applies them in order
+    # even when a pressure change follows the start within the latency window.
+
+    NOTE_RANGES = dict(TEST_VOICE_RANGES, attack=(0.005, 4.0), release=(0.05, 8.0))
+
+    def _note_args(self, params: dict) -> list:
+        args = []
+        for name, value in params.items():
+            low, high = self.NOTE_RANGES[name]
+            args += [name, clamp(float(value), low, high)]
+        return args
+
+    # A gate that closes in the same control block as the synth starts is never seen by
+    # its envelope, so the synth would never end (found by the 0F soak test with very
+    # fast taps). A release is therefore scheduled at least MIN_NOTE_S after its start.
+    MIN_NOTE_S = 0.01
+
+    def note_on(self, params: dict) -> int:
+        node = next(self._node_ids)
+        self._note_starts[node] = time.time() + self.latency
+        if len(self._note_starts) > 256:          # forget the oldest entries
+            for old in list(self._note_starts)[:128]:
+                del self._note_starts[old]
+        self.client.send_bundle(self.latency, [
+            ("/s_new", "biome_test_voice", node, 0, SOURCES_GROUP, "out", self.mix_bus,
+             *self._note_args(params))])
+        return node
+
+    def note_set(self, node: int, params: dict) -> None:
+        self.client.send_bundle(self.latency, [("/n_set", node, *self._note_args(params))])
+
+    def note_off(self, node: int, release: float) -> None:
+        # The release time is set just before the gate closes; the synth then frees itself.
+        start = self._note_starts.pop(node, 0.0)
+        delay = max(self.latency, start + self.MIN_NOTE_S - time.time())
+        self.client.send_bundle(delay, [
+            ("/n_set", node, *self._note_args({"release": release}), "gate", 0)])
+
+    def note_kill(self, node: int, fade_s: float = 0.25) -> None:
+        """End a releasing note early without a click: its level control is smoothed
+        (0.2 s lag in the SynthDef), so set it to zero, then free the synth."""
+        self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
+        self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
+
+    # Instrument synths (2B) ----------------------------------------------------
+    # Instruments other than the test voice start their own SynthDefs through these
+    # methods. Only SynthDefs listed in INSTRUMENT_SYNTHS can be started, and every value
+    # is clamped here to the range that SynthDef accepts (the SynthDef clamps again).
+
+    INSTRUMENT_SYNTHS = {
+        name: {"freq": (30.0, 2000.0), "amp": (0.0, 0.25), "bright": (0.0, 1.0),
+               "pan": (-1.0, 1.0), "rate": (0.05, 8.0), "attack": (0.05, 30.0),
+               "release": (0.1, 10.0)}
+        for name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_pluck",
+                     "biome_myc_pulse", "biome_myc_bloom")
+    }
+    for _name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):   # 2G follow-up
+        INSTRUMENT_SYNTHS[_name] = dict(INSTRUMENT_SYNTHS[_name], motion=(0.0, 1.0))
+    INSTRUMENT_SYNTHS["biome_myc_pulse"] = dict(INSTRUMENT_SYNTHS["biome_myc_pulse"],
+                                                tempo=(30.0, 200.0), chaos=(0.0, 1.0))
+    # Grain voice (SG-D, SG-D2): grains of a sound-bank buffer; `rate` is grains a second.
+    INSTRUMENT_SYNTHS["biome_myc_spore"] = dict(INSTRUMENT_SYNTHS["biome_myc_drone"],
+                                                rate=(1.0, 40.0), grain=(0.02, 0.5),
+                                                buf=(100, 899), spray=(0.0, 1.0),
+                                                position=(0.0, 1.0), scatter=(0.0, 1.0))
+    # Wanderer and Resonator (SG-E): their own voices read a sound-bank buffer.
+    INSTRUMENT_SYNTHS["biome_myc_wanderer"] = dict(INSTRUMENT_SYNTHS["biome_myc_drone"],
+                                                   buf=(100, 899))
+    INSTRUMENT_SYNTHS["biome_myc_resonator"] = dict(INSTRUMENT_SYNTHS["biome_myc_pluck"],
+                                                    buf=(100, 899))
+    # Each voice's own sound controls (0.4.2, Roy's choice): all 0-1.
+    for _name, _keys in {"drone": ("shimmer", "sub", "wander"), "mist": ("air", "focus"),
+                         "pluck": ("ring", "body", "echo"), "pulse": ("gate_len", "swing", "accent"),
+                         "bloom": ("chord", "unfold"),
+                         "wanderer": ("smear", "reach", "reverse", "scatter"),
+                         "resonator": ("ring", "metal", "damping")}.items():
+        INSTRUMENT_SYNTHS[f"biome_myc_{_name}"] = dict(INSTRUMENT_SYNTHS[f"biome_myc_{_name}"],
+                                                       **{k: (0.0, 1.0) for k in _keys})
+    # SEDIMENT's playing layers (SD-B): grains of the memory buffers (97 right, 98 left)
+    # or of a fossil's pair (SD-C, 80-95). `dir` -1 plays backwards (Reverse).
+    INSTRUMENT_SYNTHS["biome_sed_layer"] = {
+        "bufl": (80, 98), "bufr": (80, 98), "dir": (-1.0, 1.0), "start": (0.0, 1.0), "span": (0.0001, 1.0),
+        "speed": (0.25, 2.0), "grain": (0.02, 1.0), "scatter": (0.0, 1.0),
+        "density": (2.0, 40.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
+        "attack": (0.005, 5.0), "release": (0.05, 8.0),
+        **{k: (0.0, 1.0) for k in ("erode", "tone", "width", "move", "drift", "sat", "diffuse")}}
+    # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
+    INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
+    CLOCK_BUS = 64          # a control bus no other BIOME synth uses
+
+    def _synth_args(self, synthdef: str, params: dict) -> list:
+        ranges = self.INSTRUMENT_SYNTHS[synthdef]
+        args = []
+        for name, value in params.items():
+            low, high = ranges[name]
+            args += [name, clamp(float(value), low, high)]
+        return args
+
+    def synth_on(self, synthdef: str, params: dict) -> int:
+        """Start one of the instrument SynthDefs in the sources group, writing to the mix
+        bus. Returns its node id."""
+        args = self._synth_args(synthdef, params)
+        node = next(self._node_ids)
+        self._note_starts[node] = time.time() + self.latency
+        if len(self._note_starts) > 256:
+            for old in list(self._note_starts)[:128]:
+                del self._note_starts[old]
+        self._synth_defs[node] = synthdef
+        if len(self._synth_defs) > 256:
+            for old in list(self._synth_defs)[:128]:
+                del self._synth_defs[old]
+        if synthdef == "biome_sed_layer":          # SD-D: also onto the resample bus
+            args += ["fb_bus", self.resample_bus]
+        self.client.send_bundle(self.latency, [
+            ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus,
+             "clock_bus", self.CLOCK_BUS, *args)])
+        return node
+
+    def synth_set(self, node: int, params: dict) -> None:
+        synthdef = self._synth_defs.get(node)
+        if synthdef:
+            self.client.send_bundle(self.latency, [("/n_set", node, *self._synth_args(synthdef, params))])
+
+    def synth_release(self, node: int, release: float) -> None:
+        """Close the gate: the synth fades over `release` seconds, then frees itself."""
+        synthdef = self._synth_defs.pop(node, None)
+        if synthdef is None:
+            return
+        start = self._note_starts.pop(node, 0.0)
+        delay = max(self.latency, start + self.MIN_NOTE_S - time.time())
+        self.client.send_bundle(delay, [
+            ("/n_set", node, *self._synth_args(synthdef, {"release": release}), "gate", 0)])
+
+    def synth_kill(self, node: int, fade_s: float = 0.25) -> None:
+        """End a synth (usually one already releasing) quickly without a click."""
+        self._synth_defs.pop(node, None)
+        self._note_starts.pop(node, None)
+        self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
+        self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
+
+    # Sample buffers and players (SL-B) -----------------------------------------
+    # Buffer numbers are chosen by the control thread's SampleBank. Every command here
+    # is asynchronous in scsynth: its result arrives as an event in `sample_events`
+    # ("done", command, buffer), ("fail", command, buffer, text) or ("end", node), so the
+    # control thread never waits for a disk. Commands: SuperCollider Server Command
+    # Reference (/b_allocRead, /b_allocReadChannel, /b_alloc, /b_read, /b_readChannel,
+    # /b_close, /b_free); the players are biome_sample_play1/2 (PlayBuf) and
+    # biome_sample_stream1/2 (VDiskIn).
+
+    STREAM_FRAMES = 131072          # VDiskIn cue buffer: a power of two, as its help asks
+    SAMPLE_SYNTHS = ("biome_sample_play1", "biome_sample_play2",
+                     "biome_sample_stream1", "biome_sample_stream2")
+    SAMPLE_RANGES = {"amp": (0.0, 0.5), "rate": (0.125, 8.0), "pan": (-1.0, 1.0),
+                     "loop": (0.0, 1.0), "attack": (0.005, 8.0), "release": (0.02, 10.0)}
+
+    def buffer_load(self, buf: int, path: str, channels: list | None = None) -> None:
+        """Read a whole file into buffer `buf`; `channels` picks file channels (e.g. [0]
+        for mono, [0, 1] for the first two), None reads them all."""
+        if channels is None:
+            self.client.send("/b_allocRead", int(buf), str(path), 0, 0)
+        else:
+            self.client.send("/b_allocReadChannel", int(buf), str(path), 0, 0,
+                             *[int(c) for c in channels])
+
+    def buffer_cue(self, buf: int, path: str, channels: int, file_channels: list | None = None,
+                   start: int = 0) -> None:
+        """Prepare buffer `buf` to stream a file from disk: allocate a cue buffer and read
+        its first part, leaving the file open (DiskIn/VDiskIn help). The server runs
+        these in the order sent, so the read follows the allocation."""
+        frames = self.STREAM_FRAMES
+        self.client.send("/b_alloc", int(buf), frames, int(channels))
+        if file_channels is None:
+            self.client.send("/b_read", int(buf), str(path), int(start), frames, 0, 1)
+        else:
+            self.client.send("/b_readChannel", int(buf), str(path), int(start), frames, 0, 1,
+                             *[int(c) for c in file_channels])
+
+    def buffer_free(self, buf: int, close: bool = False) -> None:
+        """Release a buffer; `close` first closes the file a streaming buffer holds open.
+        Sent a little after any player stop already scheduled (`latency` + 0.25 s), so a
+        buffer is never freed under a player that is still fading out."""
+        messages = [("/b_close", int(buf))] if close else []
+        messages.append(("/b_free", int(buf)))
+        self.client.send_bundle(self.latency + 0.25, messages)
+
+    def sample_on(self, synthdef: str, buf: int, params: dict) -> int:
+        """Start a sample player on a loaded buffer, writing to the mix bus."""
+        if synthdef not in self.SAMPLE_SYNTHS:
+            raise ValueError(f"not a sample player: {synthdef}")
+        args = []
+        for name, value in params.items():
+            low, high = self.SAMPLE_RANGES[name]
+            args += [name, clamp(float(value), low, high)]
+        node = next(self._node_ids)
+        self._sample_nodes.add(node)
+        self.client.send_bundle(self.latency, [
+            ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus, "buf", int(buf),
+             *args)])
+        return node
+
+    def sample_set(self, node: int, params: dict) -> None:
+        """Change a playing sample player (level, pan, rate), clamped; it smooths them."""
+        if node in self._sample_nodes:
+            args = []
+            for name, value in params.items():
+                low, high = self.SAMPLE_RANGES[name]
+                args += [name, clamp(float(value), low, high)]
+            self.client.send_bundle(self.latency, [("/n_set", node, *args)])
+
+    def sample_release(self, node: int, release: float = 0.3) -> None:
+        """Fade a sample player out; it frees itself and an ("end", node) event follows."""
+        if node in self._sample_nodes:
+            low, high = self.SAMPLE_RANGES["release"]
+            self.client.send_bundle(self.latency, [
+                ("/n_set", node, "release", clamp(float(release), low, high), "gate", 0)])
+
+    def sample_kill(self, node: int, fade_s: float = 0.1) -> None:
+        """End a sample player now (quick fade, then free)."""
+        if node in self._sample_nodes:
+            self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
+            self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
+
+    # Recording (SL-D) ------------------------------------------------------------
+    # DiskOut help: allocate a power-of-two buffer, open the file with /b_write and
+    # "leave file open", run the DiskOut synth, then stop it, /b_close (writes the
+    # header) and /b_free. The recorder starts as /b_write's completion message, so it
+    # runs only once the file is open.
+
+    RECORD_FRAMES = 262144          # DiskOut buffer: a power of two, as its help asks
+
+    def record_start(self, buf: int, path: str, sample_format: str = "int24",
+                     source: str = "input") -> int:
+        """Record two channels to a new WAV file. `source` is "input" (line in, after the
+        input gain) or "mix" (everything BIOME plays, before the master). Returns the
+        recorder's node id."""
+        if sample_format not in ("int16", "int24", "float"):
+            raise ValueError(sample_format)
+        node = next(self._node_ids)
+        bus = self.input_bus if source == "input" else self.mix_bus
+        start = build_message("/s_new", "biome_record2", node, 3, int(self.fx_node if source == "mix"
+                                                                        else self.meter_node),
+                              "in_bus", bus, "buf", int(buf))
+        self.client.send("/b_alloc", int(buf), self.RECORD_FRAMES, 2)
+        self.client.send("/b_write", int(buf), str(path), "wav", sample_format, 0, 0, 1, start)
+        return node
+
+    def record_stop(self, node: int, buf: int) -> None:
+        """Stop recording; the file's header is written and the buffer freed. A
+        ("done", "/b_close", buf) event follows when the file is complete."""
+        self.client.send("/n_free", int(node))
+        # The recorder's last block reaches the disk on the server's disk thread after
+        # the node ends; closing at once could race it and leave an empty file (seen
+        # once in ten test runs). Close and free half a second later.
+        self.client.send_bundle(self.latency + 0.5, [("/b_close", int(buf)), ("/b_free", int(buf))])
+
+    def _on_done(self, _address: str, params: list) -> None:
+        if len(params) >= 2 and str(params[0]).startswith("/b_"):
+            buf = int(params[1])
+            if self.FOSSIL_BUFFERS[0] <= buf <= self.FOSSIL_BUFFERS[1]:
+                self.fossil_events.put(("done", str(params[0]), buf))
+                return
+            self.sample_events.put(("done", str(params[0]), buf))
+
+    def _on_node_end(self, _address: str, params: list) -> None:
+        if params and int(params[0]) in self._sample_nodes:
+            self._sample_nodes.discard(int(params[0]))
+            self.sample_events.put(("end", int(params[0])))
+
+    # SEDIMENT's memory (SD-A, AD-46) ---------------------------------------------
+    # One stereo buffer that the line input is written into continuously, round and
+    # round (biome_sed_memory: Phasor + BufWr). /b_alloc runs on the server's own thread;
+    # the writer starts as its completion message, so it never writes to a buffer that
+    # is not there yet (Server Command Reference: /b_alloc's completion message).
+
+    MEMORY_RANGES = {"rec": (0.0, 1.0), "resample": (0.0, 0.7)}
+
+    def memory_start(self, buf: int, seconds: float, rec: float = 1.0, resample: float = 0.0) -> int:
+        """Allocate the memory (`seconds` long, as two mono buffers: `buf` left and
+        `buf - 1` right) and start writing the input into it. Returns the writer's node."""
+        rate = self.server.sample_rate or self.config["audio"]["sample_rate"]
+        frames = int(round(float(rate) * max(1.0, float(seconds))))
+        node = next(self._node_ids)
+        start = build_message("/s_new", "biome_sed_memory", node, 3, int(self.meter_node),
+                              "in_bus", self.input_bus, "bufl", int(buf), "bufr", int(buf) - 1,
+                              "rec", clamp(float(rec), *self.MEMORY_RANGES["rec"]),
+                              "fb_bus", self.resample_bus,
+                              "resample", clamp(float(resample), *self.MEMORY_RANGES["resample"]))
+        self.client.send("/b_alloc", int(buf) - 1, frames, 1)
+        self.client.send("/b_alloc", int(buf), frames, 1, start)
+        self.memory_node = node
+        return node
+
+    def memory_set(self, node: int, params: dict) -> None:
+        if node == self.memory_node:
+            args = []
+            for name, value in params.items():
+                args += [name, clamp(float(value), *self.MEMORY_RANGES[name])]
+            self.client.send("/n_set", int(node), *args)
+
+    def memory_stop(self, node: int, buf: int) -> None:
+        """Stop writing and free the memory (the buffer a moment later, so nothing that
+        reads it is cut off mid-block)."""
+        if node == self.memory_node:
+            self.memory_node = None
+        self.client.send("/n_free", int(node))
+        self.client.send_bundle(self.latency + 0.25, [("/b_free", int(buf)), ("/b_free", int(buf) - 1)])
+
+    def memory_frames_per_second(self) -> float:
+        return float(self.server.sample_rate or self.config["audio"]["sample_rate"])
+
+    # Fossils (SD-C): a moment copied out of the memory into its own pair of mono buffers
+    # (80-95), so the memory can wrap over the original. /b_gen "copy" (Server Command
+    # Reference, buffer fill commands: destination frame, source buffer, source frame,
+    # frames) runs on the server's own thread after /b_alloc, in the order sent; /b_write
+    # then saves each buffer to a file (24-bit WAV) for the sample library and presets.
+    # Replies for these buffers go to `fossil_events`, not to the sample bank.
+
+    FOSSIL_BUFFERS = (80, 95)
+
+    def fossil_keep(self, pairs, start: int, frames: int, total: int, paths=None) -> None:
+        """Copy `frames` frames from `start` of each (fossil buffer, memory buffer) in
+        `pairs`, wrapping at `total`; then write each to its path in `paths` if given."""
+        start, frames, total = int(start) % int(total), int(frames), int(total)
+        for i, (dst, src) in enumerate(pairs):
+            self._check_fossil(dst)
+            self.client.send("/b_alloc", int(dst), frames, 1)
+            first = min(frames, total - start)
+            self.client.send("/b_gen", int(dst), "copy", 0, int(src), start, first)
+            if first < frames:
+                self.client.send("/b_gen", int(dst), "copy", first, int(src), 0, frames - first)
+            if paths:
+                self.client.send("/b_write", int(dst), str(paths[i]), "wav", "int24", -1, 0, 0)
+
+    def fossil_load(self, bufl: int, bufr: int, path: str, channels: int) -> None:
+        """Read a fossil (or any sound) file into a pair of mono buffers."""
+        self._check_fossil(bufl)
+        self._check_fossil(bufr)
+        self.client.send("/b_allocReadChannel", int(bufl), str(path), 0, 0, 0)
+        self.client.send("/b_allocReadChannel", int(bufr), str(path), 0, 0,
+                         1 if channels > 1 else 0)
+
+    def fossil_free(self, bufl: int, bufr: int) -> None:
+        """Free a fossil's buffers, after any layer reading them has had time to fade."""
+        self._check_fossil(bufl)
+        self._check_fossil(bufr)
+        self.client.send_bundle(self.latency + 0.25, [("/b_free", int(bufl)), ("/b_free", int(bufr))])
+
+    def _check_fossil(self, buf: int) -> None:
+        if not self.FOSSIL_BUFFERS[0] <= int(buf) <= self.FOSSIL_BUFFERS[1]:
+            raise ValueError(f"not a fossil buffer: {buf}")
+
+    def _on_memory(self, _address: str, params: list) -> None:
+        # SendReply params: node id, reply id, then write position, peak, brightness.
+        if len(params) >= 5 and self.memory_node is not None and int(params[0]) == self.memory_node:
+            self.memory_events.put((float(params[2]), float(params[3]), float(params[4]),
+                                    time.monotonic()))
+
+    # Replies from scsynth --------------------------------------------------
+
+    def _on_input_level(self, _address: str, params: list) -> None:
+        # SendReply params: node id, reply id, then the values.
+        self.input_levels = [float(v) for v in params[2:4]]
+
+    def _on_output_level(self, _address: str, params: list) -> None:
+        self.output_levels = [float(v) for v in params[2:4]]
+
+    def request_status(self) -> None:
+        """Ask scsynth for its load; the reply arrives later (no waiting)."""
+        if self.client:
+            try:
+                self.client.send("/status")
+            except OSError:
+                pass
+
+    def _on_status(self, _address: str, params: list) -> None:
+        if len(params) >= 7:
+            self.synth_count = int(params[2])
+            self.dsp_avg, self.dsp_peak = float(params[5]), float(params[6])
+            self.status_time = time.monotonic()
+
+    def _on_fail(self, _address: str, params: list) -> None:
+        if params and str(params[0]).startswith("/b_"):
+            # A buffer command that failed (a missing or unreadable file): the sample
+            # bank reports it on screen. Not an engine failure.
+            buf = next((int(p) for p in params[2:] if isinstance(p, int)), -1)
+            if self.FOSSIL_BUFFERS[0] <= buf <= self.FOSSIL_BUFFERS[1]:
+                self.fossil_events.put(("fail", str(params[0]), buf,
+                                        str(params[1]) if len(params) > 1 else ""))
+                return
+            self.sample_events.put(("fail", str(params[0]), buf,
+                                    str(params[1]) if len(params) > 1 else ""))
+            return
+        self.failures.append(" ".join(str(p) for p in params))

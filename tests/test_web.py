@@ -1,0 +1,261 @@
+"""The phone and iPad page (WEB-A, AD-42): local network only, an access code, the
+snapshot as JSON, and only the screen's own commands."""
+
+import json
+import os
+import unittest
+import urllib.error
+import urllib.request
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from biome.config import load_config
+from biome.core.control import ControlThread
+from biome.hal.controllers import load_profiles
+from biome.hal.midi import MidiManager
+from biome.web import server as web
+from biome.web.server import WebRemote, local_client, token_for
+from test_gui import HAVE_QT, wait_for
+from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+from test_session import FakeEngine
+
+
+class Pieces(unittest.TestCase):
+    def test_only_local_network_devices(self):
+        for ok in ("192.168.1.20", "10.0.0.5", "172.16.3.4", "127.0.0.1", "169.254.1.1",
+                   "::1", "fe80::1", "fd00::5", "::ffff:192.168.1.9"):
+            self.assertTrue(local_client(ok), ok)
+        for bad in ("8.8.8.8", "81.2.69.160", "2a00:1450::1", "::ffff:8.8.8.8", "nonsense"):
+            self.assertFalse(local_client(bad), bad)
+
+    def test_codes_and_wrong_guesses(self):
+        now = [0.0]
+        r = WebRemote(None, code="123456", clock=lambda: now[0])
+        self.assertEqual(len(web.new_code()), 6)
+        self.assertEqual(r.try_code("a", "123456"), "ok")
+        for _ in range(web.WRONG_LIMIT - 1):
+            self.assertEqual(r.try_code("a", "000000"), "wrong")
+        self.assertEqual(r.try_code("a", "000000"), "wait")
+        self.assertEqual(r.try_code("a", "123456"), "wait", "even the right code waits")
+        self.assertEqual(r.try_code("b", "123456"), "ok", "another device is not held up")
+        now[0] = web.WRONG_WAIT_S + 1
+        self.assertEqual(r.try_code("a", "123456"), "ok")
+
+    def test_the_cookie_follows_the_code(self):
+        r = WebRemote(None, code="123456")
+        self.assertTrue(r.signed_in(f"x=1; biome_remote={token_for('123456')}"))
+        self.assertFalse(r.signed_in(None))
+        self.assertFalse(r.signed_in("biome_remote=123456"))
+        r.code = "654321"
+        self.assertFalse(r.signed_in(f"biome_remote={token_for('123456')}"),
+                         "a new code signs every phone out")
+
+
+class Served(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = ControlThread(load_config(use_user_settings=False), engine=FakeEngine(),
+                              midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                               profiles=load_profiles()))
+        cls.c.start()
+        cls.c.command("select_instrument", "mycelium")
+        assert wait_for(lambda: cls.c.snapshot().instrument_id == "mycelium"
+                        and not cls.c.snapshot().switching, 4)
+        cls.r = WebRemote(cls.c, port=0, host="127.0.0.1", code="246810", log=lambda t: None)
+        assert cls.r.start()
+        cls.base = f"http://127.0.0.1:{cls.r.port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.r.stop()
+        cls.c.stop()
+
+    def call(self, path, data=None, cookie=True, kind="application/json"):
+        body = None if data is None else json.dumps(data).encode()
+        req = urllib.request.Request(self.base + path, data=body)
+        if body is not None:
+            req.add_header("Content-Type", kind)
+        if cookie:
+            req.add_header("Cookie", f"biome_remote={token_for('246810')}")
+        try:
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                return resp.status, resp.headers, resp.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers, e.read()
+
+    def command(self, name, *args):
+        status, _, body = self.call("/command", {"name": name, "args": list(args)})
+        return status == 200 and json.loads(body)["ok"]
+
+    def test_page_and_signing_in(self):
+        status, headers, body = self.call("/", cookie=False)
+        self.assertEqual(status, 200)
+        self.assertIn(b"<canvas id=\"field\"", body)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(self.call("/state", cookie=False)[0], 401)
+        self.assertEqual(self.call("/command", {"name": "toggle_mute", "args": []},
+                                   cookie=False)[0], 401)
+        self.assertEqual(self.call("/login", {"code": "111111"}, cookie=False)[0], 403)
+        status, headers, _ = self.call("/login", {"code": "246810"}, cookie=False)
+        self.assertEqual(status, 200)
+        cookie = headers["Set-Cookie"]
+        self.assertIn(token_for("246810"), cookie)
+        self.assertIn("SameSite=Strict", cookie)
+        self.assertIn("HttpOnly", cookie)
+
+    def test_commands_must_be_json(self):
+        """A form posted from another web site cannot be JSON without asking first."""
+        status, _, _ = self.call("/command", {"name": "toggle_mute", "args": []}, kind="text/plain")
+        self.assertEqual(status, 400)
+
+    def test_state_mirrors_the_snapshot(self):
+        status, _, body = self.call("/state")
+        self.assertEqual(status, 200)
+        s = json.loads(body)
+        self.assertEqual(s["instrument_id"], "mycelium")
+        labels = [g[0] for g in s["groups"]]
+        self.assertEqual(labels[:5], ["Main", "Field", "Moves", "Sound", "Strips"])
+        ids = {p["id"] for p in s["params"]}
+        self.assertIn("master.volume", ids)
+        self.assertNotIn("input.dry", ids, "monitoring stays on the System page")
+        grains = next(p for p in s["params"] if p["id"] == "mycelium.grains_mist")
+        self.assertEqual(grains["labels"], ["Synth", "Grains"])
+        self.assertIn("palette", s["visual"])
+        self.assertEqual(len(s["visual"]["palette"]), 8)
+        self.assertEqual(len(s["levels"]), 4)
+        self.assertEqual(len(s["presets"]), 7)
+
+    def test_settings_presets_and_planting(self):
+        self.assertTrue(self.command("set_position", "mycelium.level_pluck", 0.25))
+        self.assertTrue(wait_for(lambda: abs(next(
+            v.position for v in self.c.snapshot().params if v.id == "mycelium.level_pluck")
+            - 0.25) < 0.01))
+        self.assertTrue(self.command("set", "mycelium.species", 3))
+        before = self.c.snapshot().visual.get("population", 0)
+        self.assertTrue(self.command("touch", "pad", [6, 1, True]))
+        self.assertTrue(self.command("touch", "pad", [6, 1, False]))
+        self.assertTrue(wait_for(lambda: self.c.snapshot().visual.get("population", 0) > before))
+        self.assertTrue(any(o[2:4] == (6, 1) and o[1] == 3
+                            for o in self.c.snapshot().visual["field"]))
+        name, kind = self.c.snapshot().presets[0].name, self.c.snapshot().presets[0].kind
+        self.assertTrue(self.command("preset_recall", name, kind))
+        self.assertTrue(wait_for(lambda: self.c.snapshot().preset == name))
+
+    def test_sounds_for_each_species(self):
+        """Roy, 2026-12-04: "no sample choice options for phone or iPad"."""
+        status, _, body = self.call("/sounds")
+        listed = json.loads(body)
+        self.assertEqual(status, 200)
+        rels = [s[0] for s in listed["sounds"]]
+        self.assertIn("Drone low.wav", rels)
+        state = json.loads(self.call("/state")[2])
+        self.assertEqual(state["sounds_key"], listed["key"])
+        self.assertEqual([s[0] for s in state["slots"]][-2:], ["wanderer", "resonator"])
+        self.assertTrue(self.command("use_sample", "wanderer", "Drone low.wav"))
+        self.assertTrue(wait_for(lambda: dict((s, r) for s, _, r in self.c.snapshot().sample_slots)
+                                 ["wanderer"] == "Drone low.wav"))
+        self.assertTrue(self.command("audition", "Mist.wav"))
+        self.assertTrue(self.command("audition_stop"))
+        self.assertFalse(self.command("use_sample", "wanderer", "../../etc/passwd"))
+        self.assertFalse(self.command("use_sample", "nobody", "Mist.wav"))
+        self.assertFalse(self.command("audition", "/Users/roy/secret.wav"))
+        self.assertEqual(self.call("/sounds", cookie=False)[0], 401)
+
+    def test_anything_else_is_refused(self):
+        for name, args in (("set_position", ["input.dry", 1.0]),      # feedback risk
+                           ("set_position", ["master.volume", 2.0]),  # out of range
+                           ("set_position", ["nothing.here", 0.5]),
+                           ("set", ["master.volume", float("nan")]),
+                           ("touch", ["note", True]),
+                           ("touch", ["pad", [9, 1, True]]),
+                           ("touch", ["pad", [1, 1, "yes"]]),
+                           ("preset_recall", ["No such preset", "user"]),
+                           ("preset_delete", []), ("save_settings", [{"web": {"enabled": True}}]),
+                           ("samples_import", [["/"]]), ("sample_delete", ["a.wav"]),
+                           ("select_instrument", ["test_voice"]), ("restart_audio", [])):
+            self.assertFalse(self.command(name, *args), name)
+
+    def test_unknown_paths(self):
+        self.assertEqual(self.call("/settings.json")[0], 404)
+        self.assertEqual(self.call("/../config/defaults.json")[0], 404)
+
+
+class Switching(unittest.TestCase):
+    class Control:
+        def __init__(self):
+            self.sent = []
+
+        def command(self, *args):
+            self.sent.append(args)
+
+    def test_off_by_default_and_remembered(self):
+        c = self.Control()
+        r = WebRemote.from_config(c, load_config(use_user_settings=False))
+        self.assertFalse(r.running)
+        self.assertEqual(r.port, 8765)
+        self.assertEqual(c.sent, [("save_settings", {"web": {"code": r.code}})],
+                         "a code is made once and kept")
+        r.port = 0
+        r.host = "127.0.0.1"
+        r.log = lambda t: None
+        self.assertTrue(r.switch(True))
+        self.assertTrue(r.running)
+        self.assertEqual(c.sent[-1], ("save_settings", {"web": {"enabled": True}}))
+        r.switch(False)
+        self.assertFalse(r.running)
+        self.assertEqual(c.sent[-1], ("save_settings", {"web": {"enabled": False}}))
+
+        r.new_code()
+        self.assertEqual(c.sent[-1], ("save_settings", {"web": {"code": r.code}}))
+
+    def test_starts_when_the_settings_say_so(self):
+        c = self.Control()
+        config = load_config(use_user_settings=False)
+        config["web"] = {"enabled": True, "port": 0, "code": "135790"}
+        r = WebRemote.from_config(c, config)
+        try:
+            self.assertTrue(r.running)
+            self.assertEqual(r.code, "135790")
+            self.assertEqual(c.sent, [], "nothing new to remember")
+        finally:
+            r.stop()
+
+    def test_a_busy_port_is_explained(self):
+        a = WebRemote(self.Control(), port=0, host="127.0.0.1", log=lambda t: None)
+        a.start()
+        try:
+            b = WebRemote(self.Control(), port=a.port, host="127.0.0.1", log=lambda t: None)
+            self.assertFalse(b.switch(True, remember=False))
+            self.assertIn(f"port {a.port}", b.problem)
+        finally:
+            a.stop()
+
+
+@unittest.skipUnless(HAVE_QT, "PySide6 not installed")
+class SystemPageSwitch(unittest.TestCase):
+    def test_switch_shows_where_and_the_code(self):
+        from PySide6.QtWidgets import QApplication
+        from biome.ui.system import SystemPage
+        QApplication.instance() or QApplication([])
+        c = Switching.Control()
+        c.snapshot = lambda: type("S", (), {"params": ()})()
+        r = WebRemote(c, port=0, host="127.0.0.1", code="112233", log=lambda t: None)
+        page = SystemPage(c, r)
+        try:
+            self.assertFalse(page.web.checked)
+            self.assertIn("home Wi-Fi", page.web_note.text())
+            page._web_switched(True)
+            self.assertTrue(page.web.checked and r.running)
+            self.assertIn("Access code: 112233", page.web_note.text())
+            self.assertIn(f":{r.port}", page.web_note.text())
+            page._web_new_code()
+            self.assertIn(f"Access code: {r.code}", page.web_note.text())
+            page._web_switched(False)
+            self.assertFalse(page.web.checked or r.running)
+        finally:
+            r.stop()
+        self.assertTrue(SystemPage(c).web.isHidden(), "no server: no switch")
+
+
+if __name__ == "__main__":
+    unittest.main()

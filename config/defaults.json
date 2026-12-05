@@ -1,0 +1,60 @@
+{
+  "config_version": 1,
+  "audio": {
+    "sample_rate": 48000,
+    "force_sample_rate": true,
+    "hardware_buffer_size": 256,
+    "input_channels": 2,
+    "output_channels": 2,
+    "device": null,
+    "output_device": null,
+    "initial_master_db": -18.0,
+    "limiter_ceiling_db": -1.0,
+    "event_latency_s": 0.03
+  },
+  "engine": {
+    "scsynth_port": 57510,
+    "scsynth_paths": [],
+    "realtime_memory_kb": 65536,
+    "boot_timeout_s": 10.0
+  },
+  "midi": {
+    "poll_interval_s": 1.0,
+    "led_max_rate_hz": 30
+  },
+  "instruments": {
+    "default": "test_voice",
+    "switch_fade_s": 1.0
+  },
+  "presets": {
+    "glide_s": 0.3,
+    "user_dir": null
+  },
+  "samples": {
+    "_note": "Shared sample library (SL-A, AD-31). folders: your sample folders (BIOME_SAMPLES overrides the first). memory_mb: most sample memory the audio server may use.",
+    "folders": ["~/Music/BIOME Samples"],
+    "demo_folder": "samples/demo",
+    "memory_mb": 256,
+    "max_files": 5000,
+    "max_depth": 6
+  },
+  "ui": {
+    "fullscreen": false,
+    "max_fps": 30,
+    "show_picture": true
+  },
+  "web": {
+    "_note": "Phone and iPad page (WEB-A, AD-42): off until switched on (System page). Local network only, with an access code.",
+    "enabled": false,
+    "port": 8765,
+    "code": ""
+  },
+  "updates": {
+    "_note": "Updates from GitHub on the Mac mini (UPD-A, AD-45): System page buttons, and a check a little after BIOME starts when check_at_start is true. Only where BIOME runs from home/releases. branch: where BIOME's builds are (change it when the work moves, for example to main after PR #1 is merged). The read-only key is kept outside the code: python -m biome --github-key.",
+    "repo": "r7819smith-oss/Biome",
+    "branch": "claude/project-thread-why07s",
+    "check_at_start": true,
+    "home": "~/BIOME"
+  },
+  "profile": "standard"
+}

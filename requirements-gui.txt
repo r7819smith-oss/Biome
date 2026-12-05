@@ -1,0 +1,4 @@
+# BIOME window (0E). Essentials is the smaller PySide6 package: Qt Widgets and QPainter.
+# PySide6 6.12 publishes macOS wheels for macOS 14 or later only (universal2).
+PySide6-Essentials==6.12.1
+shiboken6==6.12.1

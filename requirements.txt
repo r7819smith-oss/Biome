@@ -1,0 +1,6 @@
+# BIOME runtime dependencies, pinned. Python 3.12 (see ARCHITECTURE.md AD-7, AD-8).
+python-osc==1.10.3
+mido==1.3.3
+python-rtmidi==1.5.8
+# The window's library is in requirements-gui.txt, installed separately so that sound,
+# MIDI and `play` still install on a computer that cannot run it (see setup_mac.sh).

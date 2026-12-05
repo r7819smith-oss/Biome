@@ -1,0 +1,45 @@
+{
+  "_source": "Launch Control XL 3 Programmer's Reference Guide: 'MIDI on Launch Control XL 3' (p.5), 'The surface in DAW mode' (p.9), 'Absolute and relative encoder modes' (p.10).",
+  "name": "Launch Control XL 3",
+  "driver": "launch_control_xl3",
+  "port_match": {
+    "device": ["LCXL3", "Launch Control XL 3", "Launch Control XL3"],
+    "port": ["DAW"]
+  },
+  "relative_encoders": true,
+  "encoders": {
+    "_note": "Channel 16. Absolute CCs per row; in relative mode each row's CCs are 64 higher (row 1: 77-84, row 2: 85-92, row 3: 93-100). Relative value 64 = no movement.",
+    "channel": 16,
+    "rows": [
+      {"name": "top", "first_cc": 13},
+      {"name": "middle", "first_cc": 21},
+      {"name": "bottom", "first_cc": 29}
+    ],
+    "relative_offset": 64
+  },
+  "faders": {
+    "_note": "Channel 16, CC 5-12, absolute 0-127.",
+    "channel": 16,
+    "first_cc": 5
+  },
+  "button_rows": {
+    "_note": "Channel 1. Upper row CC 37-44, lower row CC 45-52.",
+    "channel": 1,
+    "rows": [
+      {"name": "upper", "first_cc": 37},
+      {"name": "lower", "first_cc": 45}
+    ]
+  },
+  "buttons": {
+    "_note": "Channel 1 unless listed under shift. Track left/right numbers are read from the manual's picture and are to be confirmed with the MIDI monitor.",
+    "channel": 1,
+    "cc": {
+      "106": "page_up", "107": "page_down",
+      "103": "track_left", "102": "track_right",
+      "118": "record", "116": "play",
+      "65": "solo_arm", "66": "mute_select", "104": "daw_button"
+    }
+  },
+  "shift": {"channel": 7, "cc": 63},
+  "mode_report": {"_note": "Channel 7, CC 30: 1 DAW Mixer, 2 DAW Control, 6-29 Custom Modes.", "channel": 7, "cc": 30}
+}

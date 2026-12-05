@@ -1,0 +1,364 @@
+"""The instrument picture (Stage 1, milestone 1D): the large area of the performance
+screen (DESIGN_SPEC.md §8, about three quarters of the screen).
+
+It draws the active instrument's `visual_state()` from the snapshot and redraws only
+when that state changes, so it costs nothing while nothing happens. Each instrument
+will get its own picture in its own stage; in Stage 1:
+- the test voice shows the 8 x 8 pads, held pads lit, C notes outlined;
+- a placeholder shows the instrument's name in its colour and says it is not built yet;
+- MYCELIUM (2A) shows its living field: each organism a circle in its species colour,
+  larger with more energy, fading in old age, ringed when frozen, outlined when
+  selected; residues are faint rings. Tapping the field plants, selects and (held)
+  removes, like the pads; buttons at the side choose the species and freeze.
+  From 2C, seedlings spread from a parent show as hollow rings joined to it by a
+  dotted line until they take hold. From 2E the ground colour follows the resources
+  setting and a soft halo round each organism shows the reverb send.
+- From the 2G follow-up, neighbours of different species that react to each other
+  are joined by a faint solid line in their mixed colours.
+- From 2G, for every instrument: while a knob or fader is moved, a band along the
+  bottom of the picture names it and shows its value, in its species' colour when it
+  belongs to one species; in MYCELIUM the organisms of that species are ringed.
+
+No decorative animation (spec §8). It can be turned off on the System page.
+"""
+
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+from . import theme
+from .home import rgb
+from .widgets import _font
+
+
+
+
+class InstrumentPicture(QWidget):
+    #: (name, value) for the instrument: ("pad", (x, y, pressed)), ("freeze", True),
+    #: ("species", index). The window passes them on to the control thread.
+    touched = Signal(str, object)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.scale = 1.0
+        self.name = ""
+        self.colour = (120, 120, 120)
+        self.visual: dict = {}
+        self.adjusting: tuple = ()
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setMinimumHeight(int(theme.MIN_TOUCH * 3))
+        self._pressed_cell = None
+        self._chips: dict = {}              # name -> QRectF, from the last drawing
+
+    def set_scale(self, scale: float) -> None:
+        self.scale = scale
+        self.update()
+
+    def show_state(self, name: str, colour: tuple, visual: dict, adjusting: tuple = ()) -> None:
+        adjusting = tuple(adjusting)
+        if (name, colour, visual, adjusting) != (self.name, self.colour, self.visual, self.adjusting):
+            self.name, self.colour, self.visual = name, colour, dict(visual)
+            self.adjusting = adjusting
+            self.update()
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        p.setPen(QColor(theme.BORDER))
+        p.setBrush(QColor(theme.PANEL))
+        p.drawRoundedRect(r, 8 * self.scale, 8 * self.scale)
+        if self.visual.get("placeholder"):
+            self._placeholder(p, r)
+        elif "field" in self.visual:
+            self._field(p, r)
+        elif "strata" in self.visual:
+            self._strata(p, r)
+        elif "held" in self.visual:
+            self._pads(p, r)
+        else:
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.setFont(_font(theme.BASE_FONT * 1.2 * self.scale))
+            p.drawText(r, Qt.AlignCenter, self.name)
+        if self.adjusting:
+            self._cue(p, r)
+        p.end()
+
+    def _strata(self, p: QPainter, r: QRectF) -> None:
+        """SEDIMENT (SD-A): the memory as eight bands of earth, newest at the top, laid
+        out as the pads are; each slice lit by how loud it was, coloured by how bright.
+        The time each band covers is written beside it. (The full cross-section is SD-E.)"""
+        v = self.visual
+        slices = v.get("strata", ())
+        length = float(v.get("memory_length", 120.0))
+        pad = 12 * self.scale
+        label_w = 110 * self.scale
+        area = r.adjusted(pad, pad, -pad - label_w, -pad * 3)
+        band_h = area.height() / 8
+        cell_w = area.width() / 8
+        p.setFont(_font(theme.BASE_FONT * 0.9 * self.scale))
+        for y in range(8):
+            top = area.top() + y * band_h
+            for x in range(8):
+                level, bright = slices[y * 8 + x] if y * 8 + x < len(slices) else (0.0, 0.0)
+                b = max(0.0, min(1.0, bright))
+                base = [60 + (236 - 60) * b, 34 + (170 - 34) * b, 16 + (64 - 16) * b]
+                ground = (30, 22, 16)
+                c = QColor(*[int(g + (cc - g) * level) for g, cc in zip(ground, base)])
+                p.setPen(Qt.NoPen)
+                p.setBrush(c)
+                p.drawRect(QRectF(area.left() + x * cell_w, top, cell_w - 1, band_h - 2))
+            for index, where in v.get("layers", ()):      # SD-B: playing layers
+                if where is not None and where[1] == y:
+                    colours = ((64, 200, 190), (236, 96, 128), (150, 120, 245), (150, 225, 90))
+                    pen = QPen(QColor(*colours[index % 4]), max(2.0, 3 * self.scale))
+                    p.setPen(pen)
+                    p.setBrush(Qt.NoBrush)
+                    p.drawRect(QRectF(area.left() + where[0] * cell_w + 2, top + 2,
+                                      cell_w - 5, band_h - 6))
+            newest, oldest = y * length / 8, (y + 1) * length / 8
+            text = "now to %.0f s ago" % oldest if y == 0 else "%.0f to %.0f s ago" % (newest, oldest)
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.drawText(QRectF(area.right() + 8 * self.scale, top, label_w, band_h),
+                       Qt.AlignVCenter | Qt.AlignLeft, text)
+        filled = float(v.get("memory_filled", 0.0))
+        note = ("Listening: sound enters at the top right and settles down; press a pad to "
+                "bring that moment back. "
+                f"{filled:.0f} of 120 s recorded." if v.get("listening")
+                else "Not listening: no audio input yet.")
+        p.setPen(QColor(theme.TEXT_DIM))
+        p.drawText(QRectF(area.left(), area.bottom() + 4, area.width() + label_w, pad * 2.5),
+                   Qt.AlignLeft | Qt.AlignVCenter, note)
+
+    def adjusting_colour(self) -> QColor:
+        species = self.adjusting[2] if len(self.adjusting) > 2 else None
+        palette = self.visual.get("palette", ())
+        if species is not None and 0 <= species < len(palette):
+            return QColor(*palette[species][1])
+        return QColor(theme.TEXT)
+
+    def _cue(self, p: QPainter, r: QRectF) -> None:
+        """The control being moved (2G): its name and value, in its colour."""
+        name, value = self.adjusting[0], self.adjusting[1]
+        waiting = len(self.adjusting) > 3 and self.adjusting[3]
+        colour = self.adjusting_colour()
+        h = theme.BASE_FONT * 2.6 * self.scale
+        if "field" in self.visual:              # over the bottom of the field, clear of the buttons
+            left, top, cell = self._grid(r)
+            band = QRectF(left + cell * 0.25, top + cell * 8 - h - cell * 0.25, cell * 7.5, h)
+        else:
+            band = QRectF(r.left() + r.width() * 0.2, r.bottom() - h - 10 * self.scale,
+                          r.width() * 0.6, h)
+        back = QColor(theme.PANEL)
+        back.setAlpha(230)
+        p.setPen(QPen(colour, max(1.0, 2 * self.scale)))
+        p.setBrush(back)
+        p.drawRoundedRect(band, 8 * self.scale, 8 * self.scale)
+        p.setPen(colour)
+        p.setFont(_font(theme.BASE_FONT * 1.25 * self.scale, bold=True))
+        text = f"{name}   {value}" + ("   (move to take over)" if waiting else "")
+        p.drawText(band, Qt.AlignCenter, text)
+
+    def _placeholder(self, p: QPainter, r: QRectF) -> None:
+        colour = rgb(self.colour)
+        p.setPen(colour)
+        p.setFont(_font(theme.BASE_FONT * 2.6 * self.scale, bold=True))
+        p.drawText(r.adjusted(0, -r.height() * 0.12, 0, 0), Qt.AlignCenter, self.name)
+        p.setPen(QColor(theme.TEXT_DIM))
+        p.setFont(_font(theme.BASE_FONT * 1.0 * self.scale))
+        stage = self.visual.get("stage")
+        p.drawText(r.adjusted(0, r.height() * 0.22, 0, 0), Qt.AlignCenter,
+                   f"Not built yet{f' (Stage {stage})' if stage else ''}: no sound")
+
+    def _pads(self, p: QPainter, r: QRectF) -> None:
+        """The test voice: the Launchpad grid as seen from above."""
+        held = {(x, y) for x, y, _note in self.visual.get("held", ())}
+        roots = set(self.visual.get("roots", ()))
+        side = min(r.width(), r.height()) * 0.86
+        cell = side / 8
+        left = r.center().x() - side / 2
+        top = r.center().y() - side / 2
+        lit = rgb(self.colour)
+        for y in range(8):
+            for x in range(8):
+                c = QRectF(left + x * cell, top + y * cell, cell, cell).adjusted(
+                    cell * 0.08, cell * 0.08, -cell * 0.08, -cell * 0.08)
+                if (x, y) in held:
+                    p.setPen(Qt.NoPen)
+                    p.setBrush(lit)
+                else:
+                    p.setPen(QPen(QColor(theme.TEXT_DIM if (x, y) in roots else theme.BORDER),
+                                  max(1.0, 1.5 * self.scale)))
+                    p.setBrush(QColor(theme.TRACK))
+                p.drawRoundedRect(c, cell * 0.12, cell * 0.12)
+
+    # MYCELIUM (2A) ------------------------------------------------------------------
+
+    def _grid(self, r: QRectF) -> tuple[float, float, float]:
+        side = min(r.width(), r.height()) * 0.9
+        return r.center().x() - side / 2, r.center().y() - side / 2, side / 8
+
+    def _field(self, p: QPainter, r: QRectF) -> None:
+        v = self.visual
+        palette = v.get("palette", ())          # (name, (r, g, b)) per species
+        names = [n for n, _ in palette]
+        colours = [c for _, c in palette]
+        left, top, cell = self._grid(r)
+        population, limit = v.get("population", 0), max(1, v.get("limit", 16))
+        # Background (environmental conditions, 2E): rich resources give a deep green
+        # ground, scarce ones a dry brown; the field darkens a little as it fills.
+        res = max(0.0, min(1.0, v.get("resources", 0.5)))
+        dark = 1.0 - 0.25 * population / 16
+        ground = QColor(int((30 - 16 * res) * dark), int((22 + 12 * res) * dark),
+                        int((14 + 4 * res) * dark))
+        p.setPen(Qt.NoPen)
+        p.setBrush(ground)
+        p.drawRoundedRect(QRectF(left, top, cell * 8, cell * 8), cell * 0.2, cell * 0.2)
+        p.setPen(QPen(QColor(40, 52, 38), max(1.0, self.scale)))
+        for i in range(9):
+            p.drawLine(QPointF(left + i * cell, top), QPointF(left + i * cell, top + 8 * cell))
+            p.drawLine(QPointF(left, top + i * cell), QPointF(left + 8 * cell, top + i * cell))
+        def centre(x, y):
+            return QPointF(left + (x + 0.5) * cell, top + (y + 0.5) * cell)
+        for x, y, species, strength in v.get("residues", ()):
+            c = QColor(*colours[species])
+            c.setAlpha(int(140 * strength))
+            p.setPen(QPen(c, max(1.0, 2 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(centre(x, y), cell * 0.3, cell * 0.3)
+        for ax, ay, bx, by, sa, sb in v.get("relations", ()):  # neighbour reactions (2G)
+            ca, cb = QColor(*colours[sa]), QColor(*colours[sb])
+            c = QColor((ca.red() + cb.red()) // 2, (ca.green() + cb.green()) // 2,
+                       (ca.blue() + cb.blue()) // 2, 70)
+            p.setPen(QPen(c, max(1.0, 1.2 * self.scale)))
+            p.drawLine(centre(ax, ay), centre(bx, by))
+        for ax, ay, bx, by, species in v.get("links", ()):     # spreading (2C)
+            c = QColor(*colours[species])
+            c.setAlpha(110)
+            p.setPen(QPen(c, max(1.0, 1.5 * self.scale), Qt.DotLine))
+            p.drawLine(centre(ax, ay), centre(bx, by))
+        space = max(0.0, min(1.0, v.get("space", 0.0)))
+        if space > 0.02:                     # reverb send: a soft halo round each organism
+            for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
+                c = QColor(*colours[species])
+                c.setAlpha(int(45 * space * energy))
+                p.setPen(Qt.NoPen)
+                p.setBrush(c)
+                p.drawEllipse(centre(x, y), cell * (0.45 + 0.5 * space), cell * (0.45 + 0.5 * space))
+        cue_species = self.adjusting[2] if len(self.adjusting) > 2 else None
+        if cue_species is not None:              # the species being adjusted (2G)
+            for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
+                if species == cue_species:
+                    p.setPen(QPen(QColor(*colours[species]), max(1.5, 2.5 * self.scale)))
+                    p.setBrush(Qt.NoBrush)
+                    p.drawEllipse(centre(x, y), cell * 0.47, cell * 0.47)
+        converting = v.get("converting", {})
+        for oid, species, x, y, energy, life, frozen, seedling in v.get("field", ()):
+            c = QColor(*colours[species])
+            if oid in converting:                # losing a contest (SG-B): blends over
+                was, k = converting[oid]
+                o_ = QColor(*colours[was])
+                c = QColor(int(o_.red() + (c.red() - o_.red()) * k),
+                           int(o_.green() + (c.green() - o_.green()) * k),
+                           int(o_.blue() + (c.blue() - o_.blue()) * k))
+            fade = 1.0 if life < 0.8 else max(0.25, 1.0 - (life - 0.8) / 0.2 * 0.75)
+            gains = v.get("gain", ())                # a species faded from its button (2G)
+            if species < len(gains):
+                fade *= 0.25 + 0.75 * gains[species]
+            c.setAlpha(int(255 * fade))
+            radius = cell * (0.14 + 0.3 * energy)
+            if seedling:                     # spread, not yet taken hold: a hollow ring
+                p.setPen(QPen(c, max(1.0, 2 * self.scale)))
+                p.setBrush(Qt.NoBrush)
+            else:
+                p.setPen(Qt.NoPen)
+                p.setBrush(c)
+            p.drawEllipse(centre(x, y), radius, radius)
+            if frozen:
+                p.setPen(QPen(QColor(230, 235, 255), max(1.5, 2.5 * self.scale)))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(centre(x, y), cell * 0.44, cell * 0.44)
+            if oid == v.get("selected"):
+                p.setPen(QPen(QColor(theme.TEXT), max(1.0, 1.5 * self.scale), Qt.DashLine))
+                p.setBrush(Qt.NoBrush)
+                p.drawRect(QRectF(left + round(x) * cell, top + round(y) * cell, cell, cell)
+                           .adjusted(2, 2, -2, -2))
+        cursor = v.get("cursor")
+        if cursor is not None:                   # NAV-B: the square the Launchpad arrows are on
+            cx, cy = cursor
+            p.setPen(QPen(QColor(255, 255, 255), max(2.0, 3 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(left + cx * cell, top + cy * cell, cell, cell)
+                              .adjusted(1, 1, -1, -1), cell * 0.12, cell * 0.12)
+        # Side buttons: species to plant, and freeze; information on the right.
+        self._chips = {}
+        width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
+        if width > 60 * self.scale:
+            height = min(cell * 1.1, 52 * self.scale, (cell * 8 - 16 * self.scale) / (len(names) + 1) - 6 * self.scale)
+            y0 = top
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            for i, name in enumerate(names):
+                rect = QRectF(r.left() + 8 * self.scale, y0 + i * (height + 6 * self.scale), width, height)
+                on = i == v.get("species")
+                colour = QColor(*colours[i])
+                p.setPen(QPen(colour, max(1.0, 2 * self.scale)))
+                p.setBrush(colour if on else QColor(theme.TRACK))
+                p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
+                p.setPen(QColor(theme.PANEL) if on else colour)
+                p.drawText(rect, Qt.AlignCenter, name)
+                self._chips[("species", i)] = rect
+            rect = QRectF(r.left() + 8 * self.scale, y0 + len(names) * (height + 6 * self.scale) + 10 * self.scale,
+                          width, height)
+            enabled = v.get("info") is not None
+            p.setPen(QPen(QColor(theme.TEXT if enabled else theme.BORDER), max(1.0, 2 * self.scale)))
+            p.setBrush(QColor(theme.TRACK))
+            p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
+            p.setPen(QColor(theme.TEXT if enabled else theme.TEXT_DIM))
+            frozen = enabled and v["info"][4]
+            p.drawText(rect, Qt.AlignCenter, "Unfreeze" if frozen else "Freeze")
+            if enabled:
+                self._chips[("freeze", True)] = rect
+        info_left = left + 8 * cell + 12 * self.scale
+        if r.right() - info_left > 60 * self.scale:
+            lines = [f"{population} of {limit} organisms"]
+            if v.get("paused"):
+                lines.append("Paused (Play to resume)")
+            if v.get("fights"):                      # contests (SG-B follow-up)
+                lines += ["", *v["fights"]]
+            if v.get("info"):
+                name, energy, age, lifespan, frozen = v["info"]
+                lines += ["", name, f"Energy {energy * 100:.0f}%", f"Age {age} of {lifespan} s"]
+                if frozen:
+                    lines.append("Frozen")
+                if v.get("near"):                    # what its neighbours do to it (2F)
+                    lines.append(f"Neighbours: {v['near']}")
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            p.drawText(QRectF(info_left, top, r.right() - info_left - 8 * self.scale, cell * 8),
+                       Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, "\n".join(lines))
+
+    def _cell_at(self, pos) -> tuple[int, int] | None:
+        left, top, cell = self._grid(QRectF(self.rect()).adjusted(1, 1, -1, -1))
+        x, y = int((pos.x() - left) // cell), int((pos.y() - top) // cell)
+        return (x, y) if 0 <= x < 8 and 0 <= y < 8 else None
+
+    def mousePressEvent(self, e):
+        if "field" not in self.visual:
+            return super().mousePressEvent(e)
+        pos = e.position()
+        for (name, value), rect in self._chips.items():
+            if rect.contains(pos):
+                self.touched.emit(name, value)
+                return
+        cell = self._cell_at(pos)
+        if cell is not None:
+            self._pressed_cell = cell
+            self.touched.emit("pad", (cell[0], cell[1], True))
+
+    def mouseReleaseEvent(self, e):
+        if self._pressed_cell is not None:
+            x, y = self._pressed_cell
+            self._pressed_cell = None
+            self.touched.emit("pad", (x, y, False))
+        else:
+            super().mouseReleaseEvent(e)

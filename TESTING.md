@@ -1,0 +1,1212 @@
+# TESTING.md: BIOME testing procedures
+
+## Reporting status
+
+Every feature is reported with one of these labels:
+
+| Label | Meaning |
+|-------|---------|
+| Implemented | Code exists |
+| Tested (cloud) | Automated tests pass in the development container, without audio or MIDI hardware |
+| Tested (Mac) | Roy has confirmed it on his Mac with real audio or controllers |
+| Tested (Pi) | Confirmed on the Raspberry Pi |
+| Experimental | Works but behaviour or stability is not settled |
+| Planned | Not implemented |
+
+The cloud container has no audio device, MIDI controllers or touchscreen. Audio, MIDI and
+touch behaviour is only "tested" once Roy has confirmed it.
+
+## Automated tests
+
+Run from the repository root:
+
+```
+.venv/bin/python -m unittest discover -s tests
+```
+
+Tests cover framework logic that does not need hardware: configuration loading,
+parameter ranges and scaling, mappings, OSC message formation, preset parsing.
+
+Tests against a real `scsynth` (skipped by default):
+
+```
+BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests
+```
+
+On a Mac this plays a test tone at the current device, so turn monitoring down first.
+On Linux it needs a JACK server (in the cloud: `jackd -d dummy -r 48000 -p 256`).
+
+## Stage 1 release candidate checklist (1E)
+
+This checklist decides whether Stage 1 (the shared framework) is finished. Part A is
+automated and needs no hardware; part B needs Roy, the Mac, the UMC22, headphones and
+both controllers. Part A proves nothing about sound, real-time behaviour on the Mac,
+MIDI hardware, LEDs or touch. Allow about 45 minutes, plus the 30-minute endurance run.
+
+### A. Automated tests (Claude runs them in the cloud; Roy may on the Mac)
+
+| Command | Covers |
+|---------|--------|
+| `.venv/bin/python -m unittest discover -s tests` | Everything from Stage 0, plus the instrument contract, placeholders, switching, the Launchpad selector, presets (files, recall, glide), the home screen, presets page, performance screen and System page (headless) |
+| `BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests` | The same plus 7 tests against a real audio server, including switching with long notes sounding and the input stage. **Makes sound on a Mac: monitoring right down** |
+| `.venv/bin/python scripts/soak_test.py --minutes 30 --window` | Half an hour of simulated playing, switching, preset recalls and screen actions against the real audio server; ends with PASSED or FAILED. **Quiet sound (-30 dB)** |
+| `./run_mac.sh --check` | Python, macOS, SuperCollider, libraries, sound files |
+
+### B. Physical tests on the Mac (Roy)
+
+Start with `cd ~/Biome`. Keep the volume low. Tick each line, or say what happened.
+
+**Install and start**
+- [ ] `./update_mac.sh` ends with "Setup finished"; `./run_mac.sh --check` ends "Ready".
+- [ ] `./run_mac.sh` opens on the test voice; "Audio 48 kHz" green; the picture shows
+      the pads. A second `./run_mac.sh` says BIOME is already running.
+- [ ] Close the window: controllers return to normal, `pgrep -l scsynth` prints nothing.
+
+**Playing (as in Stage 0)**
+- [ ] Pads, velocity, pressure, encoders, faders (soft takeover), mute and all off on
+      both controllers; held pads light on the Launchpad and in the picture.
+
+**Instruments**
+- [ ] Home screen (tap the instrument name) and the Launchpad selector (leftmost button
+      above the grid) both switch; the switch fades without clicks; the placeholders are
+      silent and glow in their colour; back to the test voice, the settings are as left.
+- [ ] Switch several times quickly, including while holding pads: nothing sticks.
+
+**Presets**
+- [ ] Recall each factory preset while holding a pad: it glides, no clicks.
+- [ ] Save as new, change, Save, Rename, Duplicate, Delete (two taps), Default settings.
+- [ ] Quit and restart: your presets are still there.
+
+**Screen and System page**
+- [ ] Controls and Picture swap; the System page diagnostics look sensible (DSP load,
+      controllers, memory).
+- [ ] Picture off and Screen updates 15: quit and restart, both are remembered. Put them
+      back as you like them.
+
+**Input (headphones)**
+- [ ] Input gain moves the In meters smoothly; dry monitoring starts "off" and, turned
+      up, mixes the input in; mute silences it.
+
+**Connections and errors**
+- [ ] Unplug and replug each controller while playing: notes fade, it reconnects, LEDs
+      come back (including the selector button).
+- [ ] Start with both controllers unplugged: the screen works alone; plug them in.
+- [ ] `pkill scsynth` while a note sounds: audio restarts within about 3 seconds with
+      master volume, mute, input gain and dry level kept.
+
+**Endurance**
+- [ ] 30 minutes: play now and then, switch instruments, recall presets, leave it
+      idle for a while. No crackle, the window stays responsive, the DSP figure stays
+      about the same; quitting is clean.
+
+Report the results (or just the lines that failed). Stage 1 is complete when part B
+passes and Roy approves.
+
+## Milestone 2G follow-up test (Motion and neighbour reactions, 0.2.9)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low.
+
+- [ ] Plant one Drone and leave it alone. Turn the top knob of strip 1 (Drone motion)
+      from zero to full: from a still tone to a clear wobble and slow swell.
+- [ ] The same on strip 2 with a Mist (breathing deepens, the hiss sweeps up and down)
+      and strip 5 with a Bloom (the chord opens and closes faster and shimmers, moving
+      left and right).
+- [ ] Plant a Mist right next to a Bloom: a faint line joins them on the screen. Plant
+      a few different species side by side and listen: neighbours colour each other a
+      little (darker next to Mist, brighter next to Bloom, livelier next to Pluck or
+      Pulse). Subtle on purpose: is it too little, too much, or right?
+
+## Milestone 2G test on the Mac (performance layout)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM, both controllers
+plugged in. Volume low to start.
+
+- [ ] Launch Control knob lights: strips 1-5 green, blue, amber, rose, pale teal (Drone,
+      Mist, Pluck, Pulse, Bloom, as on the Launchpad); strips 6-8 earth-brown, except
+      bottom 7 rose (Pulse tempo) and bottom 8 white (key). Are the colours clear?
+- [ ] Upper buttons 1-5 (under the faders): press one while its species sounds, it
+      fades out over about 4 seconds (no click), the button dims and the organisms
+      look faded on the screen but keep living; press again, it fades back in.
+- [ ] Lower buttons 1-5: each press grows a new seedling of that species next to its
+      strongest organism (or a new one somewhere, if there is none); the button
+      flashes. Does this feel useful in performance?
+- [ ] On a species strip: top knob activity (Drone, Mist, Bloom move faster or slower;
+      Pluck fires more or less often; Pulse gets more chaotic), middle knob tone
+      (darker to brighter), bottom knob octave (down two to up two), fader level.
+- [ ] Strips 6-8: growth, spread, lifespan; population, mutation, harmony; resources,
+      Pulse tempo, key. Fader 6 delay, fader 7 reverb, fader 8 master.
+- [ ] Play button: the field pauses (nothing grows or dies, "Paused" on screen, sound
+      goes on); press again to resume. Track arrows: previous and next scale. Page
+      arrows: previous and next preset (also on the test voice).
+- [ ] Under strip 6: the upper button fades the whole field out and back in; the
+      lower one removes the weakest organism.
+- [ ] Launchpad Pro: the row directly under the grid fades each species, the outer
+      bottom row seeds it, lit in the species colours.
+- [ ] Leave the field alone for 20 minutes or more: when it gets sparse, seedlings
+      sometimes sprout where organisms died, so it does not simply die out.
+- [ ] Stay on the picture and move any knob or fader: its name and value appear over
+      the field in its colour, the organisms it affects are ringed, and it fades
+      after a couple of seconds. A fader far from its value says "move to take over".
+- [ ] Controls page: scrolls, controls grouped by species.
+- [ ] Load a preset you saved before this update: it loads, the new controls at their
+      middle settings.
+- [ ] Your impression: is the layout easy to follow in performance? Anything to move?
+
+## SEDIMENT SD-A: the memory (0.5.0a1)
+
+Deploy (or use the System page's Update), headphones on, something going into the line
+input (the UMC22 or the mini's own line in).
+
+1. System page: tap **Sound in** to pick the input you're using (or leave it on the
+   Mac's setting). The input meter should move.
+2. Choose SEDIMENT. Make a sound: the top-right pad lights at once, and the light moves
+   left along the top row, then down a row every 15 seconds.
+3. Loud sounds are brighter pads. Bright sounds (hiss, cymbals, high notes) look more
+   ochre than low ones (bass, hum). Silence is dark.
+4. Turn **Memory in** (strip 8, middle) down to zero: new pads stay dark. Turn it up again.
+5. Turn **Memory length** (strip 8, top) down to 30 s: everything moves faster and the
+   map covers 30 s.
+6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
+7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
+
+## SEDIMENT SD-D: shaping (0.5.0b4)
+
+Deploy, headphones, volume low, let it listen for 30 s, then hold a pad or two (or latch
+them with the Launch Control's lower buttons 1-4).
+
+1. **Erosion** (strip 5 top): turn it up. Older moments (lower rows) sound darker, sparser
+   and grittier, and the lower rows of lights dim. A fossil sounds the same as before.
+2. **Resample** (strip 5 middle): turn it up while a layer plays: the memory starts to
+   take in what you play (the top row lights while you play). It should build up gently,
+   never run away. Turn it down again.
+3. **Pitch drift** (strip 5 bottom) and **Movement** (strip 6 top): slow pitch and stereo
+   wandering.
+4. **Delay** and **Reverb**: faders 6 and 7 send to them; strip 6 bottom is delay time,
+   strip 7 top reverb size, strip 7 middle delay feedback.
+5. **Shift layer:** hold Shift and turn strip 1's knobs: Direction (turn left past the
+   middle: backwards), Tone, Width. Tap Shift once to latch the layer (knob lights paler),
+   tap again to go back. Strip 5 on the Shift layer: Saturation and Diffusion.
+6. **Upper buttons 1-4** mute a layer; **lower buttons 1-4** latch it.
+7. Controls page: the Shaping and Space tabs; the same on the iPad.
+8. Anything too loud, harsh or runaway?
+
+## Sample grid SP-A: the grid and choosing (0.5.0b3)
+
+1. Press **Custom** on the Launchpad: the pads show your sounds in colours, the screen the
+   same grid with names. The first time it fills itself from your library.
+2. Press a coloured pad: it plays, the tile is outlined on the screen and its name, slot and
+   length show underneath. Press it again: it stops.
+3. Move with the arrows: the pulsing pad follows. **Session** plays the selected sound;
+   **Session** again while it plays gives it to the voice the screen names (Use for).
+   Hold **Shift** and press ◄ ► to choose which voice.
+4. On the screen, tap tiles to hear them; hold one to rename it (it stays in its slot) or
+   delete it (the slot empties).
+5. **Note** (or Custom again) goes back to playing. Restart BIOME: the grid is the same.
+
+## SEDIMENT: keep what you're hearing (0.5.0b2)
+
+1. Play a pad (or a loop between two pads). When it sounds good, press Shift (top-left)
+   while still holding it: the next gold button flashes white and the message line says
+   "Fossil N kept from layer N". The sound keeps playing.
+2. Let go, then press the new gold button: you hear what you kept.
+3. Hold Shift and press a dark pad: nothing is kept, and the message line says it is silent.
+
+## SEDIMENT SD-C: fossils and loops (0.5.0b1)
+
+Deploy, headphones on, something going into the line input; let it listen for 30 s.
+
+1. **Keep a fossil:** hold Shift (Launchpad Pro, top-left) and press a lit pad. The
+   first button in the row under the grid turns gold. A few seconds later the message
+   line says it was saved to the sample library (Samples page, Fossils folder).
+2. Wait until that moment has moved off the grid (or turn Memory in down and back up),
+   then press the gold button: the fossil plays like a pad, held and with pressure.
+   Fader 5 sets the fossil level.
+3. **Loop:** hold a pad and press another in the same row: the sound loops between
+   them and both ends glow. Let go of the first pad to stop.
+4. **Latch** (Duplicate): press it, tap a pad, let go: it keeps playing. Tap the same
+   pad again to stop it. Press Latch again to turn it off.
+5. **Reverse** (Quantise): the next presses play backwards.
+6. **Loop length** (Fixed Length): each press steps free, 1, 2, 4 beats (brighter each
+   time). A pad then plays exactly that length. Tempo is on the Controls page.
+7. **Hold still** (Play, or Play on the Launch Control): the lights stop moving. Press a
+   pad you can see: you get the sound it shows. Press Play again to let it move.
+8. **Clear:** hold it and press a playing pad to stop that layer; hold it and press a
+   gold fossil button to clear the slot (its file stays in the sample library).
+9. **Presets:** save a preset with fossils, clear them, load the preset: they come back.
+10. Any clicks, stuck layers or loud surprises?
+
+## SEDIMENT SD-B: playing the memory (0.5.0a3)
+
+Deploy, headphones on, the volume low to start, something going into the line input.
+Let it listen for about 30 seconds first.
+
+1. Press a lit pad a few rows down: that moment comes back as a soft cloud. Let go: it
+   fades out over about a second and a half.
+2. Hold a pad and press harder: the cloud gets denser and a little louder.
+3. Hold four pads at once: four layers, each pad pulsing in its own colour. Keep holding
+   one: its light slowly moves down the grid as the moment gets older.
+4. Press a fifth pad: the quietest layer moves to it.
+5. Launch Control strips 1-4 change layers 1-4: top is speed (slower and lower, or
+   faster and higher), middle is grain size, bottom is scatter. Faders 1-4 are levels.
+6. Strip 8 bottom is Release: turn it up and let go of a pad for a long fade.
+7. The screen outlines each playing layer on its band.
+8. Any clicks, sudden loud sounds or stuck layers? Switch to MYCELIUM and back: all quiet.
+
+## Updates from GitHub (0.4.4rc1)
+
+Once, the read-only key (about 5 minutes). It can only read BIOME, not change it, and
+stays on the mini:
+
+1. On github.com: your picture (top right) > Settings > Developer settings > Personal
+   access tokens > Fine-grained tokens > Generate new token.
+2. Name: BIOME mini updates. Expiration: the longest offered (GitHub emails you before
+   it runs out; then make a new one the same way).
+3. Repository access: Only select repositories > Biome.
+4. Permissions > Repository permissions > Contents: Read-only (GitHub adds Metadata:
+   Read-only by itself). Nothing else.
+5. Generate token, then Copy it.
+6. On the MacBook in Terminal (after deploying 0.4.4rc1 as usual), paste the key when
+   asked and press Return:
+   `ssh -t biome-mini 'cd ~/BIOME/current && .venv/bin/python -m biome --github-key'`
+   It says "Key works and is saved" (or why not; nothing is saved then).
+
+Then on the mini:
+
+1. Restart BIOME. About 15 seconds later the System page should say "This is the newest
+   build on GitHub" (nothing newer yet).
+2. When I push a new build: within 15 seconds of starting, the System button at the
+   bottom says **Update**. On the System page: Download, then Restart into the new
+   version (tap twice). BIOME fades out and comes back on the new version.
+3. Go back (tap twice): back to the version before.
+4. Everything should carry on as before: samples, presets and settings are outside the
+   release folders.
+
+## Calmer growth and Launchpad page buttons (0.4.3rc1)
+
+Deploy from the MacBook as usual, then MYCELIUM on the Launchpad Pro.
+
+1. Growth all the way down: new organisms should fade in slowly and spread slowly.
+2. Field tab, Build-up at 3 minutes, then recall a preset: it should start sparse and
+   gentle and grow busier over about 3 minutes. Plant a few by hand early on: they stay.
+3. Chord: the screen swaps between picture and controls. Press it again: it swaps back.
+4. Custom: Samples page. Custom again: back. Sequencer: Presets, and again: back.
+   Projects: Instruments, and again: back.
+5. On the picture, press an arrow: a white square appears in the middle. Move it, then
+   press Session (OK): it plants or selects there. Note (Back) clears it.
+6. On the controls: ▲ ▼ move the highlighted bar and ◄ ► change tab. Session grabs the
+   bar (it fills brighter) and ◄ ► then change its value. Note lets go.
+7. On the Samples page: ▲ ▼ move the outlined sound and ◄ ► change "Use for". Session plays
+   the sound, and Session again while it plays uses it for that voice.
+8. Anything that feels wrong in the hand? Any button you would rather swap?
+
+## Each voice its own knobs (0.4.2rc1)
+
+Deploy from the MacBook as usual. MYCELIUM, a few organisms of the voice on a strip.
+For each voice, turn its three knobs, then tap Shift and turn the next three (the knob
+names show in the message line and on the phone):
+
+1. Drone: Motion, Shimmer, Sub / Drift, Width, Fade.
+2. Mist: Breath, Air, Focus / Width, Swell, Detune.
+3. Pluck: Activity, Ring, Body / Echo, Width, Detune.
+4. Pulse: Chaos, Gate, Swing (swing shows with chaos at 0) / Accent, Width, Tone.
+5. Bloom: Motion, Chord, Unfold / Width, Fade, Detune.
+6. Wanderer: Drift, Smear, Reach / Pitch scatter, Reverse, Width.
+7. Resonator: Strikes, Ring, Metal / Damping, Width, Detune.
+8. Does each knob do something you can hear? Any that jump in level, click, or that you
+   would swap for something else?
+9. Recall a factory preset and one of your own: they should sound as before.
+
+## Phone and iPad page (0.4.1rc1, after the 0.4.0rc1 test)
+
+Deploy from the MacBook as usual once Claude has pushed it. Phone or iPad on the same
+Wi-Fi as the mini.
+
+1. On the mini: System page, tap "Phone and iPad page: off" so it says on. Under it:
+   "In Safari on the same Wi-Fi: http://...:8765" and an access code. If macOS asks
+   whether Python may accept incoming network connections, choose Allow.
+2. On the iPhone, open that address in Safari (if the name does not work, try the
+   address in brackets). Type the code. Expected: the field as on the screen, species
+   buttons, meters, presets and the tabs.
+3. Plant a few organisms from the phone (choose a species, tap a square): they appear on
+   the mini's screen and sound. Freeze one.
+4. Slide a bar (for example a species' level): it moves by how far you slide, never
+   jumps; the mini's screen follows. Pluck sound: tap Synth / Grains.
+5. Recall a preset from the phone; Mute and unmute.
+6. Same on the iPad (two columns in landscape). Optional: Share > Add to Home Screen.
+7. Leave the phone page open while playing for a while: does the sound stay clean?
+   Turn the phone's Wi-Fi off and on: the page says "Not connected" and comes back.
+8. "New access code" on the mini: the phone asks for the code again.
+9. Switch it off on the System page: the phone page stops updating.
+10. (0.4.1rc2) Nothing is off screen, upright or on its side, phone and iPad. Controls,
+    Presets and Sounds along the panel's top.
+11. (0.4.1rc2) Sounds: choose Wanderer, tap ▶ beside a sound to hear it, tap the sound's
+    name to use it. The mini's Samples page agrees.
+
+## MYCELIUM second growth release candidate on the Mac mini (0.4.0rc1, tonight)
+
+Deploy from the MacBook: `cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy`.
+One list for everything since 0.3.15. Note anything odd; nothing here needs doing in order.
+
+**A. Second knob layer (0.3.16)**
+1. Tap Shift on the Launch Control: "Knob layer 2" in the message line, knob lights
+   paler. Synth strips: Width, Fade, Detune. Grain strips: Spray, Position, Pitch
+   scatter. Upper buttons switch Synth/Grains. Tap again to return.
+2. Hold Shift + page up/down: still steps a strip's species.
+
+**B. Wanderer and Resonator (SG-E)**
+3. Screen: eight species buttons, Wanderer (pale stone) and Resonator (gold) at the end.
+   Plant some of each: Wanderer is a slowly moving texture from the Mist demo sound,
+   Resonator a ringing, bell-like strike now and then.
+4. Put Wanderer on a strip (Controls page, Strips tab, or Shift + page). Top knob
+   "Wanderer drift": at 0 it lingers in one spot, turned up it travels through the
+   recording. Then the Samples page: "Use for Wanderer" with one of your field
+   recordings (up to 5 minutes).
+5. Resonator on a strip: top knob "Resonator strikes" (how often). Give it one of your
+   sounds: each strike is a short slice of it, ringing at the organism's note.
+6. Both on layer 2 (tap Shift): Width, Fade, Detune; their upper buttons switch them to
+   grains of the same sound.
+
+**C. Release candidate (SG-F)**
+7. Factory presets "Field walk" and "Grain garden": recall each, plant a few, listen.
+8. Levels: is any species clearly too loud or too quiet next to the others?
+9. The Controls page: two rows of tabs, everything readable, nothing scrolls.
+10. Play for a while as you would: anything that sounds wrong, clicks, or that you
+    would change before calling MYCELIUM finished?
+11. If you have time: the hour-long soak with the window, from the MacBook
+    (`.worktrees/macmini/deploy/macmini/macmini.sh soak 60 --window --autonomous`, BIOME
+    stopped first; it plays quietly by itself and prints PASSED or FAILED at the end).
+
+Then: approve 0.4.0 (MYCELIUM finished) and decide on Stage 3 (SEDIMENT).
+
+## SG-D2 follow-up test on the Mac mini (second knob layer, 0.3.16)
+
+1. Tap Shift on the Launch Control (press and let go): the message line says "Knob
+   layer 2" and strips 1-5's knob lights turn paler. Tap again: back to layer 1.
+2. On layer 2, a synth strip's knobs are Width, Fade and Detune; a grain strip's (Spore,
+   or a species switched to Grains) are Spray, Position and Pitch scatter.
+3. On layer 2, a strip's upper button switches its species between Synth and Grains
+   (lit pale when on grains).
+4. Width: 0 puts that species in the middle, full spreads it wide. Fade: longer swells
+   in and longer tails when organisms die. Detune: a chorus as organisms drift apart.
+5. Hold Shift and press page up/down: still steps the strip's species (no layer change).
+
+## Milestone SG-D2 test on the Mac mini (grain mode and Controls tabs, 0.3.15)
+
+Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+
+1. Controls page: tabs along the top (Field, Moves, Sound, Strips, then one per
+   species in its colour). Each tab fits without scrolling.
+2. Plant a few Mists. Hold Shift on the Launch Control and press strip 2's upper button:
+   the Mists crossfade from their synth to grains of the Mist demo sound. The fade
+   button does not fade while Shift is held. Press again: back to the synth.
+   (If nothing happens, the Launch Control may send something else while Shift is held:
+   use the Mist tab's "Mist sound" bar instead and tell me.)
+3. With Mist in grains, strip 2's knobs: top Density, middle Grain size, bottom Octave.
+   Hold Shift: the knob lights turn paler, and the knobs are Spray, Position and Pitch
+   scatter. Turn each and listen. (Again, tell me if Shift + knob does nothing.)
+4. Mist tab: the grain controls appear while Mist plays grains, and go when it is back
+   to Synth.
+5. Turn a strip 2 knob, then open the Samples page: the button reads "Use for Mist". Tap
+   one of your sounds and use it: the Mist grains change to it.
+6. Put two grain organisms next to each other: each reads a different part of its
+   sound (it changes when one moves away or dies).
+7. Save a preset with grain Mists and your sound, load a factory preset, then yours:
+   the Sound switch and sound come back.
+8. A full field with several species in grains: does the mini keep up (DSP figure at the
+   top), and are the levels right?
+
+## Milestone SG-D test on the Mac mini (Spore cloud, 0.3.14)
+
+Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+
+1. The screen's species list has a sixth button, Spore (violet). Choose it and plant a
+   few on the grid (pads or screen): after a moment you hear soft grains of the Bloom
+   chord sound, higher or lower depending on the square. Pads light violet.
+2. Press harder or let them grow: more grains. Older spores: longer, smoother grains.
+3. Put Spore on a strip: Controls page "Strip 5 species" to Spore, or on the Launch
+   Control turn a strip 5 knob, hold Shift and press page down until it is Spore.
+   That strip's knobs now light violet: top knob "Spore spread" (narrow and steady, to
+   wide and scattered), then tone and octave; its fader sets the Spore level.
+4. Samples page: tap one of your own sounds, then "Use for Spore": it reads "In use", the
+   message line says "Spore cloud plays ...". The grains fade and come back with the
+   new sound within a few seconds.
+5. Save a preset, load a factory preset (back to Bloom chord), then yours: your sound
+   comes back.
+6. Try a long recording (over 2 minutes): the message line says it is too long, and the
+   Spores go quiet until you choose another.
+7. Your impression: is the Spore level right beside the other species? Too busy, too
+   quiet, too similar to Mist?
+
+## Milestone SG-C test on the Mac mini (strip slots, 0.3.13)
+
+Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+
+1. Controls page: five new bars "Strip 1 species" to "Strip 5 species" read Drone, Mist,
+   Pluck, Pulse, Bloom. Drag Strip 1 to Pulse: Strip 4 becomes Drone (they swap).
+2. On the Launch Control, strip 1's knobs are now rose and turn Pulse's chaos, tone and
+   octave; its fader is Pulse's level (move it to the current level to take over); its
+   upper button fades Pulse, its lower button seeds Pulse.
+3. Launchpad: the row under the grid now reads Pulse first (choosing it plants Pulse);
+   the bottom row seeds in the same order.
+4. Hold a species button (row under the grid) and press another strip's seed button
+   (bottom row or Launch Control lower row): those two strips swap, nothing is seeded.
+5. Launch Control: turn a knob on strip 3, hold Shift and press page down: strip 3 steps
+   to the next species (swapping with the strip that had it). Without Shift, page
+   up/down still change presets. (If Shift + page does nothing, tell me: the Launch
+   Control may keep those buttons for itself while Shift is held.)
+6. Save a preset with a changed order, load a factory preset (back to normal), then
+   yours again: the order comes back.
+
+## Launchpad layout v2 test on the Mac mini (MYCELIUM, 0.3.11)
+
+1. Row under the grid: buttons 1-5 choose the species (the current one bright); button 6
+   fades the whole field out, press again to bring it back.
+2. Hold Clear and press an organism: it goes at once. Hold Duplicate and press one: a
+   copy of the same species appears on a free square beside it.
+3. Quantise steps the scale; hold Shift and press Quantise: the key steps.
+4. Fixed Length removes the weakest organism. Play pauses the field (dim) and resumes it.
+5. Record still records; Shift + pad still freezes; the bottom row still seeds.
+6. Launch Control unchanged: its upper buttons still fade single species.
+
+## Milestone NAV-A test on the Mac mini (controller navigation, 0.3.9)
+
+Already deployed to the mini by Claude. Labels are the ones printed on the Launchpad Pro.
+
+1. Top row while playing: the buttons are dim, except Session (OK), lit green.
+2. Press Chord: the top pad row shows the instruments in their colours and the screen
+   shows the home screen. The current instrument's pad pulses (white and its colour),
+   and its tile on the screen has a white frame.
+3. ◄ ►: the pulsing cursor moves along the row and the frame on the screen follows;
+   nothing switches yet. At the ends it stops.
+4. Session (OK): switches to the instrument under the cursor; the page closes.
+5. Press Session (OK) while playing: the Instruments page opens again. Note (Back), or
+   Chord again: closes it without switching. Pressing a lit pad still switches at once.
+6. Custom: the screen shows the Samples page, the pads keep playing. Projects: the
+   Presets page. Press it again (or Note): back to playing. The screen's own buttons
+   still work, and the Launchpad's page button lights while its page is open.
+7. MYCELIUM: hold **Shift** (top-left corner) and press an organism: it freezes (Shift
+   lights while held). Species: see "Launchpad layout v2" (0.3.11). The two top left
+   buttons (▲ ▼) do nothing yet.
+8. Record (bottom of the left column): starts and stops a recording, lit while
+   recording, like the Launch Control's Record.
+
+## Milestone AO-A test on the Mac mini (audio output chooser, 0.3.8)
+
+Already deployed to the mini by Claude. Volume low to start. Play something on MYCELIUM.
+
+1. System page: the top-left button reads "Sound out: the Mac's setting (...)" with the
+   output the Mac uses now.
+2. Plug in headphones (or choose another output in the Mac's Sound settings): within a
+   few seconds the sound moves there, after a short gap. The music carries on.
+3. Unplug them: the sound goes back to the speaker in the same way.
+   (On the mini the speaker and the headphone socket are one device, "Built-in
+   Output"; the monitor is "HDMI". Plugging headphones into the socket is switched by
+   macOS itself; choosing HDMI or Built-in Output in Sound settings is what BIOME follows.)
+4. Tap "Sound out" to step to a named output (UMC22 = "USB Audio CODEC"). Stop tapping:
+   after a moment the sound moves there. Change the Mac's setting now: BIOME stays on
+   your choice.
+5. Quit and start BIOME again: it remembers the choice.
+6. With the UMC22 chosen, unplug it, then restart BIOME: it says the output is not
+   connected and uses the Mac's setting. Step back to "the Mac's setting" at the end.
+7. Line in (recording, dry monitoring) still works after a change.
+
+## Milestone SG-B test on the Mac mini (Contest, 0.3.7)
+
+Already deployed to the mini by Claude (or deploy as below). Choose MYCELIUM.
+
+1. Plant organisms of two or three species next to each other and let them grow.
+2. Watch for a contest: one organism slowly changes colour to its neighbour's, over
+   about 15 seconds, on the screen and the Launchpad. Listen: its sound crossfades
+   into the new species' voice. (At the default Contest, each touching pair rolls
+   about once every 30 seconds, and about one roll in 20 is a tie.)
+3. Controls page: set Contest to 1 for many contests, then the Contest switch to Off:
+   no more changes. Movement switch Off: nothing moves, whatever the Movement knob says.
+4. Freeze an organism: it never loses a contest.
+5. Save a preset with the switches Off, load another, then load yours again: they come
+   back Off.
+6. Leave it for twenty minutes: does one species take over? Does it feel like a fight
+   worth hearing, too fast, or too slow?
+
+## Milestone SG-A test on the Mac mini (Movement, 0.3.6)
+
+Deploy from the MacBook (`deploy/macmini/macmini.sh deploy`, or the `.worktrees/macmini/`
+copy until that work is merged). Choose MYCELIUM. Volume low to start.
+
+1. Plant five or six organisms spread over the field and let them grow for a minute.
+2. Watch the screen and the Launchpad: now and then an organism glides to a square next
+   to it (about once every one to two minutes each at the default Movement). Listen:
+   its sound moves left or right with it, and its note changes when it arrives.
+3. Turn the Movement knob (Launch Control strip 8, bottom row, where Key was) fully up:
+   moves come every 20 seconds or so. Fully down: nothing moves.
+4. Freeze an organism (hold the top-left side button and press it): it stays put.
+5. Key: on the Controls page the Key bar still changes the key. On the Launch Control,
+   hold Shift and press track right or left: the key steps (the screen shows "Key").
+   Without Shift, track left/right still step the scale. (If Shift + track does
+   nothing, tell me: the Launch Control may keep those for itself while Shift is held.)
+6. Load each factory preset: Still pond hardly moves, Sparse dew wanders most.
+7. Leave it for ten minutes or more: is the movement pleasant, too much or too little?
+
+## SL-D follow-up test on the Mac mini (rename and delete sounds, 0.3.5)
+
+Deploy as below (`deploy/macmini/macmini.sh deploy` from the MacBook).
+
+1. Samples page: hold a sound for about half a second. A panel replaces the controls,
+   with its name ready to type over. A short tap still plays sounds as before.
+2. Type a new name and press Rename (or Return): the list shows the new name, and so
+   does Finder. The ".wav" stays.
+3. Try a name that another sound in that folder already has: BIOME says it is taken.
+4. Hold a sound, press Delete: it asks "Sure? Tap again". Tap again. The first time,
+   macOS may ask whether Terminal may control Finder: allow it. The sound leaves the
+   list and is in the Trash; in Finder, "Put Back" returns it (it reappears in BIOME
+   when you next open the Samples page).
+5. Hold a demo sound: BIOME says demo sounds cannot be changed.
+6. With dry monitoring all the way down, press Record: BIOME reminds you.
+
+## Milestone SL-D test on the Mac mini (record and import, 0.3.4)
+
+On the MacBook, in `~/Biome`: `deploy/macmini/macmini.sh deploy` (until the Mac mini
+deploy work is merged into this branch: `.worktrees/macmini/deploy/macmini/macmini.sh
+deploy`). It copies this branch to the mini and restarts BIOME there; then test on the
+mini. Audio input and output must share one sample rate (48 kHz). Monitoring low to
+start.
+
+1. Samples page, category "Demo": play the five demo sounds. Are they pleasant, and at
+   a sensible level next to your own?
+2. Plug a source into the UMC22's line input and play something. Press Record on the
+   Samples page: it turns red and counts the time. Press it again after about 20
+   seconds. The new "Recording ..." sound appears under "Recorded"; play it. (If it is
+   silent, check System Settings > Privacy & Security > Microphone allows Terminal.)
+3. Do the same with Record on the Launch Control: it lights brighter while recording
+   and dims when you press it again.
+4. In Finder, open `Music/BIOME Samples/Recorded`: the files are there, by date and time.
+5. Press Import, choose two or three WAV or AIFF files: they appear under "Imported",
+   and the originals are still where they were.
+6. Drag a file, then a folder of sounds, from Finder onto the BIOME window: the Samples
+   page opens and they appear under "Imported". Drag a non-sound file: BIOME says it
+   was not imported, and why.
+7. Import the same file twice: the second copy is named "... 2".
+
+## Milestone SL-C test on the Mac (Samples page, 0.3.3)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`. Monitoring low to start.
+
+1. Press Samples at the bottom of the screen. Your categories are on the left with how
+   many sounds each holds; "All" lists everything.
+2. Tap a category: only its sounds are listed, each with its length (and "mono" or
+   "streamed" where that applies).
+3. Tap a sound: it plays and its row lights. Tap it again: it fades out. Tap another
+   while one plays: the first fades, then the new one starts. Stop also fades it out.
+4. Drag Audition level while a sound plays: it gets louder or quieter smoothly. Leave it
+   where you like it, quit and restart: it is remembered.
+5. With many sounds, drag the list up and down (or use the trackpad) to scroll.
+6. Add a new file to the folder in Finder, go Back and open Samples again: it appears.
+7. The System page still shows the library summary, without the play buttons.
+
+## Milestone SL-B test on the Mac (load, stream and audition sounds, 0.3.2)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`. Monitoring low to start: auditions
+play at about -12 dB before the master volume.
+
+1. Open the System page. Press "Play next sound". The line above the buttons says
+   which sound is playing and whether it is "loaded" (short sounds) or "streamed from
+   disk" (over 20 seconds). You should hear it.
+2. Press it again a few times: each press fades the current sound out and plays the
+   next one in the list. Check sounds recorded at 44.1 kHz and 48 kHz both play at
+   their normal pitch and speed.
+3. Play one of the long recordings for a minute or so: it should play smoothly, with
+   no gaps or crackles. Press Stop: it fades out over a moment, no click.
+4. Let a short sound play to its end: the line clears by itself.
+5. While a sound plays, try MYCELIUM or the test voice: both should still sound.
+6. Rename or move a sound in Finder, then (without reopening the System page) play
+   your way to it: BIOME should say it cannot play it because the file could not be
+   opened, and carry on.
+7. Unplug and replug the Launch Control while BIOME runs: it reconnects, and no "Could
+   not list MIDI ports" message stays on the System page (the fix in this version).
+
+## Milestone SL-A test on the Mac (sample library index, 0.3.1)
+
+`cd ~/Biome`, `./update_mac.sh` (this also creates `~/Music/BIOME Samples`), then
+`./run_mac.sh`. Nothing plays from samples yet; this only checks BIOME finds them.
+
+1. Open the System page. It should say "Sample library: 0 sounds" and show the folder
+   `~/Music/BIOME Samples`.
+2. In Finder, open Music, then BIOME Samples. Make two folders, for example
+   `Field recordings` and `Textures`, and copy a few WAV or AIFF files into each, plus
+   one loose file directly in BIOME Samples. Long recordings are fine: nothing is
+   loaded.
+3. Go back to the play screen, then open the System page again. The count, total
+   length and categories (yours, plus "Unsorted" for the loose file) should appear
+   within a second or two. macOS may ask whether Python may use files in your Music
+   folder: allow it.
+4. Copy in something that is not a WAV or AIFF but rename it to end in `.wav`. The
+   System page should say the file cannot be used and why.
+5. Quit and start BIOME again: the same count appears straight away.
+6. Tell me anything listed wrongly, and any file you expected to see that is missing.
+
+
+
+This checklist decides whether Stage 2 (MYCELIUM) is finished. Part A is automated;
+part B is Roy's playing session with the Mac, the UMC22, headphones or monitors and both
+controllers. The spec says Stage 3 waits until MYCELIUM is enjoyable to play, so your
+impression matters as much as the ticks. Allow about an hour, plus the endurance run.
+
+### A. Automated tests
+
+| Command | Covers |
+|---------|--------|
+| `.venv/bin/python -m unittest discover -s tests` | Everything from Stages 0 and 1, plus the ecosystem, spreading, MYCELIUM's sound, controls, effects, presets and screen (headless) |
+| `BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests` | The same plus tests against a real audio server, including all five species and the effects. **Makes sound: monitoring right down** |
+| `.venv/bin/python scripts/soak_test.py --minutes 60 --window --autonomous` | An hour of MYCELIUM growing on its own; ends with PASSED or FAILED. **Roy runs this one in Terminal on the Mac** (audio started remotely does not start there). Controllers may be unplugged. **Quiet sound (-30 dB)** |
+| `.venv/bin/python scripts/soak_test.py --minutes 30 --window` | Half an hour of simulated playing and switching |
+
+### B. Playing session on the Mac (Roy)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.
+Tick each line, or say what happened.
+
+**Building an ecosystem**
+- [ ] Plant a few organisms of different species, from the Launchpad and from the
+      screen. Pressure feeds them; holding removes them; the modifier freezes them.
+- [ ] Leave it for ten minutes without touching anything: it keeps living, spreading,
+      changing and sounding, and never runs away (no build-up, no crackle).
+- [ ] Prune it: remove organisms and watch the field change direction.
+
+**Neighbour reactions (A/B, subtle on purpose)**
+- [ ] Turn Mist motion (strip 2 top) to zero and plant one Mist on its own; select it:
+      no "Neighbours" line. Listen for a few seconds.
+- [ ] Plant a Bloom right next to it and select the Mist again: "Neighbours: brighter,
+      more motion" and a faint line joins them. The Mist should sound a touch brighter
+      and livelier. Hold the Bloom's pad to remove it: the line goes, the Mist settles
+      back. Plant a Drone next to it instead: "fed".
+
+**Sparse and dense**
+- [ ] A sparse, almost silent field (for example Sparse dew or Still pond, a few
+      organisms) and a dense, evolving texture (Dense mat or Pulse colony).
+
+**Controls**
+- [ ] Every knob, fader and the buttons under strips 1-5 do what the Controls page says,
+      smoothly (layout: "Milestone 2G test on the Mac").
+- [ ] Key and scale changes glide every organism to its new note.
+
+**Presets and switching**
+- [ ] Recall each factory preset; save one of your own, quit and restart, load it.
+- [ ] Switch to another instrument and back while MYCELIUM sounds: it fades out
+      cleanly, nothing keeps sounding. (The field starts empty again: known.)
+
+**Connections**
+- [ ] Unplug and replug a controller while the field plays: it carries on; LEDs come
+      back.
+
+**Endurance and feel**
+- [ ] Leave it running for an hour, playing now and then: no crackle, the window stays
+      responsive, quitting is clean.
+- [ ] Your verdict: is MYCELIUM enjoyable enough to call Stage 2 finished? What would you
+      change first?
+
+Report the results (or just the lines that failed). Stage 2 is complete when part B
+passes and Roy approves.
+
+## Milestone 2E test on the Mac (reverb, delay, picture, presets)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.
+
+- [ ] MYCELIUM now has reverb and a little delay from the start. Plant a few Plucks:
+      each has a tail and soft echoes.
+- [ ] Launch Control bottom row, knob 8 (reverb send) and knob 7 (delay send): from
+      dry to wet. The halo round each organism on the screen grows with the reverb.
+- [ ] Middle row 6 (reverb size), 7 (delay time, glides rather than clicks) and 8
+      (delay feedback): even at full feedback the echoes die away and never build up.
+- [ ] Top-row knob 6 (resources): the field's ground turns from dry brown to deep
+      green.
+- [ ] Presets: load each factory preset (Sparse dew, Dense mat, Pulse colony, Glass
+      garden, Still pond), plant a few organisms, listen. Save one of your own with
+      changed effects and load it again: the effects come back.
+- [ ] Switch to the test voice: it is dry (no reverb or delay). Switch back: MYCELIUM's
+      space returns. The microphone/line monitor is dry too.
+- [ ] Your impression: is the space right for MYCELIUM? Are the presets useful starting
+      points?
+
+## Milestone 2D test on the Mac (Pulse and Bloom)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.
+
+- [ ] The Launchpad's left column, under the freeze button: green, blue, amber, rose
+      and pale teal (Drone, Mist, Pluck, Pulse, Bloom). The screen shows five species
+      buttons.
+- [ ] Plant a Pulse (rose): soft rhythmic pulses of its note. Plant three or four
+      more: they pulse in time with each other, in interlocking patterns.
+- [ ] Middle-row knob 3 (Pulse tempo): all Pulses speed up or slow down together and
+      stay in time.
+- [ ] Plant a Bloom (pale teal): a glassy chord inside the note that slowly opens and
+      closes. Higher energy lets more upper partials through.
+- [ ] Faders 4 and 5 set the Pulse and Bloom levels (soft takeover); 1-3 as before.
+- [ ] With spreading on, Pulse and Bloom colonies spread and mutate like the others.
+- [ ] When the last Pulse dies, nothing keeps ticking; switching instruments leaves
+      nothing sounding.
+- [ ] Your impression: do Pulse and Bloom fit with Drone, Mist and Pluck? Balance?
+- [ ] (0.2.6) Middle-row knob 4, Pulse chaos: at zero all Pulses are in time; turning
+      it up, each Pulse bounces (a few quickening pulses, then a pause), more irregular
+      the higher it goes. Is the default (halfway) a good starting point?
+
+## Milestone 2C test on the Mac (MYCELIUM spreads and interacts)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. Volume low to start.
+Top row of the Launch Control, left to right: growth, population limit, spread,
+mutation, lifespan, resources, harmonic attraction, Pluck density. Middle row 1 and 2:
+key and scale.
+
+- [ ] Plant three or four organisms and leave them. After a minute or so, hollow rings
+      appear next to grown ones on the screen (dotted line to the parent) and dim pads
+      on the Launchpad: seedlings. Some grow into full organisms, some fade away.
+- [ ] Over several minutes the field changes by itself. Turn spread up: it spreads
+      faster; down to zero: no new seedlings.
+- [ ] Prune: hold an organism's pad to remove it. Lower the population limit: the
+      weakest go, one a second.
+- [ ] Mutation up: seedlings are more varied (slightly out of tune, brighter or duller,
+      sometimes another species). Harmonic attraction up: they come into tune over time.
+- [ ] Resources down: crowded clusters weaken and thin out.
+- [ ] Pluck density: from sparse single plucks to busy. Is the default (0.5) right?
+- [ ] Turn every encoder slowly and quickly: values move smoothly, no jumps (lifespan
+      especially). Too slow or too sluggish? Say which.
+- [ ] Key and scale from the middle-row encoders 1 and 2.
+- [ ] Leave it running ten minutes: nothing stuck, no build-up of sound, audio load
+      steady (System page).
+- [ ] Your impression of the spreading: too fast, too slow, too regular, too random?
+
+## Milestone 2B test on the Mac (MYCELIUM's species make sound)
+
+`cd ~/Biome`, `./update_mac.sh`, `./run_mac.sh`, choose MYCELIUM. **Start with the
+monitoring or headphones low**: this is the first time these sounds are heard. Tick each
+line, or say what happened (and what you would like different: this is a first sound).
+
+- [ ] Plant one Drone (green) low on the grid: a soft tone fades in over a few seconds
+      and grows richer as the organism grows. Then a Mist (blue): breathing noise around
+      its note. Then a Pluck (amber): plucked notes at random moments.
+- [ ] Higher pads sound higher; pads to the left are heard on the left, to the right on
+      the right.
+- [ ] An organism that dies (or that you remove by holding its pad) fades away over a
+      few seconds, with no click.
+- [ ] Faders 1, 2 and 3 change the Drone, Mist and Pluck levels (move each to its
+      current position first: soft takeover). Fader 8 is still master volume.
+- [ ] On the screen (Controls), change Key and Scale while organisms sound: every note
+      glides to its new pitch, still consonant.
+- [ ] Fill the field (population limit up to 16): no distortion, no clicks or dropouts;
+      the System page's audio load stays moderate (say what it shows).
+- [ ] Mute and All notes off work; switching to the test voice fades MYCELIUM out
+      within about a second; nothing keeps sounding.
+- [ ] Leave a few organisms living for five minutes: nothing stuck or growing louder.
+- [ ] Your impression: which species work, which need changing, the balance between
+      them, and the overall level.
+
+## Milestone 2A test on the Mac (MYCELIUM's ecosystem, no sound yet)
+
+Start with `cd ~/Biome`, `./update_mac.sh`, then `./run_mac.sh`. Tap the instrument name
+at the top and choose MYCELIUM (or use the Launchpad selector). There is no sound in 2A:
+this test is about the pads, lights and screen. Tick each line, or say what happened.
+
+- [ ] The pads go dark. The four top buttons of the left column light: the top one dim
+      white (freeze), then green (Drone, bright), blue (Mist, dim) and amber (Pluck, dim).
+- [ ] Press an empty pad: a green organism appears on the pad and on the screen, and
+      pulses gently. A hard press starts it brighter than a soft press.
+- [ ] Press the blue and amber side buttons: the species changes (the button lights
+      bright, the screen's species button too), and new organisms take that colour.
+- [ ] Over the first half minute organisms grow brighter and larger; after a minute or
+      two they fade and die, leaving a faint ring for a few seconds.
+- [ ] Press and hold an organism's pad with pressure: it brightens (it is fed). Release:
+      it carries on normally.
+- [ ] Press an organism briefly: it is selected (dashed square; details on the right of
+      the screen). Hold it for just over half a second: it disappears.
+- [ ] Hold the top-left side button, press an organism: it turns pale and steady, and
+      has a white ring on the screen. It does not age. Do the same again to unfreeze.
+- [ ] Turn the Launch Control top-row encoders 1, 2 and 5: Growth rate, Population limit
+      and Lifespan change on the screen. Turn the population limit down below the number
+      alive: the weakest disappear one per second.
+- [ ] Try to plant more than the limit: the screen says the field is full.
+- [ ] On the screen: tap an empty cell to plant, tap an organism to select, hold to
+      remove, tap Freeze to freeze the selected one, tap the species buttons.
+- [ ] All notes off clears the field. Switch to the test voice and back: it plays as
+      before, and MYCELIUM starts with an empty field.
+- [ ] The colours on the Launchpad are easy to tell apart (if not, say which look alike).
+
+## Milestone 1D test on the Mac (performance screen, System page, input)
+
+Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low. Plug a sound
+source (or a microphone, **with headphones**) into UMC22 input 1 or 2.
+
+**Performance screen**
+1. `./run_mac.sh`: the large area shows an 8 x 8 grid; C pads are outlined. Hold pads on
+   the Launchpad: the same squares light on screen.
+2. Tap **Controls** (bottom right): the bars appear; the button now says **Picture**.
+   Tap it to go back. Everything plays as before in both views.
+3. Choose ORBITAL: the picture shows ORBITAL in blue, "not built yet".
+
+**System page**
+4. Tap **System**: the right side shows the BIOME version, audio state and load, late
+   messages, the slowest control pass, synths, memory and the controllers. Unplug a
+   controller: it is listed as not found; plug it back in.
+5. Play into the input: the In meters move. Drag **Input gain** up and down: the In
+   meters follow smoothly, without clicks.
+6. **Dry monitoring** shows "off". With headphones, drag it up: you hear the input,
+   smoothly, mixed with BIOME; mute silences it too; master volume changes it. Drag it
+   back to the far left: "off", silent.
+7. Tap **Picture: on** to turn it off, then Back: the bars are shown and Controls has
+   gone. Turn it on again.
+8. Tap **Screen updates**: 15 a second, then 30 again. The screen still follows the
+   controllers (a little less smoothly at 15).
+
+**Things that must still work**
+9. Presets, switching, mute, all off and the Launchpad selector as in 1B and 1C. Input
+   gain and dry monitoring are not changed by recalling a preset.
+10. `pkill scsynth` while dry monitoring is on: after the restart the input gain and dry
+    level are as you left them.
+
+Report anything odd, including how dry monitoring sounds (latency is that of the
+audio buffer, about 5 ms at 256 samples, plus the UMC22's own).
+
+## Milestone 1C test on the Mac (presets)
+
+Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low. Your presets are
+saved in `~/Library/Application Support/BIOME/presets/test_voice/`.
+
+1. `./run_mac.sh`. Under the meters it says "No preset". Tap **Presets**: three factory
+   presets are listed (Bright pluck, Low drone, Soft swell).
+2. Hold a pad and tap **Low drone**: the sound glides (about a third of a second) to the
+   new settings without clicks; the bars follow. Transpose changes at once (one octave
+   down, for the next notes). Master volume does not change.
+3. Turn an encoder: the status line says "changed, not saved". Save is greyed out for a
+   factory preset.
+4. Type a name in the field (for example "My drone") and tap **Save as new**: it appears
+   in the list, highlighted. Change something, tap **Save**: "changed" disappears.
+5. **Rename** (type a new name first), **Duplicate** ("... copy" appears) and **Delete**
+   (tap twice: the first tap asks "Tap again to delete") all work on your presets.
+6. **Default settings** returns every bar to its Stage 0 value.
+7. Quit and start again: your presets are still listed; tap one and it sounds as saved.
+8. A fader that was picked up before a recall must be picked up again afterwards: it
+   never jumps.
+9. Switch to MYCELIUM and back: the preset you had is still shown and the bars are as
+   you left them.
+
+Report anything odd, including how the glide sounds.
+
+## Milestone 1B test on the Mac (home screen and switching)
+
+Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low.
+
+**Screen**
+1. `./run_mac.sh`: the window opens on the test voice as before. The button at the top
+   left (after BIOME) shows "Test voice".
+2. Tap it: the home screen shows six tiles (Test voice, MYCELIUM, SEDIMENT, ORBITAL,
+   PRISM, RESONANCE), each with its own colour band; the five instruments say "Not built
+   yet". "Back" (or Esc) returns without changing anything.
+3. Hold a few pads, then choose MYCELIUM on the screen: the notes fade out within about
+   a second, without a click; the Launchpad goes dark briefly, then all pads glow dimly
+   green. The screen shows only Master volume and says MYCELIUM is not built yet. Pads
+   make no sound.
+4. Choose Test voice again: the bars come back with the values you left them at; pads
+   play and light as before.
+
+**Launchpad selector**
+5. Press the leftmost button in the row above the Launchpad Pro's grid: it lights up,
+   the screen shows the home screen, and the top row of pads shows six colours (the
+   current instrument brightest). Other pads are dark and silent.
+6. Press it again: the selector closes and the pads play the test voice again.
+7. Open it and press the 3rd pad (SEDIMENT): the instrument changes as in step 3, pads
+   glow dimly ochre. Open it again and press the 1st pad to return to the test voice.
+8. A pad held while you open the selector still stops when you let go.
+
+**Things that must still work**
+9. Mute, all off and master volume (fader 8) work in every instrument.
+10. Switch while the Launch Control faders are away from their values: faders need
+    picking up again (soft takeover), they never jump.
+11. Close the window during a switch: everything stops cleanly, `pgrep -l scsynth`
+    prints nothing.
+
+Report anything odd, including how the switch sounds.
+
+## Milestone 1A test on the Mac (instrument contract)
+
+1A changes how the code is organised, not what you hear or see: the test voice is now
+BIOME's first instrument module. So the test is "everything works exactly as before".
+Start with `cd ~/Biome`, then `./update_mac.sh`. Keep the volume low.
+
+1. `./run_mac.sh --check` ends with "Ready".
+2. `./run_mac.sh play`: the list of controls now starts with "Instrument: Test voice";
+   the assignments are the same as before. Ctrl-C stops cleanly.
+3. `./run_mac.sh`: the window opens; pads, velocity, pressure, encoders, faders (soft
+   takeover), mute and all off on both controllers, "Hold to play", and the bars all
+   behave as in Stage 0. Held pads light white, C notes brighter.
+4. Unplug and replug the Launchpad while holding pads: notes fade, LEDs come back.
+5. Close the window: controllers return to normal, `pgrep -l scsynth` prints nothing.
+
+Report anything that differs from Stage 0.
+
+## Technical tests on the Mac (per milestone)
+
+Each milestone in DEVELOPMENT.md lists its own short manual checks. General rules:
+- Start with monitoring at low volume, preferably headphones at a safe level.
+- Check that quitting BIOME leaves no `scsynth` process running
+  (`pgrep -l scsynth` prints nothing).
+- Report what you heard, any clicks or dropouts, and any error text in the terminal.
+
+## Audio engine test on the Mac (0B)
+
+Before starting, connect the UMC22, set both input and output to it in System Settings >
+Sound, and turn the UMC22's output knob and your headphones or monitors low. In Audio
+MIDI Setup, set both "USB Audio CODEC" entries to 48,000 Hz.
+
+1. `./run_mac.sh --check` reports every line as OK.
+2. `./run_mac.sh audio` starts and prints the sample rate (should be 48000 Hz) and
+   "Audio running". If it fails, copy the text.
+3. `log` lists the device in use. Note its name.
+4. `on`: a low drone fades in over about 2 seconds, in both left and right. The tone is
+   deliberately quiet at first (master -18 dB, output peaks around -30 dBFS). If you hear
+   nothing, raise your monitors or headphones gradually, or try `amp 0.5` and `vol 0`.
+5. Try `freq 220`, `freq 55`, `cutoff 400`, `cutoff 4000`, `rq 0.1`, `amp 0.3`,
+   `mod 0.05 2`, `mod 3 0.5`. Each change should glide, with no clicks or jumps.
+6. `vol -30`, then `vol -6`: smooth level changes. `vol 10` must stop at 0 dB.
+7. `mute`: silence almost instantly, without a loud click. `unmute`: sound returns.
+8. `levels` while speaking into a microphone or playing into input 2: the input bars move.
+   (macOS may first ask to let Terminal use the microphone.)
+9. `off`: the drone fades out over about 3 seconds.
+10. Loudness check: `amp 0.5`, `rq 0.05`, `cutoff 200`, `vol 0`. It may be loud, so turn
+    the monitors down first. `levels` should never show the output above -1.0 dB.
+11. `quit`: fades out. Then `pgrep -l scsynth` in Terminal prints nothing.
+12. Start again, then close the Terminal window while sound plays. Open a new Terminal
+    and check `pgrep -l scsynth` prints nothing. If it shows a process, report it. The
+    next start will clean it up anyway.
+13. Run `./run_mac.sh audio --device "No Such Device"`. Report what happens: either a
+    clear "Audio did not start" message, or SuperCollider falling back to another device
+    (the `log` command shows which). It must not crash or hang.
+
+Also listen for any crackles or dropouts over a few minutes of sound.
+
+## MIDI input test on the Mac (0C)
+
+Always start with `cd ~/Biome`. After updating, run `./setup_mac.sh` once (it installs
+the MIDI libraries) and `./run_mac.sh --check` (all lines OK).
+
+1. Connect both controllers by USB. Run `./run_mac.sh midi`. It lists the MIDI ports and
+   prints `*** Launchpad X CONNECTED` and `*** Launch Control XL 3 CONNECTED`.
+   If a controller is not found, copy the port list it printed.
+2. Launchpad Pro MK3: it switches to Programmer mode (the grid goes dark). The monitor
+   may also print `Programmer mode confirmed`. For pressure, first choose Polyphonic
+   aftertouch on the Launchpad (with BIOME not running: hold Setup, press the third track select button under the grid for the AFT page, and choose Polyphonic; the chosen option lights brightly). Press the bottom-left
+   pad (`pad x=0 y=7`), then top-right (`x=7 y=0`). Hit softly and hard: velocity changes.
+   Hold a pad and press harder: `pressure` lines appear. Release: `release`.
+3. Press every button around the grid. Each prints its position, for example
+   `button top 1 press` and `button top 1 release`: `top 1-8`, `corner top left`,
+   `right 1-8` and `left 1-8` (counted from the top), `track select 1-8` (the row
+   under the grid) and `bottom 1-8` (the outer row), counted from the left. Nothing
+   should show as `unrecognised`.
+4. Launch Control XL 3: the monitor prints `DAW mode confirmed`. Turn each encoder both ways. Lines say `turned +1` or `-1`
+   (bigger numbers when turning fast), with the right row and strip.
+5. Move each fader end to end: `fader N at 0` to `127`.
+6. Press each button in the two rows below the faders, and the side buttons (page,
+   track, record, play, shift, solo/arm, mute/select). The Mode button prints nothing;
+   that is expected (the device handles it itself).
+7. Write down anything shown as `unrecognised`, especially the track buttons, with the
+   bytes in brackets.
+8. Unplug the Launch Control XL 3: `DISCONNECTED (unplugged)` appears within about a
+   second. Plug it back in: `CONNECTED` again, and it works. Repeat with the Launchpad.
+9. Start the monitor with no controllers connected: it runs normally. Then plug one in.
+10. Ctrl-C: both controllers return to normal (Launchpad lights its usual layout; Launch
+    Control leaves DAW mode).
+11. Optional: `./run_mac.sh midi --all` also shows any other MIDI device you play.
+12. Regression: `./run_mac.sh audio` still plays the test tone (0B).
+
+`--quiet-pressure` hides pressure lines; `--no-raw` hides the bytes; `--debug` listens on
+every port of every device, to find where a controller's messages arrive. MIDI clock,
+transport and active sensing are hidden; `--show-clock` shows them.
+
+## Stage 0 release candidate checklist (0F)
+
+This checklist decides whether Stage 0 is finished. Part A is automated and needs no
+hardware; part B needs Roy, the Mac, the UMC22 and both controllers. Results in part A
+do **not** prove anything about sound quality, real-time stability on the Mac, MIDI
+hardware, LEDs or touch.
+
+### A. Automated tests (no hardware; Claude runs them in the cloud, Roy may on the Mac)
+
+| Command | Covers |
+|---------|--------|
+| `.venv/bin/python -m unittest discover -s tests` | Configuration, parameters, mappings, MIDI parsing and LED bytes against the manuals (simulated MIDI), play session, control thread, window (headless), restart and fault handling, single instance |
+| `BIOME_SCSYNTH_TESTS=1 .venv/bin/python -m unittest discover -s tests` | The same plus 5 tests against a real audio server: output limit, notes freeing themselves, a simulated controller playing, the server being killed and restarted. **On a Mac this makes sound: turn monitoring right down** |
+| `.venv/bin/python scripts/soak_test.py --minutes 30 --window` | Half an hour of simulated playing against the real audio server: prints load, late messages, memory and leftover synths, and ends with PASSED or FAILED. **Makes quiet sound (-30 dB)** |
+| `./run_mac.sh --check` | Python, macOS version, SuperCollider, libraries, sound files |
+
+### B. Physical tests on the Mac (Roy)
+
+Start each session with `cd ~/Biome`. Keep the volume low. Tick each line or note what
+happened instead, with any Terminal text.
+
+**Install and update**
+- [ ] `./update_mac.sh` finishes with "Setup finished"; `./run_mac.sh --check` ends with
+      "Ready" and lists PySide6 (window): OK.
+
+**Start-up and shutdown**
+- [ ] `./run_mac.sh` opens the window within a few seconds; "Audio 48 kHz" is green.
+- [ ] With BIOME open, run `./run_mac.sh play` in a second Terminal window: it says BIOME
+      is already running and does nothing else; the first copy keeps sounding.
+- [ ] Close the window: controllers return to normal, Terminal prints "Stopped",
+      `pgrep -l scsynth` prints nothing. Repeat with Ctrl-C in Terminal.
+- [ ] Start and quit five times in a row: every start works.
+
+**Audio**
+- [ ] Hold "Hold to play" and play pads: clean sound, no crackle, meters move.
+- [ ] Drag the bars and turn encoders while notes sound: smooth, no clicks.
+- [ ] Play fast and with many pads for a minute: no crackle; "DSP" stays grey or amber,
+      not red. Note the highest DSP figure you see.
+- [ ] Mute (screen, M key, controller buttons) silences at once; unmute restores.
+- [ ] Audio restart: while a note sounds, run `pkill scsynth` in a second Terminal window.
+      Sound stops, the window shows "Audio restarting", then green again within about
+      3 seconds at the same volume (and still muted if it was). Playing works again.
+
+**MIDI input and Launchpad LEDs**
+- [ ] All pads play; velocity and pressure work; held pads light white; C notes brighter.
+- [ ] Mute and all-off buttons work on both controllers; the mute lights turn bright red.
+- [ ] Encoders and faders as in the 0D test; faders pick up without jumps.
+
+**Window**
+- [ ] Bars follow the controllers; screen changes reach the sound; the voice count is right.
+- [ ] Resize, full screen (F) and back (Esc) while notes play: no clicks or dropouts.
+
+**Controller connection and disconnection**
+- [ ] Unplug each controller while playing: held notes fade, its status dot goes grey, sound
+      from the other controller carries on. Replug: green again, LEDs back, playing works.
+- [ ] Unplug and replug both several times quickly: BIOME keeps working.
+
+**Without controllers**
+- [ ] Quit, unplug both controllers, start `./run_mac.sh`: the window works with the screen
+      controls only. Plug them in while it runs: they connect and work.
+
+**Error handling**
+- [ ] Unplug the UMC22 while a note plays. What macOS and SuperCollider do then is not
+      known yet: BIOME should either carry on silently or show "Audio restarting" and come
+      back (perhaps on the Mac's own speakers). Either way the window stays responsive and
+      quitting is clean. Write down what happened; plug the UMC22 back in and restart
+      BIOME afterwards.
+- [ ] If the window ever shows "Audio off" with "Retry audio", press Retry audio: BIOME
+      tries again and says why if it still cannot start.
+
+**Endurance**
+- [ ] Leave BIOME running for 30 minutes with a held note now and then and some playing:
+      no crackle, the window stays responsive, the DSP figure stays about the same, and
+      quitting is clean afterwards.
+
+Report the results (or just the lines that failed). Stage 0 is complete when part B
+passes and Roy approves.
+
+## Window test on the Mac (0E)
+
+Keep the speaker or headphone level low. In Terminal:
+
+```
+cd ~/Biome
+./update_mac.sh
+./run_mac.sh
+```
+
+`update_mac.sh` installs the window library (PySide6, about 100 MB) the first time.
+Write down anything that does not match, with any text Terminal printed.
+
+1. A dark window titled BIOME opens. At the top: "Audio 48 kHz" with a green dot, then
+   "Launch Control" and "Launchpad" with green dots if they are plugged in (grey if not),
+   and a MUTE button on the right.
+2. Hold "Hold to play": a note sounds while you hold it and fades when you let go. The
+   "Out" meters move; "1 voice sounding" appears.
+3. Drag any bar left or right while the note sounds: the value changes smoothly and the
+   sound follows without clicks. Pressing a bar without dragging changes nothing.
+4. Play the Launchpad and turn the Launch Control encoders: the bars on screen follow
+   the encoders, and the voice count follows the pads.
+5. Move fader 8 (master volume): the "Master volume" bar follows once the fader has
+   picked up. Then drag the bar on screen: the fader has to be picked up again, so the
+   volume never jumps.
+6. Press MUTE (or the M key, or a controller mute button): it turns red, says MUTED, and
+   sound stops. Press it again to unmute. Screen and controller mute stay in step.
+7. Speak or play into the UMC22 input: the "In" meters move (if they stay empty, allow
+   microphone access for Terminal in System Settings > Privacy & Security > Microphone).
+8. Resize the window, smaller and larger: everything scales with it and stays readable.
+   Press F for full screen and Esc to leave it. Dragging or resizing the window while a
+   note plays must not cause clicks or dropouts.
+9. Unplug and replug a controller: its status dot turns grey, then green again.
+10. Close the window: Terminal prints "Stopped", the controllers return to their normal
+    modes, and `pgrep -l scsynth` prints nothing. Ctrl-C in Terminal does the same.
+11. If you have a touchscreen (or later on the 7-inch screen): steps 2, 3 and 6 by finger.
+12. Regression: `./run_mac.sh play`, `./run_mac.sh audio` and `./run_mac.sh midi` still work.
+
+## Controllers play the test voice (0D)
+
+Use headphones or speakers at a low level: up to eight voices can sound at once.
+In Terminal:
+
+```
+cd ~/Biome
+./update_mac.sh
+./run_mac.sh play
+```
+
+BIOME starts the audio server, connects both controllers and prints the list of
+controls. Leave it running for all the steps below. Write down anything that does
+not match, with any text the terminal printed.
+
+**Launchpad Pro MK3**
+1. The grid lights dim blue, with brighter blue on every C (the root notes). The
+   bottom two buttons of the right-hand column light dim red (mute) and orange (all off).
+2. Press the bottom-left pad: a low note sounds and the pad lights white. Release it:
+   the note fades out over about 1.5 seconds and the pad goes back to its colour.
+3. Each pad to the right is a semitone higher; each row up is five semitones (a fourth)
+   higher. The top-right pad is the highest note.
+4. Hit softly and hard: soft notes are quieter.
+5. Hold a pad and press harder: the sound gets brighter (the filter opens). With
+   Polyphonic aftertouch on, each pad is brightened on its own.
+6. Hold more than eight pads: the first one you pressed fades out, so no more than
+   eight sound at once.
+7. Hold a few pads and press the orange button (right column, second from bottom):
+   all notes fade out.
+
+**Launch Control XL 3**
+8. The eight top-row encoders light up: 1-2 blue, 3-4 purple, 5-6 green, 7 orange, 8 white. The
+   two right-most buttons of the lower button row light dim red and orange.
+9. Hold a pad and turn the top-row encoders, one at a time. The terminal prints each
+   new value. Changes are smooth, with no clicks or jumps:
+   1 filter cutoff, 2 filter width (resonance), 3 movement rate, 4 movement depth,
+   5 attack (next notes), 6 release (on letting go), 7 how much pressure opens the
+   filter, 8 transpose in semitones (next notes).
+10. Fader 8 is master volume, fader 1 is voice level. Soft takeover: if a fader is not
+    at the current value, moving it does nothing at first, and the terminal says
+    where to move it. Move it past that point and it takes over without a jump.
+11. Mute: press the lower-row button 8 (or the red Launchpad button). Sound stops
+    within a moment and the button lights bright red. Press again to unmute.
+
+**Connections and safety**
+12. While a pad is held, unplug the Launchpad: the note fades out; nothing sticks.
+    Plug it back in: the grid lights again and playing works.
+13. Unplug and replug the Launch Control: the encoder lights return; the faders must
+    be picked up again (step 10).
+14. Ctrl-C: sound fades out, both controllers return to their normal modes, and
+    `pgrep -l scsynth` prints nothing.
+15. Regression: `./run_mac.sh audio` and `./run_mac.sh midi` still work as before.
+
+Every control assignment is in `config/controllers/mappings/test_voice.json` and
+`global.json` (since 1A); change those files, not code, to move a control.
+
+## Physical controller tests (from 0C)
+
+- Each pad, button, encoder and fader produces the expected event in the monitor.
+- Unplug and replug each controller while audio plays: audio must continue.
+- Start BIOME with no controllers attached: it must run normally.
+- After quitting, both controllers return to their normal standalone behaviour.
+
+## Musical tests
+
+Use the questions in DESIGN_SPEC.md §11 for each instrument from Stage 2 onward.
+Musical readiness is judged by Roy through playing, not by automated tests.
+
+## Stability tests (from 0F)
+
+- 30-minute soak with sound running and the GUI open, then longer before any live use.
+- GUI stress (resizing, rapid interaction) while listening for dropouts.
+
+## Raspberry Pi deployment tests
+
+To be written at Stage 8.

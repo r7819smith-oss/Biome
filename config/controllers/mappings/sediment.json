@@ -1,0 +1,613 @@
+{
+  "_note": "SEDIMENT mapping (Stage 3, plan agreed by Roy 2026-12-04). Pads: the memory, the last two minutes of the input, newest at the top right; press a pad to play that moment as a grain cloud (SD-B), hold and press harder for more. Launch Control strips 1-4: the four playing layers, each in its colour: top speed, middle grain size, bottom scatter; faders 1-4 their levels. Strip 8 (Roy, 2026-12-05): top Memory length, middle Memory in, bottom Release; fader 8 stays master volume (global.json). SD-C: Shift (Pro MK3 top-left) + pad keeps a fossil; the row under the grid holds fossils 1-8 (Launchpad X: the side buttons 1-6); fader 5 is the fossil level. Left column (printed labels): Clear (hold + pad stops that layer, hold + fossil forgets it), Duplicate = Latch, Quantise = Reverse, Fixed Length = Loop length (free, 1, 2, 4 beats), Play = Hold still (also the Launch Control's Play). SD-D: strip 5 top Erosion, middle Resample, bottom Pitch drift; strip 6 Movement, Tempo, Delay time; strip 7 Reverb size, Delay feedback; faders 6 delay send, 7 reverb send. Shift (tap to latch) gives strips 1-4 Direction, Tone, Width and strip 5 Saturation, Diffusion. Upper buttons 1-4 mute a layer, lower buttons 1-4 latch it. Shared controls (navigation, mute, all off, master volume, record) are in global.json.",
+  "pads": {
+    "devices": [
+      "Launchpad Pro MK3",
+      "Launchpad X"
+    ]
+  },
+  "encoders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 1,
+        "parameter": "sediment.speed_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 1,
+        "parameter": "sediment.size_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 1,
+        "parameter": "sediment.scatter_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 2,
+        "parameter": "sediment.speed_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 2,
+        "parameter": "sediment.size_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 2,
+        "parameter": "sediment.scatter_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 3,
+        "parameter": "sediment.speed_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 3,
+        "parameter": "sediment.size_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 3,
+        "parameter": "sediment.scatter_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 4,
+        "parameter": "sediment.speed_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 4,
+        "parameter": "sediment.size_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 4,
+        "parameter": "sediment.scatter_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 8,
+        "parameter": "sediment.memory_in",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 8,
+        "parameter": "sediment.release",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 8,
+        "parameter": "sediment.length",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 5,
+        "parameter": "sediment.erosion",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 5,
+        "parameter": "sediment.resample",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 5,
+        "parameter": "sediment.drift",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 6,
+        "parameter": "sediment.movement",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "sediment.tempo",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 6,
+        "parameter": "fx.delay_time",
+        "colour": [
+          60,
+          80,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 7,
+        "parameter": "fx.reverb_size",
+        "colour": [
+          60,
+          80,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 7,
+        "parameter": "fx.delay_feedback",
+        "colour": [
+          60,
+          80,
+          110
+        ]
+      }
+    ]
+  },
+  "faders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "strip": 1,
+        "parameter": "sediment.level_1"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 2,
+        "parameter": "sediment.level_2"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 3,
+        "parameter": "sediment.level_3"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 4,
+        "parameter": "sediment.level_4"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 5,
+        "parameter": "sediment.fossil_level"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 6,
+        "parameter": "fx.delay"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 7,
+        "parameter": "fx.reverb"
+      }
+    ]
+  },
+  "buttons": {
+    "_note": "SD-C. fossil_N plays fossil N like a pad (Shift or Clear + it forgets it); modifier is Shift on the Pro MK3; clear, latch, reverse, loop_length and hold_still as in the note above.",
+    "assign": [
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "corner_top_left",
+        "action": "modifier",
+        "colour": [
+          110,
+          110,
+          127
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_1",
+        "action": "fossil_1",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_2",
+        "action": "fossil_2",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_3",
+        "action": "fossil_3",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_4",
+        "action": "fossil_4",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_5",
+        "action": "fossil_5",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_6",
+        "action": "fossil_6",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_7",
+        "action": "fossil_7",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_8",
+        "action": "fossil_8",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "scene_1",
+        "action": "fossil_1",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "scene_2",
+        "action": "fossil_2",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "scene_3",
+        "action": "fossil_3",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "scene_4",
+        "action": "fossil_4",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "scene_5",
+        "action": "fossil_5",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad X",
+        "control": "scene_6",
+        "action": "fossil_6",
+        "colour": [
+          127,
+          92,
+          18
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_3",
+        "action": "clear",
+        "colour": [
+          110,
+          40,
+          20
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_4",
+        "action": "latch",
+        "colour": [
+          60,
+          110,
+          60
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_5",
+        "action": "reverse",
+        "colour": [
+          90,
+          60,
+          120
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_6",
+        "action": "loop_length",
+        "colour": [
+          110,
+          80,
+          30
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_7",
+        "action": "hold_still",
+        "colour": [
+          20,
+          110,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "play",
+        "action": "hold_still",
+        "colour": [
+          20,
+          110,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 1,
+        "action": "mute_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 1,
+        "action": "latch_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 2,
+        "action": "mute_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 2,
+        "action": "latch_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 3,
+        "action": "mute_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 3,
+        "action": "latch_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 4,
+        "action": "mute_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 4,
+        "action": "latch_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "shift",
+        "action": "shift"
+      }
+    ]
+  }
+}

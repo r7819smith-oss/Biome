@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BIOME">
+<meta name="theme-color" content="#101310">
+<title>BIOME</title>
+<style>
+  /* The whole page fits the screen (Roy, 2026-12-04: "should fit to screen size"): the
+     page itself never scrolls. Only a long list (sounds, or more bars than fit) scrolls
+     inside its own panel. */
+  :root {
+    --bg: #101310; --panel: #1a1f1a; --track: #242a24; --border: #3a443a;
+    --text: #e6eae2; --dim: #9aa597; --accent: #8fc47a; --warn: #e0a050; --bad: #e06a5a;
+    --gap: 8px; --r: 9px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 15px/1.25 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+  body { position: fixed; inset: 0; }
+  button { font: inherit; color: inherit; background: var(--track); border: 2px solid var(--border);
+    border-radius: var(--r); padding: 4px 10px; min-height: 36px; cursor: pointer; white-space: nowrap; }
+  button.on { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  button:disabled { opacity: 0.4; }
+  .hidden { display: none !important; }
+  .dim { color: var(--dim); }
+  .small { font-size: 13px; }
+  .row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .row button { flex: none; }
+
+  /* Signing in */
+  #login { max-width: 360px; margin: 14vh auto 0; padding: 0 16px; text-align: center; }
+  #login h1 { font-size: 34px; letter-spacing: 0.2em; margin: 0 0 8px; color: var(--accent); }
+  #code { width: 100%; font-size: 30px; letter-spacing: 0.3em; text-align: center; padding: 10px;
+    background: var(--track); color: var(--text); border: 2px solid var(--border); border-radius: var(--r);
+    margin: 18px 0 12px; -webkit-user-select: text; user-select: text; }
+  #login button { width: 100%; min-height: 48px; }
+
+  /* Playing: header, then the field and the panel side by side (wide) or stacked (tall). */
+  #app { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--gap);
+    padding: calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px)
+             calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 8px); }
+  header { display: flex; align-items: center; gap: 8px; flex: none; }
+  #title { flex: 1; min-width: 0; }
+  #instrument { font-size: 17px; font-weight: 700; }
+  #presetline { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status { width: 10px; height: 10px; border-radius: 50%; background: var(--dim); flex: none; }
+  #meters { display: grid; grid-template-columns: repeat(4, 5px); gap: 2px; height: 30px; flex: none; }
+  .meter { background: var(--track); border-radius: 2px; position: relative; overflow: hidden; }
+  .meter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--accent); }
+  .meter i.hot { background: var(--warn); }
+  .meter i.clip { background: var(--bad); }
+  #mute { min-width: 72px; }
+  #mute.on { background: var(--bad); border-color: var(--bad); color: var(--text); }
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
+  #left { flex: none; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+  #right { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px;
+    background: var(--panel); border-radius: 12px; padding: 8px; }
+  body.wide main { flex-direction: row; }
+  body.wide #left { height: 100%; }
+  body.wide #right { min-width: 0; }
+  #fieldbox { flex: none; align-self: center; }
+  canvas#field { display: block; touch-action: none; border-radius: 10px; }
+  #chips button { padding: 2px 9px; min-height: 32px; font-size: 13px; }
+  #info { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; min-height: 1.25em; }
+
+  /* The panel: Controls, Presets, Sounds */
+  #views button { font-size: 14px; flex: 1; }
+  #views { overflow: visible; }
+  body.wide #tabs, body.wide #chips { flex-wrap: wrap; overflow: visible; }
+  #tabs button { padding: 2px 9px; min-height: 32px; font-size: 13px; }
+  .body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #controls { display: grid; grid-template-columns: 1fr; gap: 6px; align-content: start; }
+  #controls.two { grid-template-columns: 1fr 1fr; }
+  #controls.two .choice { grid-column: 1 / -1; }
+  #controls.two .slider .label { font-size: 13px; padding: 0 8px; }
+  .slider { position: relative; height: var(--row, 46px); background: var(--track);
+    border-radius: var(--r); overflow: hidden; touch-action: pan-y; }
+  .slider .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: 0.55; }
+  .slider .label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; padding: 0 10px; font-size: 14px; pointer-events: none; }
+  .slider .label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slider .label b { font-weight: 600; flex: none; }
+  .slider.held { outline: 2px solid var(--text); }
+  .choice { display: flex; gap: 4px; align-items: center; height: var(--row, 46px); }
+  .choice span { flex: 0 0 38%; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .choice button { flex: 1; height: 100%; min-height: 0; padding: 2px 4px; font-size: 13px; }
+  #presetlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; align-content: start; }
+  #presetlist button { min-height: 44px; white-space: normal; }
+  #presetlist button.user { border-style: dashed; }
+  #presetactions button { flex: 1; font-size: 13px; }
+  #slots button { padding: 2px 9px; min-height: 32px; font-size: 13px; }
+  #soundnow { font-size: 13px; color: var(--dim); flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #soundlist .cat { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin: 8px 2px 4px; }
+  .sound { display: flex; gap: 6px; margin-bottom: 5px; }
+  .sound .use { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; min-height: 40px; }
+  .sound .use small { color: var(--dim); margin-left: 6px; }
+  .sound .use.on small { color: var(--bg); }
+  .sound .play { flex: none; width: 48px; min-height: 40px; padding: 0; }
+  .sound .play.on { background: var(--warn); border-color: var(--warn); color: var(--bg); }
+  #messages { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  #offline { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px; padding-bottom: calc(env(safe-area-inset-bottom) + 10px);
+    background: var(--bad); color: var(--text); text-align: center; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<section id="login" class="hidden">
+  <h1>BIOME</h1>
+  <div class="dim">Type the access code shown on BIOME's System page.</div>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+  <button id="go" class="on">Open</button>
+  <p id="loginwhy" class="dim small"></p>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <span id="status" title="Audio"></span>
+    <div id="title"><div id="instrument">BIOME</div><div id="presetline"></div></div>
+    <div id="meters" title="In L, In R, Out L, Out R">
+      <div class="meter"><i></i></div><div class="meter"><i></i></div>
+      <div class="meter"><i></i></div><div class="meter"><i></i></div>
+    </div>
+    <button id="mute">Mute</button>
+  </header>
+  <main>
+    <div id="left">
+      <div id="fieldbox"><canvas id="field"></canvas></div>
+      <div id="chips" class="row"></div>
+      <div id="info"></div>
+    </div>
+    <div id="right">
+      <div id="views" class="row">
+        <button data-view="controls" class="on">Controls</button>
+        <button data-view="presets">Presets</button>
+        <button data-view="sounds">Sounds</button>
+      </div>
+      <div id="view-controls" class="view" style="display:flex; flex-direction:column; gap:6px; flex:1; min-height:0">
+        <div id="tabs" class="row"></div>
+        <div id="controls" class="body"></div>
+      </div>
+      <div id="view-presets" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
+        <div id="presetlist" class="body"></div>
+        <div id="presetactions" class="row">
+          <button id="p_defaults">Defaults</button>
+          <button id="p_save">Save</button>
+          <button id="p_new">Save as new</button>
+        </div>
+      </div>
+      <div id="view-sounds" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
+        <div id="slots" class="row"></div>
+        <div id="soundnow"></div>
+        <div id="soundlist" class="body"></div>
+      </div>
+      <div id="messages"></div>
+    </div>
+  </main>
+</section>
+<div id="offline" class="hidden">Not connected to BIOME: trying again...</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let state = null, tab = "", built = "", polling = false, failures = 0, view = "controls";
+let slot = "", sounds = { key: "", sounds: [] }, soundsBuilt = "", fetchingSounds = false;
+const local = {};        // parameter id -> {pos, until}: what a finger is doing right now
+const POLL_MS = 120, HOLD_MS = 700, SEND_MS = 60;
+
+async function post(path, data) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify(data), credentials: "same-origin" });
+  if (r.status === 401) showLogin("");
+  return r;
+}
+// One command at a time, in order: a press must reach BIOME before its release.
+let queue = Promise.resolve();
+function send(name, ...args) {
+  queue = queue.then(() => post("/command", { name, args })).catch(() => {});
+}
+
+// Signing in ---------------------------------------------------------------------------
+function showLogin(why) {
+  polling = false;
+  $("app").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("loginwhy").textContent = why;
+}
+$("go").onclick = async () => {
+  const r = await post("/login", { code: $("code").value });
+  if (r.ok) { $("login").classList.add("hidden"); start(); return; }
+  const why = (await r.json().catch(() => ({}))).why;
+  showLogin(why === "wait" ? "Too many wrong codes: wait a minute, then try again."
+                           : "That code is not right. Check the System page on BIOME.");
+};
+$("code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("go").click(); });
+
+// Polling ------------------------------------------------------------------------------
+function start() { if (!polling) { polling = true; poll(); } }
+async function poll() {
+  if (!polling) return;
+  if (document.hidden) { setTimeout(poll, 500); return; }
+  try {
+    const r = await fetch("/state", { credentials: "same-origin", cache: "no-store" });
+    if (r.status === 401) { showLogin(""); return; }
+    state = await r.json();
+    failures = 0;
+    $("offline").classList.add("hidden");
+    if ($("app").classList.contains("hidden")) { $("app").classList.remove("hidden"); layout(); }
+    render();
+  } catch (e) {
+    if (++failures > 3) $("offline").classList.remove("hidden");
+  }
+  setTimeout(poll, failures ? 1000 : POLL_MS);
+}
+
+// Fitting the screen ------------------------------------------------------------------
+// Wide screens (iPad, phone on its side): the field on the left as tall as it can be,
+// the panel on the right. Tall screens (phone upright): the field on top, at most a
+// little under half the height, the panel below.
+function layout() {
+  const app = $("app"), main = app.querySelector("main");
+  const W = main.clientWidth, H = main.clientHeight;
+  const wide = W > H * 1.05;
+  document.body.classList.toggle("wide", wide);
+  const extra = $("chips").offsetHeight + $("info").offsetHeight + 12;
+  let side = wide ? Math.min(H - extra, W * 0.55) : Math.min(W, H * 0.42 - extra);
+  side = Math.max(120, Math.floor(side));
+  canvas.style.width = canvas.style.height = side + "px";
+  $("left").style.width = wide ? side + "px" : "";
+  sizeRows();
+  if (state) draw();
+}
+window.addEventListener("resize", layout);
+window.addEventListener("orientationchange", () => setTimeout(layout, 200));
+
+// Bars share the panel's height, so a tab's controls all show without scrolling (they
+// stay at least 30 pixels tall; more than that fits scrolls inside the panel).
+function sizeRows() {
+  const box = $("controls"), items = [...box.children];
+  if (!items.length) return;
+  const H = box.clientHeight, gap = 6;
+  const fits = (rows) => Math.floor((H - gap * (rows - 1)) / rows);
+  // One column if the bars can be 40 pixels tall; else two (a Synth/Grains choice keeps
+  // a whole row to itself).
+  const wide = items.filter((el) => el.classList.contains("choice")).length;
+  const rows2 = wide + Math.ceil((items.length - wide) / 2);
+  const two = items.length > 4 && (box.clientWidth > 520 || fits(items.length) < 40);
+  box.classList.toggle("two", two);
+  const h = fits(two ? rows2 : items.length);
+  box.style.setProperty("--row", Math.max(30, Math.min(56, h)) + "px");
+}
+
+// Drawing ------------------------------------------------------------------------------
+const canvas = $("field"), ctx = canvas.getContext("2d");
+function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+function grid() {
+  const w = canvas.width, side = w * 0.96, cell = side / 8;
+  return { left: (w - side) / 2, top: (w - side) / 2, cell };
+}
+function sizeCanvas() {  // the canvas pixels follow its size on screen
+  const ratio = window.devicePixelRatio || 1, w = Math.round(canvas.clientWidth * ratio);
+  if (canvas.width !== w) { canvas.width = w; canvas.height = w; }
+}
+function draw() {
+  sizeCanvas();
+  const v = state.visual || {}, w = canvas.width, s = w / 400;
+  ctx.clearRect(0, 0, w, w);
+  if (v.placeholder || (!v.field && !v.held)) {
+    ctx.fillStyle = "#9aa597"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `700 ${28 * s}px -apple-system, sans-serif`;
+    ctx.fillText(state.instrument, w / 2, w * 0.44);
+    ctx.font = `${14 * s}px -apple-system, sans-serif`;
+    if (v.placeholder) ctx.fillText(`Not built yet${v.stage ? ` (Stage ${v.stage})` : ""}: no sound`, w / 2, w * 0.56);
+    return;
+  }
+  const { left, top, cell } = grid();
+  const centre = (x, y) => [left + (x + 0.5) * cell, top + (y + 0.5) * cell];
+  const circle = (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
+  if (v.held) {                                       // the test voice: the pad grid
+    const held = new Set(v.held.map((h) => h[0] + "," + h[1]));
+    const roots = new Set((v.roots || []).map((h) => h[0] + "," + h[1]));
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const k = x + "," + y, g = cell * 0.08;
+      ctx.fillStyle = held.has(k) ? "#8fc47a" : "#242a24";
+      ctx.strokeStyle = roots.has(k) ? "#9aa597" : "#3a443a"; ctx.lineWidth = 1.5 * s;
+      ctx.beginPath(); ctx.roundRect(left + x * cell + g, top + y * cell + g, cell - 2 * g, cell - 2 * g, cell * 0.12);
+      ctx.fill(); if (!held.has(k)) ctx.stroke();
+    }
+    return;
+  }
+  const colours = (v.palette || []).map((p) => p[1]);
+  const res = Math.max(0, Math.min(1, v.resources ?? 0.5));
+  const dark = 1 - 0.25 * (v.population || 0) / 16;
+  ctx.fillStyle = `rgb(${(30 - 16 * res) * dark | 0},${(22 + 12 * res) * dark | 0},${(14 + 4 * res) * dark | 0})`;
+  ctx.beginPath(); ctx.roundRect(left, top, cell * 8, cell * 8, cell * 0.2); ctx.fill();
+  ctx.strokeStyle = "rgb(40,52,38)"; ctx.lineWidth = Math.max(1, s);
+  for (let i = 0; i <= 8; i++) {
+    ctx.beginPath(); ctx.moveTo(left + i * cell, top); ctx.lineTo(left + i * cell, top + 8 * cell); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, top + i * cell); ctx.lineTo(left + 8 * cell, top + i * cell); ctx.stroke();
+  }
+  for (const [x, y, sp, strength] of v.residues || []) {
+    ctx.strokeStyle = rgba(colours[sp], 0.55 * strength); ctx.lineWidth = 2 * s;
+    circle(...centre(x, y), cell * 0.3); ctx.stroke();
+  }
+  for (const [ax, ay, bx, by, sa, sb] of v.relations || []) {
+    const a = colours[sa], b = colours[sb];
+    ctx.strokeStyle = `rgba(${(a[0] + b[0]) >> 1},${(a[1] + b[1]) >> 1},${(a[2] + b[2]) >> 1},0.27)`;
+    ctx.lineWidth = 1.2 * s; ctx.beginPath(); ctx.moveTo(...centre(ax, ay)); ctx.lineTo(...centre(bx, by)); ctx.stroke();
+  }
+  ctx.setLineDash([3 * s, 4 * s]);
+  for (const [ax, ay, bx, by, sp] of v.links || []) {
+    ctx.strokeStyle = rgba(colours[sp], 0.43); ctx.lineWidth = 1.5 * s;
+    ctx.beginPath(); ctx.moveTo(...centre(ax, ay)); ctx.lineTo(...centre(bx, by)); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const field = v.field || [], space = Math.max(0, Math.min(1, v.space || 0));
+  if (space > 0.02) for (const [, sp, x, y, energy] of field) {
+    ctx.fillStyle = rgba(colours[sp], 0.18 * space * energy);
+    circle(...centre(x, y), cell * (0.45 + 0.5 * space)); ctx.fill();
+  }
+  const adjusting = state.adjusting || [];
+  if (adjusting.length > 2 && adjusting[2] !== null) for (const [, sp, x, y] of field) {
+    if (sp !== adjusting[2]) continue;
+    ctx.strokeStyle = rgba(colours[sp], 1); ctx.lineWidth = 2.5 * s;
+    circle(...centre(x, y), cell * 0.47); ctx.stroke();
+  }
+  const converting = v.converting || {}, gains = v.gain || [];
+  for (const [oid, sp, x, y, energy, life, frozen, seedling] of field) {
+    let c = colours[sp];
+    if (converting[oid]) {
+      const [was, k] = converting[oid], o = colours[was];
+      c = [o[0] + (c[0] - o[0]) * k, o[1] + (c[1] - o[1]) * k, o[2] + (c[2] - o[2]) * k].map(Math.round);
+    }
+    let fade = life < 0.8 ? 1 : Math.max(0.25, 1 - (life - 0.8) / 0.2 * 0.75);
+    if (sp < gains.length) fade *= 0.25 + 0.75 * gains[sp];
+    const [cx, cy] = centre(x, y), r = cell * (0.14 + 0.3 * energy);
+    circle(cx, cy, r);
+    if (seedling) { ctx.strokeStyle = rgba(c, fade); ctx.lineWidth = 2 * s; ctx.stroke(); }
+    else { ctx.fillStyle = rgba(c, fade); ctx.fill(); }
+    if (frozen) { ctx.strokeStyle = "rgb(230,235,255)"; ctx.lineWidth = 2.5 * s; circle(cx, cy, cell * 0.44); ctx.stroke(); }
+    if (oid === v.selected) {
+      ctx.strokeStyle = "#e6eae2"; ctx.lineWidth = 1.5 * s; ctx.setLineDash([4 * s, 3 * s]);
+      ctx.strokeRect(left + Math.round(x) * cell + 2, top + Math.round(y) * cell + 2, cell - 4, cell - 4);
+      ctx.setLineDash([]);
+    }
+  }
+  if (v.cursor) {           // the square the Launchpad arrows are on (NAV-B)
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3 * s;
+    ctx.strokeRect(left + v.cursor[0] * cell + 1, top + v.cursor[1] * cell + 1, cell - 2, cell - 2);
+  }
+}
+
+// Touching the field: the same as touching the pads on the screen --------------------
+let pressed = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (!state || !state.visual || !state.visual.field) return;
+  const rect = canvas.getBoundingClientRect(), k = canvas.width / rect.width;
+  const { left, top, cell } = grid();
+  const x = Math.floor(((e.clientX - rect.left) * k - left) / cell), y = Math.floor(((e.clientY - rect.top) * k - top) / cell);
+  if (x < 0 || y < 0 || x > 7 || y > 7) return;
+  pressed = [x, y];
+  canvas.setPointerCapture(e.pointerId);
+  send("touch", "pad", [x, y, true]);
+});
+const release = () => { if (pressed) { send("touch", "pad", [pressed[0], pressed[1], false]); pressed = null; } };
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", release);
+
+// The rest of the page ----------------------------------------------------------------
+function render() {
+  const s = state;
+  $("instrument").textContent = s.instrument + (s.switching ? "..." : "");
+  $("presetline").textContent = (s.preset ? s.preset + (s.preset_modified ? " (changed)" : "") : "No preset") +
+    ` · ${s.voices} ${s.voices_word}${s.voices === 1 ? "" : "s"}`;
+  $("status").style.background = s.audio === "running" ? "#8fc47a" : s.audio === "failed" ? "#e06a5a" : "#e0a050";
+  $("status").title = `Audio ${s.audio}${s.audio_detail ? ": " + s.audio_detail : ""}`;
+  $("mute").classList.toggle("on", s.muted);
+  $("mute").textContent = s.muted ? "Muted" : "Mute";
+  draw();
+  chips();
+  info();
+  meters();
+  if (view === "controls") controls();
+  if (view === "presets") presets();
+  if (view === "sounds") soundsView();
+  const last = (s.messages || []).slice(-1)[0];
+  $("messages").textContent = (last ? last + " · " : "") + `BIOME ${s.version} · load ${s.dsp[0]}%`;
+}
+
+for (const b of $("views").children) b.onclick = () => {
+  view = b.dataset.view;
+  for (const o of $("views").children) o.classList.toggle("on", o === b);
+  for (const v of document.querySelectorAll(".view")) {
+    const on = v.id === "view-" + view;
+    v.classList.toggle("hidden", !on);
+    v.style.display = on ? "flex" : "";
+  }
+  built = soundsBuilt = ""; $("presetlist").dataset.key = "";
+  if (state) render();
+  sizeRows();
+};
+
+function chips() {
+  const v = state.visual || {}, box = $("chips"), palette = v.palette || [];
+  const key = palette.map((p) => p[0]).join("|");
+  box.classList.toggle("hidden", !palette.length);
+  $("info").classList.toggle("hidden", !palette.length);
+  if (box.dataset.key !== key) {
+    box.dataset.key = key; box.innerHTML = "";
+    palette.forEach(([name], i) => {
+      const b = document.createElement("button");
+      b.textContent = name; b.onclick = () => send("set", "mycelium.species", i);
+      box.appendChild(b);
+    });
+    if (palette.length) {
+      const f = document.createElement("button"); f.id = "freeze";
+      f.onclick = () => send("touch", "freeze", true); box.appendChild(f);
+    }
+    layout();
+  }
+  [...box.children].forEach((b, i) => {
+    if (b.id === "freeze") {
+      b.disabled = !v.info; b.textContent = v.info && v.info[4] ? "Unfreeze" : "Freeze";
+      return;
+    }
+    const c = palette[i][1], on = i === v.species;
+    b.style.borderColor = rgba(c, 1);
+    b.style.background = on ? rgba(c, 1) : "";
+    b.style.color = on ? "#101310" : rgba(c, 1);
+  });
+}
+
+function info() {
+  const v = state.visual || {}, parts = [];
+  const a = state.adjusting || [];
+  if (a.length > 1) parts.push(`${a[0]}: ${a[1]}${a[3] ? " (move to take over)" : ""}`);
+  if (v.field) {
+    parts.push(`${v.population || 0} of ${v.limit || 16}${v.paused ? ", paused" : ""}`);
+    if (v.info) {
+      const [name, energy, age, lifespan, frozen] = v.info;
+      parts.push(`${name} ${Math.round(energy * 100)}%, ${age}/${lifespan} s${frozen ? ", frozen" : ""}`);
+    }
+  }
+  $("info").textContent = parts.join(" · ");
+}
+
+function meters() {
+  const bars = document.querySelectorAll(".meter i");
+  state.levels.forEach((level, i) => {
+    const db = level > 1e-6 ? 20 * Math.log10(level) : -99;
+    const f = Math.max(0, Math.min(1, (db + 60) / 60));
+    bars[i].style.height = (f * 100).toFixed(1) + "%";
+    bars[i].className = db > -1 ? "clip" : db > -9 ? "hot" : "";
+  });
+}
+
+function presets() {
+  const box = $("presetlist"), s = state;
+  const key = s.presets.map((p) => p.join("/")).join("|");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key; box.innerHTML = "";
+    for (const [name, kind, problem] of s.presets) {
+      const b = document.createElement("button");
+      b.textContent = name; b.dataset.name = name; b.dataset.kind = kind;
+      if (kind === "user") b.classList.add("user");
+      b.disabled = !!problem;
+      b.onclick = () => send("preset_recall", name, kind);
+      box.appendChild(b);
+    }
+  }
+  for (const b of box.children)
+    b.classList.toggle("on", b.dataset.name === s.preset && b.dataset.kind === s.preset_kind);
+  $("p_save").disabled = !(s.preset && s.preset_kind === "user" && s.preset_modified);
+}
+$("p_defaults").onclick = () => send("preset_defaults");
+$("p_save").onclick = () => send("preset_save");
+$("p_new").onclick = () => send("preset_save_new");
+$("mute").onclick = () => send("mute", !(state && state.muted));
+
+function controls() {
+  const s = state, groups = s.groups;
+  if (!groups.some((g) => g[0] === tab)) tab = groups.length > 1 ? groups[1][0] : (groups[0] || [""])[0];
+  const byId = Object.fromEntries(s.params.map((p) => [p.id, p]));
+  const group = groups.find((g) => g[0] === tab) || ["", null, []];
+  const key = s.instrument_id + "|" + groups.map((g) => g[0]).join(",") + "|" + tab + "|" + group[2].join(",");
+  if (built !== key) {
+    built = key;
+    const tabs = $("tabs"); tabs.innerHTML = "";
+    for (const [label, rgb] of groups) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (rgb) b.style.borderColor = rgba(rgb, 1);
+      b.classList.toggle("on", label === tab);
+      if (rgb && label === tab) b.style.background = rgba(rgb, 1);
+      b.onclick = () => { tab = label; render(); };
+      tabs.appendChild(b);
+    }
+    const on = tabs.querySelector(".on");
+    if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const box = $("controls"); box.innerHTML = "";
+    for (const pid of group[2]) {
+      const p = byId[pid]; if (!p) continue;
+      box.appendChild(p.labels && p.labels.length <= 4 ? choice(p) : slider(p, group[1]));
+    }
+    sizeRows();
+  }
+  for (const el of $("controls").children) {
+    const p = byId[el.dataset.id]; if (!p) continue;
+    if (el.classList.contains("choice")) {
+      const n = p.labels.length, i = Math.round(p.pos * (n - 1));
+      [...el.querySelectorAll("button")].forEach((b, j) => b.classList.toggle("on", j === i));
+    } else {
+      const held = local[p.id] && local[p.id].until > Date.now();
+      const pos = held ? local[p.id].pos : p.pos;
+      el.querySelector(".fill").style.width = (pos * 100).toFixed(1) + "%";
+      el.querySelector(".label b").textContent = p.text;
+    }
+  }
+}
+
+function choice(p) {
+  const el = document.createElement("div");
+  el.className = "choice"; el.dataset.id = p.id;
+  const name = document.createElement("span"); name.textContent = p.name; el.appendChild(name);
+  p.labels.forEach((label, j) => {
+    const b = document.createElement("button"); b.textContent = label;
+    b.onclick = () => send("set_position", p.id, p.labels.length > 1 ? j / (p.labels.length - 1) : 0);
+    el.appendChild(b);
+  });
+  return el;
+}
+
+// A bar moves by how far the finger slides, as on BIOME's screen: touching it never
+// makes the value jump (safer for the volume).
+function slider(p, rgb) {
+  const el = document.createElement("div");
+  el.className = "slider"; el.dataset.id = p.id;
+  el.innerHTML = `<div class="fill"></div><div class="label"><span></span><b></b></div>`;
+  el.querySelector(".label span").textContent = p.name;
+  if (rgb) el.querySelector(".fill").style.background = rgba(rgb, 1);
+  let start = null, lastSent = 0, timer = null;
+  const flush = () => { timer = null; lastSent = Date.now(); send("set_position", p.id, local[p.id].pos); };
+  el.addEventListener("pointerdown", (e) => {
+    const now = state.params.find((q) => q.id === p.id);
+    start = { x: e.clientX, pos: local[p.id] && local[p.id].until > Date.now() ? local[p.id].pos : (now ? now.pos : p.pos) };
+    el.classList.add("held");
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const pos = Math.max(0, Math.min(1, start.pos + (e.clientX - start.x) / el.clientWidth));
+    local[p.id] = { pos, until: Date.now() + HOLD_MS };
+    el.querySelector(".fill").style.width = (pos * 100).toFixed(1) + "%";
+    if (!timer) timer = setTimeout(flush, Math.max(0, SEND_MS - (Date.now() - lastSent)));
+  });
+  const end = () => { start = null; el.classList.remove("held"); };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  return el;
+}
+
+// Sounds: which sound each species plays, as the Samples page's "Use for" ---------------
+async function loadSounds() {
+  if (fetchingSounds) return;
+  fetchingSounds = true;
+  try {
+    const r = await fetch("/sounds", { credentials: "same-origin", cache: "no-store" });
+    if (r.ok) { sounds = await r.json(); soundsBuilt = ""; }
+  } catch (e) {}
+  fetchingSounds = false;
+}
+
+function soundsView() {
+  const s = state, slots = s.slots || [];
+  if (sounds.key !== s.sounds_key) { loadSounds(); }
+  if (!slots.some((x) => x[0] === slot)) slot = s.slot_focus || (slots[0] || [""])[0];
+  const chosen = (slots.find((x) => x[0] === slot) || ["", "", ""])[2];
+  const palette = (s.visual && s.visual.palette) || [];
+  const colour = (i) => (palette[i] || [null, null])[1];
+  const key = [sounds.key, slot, chosen, slots.map((x) => x[0] + x[2]).join(","), s.audition.join("|")].join("/");
+  if (soundsBuilt === key) return;
+  soundsBuilt = key;
+  const row = $("slots"); row.innerHTML = "";
+  slots.forEach(([id, label], i) => {
+    const b = document.createElement("button"), c = colour(i);
+    b.textContent = label;
+    if (c) { b.style.borderColor = rgba(c, 1); b.style.color = id === slot ? "#101310" : rgba(c, 1); }
+    if (id === slot) { b.classList.add("on"); if (c) b.style.background = rgba(c, 1); }
+    b.onclick = () => { slot = id; soundsBuilt = ""; render(); };
+    row.appendChild(b);
+  });
+  const label = (slots.find((x) => x[0] === slot) || ["", ""])[1];
+  $("soundnow").textContent = slots.length ? `${label} plays: ${chosen || "its demo sound"}` :
+    "This instrument does not use sounds.";
+  const list = $("soundlist"); list.innerHTML = "";
+  if (!slots.length) return;
+  if (!sounds.sounds.length) {
+    list.innerHTML = `<div class="dim small">No sounds in the library yet (or still looking).</div>`; return;
+  }
+  const [playing, playingRel] = s.audition;
+  let cat = null;
+  for (const [rel, name, category, seconds] of sounds.sounds) {
+    if (category !== cat) {
+      cat = category;
+      const h = document.createElement("div"); h.className = "cat"; h.textContent = category || "Sounds";
+      list.appendChild(h);
+    }
+    const line = document.createElement("div"); line.className = "sound";
+    const use = document.createElement("button"); use.className = "use";
+    use.textContent = name;
+    const small = document.createElement("small");
+    small.textContent = seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}` : `${seconds} s`;
+    use.appendChild(small);
+    if (rel === chosen) use.classList.add("on");
+    use.onclick = () => send("use_sample", slot, rel);
+    const play = document.createElement("button"); play.className = "play";
+    const on = playing !== "idle" && playingRel === rel;
+    play.textContent = on ? "■" : "▶";
+    play.classList.toggle("on", on);
+    play.title = on ? "Stop" : "Listen";
+    play.onclick = () => on ? send("audition_stop") : send("audition", rel);
+    line.appendChild(use); line.appendChild(play);
+    list.appendChild(line);
+  }
+}
+
+layout();
+start();
+</script>
+</body>
+</html>

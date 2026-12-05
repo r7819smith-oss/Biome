@@ -1,0 +1,319 @@
+"""Developer soak test (0F): BIOME's control thread and real audio server under steady,
+simulated playing for a number of minutes.
+
+    .venv/bin/python scripts/soak_test.py --minutes 30 [--window]
+
+Simulated Launchpad and Launch Control messages arrive from a separate thread, as real
+MIDI does, and press pads, apply pressure, turn encoders, move faders, toggle mute and
+(since 1B) now and then switch instrument with the Launchpad selector, mostly back to the
+test voice. Since 1E the "screen" also acts every few seconds, as the window would:
+recalling presets, default settings, input gain, the hold-to-play note and switching
+instrument from the home screen.
+Every 30 seconds it prints the audio load, late messages, control-loop delay, memory
+and the number of synths in the server. At the end it releases everything and checks
+that no synths are left over and the server reported no errors.
+
+Since 2F, `--autonomous` instead chooses MYCELIUM, plants one organism of each species
+and then leaves it alone (no MIDI, no screen), as Roy might leave it growing for an
+hour. It also reports the population and output level, and checks that the field stays
+within its limits, keeps living and keeps sounding.
+
+Since SG-F, `--autonomous` plants all eight species with Mist and Bloom on grains, and
+once a minute flips a species' Synth/Grains switch or gives a species another demo
+sound, so sounds are loaded and freed all along; it checks the number of sounds in the
+server stays bounded.
+
+Plays sound at a low level (master -30 dB): turn monitoring down. Real controllers are
+not used, so it can run while they are unplugged.
+"""
+
+import argparse
+import random
+import resource
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import mido  # noqa: E402
+
+from biome.config import load_config  # noqa: E402
+from biome.core.control import ControlThread  # noqa: E402
+from biome.hal.controllers import load_profiles  # noqa: E402
+from biome.hal.midi import MidiManager  # noqa: E402
+
+LPP = "Launchpad Pro MK3 LPProMK3 MIDI"
+LCX_IN, LCX_OUT = "LCXL3 9 DAW Out", "LCXL3 9 DAW In"
+
+
+class Port:
+    def __init__(self, callback=None):
+        self.callback = callback
+        self.sent = 0
+
+    def send(self, msg):
+        self.sent += 1
+
+    def close(self):
+        self.callback = None
+
+
+class SimulatedBackend:
+    def __init__(self):
+        self.inputs = {}
+
+    def input_names(self):
+        return [LPP, LCX_IN]
+
+    def output_names(self):
+        return [LPP, LCX_OUT]
+
+    def open_input(self, name, callback):
+        self.inputs[name] = Port(callback)
+        return self.inputs[name]
+
+    def open_output(self, name):
+        return Port()
+
+
+def player(backend, stop, rng):
+    held = []
+    while not stop.is_set():
+        lpp, lcx = backend.inputs.get(LPP), backend.inputs.get(LCX_IN)
+        if not (lpp and lpp.callback and lcx and lcx.callback):
+            time.sleep(0.1)
+            continue
+        r = rng.random()
+        if r < 0.25 or not held:
+            note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=rng.randrange(1, 128)))
+            held.append(note)
+        elif r < 0.45:
+            note = held.pop(rng.randrange(len(held)))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.75:
+            lpp.callback(mido.Message("polytouch", note=rng.choice(held), value=rng.randrange(128)))
+        elif r < 0.9:
+            cc = 77 + rng.randrange(8)                      # relative top-row encoders
+            lcx.callback(mido.Message("control_change", channel=15, control=cc,
+                                      value=64 + rng.choice((-3, -1, 1, 3))))
+        elif r < 0.993:
+            lcx.callback(mido.Message("control_change", channel=15, control=5,   # fader 1
+                                      value=rng.randrange(128)))
+        elif r < 0.996:
+            for value in (127, 0):                           # mute button press and release
+                lcx.callback(mido.Message("control_change", channel=0, control=52, value=value))
+        else:                                                # selector (top_1, CC 91), then
+            for note in held:                                # a top-row pad
+                lpp.callback(mido.Message("note_on", note=note, velocity=0))
+            held.clear()
+            lpp.callback(mido.Message("control_change", control=91, value=127))
+            lpp.callback(mido.Message("control_change", control=91, value=0))
+            x = 0 if rng.random() < 0.6 else rng.randrange(6)
+            lpp.callback(mido.Message("note_on", note=81 + x, velocity=100))
+            lpp.callback(mido.Message("note_on", note=81 + x, velocity=0))
+        while len(held) > 10:
+            lpp.callback(mido.Message("note_on", note=held.pop(0), velocity=0))
+        time.sleep(rng.uniform(0.005, 0.05))
+    for note in held:
+        backend.inputs[LPP].callback(mido.Message("note_on", note=note, velocity=0))
+
+
+def plant_mycelium(control) -> None:
+    """Choose MYCELIUM with its default settings and plant one organism of each species,
+    spread over the field, as from the screen (short presses)."""
+    control.command("select_instrument", "mycelium")
+    time.sleep(2.0)                                   # the switching fade
+    control.command("preset_defaults")
+    # Second growth (SG-F): all eight species, Mist and Bloom on grains.
+    control.command("set", "mycelium.grains_mist", 1)
+    control.command("set", "mycelium.grains_bloom", 1)
+    for species, (x, y) in enumerate(((1, 6), (3, 4), (5, 5), (6, 2), (2, 1), (0, 3),
+                                      (7, 7), (4, 0))):
+        control.command("set", "mycelium.species", species)
+        control.command("touch", "pad", (x, y, True))
+        control.command("touch", "pad", (x, y, False))
+        time.sleep(0.2)
+
+
+class FieldWatch:
+    """Follows MYCELIUM while it plays itself (2F)."""
+
+    MAX_SYNTHS = 3 + 16 + 16 + 1        # output group, living, fading, the pulse clock
+
+    def __init__(self):
+        self.samples = 0
+        self.alive = 0                  # samples with at least one organism
+        self.sounding = 0               # samples with output above -90 dB
+        self.most = self.most_synths = 0
+        self.over_limit = 0
+        self.last_report = 0.0
+        self.first_rss = None
+
+    def watch(self, s, synths: int) -> None:
+        now = time.monotonic()
+        if now - self.last_report < 1.0:
+            return
+        self.last_report = now
+        v = s.visual or {}
+        population = len(v.get("field", ()))
+        limit = int({p.id: p.value for p in s.params}.get("mycelium.population", 16))
+        self.samples += 1
+        self.alive += population > 0
+        self.sounding += max(s.output_levels) > 10 ** (-90 / 20)
+        self.most = max(self.most, population)
+        self.most_synths = max(self.most_synths, synths)
+        self.over_limit += population > limit or synths > self.MAX_SYNTHS
+        if self.samples % 30 == 0:
+            species = sorted({f[1] for f in v.get("field", ())})
+            print(f"      field: {population} organisms, species {species}, "
+                  f"output peak {max(s.output_levels):.4f}", flush=True)
+
+    def report(self) -> bool:
+        alive = self.alive / max(1, self.samples)
+        sounding = self.sounding / max(1, self.samples)
+        print(f"Field: alive {alive:.0%} of the time, sounding {sounding:.0%}, most organisms "
+              f"{self.most}, most synths {self.most_synths} (limit {self.MAX_SYNTHS}), "
+              f"over a limit {self.over_limit} times.")
+        return self.over_limit == 0 and alive > 0.95 and sounding > 0.9
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--minutes", type=float, default=5)
+    ap.add_argument("--window", action="store_true", help="also run the window (offscreen is fine)")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--autonomous", action="store_true",
+                    help="MYCELIUM left alone after planting (2F) instead of simulated playing")
+    args = ap.parse_args()
+
+    config = load_config()
+    config["audio"]["initial_master_db"] = -30.0
+    backend = SimulatedBackend()
+    control = ControlThread(config, midi=MidiManager(backend=backend, profiles=load_profiles()))
+    control.start()
+    while control.snapshot().audio == "starting":
+        time.sleep(0.05)
+    if control.snapshot().audio != "running":
+        print("Audio did not start:", control.snapshot().audio_detail)
+        control.stop()
+        return 1
+
+    stop = threading.Event()
+    if args.autonomous:
+        random.seed(args.seed)
+        plant_mycelium(control)
+    else:
+        threading.Thread(target=player, args=(backend, stop, random.Random(args.seed)),
+                         daemon=True).start()
+
+    app = window = None
+    if args.window:
+        from PySide6.QtWidgets import QApplication
+        from biome.ui.window import MainWindow
+        app = QApplication([])
+        window = MainWindow(control)
+        window.show()
+
+    screen_rng = random.Random(args.seed + 1000)
+    factory = [p.name for p in control.presets.list("test_voice") if p.kind == "factory"]
+    next_screen = time.monotonic() + 3
+    screen_actions = 0
+
+    def screen_action():
+        r = screen_rng.random()
+        if r < 0.45:
+            control.command("preset_recall", screen_rng.choice(factory), "factory")
+        elif r < 0.55:
+            control.command("preset_defaults")
+        elif r < 0.7:
+            control.command("set", "input.gain", screen_rng.uniform(-12, 12))
+        elif r < 0.85:
+            control.command("screen_note", True)
+            control.command("screen_note", False)
+        elif r < 0.95:
+            control.command("select_instrument", screen_rng.choice(["mycelium", "prism"]))
+        else:
+            control.command("select_instrument", "test_voice")
+
+    end = time.monotonic() + args.minutes * 60
+    next_report = 0.0
+    worst_loop = worst_peak = 0.0
+    print(" min   DSP avg/peak  late  loop ms  voices  synths  RSS MB  errors  instrument")
+    field = FieldWatch() if args.autonomous else None
+    growth_rng = random.Random(args.seed + 2000)
+    next_growth = time.monotonic() + 60
+    most_sounds = 0
+    while time.monotonic() < end:
+        if app:
+            app.processEvents()
+        s = control.snapshot()
+        worst_loop, worst_peak = max(worst_loop, s.loop_ms), max(worst_peak, s.dsp_peak)
+        if time.monotonic() >= next_report:
+            next_report = time.monotonic() + 30
+            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            rss_mb = rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024
+            synths = control.engine.synth_count if control.engine else -1
+            elapsed = args.minutes - (end - time.monotonic()) / 60
+            print(f"{elapsed:4.1f}  {s.dsp_avg:5.1f}/{s.dsp_peak:5.1f}  {s.late_messages:4d}  "
+                  f"{s.loop_ms:7.1f}  {s.voices:6d}  {synths:6d}  {rss_mb:6.1f}  {s.internal_errors:6d}  "
+                  f"{s.instrument}",
+                  flush=True)
+        if s.audio != "running":
+            print("Audio state changed to", s.audio, s.audio_detail)
+        if field:
+            field.watch(s, control.engine.synth_count if control.engine else -1)
+            most_sounds = max(most_sounds, len(control.bank.loaded()))
+            if time.monotonic() >= next_growth:         # SG-F: switches and sound changes
+                next_growth = time.monotonic() + 60
+                from biome.instruments.ecosystem import SPECIES
+                name = growth_rng.choice([n for n in SPECIES if n != "spore"])
+                if growth_rng.random() < 0.5:
+                    on = int({p.id: p.value for p in s.params}.get(f"mycelium.grains_{name}", 0))
+                    control.command("set", f"mycelium.grains_{name}", 1 - on)
+                else:
+                    sounds = [x.rel for x in control.samples.samples]
+                    if sounds:
+                        control.command("use_sample", name, growth_rng.choice(sounds))
+            time.sleep(0.02)
+            continue
+        if time.monotonic() >= next_screen:
+            next_screen = time.monotonic() + screen_rng.uniform(2, 6)
+            screen_action()
+            screen_actions += 1
+            if s.instrument_id != "test_voice" and screen_rng.random() < 0.5:
+                control.command("select_instrument", "test_voice")
+        time.sleep(0.02)
+
+    stop.set()
+    time.sleep(0.3)
+    control.command("select_instrument", "test_voice")
+    control.command("mute", False)
+    control.command("all_off")
+    time.sleep(8 + 2.5)              # the longest possible release (8 s), then a fresh count
+    engine = control.engine
+    synths = engine.synth_count if engine else -1
+    failures = list(engine.failures) if engine else ["no engine"]
+    s = control.snapshot()
+    if window:
+        window.close()
+    control.stop()
+    print(f"\nScreen actions: {screen_actions}.")
+    print(f"Worst control-loop pass {worst_loop:.1f} ms, worst DSP peak {worst_peak:.1f}%, "
+          f"late messages {s.late_messages}, internal errors {s.internal_errors}.")
+    # Every played synth must have freed itself: only the output group's own synths
+    # remain (shared effects, input stage and master since 2E, so 3 is the clean figure).
+    ok = synths == 3 and not failures and s.internal_errors == 0
+    if field:
+        ok = field.report() and ok
+        print(f"Most sounds loaded at once: {most_sounds} (at most 8, one per species).")
+        ok = ok and most_sounds <= 8 + 2           # plus ones fading out after a change
+    print(f"Synths left: {synths} (expected 3: effects, input stage and master). Server errors: {failures or 'none'}.")
+    print("SOAK TEST PASSED" if ok else "SOAK TEST FAILED")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

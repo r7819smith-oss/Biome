@@ -1,0 +1,13 @@
+{
+  "_note": "Provisional. Values will be set by benchmarking at Stage 8.",
+  "engine": {
+    "scsynth_paths": ["/usr/bin/scsynth"]
+  },
+  "samples": {
+    "memory_mb": 64
+  },
+  "ui": {
+    "fullscreen": true
+  },
+  "profile": "low_power"
+}
