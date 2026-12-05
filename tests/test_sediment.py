@@ -30,7 +30,7 @@ class MemoryEngine(FakeEngine):
         self.memory_events = queue.SimpleQueue()
         self.memory = []
 
-    def memory_start(self, buf, seconds, rec=1.0):
+    def memory_start(self, buf, seconds, rec=1.0, resample=0.0):
         self.memory.append(("start", buf, seconds, rec))
         return 4242
 
@@ -167,16 +167,20 @@ class SedimentTests(unittest.TestCase):
 
     def test_mapping_uses_the_planned_knobs(self):
         enc = {(a["strip"], a["row"]): a["parameter"] for a in self.s.mapping["encoders"]["assign"]
-               if a["device"] == "Launch Control XL 3" and a["parameter"].startswith("sediment.")}
+               if a["device"] == "Launch Control XL 3"}
         expected = {(n, r): f"sediment.{k}_{n}" for n in range(1, 5)
                     for r, k in ((1, "speed"), (2, "size"), (3, "scatter"))}
         expected.update({(8, 2): "sediment.memory_in", (8, 3): "sediment.release",
-                         (8, 1): "sediment.length"})
+                         (8, 1): "sediment.length",
+                         (5, 1): "sediment.erosion", (5, 2): "sediment.resample",
+                         (5, 3): "sediment.drift", (6, 1): "sediment.movement",
+                         (6, 2): "sediment.tempo", (6, 3): "fx.delay_time",
+                         (7, 1): "fx.reverb_size", (7, 2): "fx.delay_feedback"})
         self.assertEqual(enc, expected)
-        faders = {a["strip"]: a["parameter"] for a in self.s.mapping["faders"]["assign"]
-                  if a["parameter"].startswith("sediment.")}
+        faders = {a["strip"]: a["parameter"] for a in self.s.mapping["faders"]["assign"]}
         self.assertEqual(faders, {**{n: f"sediment.level_{n}" for n in range(1, 5)},
-                                  5: "sediment.fossil_level"})
+                                  5: "sediment.fossil_level", 6: "fx.delay", 7: "fx.reverb",
+                                  8: "master.volume"})
 
 
 class PlayingTests(SedimentTests):
@@ -275,16 +279,17 @@ class PlayingTests(SedimentTests):
         self.m.engine_replaced()
         self.assertEqual(self.m.sounding, 0, "forgotten with the old server")
         labels = [g[0] for g in self.m.control_groups()]
-        self.assertEqual(labels, ["Memory", "Layer 1", "Layer 2", "Layer 3", "Layer 4"])
+        self.assertEqual(labels, ["Memory", "Shaping", "Layer 1", "Layer 2", "Layer 3",
+                                  "Layer 4", "Space"])
 
 
 class FossilAndLoopTests(PlayingTests):
     """SD-C: fossils, loops between two pads and the left column."""
 
-    def button(self, control, pressed=True, device=LPP):
+    def button(self, control, pressed=True, device=LPP, x=None):
         from biome.hal.events import ControlEvent
         self.s.handle(ControlEvent(device, "press" if pressed else "release", control,
-                                   127 if pressed else 0))
+                                   127 if pressed else 0, x))
 
     def keeps(self):
         return [m for m in self.engine.memory if m[0] == "keep"]
@@ -461,6 +466,78 @@ class FossilAndLoopTests(PlayingTests):
         self.button("corner_top_left", False)
         self.button("scene_1", device="Launchpad X")
         self.assertEqual(self.m.sounding, 1)
+
+
+class ShapingTests(FossilAndLoopTests):
+    """SD-D: erosion, resample, the Shift layer, mute and latch on the Launch Control."""
+    LCXL = "Launch Control XL 3"
+
+    def turn(self, strip, row, ticks=20):
+        from biome.hal.events import ControlEvent
+        self.s.handle(ControlEvent(self.LCXL, "turn", "encoder", ticks, strip - 1, row - 1))
+        self.clock.t += 0.5
+        self.s.tick()
+
+    def test_erosion_wears_older_moments_and_never_fossils(self):
+        self.record(90)
+        self.s.set_from_screen("sediment.erosion", 1.0)
+        self.press(7, 0)                       # newest
+        self.press(7, 4)                       # 60 s ago: half of Memory length
+        new, old = (c[3]["erode"] for c in self.layers_on())
+        self.assertLess(new, 0.05)
+        self.assertAlmostEqual(old, 0.5, delta=0.03)
+        self.clock.t += 30
+        self.tick()
+        sets = [c[2] for c in self.engine.calls if c[0] == "synth_set" and "erode" in c[2]]
+        self.assertGreater(sets[-1]["erode"], 0.7, "keeps wearing as it ages")
+        top, low = self.pads()[(3, 0)], self.pads()[(3, 3)]
+        self.assertGreater(sum(top), sum(low), "older rows darker")
+        self.release(7, 0)
+        self.release(7, 4)
+        self.button("corner_top_left")
+        self.press(3, 2)
+        self.button("corner_top_left", False)
+        self.button("track_select_1")
+        self.assertEqual(self.layers_on()[-1][3]["erode"], 0.0, "fossils are preserved")
+
+    def test_resample_reaches_the_memory(self):
+        self.s.set_from_screen("sediment.resample", 0.5)
+        self.assertIn(("set", 4242, {"resample": 0.5}), self.engine.memory)
+        self.assertEqual(self.s.params["sediment.resample"].maximum, 0.7, "bounded below 1")
+
+    def test_shift_layer_gives_direction_tone_width(self):
+        self.record(60)
+        self.press(2, 1)
+        self.button("shift", device=self.LCXL)             # held
+        self.turn(1, 1, -40)                               # strip 1 top: Direction
+        self.button("shift", False, device=self.LCXL)
+        self.assertLess(self.s.params["sediment.direction_1"].value, 1.0)
+        self.assertEqual(self.s.params["sediment.speed_1"].value, 1.0, "speed untouched")
+        self.clock.t += 1.0                                # a tap latches layer 2
+        self.button("shift", device=self.LCXL)
+        self.button("shift", False, device=self.LCXL)
+        self.assertTrue(self.m.layer2)
+        self.turn(5, 1, 20)                                # strip 5 top: Saturation
+        self.assertGreater(self.s.params["sediment.saturation"].value, 0)
+        self.assertEqual(self.s.params["sediment.erosion"].value, 0)
+        last = [c[2] for c in self.engine.calls if c[0] == "synth_set"][-1]
+        self.assertGreater(last["sat"], 0)
+        self.s.set_from_screen("sediment.direction_1", 0.0)
+        last = [c[2] for c in self.engine.calls if c[0] == "synth_set"][-1]
+        self.assertEqual(last["dir"], 0.25, "never quite stops")
+
+    def test_mute_and_latch_buttons(self):
+        self.record(60)
+        self.press(2, 1)
+        self.button("button_upper", device=self.LCXL, x=0)      # strip 1: mute layer 1
+        self.assertEqual([c[2] for c in self.engine.calls if c[0] == "synth_set"][-1]["amp"], 0)
+        self.button("button_upper", device=self.LCXL, x=0)
+        self.assertGreater([c[2] for c in self.engine.calls if c[0] == "synth_set"][-1]["amp"], 0)
+        self.button("button_lower", device=self.LCXL, x=0)      # latch layer 1
+        self.release(2, 1)
+        self.assertEqual(self.m.sounding, 1, "latched")
+        self.button("button_lower", device=self.LCXL, x=0)
+        self.assertEqual(self.m.sounding, 0, "pressed again: let go")
 
 
 class JoinTests(unittest.TestCase):
@@ -656,6 +733,54 @@ class RealServerTests(unittest.TestCase):
             self.assertGreater(loudest, 0.02, "the fossil plays (backwards) after the memory moved on")
             self.assertEqual(engine.failures, [])
             print(f"\n  fossil: file peak {peak:.3f}, played back {loudest:.3f}")
+        finally:
+            engine.stop(fade_s=0.1)
+
+    def test_shaping_and_resample_stay_bounded(self):
+        """SD-D: every shaping control at its extreme, with Resample at its top feeding
+        the layer back into the memory for several seconds: the output stays under the
+        ceiling and what the memory records stays under its limiter."""
+        from biome.config import find_scsynth
+        from biome.engine.engine import SOURCES_GROUP, AudioEngine
+        from biome.engine.server import ScsynthServer
+        config = load_config()
+        ceiling = 10 ** (config["audio"]["limiter_ceiling_db"] / 20) + 1e-3
+        engine = AudioEngine(ScsynthServer(find_scsynth(config), config), config)
+        engine.start()
+        try:
+            engine.set_master_db(0)
+            seconds = 4.0
+            node = engine.memory_start(MEMORY_BUFFER, seconds, resample=0.7)
+            tone = 7000
+            engine.client.send("/s_new", "biome_test_voice", tone, 0, SOURCES_GROUP,
+                               "out", engine.input_bus, "amp", 0.3, "attack", 0.01)
+            time.sleep(1.0)
+            layers = [engine.synth_on("biome_sed_layer", {
+                "bufl": MEMORY_BUFFER, "bufr": MEMORY_BUFFER - 1, "start": 0.0, "span": 1.0,
+                "amp": 0.25, "density": 40, "grain": 1.0, "scatter": 1.0, "speed": sp,
+                "dir": d, "erode": 1.0, "tone": t, "width": 1.0, "move": 1.0, "drift": 1.0,
+                "sat": 1.0, "diffuse": 1.0}) for sp, d, t in ((2.0, 1, 1.0), (0.25, -1, 0.0),
+                                                              (1.0, 0.25, 0.5), (1.5, -0.25, 0.8))]
+            loudest, recorded, end = 0.0, 0.0, time.monotonic() + 8.0
+            while time.monotonic() < end:
+                loudest = max(loudest, *engine.output_levels)
+                try:
+                    while True:
+                        recorded = max(recorded, engine.memory_events.get_nowait()[1])
+                except queue.Empty:
+                    pass
+                time.sleep(0.01)
+            engine.client.send("/n_free", tone)
+            for layer in layers:
+                engine.synth_kill(layer, 0.05)
+            time.sleep(0.3)
+            engine.memory_stop(node, MEMORY_BUFFER)
+            print(f"\n  shaping extremes with resample: output peak {loudest:.3f}, "
+                  f"memory peak {recorded:.3f}")
+            self.assertLessEqual(loudest, ceiling)
+            self.assertLessEqual(recorded, 0.92)
+            self.assertGreater(loudest, 0.01, "it still sounds")
+            self.assertEqual(engine.failures, [])
         finally:
             engine.stop(fade_s=0.1)
 

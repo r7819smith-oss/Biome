@@ -1,5 +1,5 @@
 {
-  "_note": "SEDIMENT mapping (Stage 3, plan agreed by Roy 2026-12-04). Pads: the memory, the last two minutes of the input, newest at the top right; press a pad to play that moment as a grain cloud (SD-B), hold and press harder for more. Launch Control strips 1-4: the four playing layers, each in its colour: top speed, middle grain size, bottom scatter; faders 1-4 their levels. Strip 8 (Roy, 2026-12-05): top Memory length, middle Memory in, bottom Release; fader 8 stays master volume (global.json). SD-C: Shift (Pro MK3 top-left) + pad keeps a fossil; the row under the grid holds fossils 1-8 (Launchpad X: the side buttons 1-6); fader 5 is the fossil level. Left column (printed labels): Clear (hold + pad stops that layer, hold + fossil forgets it), Duplicate = Latch, Quantise = Reverse, Fixed Length = Loop length (free, 1, 2, 4 beats), Play = Hold still (also the Launch Control's Play). Strips 5-7 arrive in SD-D. Shared controls (navigation, mute, all off, master volume, record) are in global.json.",
+  "_note": "SEDIMENT mapping (Stage 3, plan agreed by Roy 2026-12-04). Pads: the memory, the last two minutes of the input, newest at the top right; press a pad to play that moment as a grain cloud (SD-B), hold and press harder for more. Launch Control strips 1-4: the four playing layers, each in its colour: top speed, middle grain size, bottom scatter; faders 1-4 their levels. Strip 8 (Roy, 2026-12-05): top Memory length, middle Memory in, bottom Release; fader 8 stays master volume (global.json). SD-C: Shift (Pro MK3 top-left) + pad keeps a fossil; the row under the grid holds fossils 1-8 (Launchpad X: the side buttons 1-6); fader 5 is the fossil level. Left column (printed labels): Clear (hold + pad stops that layer, hold + fossil forgets it), Duplicate = Latch, Quantise = Reverse, Fixed Length = Loop length (free, 1, 2, 4 beats), Play = Hold still (also the Launch Control's Play). SD-D: strip 5 top Erosion, middle Resample, bottom Pitch drift; strip 6 Movement, Tempo, Delay time; strip 7 Reverb size, Delay feedback; faders 6 delay send, 7 reverb send. Shift (tap to latch) gives strips 1-4 Direction, Tone, Width and strip 5 Saturation, Diffusion. Upper buttons 1-4 mute a layer, lower buttons 1-4 latch it. Shared controls (navigation, mute, all off, master volume, record) are in global.json.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -172,6 +172,94 @@
           70,
           20
         ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 5,
+        "parameter": "sediment.erosion",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 5,
+        "parameter": "sediment.resample",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 5,
+        "parameter": "sediment.drift",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 6,
+        "parameter": "sediment.movement",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "sediment.tempo",
+        "colour": [
+          110,
+          70,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 6,
+        "parameter": "fx.delay_time",
+        "colour": [
+          60,
+          80,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 7,
+        "parameter": "fx.reverb_size",
+        "colour": [
+          60,
+          80,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 7,
+        "parameter": "fx.delay_feedback",
+        "colour": [
+          60,
+          80,
+          110
+        ]
       }
     ]
   },
@@ -201,6 +289,16 @@
         "device": "Launch Control XL 3",
         "strip": 5,
         "parameter": "sediment.fossil_level"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 6,
+        "parameter": "fx.delay"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 7,
+        "parameter": "fx.reverb"
       }
     ]
   },
@@ -416,6 +514,99 @@
           110,
           30
         ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 1,
+        "action": "mute_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 1,
+        "action": "latch_1",
+        "colour": [
+          32,
+          100,
+          95
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 2,
+        "action": "mute_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 2,
+        "action": "latch_2",
+        "colour": [
+          118,
+          48,
+          64
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 3,
+        "action": "mute_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 3,
+        "action": "latch_3",
+        "colour": [
+          75,
+          60,
+          122
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 4,
+        "action": "mute_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 4,
+        "action": "latch_4",
+        "colour": [
+          75,
+          112,
+          45
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "shift",
+        "action": "shift"
       }
     ]
   }

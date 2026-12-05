@@ -32,6 +32,14 @@ in the same row: that layer loops the stretch between them. The left column: Cle
 again), Reverse (the next presses play backwards), Loop length (free, 1, 2 or 4 beats at
 the Tempo) and Hold still (the map stops moving so a sound can be found; recording
 carries on underneath). Fossils are saved in presets, as files in the sample library.
+
+SD-D: shaping. Strip 5: Erosion (older moments wear: grains drop out, the sound darkens
+and crumbles, the older pad rows dim), Resample (what the layers play is written back
+into the memory, bounded) and Pitch drift; strip 6: Movement, Tempo, Delay time;
+strip 7: Reverb size and Delay feedback; faders 6 and 7 the delay and reverb sends. A
+Launch Control Shift layer (hold, or tap to latch) gives each layer strip Direction,
+Tone and Width, and strip 5 Saturation and Diffusion. The upper buttons 1-4 mute a
+layer, the lower ones latch it.
 """
 
 from __future__ import annotations
@@ -62,6 +70,14 @@ LOOP_BEATS = (0, 1, 2, 4)      # Loop length: free (the pad's own stretch), or b
 FOSSIL_VELOCITY = 0.8          # a fossil button has no velocity
 MAX_FOSSIL_S = 30.0            # a fossil (for example a long loop) keeps at most this much
 FLASH_S = 0.8                  # a newly kept fossil's button flashes white this long
+SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
+ERODE_EVERY_S = 1.0            # how often a playing layer's wear is brought up to date
+MIN_DIRECTION = 0.25           # Direction never quite stops (a frozen grain would hum)
+#: Launch Control Shift layer (SD-D): each knob's second meaning.
+SECOND = {"speed": "direction", "size": "tone", "scatter": "width",
+          "erosion": "saturation", "resample": "diffusion"}
+SHAPING = ("sediment.erosion", "sediment.resample", "sediment.movement", "sediment.drift",
+           "sediment.saturation", "sediment.diffusion")
 
 
 def level_of(peak: float) -> float:
@@ -94,6 +110,7 @@ class Layer:
     fossil: int | None = None  # the fossil slot it plays, or None for the memory
     reverse: bool = False
     end: tuple | None = None   # the second pad of a loop between two pads (SD-C)
+    latched: bool = False      # SD-D: the Launch Control's lower button keeps it playing
 
 
 class Sediment(Instrument):
@@ -102,6 +119,9 @@ class Sediment(Instrument):
     concept = "Audio memory and erosion"
     palette = ((184, 138, 64), (140, 128, 116))          # ochre, warm grey (spec §8)
     sounding_word = "layer"
+    #: SD-D: the shared reverb and delay, sends at zero until turned up (faders 6 and 7).
+    effects = {"fx.reverb": 0.0, "fx.delay": 0.0, "fx.reverb_size": 0.7,
+               "fx.delay_time": 0.5, "fx.delay_feedback": 0.35}
 
     def __init__(self, host):
         super().__init__(host)
@@ -124,6 +144,12 @@ class Sediment(Instrument):
         self._joiner = Joiner()
         self._reload = False                           # fossils to read back into the server
         self._flash: dict[int, float] = {}             # slot: flash until (just kept)
+        self.muted: set = set()                        # SD-D: layer indices muted
+        self.shift = False                             # Launch Control Shift held
+        self.layer2 = False                            # its knob layer latched by a tap
+        self._shift_down: float | None = None
+        self._shift_used = False
+        self._eroded_at = 0.0
 
     # Description --------------------------------------------------------------
 
@@ -136,7 +162,10 @@ class Sediment(Instrument):
                     Parameter(f"sediment.size_{n}", f"Layer {n} grain size", 0.02, 1.0, 0.15,
                               curve="exp", unit="s"),
                     Parameter(f"sediment.scatter_{n}", f"Layer {n} scatter", 0.0, 1.0, 0.2),
-                    Parameter(f"sediment.level_{n}", f"Layer {n} level", 0.0, 1.0, 0.8)]
+                    Parameter(f"sediment.level_{n}", f"Layer {n} level", 0.0, 1.0, 0.8),
+                    Parameter(f"sediment.direction_{n}", f"Layer {n} direction", -1.0, 1.0, 1.0),
+                    Parameter(f"sediment.tone_{n}", f"Layer {n} tone", 0.0, 1.0, 0.5),
+                    Parameter(f"sediment.width_{n}", f"Layer {n} width", 0.0, 1.0, 1.0)]
         return out + [
             Parameter("sediment.memory_in", "Memory in", 0.0, 1.0, 1.0),
             Parameter("sediment.length", "Memory length", 30.0, MEMORY_S, MEMORY_S,
@@ -144,6 +173,12 @@ class Sediment(Instrument):
             Parameter("sediment.release", "Release", 0.05, 8.0, 1.5, curve="exp", unit="s"),
             Parameter("sediment.fossil_level", "Fossil level", 0.0, 1.0, 0.8),
             Parameter("sediment.tempo", "Tempo", 40.0, 200.0, 90.0, unit="bpm", step=1.0),
+            Parameter("sediment.erosion", "Erosion", 0.0, 1.0, 0.0),
+            Parameter("sediment.resample", "Resample", 0.0, 0.7, 0.0),
+            Parameter("sediment.movement", "Movement", 0.0, 1.0, 0.0),
+            Parameter("sediment.drift", "Pitch drift", 0.0, 1.0, 0.0),
+            Parameter("sediment.saturation", "Saturation", 0.0, 1.0, 0.0),
+            Parameter("sediment.diffusion", "Diffusion", 0.0, 1.0, 0.0),
         ]
 
     @classmethod
@@ -155,9 +190,13 @@ class Sediment(Instrument):
     def control_groups(self) -> tuple:
         groups = [("Memory", None, ("sediment.memory_in", "sediment.length", "sediment.release",
                                     "sediment.fossil_level", "sediment.tempo"))]
+        groups.append(("Shaping", None, SHAPING))
         for n in range(1, LAYERS + 1):
             groups.append((f"Layer {n}", LAYER_COLOURS[n - 1],
-                           tuple(f"sediment.{k}_{n}" for k in ("level", "speed", "size", "scatter"))))
+                           tuple(f"sediment.{k}_{n}" for k in ("level", "speed", "size", "scatter",
+                                                                "direction", "tone", "width"))))
+        groups.append(("Space", None, ("fx.reverb", "fx.reverb_size", "fx.delay",
+                                       "fx.delay_time", "fx.delay_feedback")))
         return tuple(groups)
 
     def control_species(self, pid: str) -> int | None:
@@ -207,7 +246,8 @@ class Sediment(Instrument):
         if self.node is not None or not self._active or not self._can_record():
             return
         self.node = self.engine.memory_start(MEMORY_BUFFER, MEMORY_S,
-                                             self.params.value("sediment.memory_in"))
+                                             self.params.value("sediment.memory_in"),
+                                             resample=self.params.value("sediment.resample"))
         self._started_at = self.clock()
         self.reports.clear()
         self.log("SEDIMENT is listening: the last two minutes of the input show on the pads.")
@@ -228,6 +268,12 @@ class Sediment(Instrument):
         if self._reload and self._active and self._can_record():
             self._reload_fossils()
         self._fossil_events()
+        if self.layers and now - self._eroded_at >= ERODE_EVERY_S:
+            self._eroded_at = now                # older and older: wear follows (SD-D)
+            if self.params.value("sediment.erosion") > 0:
+                for layer in self.layers.values():
+                    if layer.fossil is None:
+                        self.engine.synth_set(layer.node, {"erode": self._erode(layer)})
         e = self.engine
         events = getattr(e, "memory_events", None) if e is not None else None
         fresh = False
@@ -266,10 +312,16 @@ class Sediment(Instrument):
 
     def parameter_changed(self, pid: str) -> None:
         if pid.startswith(("sediment.speed_", "sediment.size_", "sediment.scatter_",
-                           "sediment.level_")):
+                           "sediment.level_", "sediment.direction_", "sediment.tone_",
+                           "sediment.width_")):
             n = int(pid.rsplit("_", 1)[1]) - 1
             layer = self.layers.get(n)
             if layer is not None:
+                self.engine.synth_set(layer.node, self._layer_args(layer))
+        elif pid == "sediment.resample" and self.node is not None and self.engine is not None:
+            self.engine.memory_set(self.node, {"resample": self.params.value(pid)})
+        elif pid in SHAPING:
+            for layer in self.layers.values():
                 self.engine.synth_set(layer.node, self._layer_args(layer))
         elif pid == "sediment.fossil_level":
             for layer in self.layers.values():
@@ -317,8 +369,24 @@ class Sediment(Instrument):
         amp = LAYER_AMP * v(f"sediment.level_{n}") * (0.3 + 0.7 * layer.velocity) * (0.75 + 0.25 * p)
         if layer.fossil is not None:
             amp *= v("sediment.fossil_level")
+        if layer.index in self.muted:
+            amp = 0.0
+        d = v(f"sediment.direction_{n}")
+        d = math.copysign(max(MIN_DIRECTION, abs(d)), d if d != 0 else 1.0)
         return {"speed": v(f"sediment.speed_{n}"), "grain": v(f"sediment.size_{n}"),
-                "scatter": v(f"sediment.scatter_{n}"), "density": 8 + 28 * p, "amp": amp}
+                "scatter": v(f"sediment.scatter_{n}"), "density": 8 + 28 * p, "amp": amp,
+                "dir": -d if layer.reverse else d, "tone": v(f"sediment.tone_{n}"),
+                "width": v(f"sediment.width_{n}"), "erode": self._erode(layer),
+                "move": v("sediment.movement"), "drift": v("sediment.drift"),
+                "sat": v("sediment.saturation"), "diffuse": v("sediment.diffusion")}
+
+    def _erode(self, layer: Layer) -> float:
+        """How worn a layer's moment is: Erosion times its age over Memory length.
+        Fossils are preserved: never worn."""
+        if layer.fossil is not None:
+            return 0.0
+        age = layer.ago + (self.clock() - layer.at)
+        return self.params.value("sediment.erosion") * min(1.0, age / self.params.value("sediment.length"))
 
     def handle_pad(self, event) -> None:
         if event.x is None or event.y is None:
@@ -345,7 +413,7 @@ class Sediment(Instrument):
             self._held.discard(key)
             if not self.latch:
                 for layer in list(self.layers.values()):
-                    if layer.pad == key:
+                    if layer.pad == key and not layer.latched:
                         self._release(layer)
 
     def _layer_at(self, key) -> Layer | None:
@@ -395,7 +463,7 @@ class Sediment(Instrument):
     def _start(self, layer: Layer, bufl: int, bufr: int, start: float, span: float) -> None:
         args = self._layer_args(layer)
         args.update({"bufl": bufl, "bufr": bufr, "start": start, "span": span,
-                     "dir": -1 if layer.reverse else 1, "pan": (layer.index - 1.5) * 0.25,
+                     "pan": (layer.index - 1.5) * 0.25,
                      "attack": 0.02, "release": self.params.value("sediment.release")})
         layer.node = self.engine.synth_on("biome_sed_layer", args)
         self.layers[layer.index] = layer
@@ -456,6 +524,15 @@ class Sediment(Instrument):
     # Buttons (SD-C) -------------------------------------------------------------
 
     def handle_button(self, action: str, pressed: bool) -> None:
+        if action != "shift" and pressed:
+            self._used_with_shift()
+        if action == "shift":
+            self._shift_button(pressed)
+            return
+        if action.startswith(("mute_", "latch_")):
+            if pressed:
+                self._layer_button(action)
+            return
         if action == "modifier":
             if pressed and not self.modifier:
                 playing = [l for l in self.layers.values() if l.fossil is None]
@@ -481,7 +558,7 @@ class Sediment(Instrument):
                 self._held.discard(key)
                 if not self.latch:
                     for layer in list(self.layers.values()):
-                        if layer.pad == key:
+                        if layer.pad == key and not layer.latched:
                             self._release(layer)
         elif not pressed:
             return
@@ -489,7 +566,7 @@ class Sediment(Instrument):
             self.latch = not self.latch
             if not self.latch:                 # let go of what no hand is holding
                 for layer in list(self.layers.values()):
-                    if layer.pad not in self._held:
+                    if layer.pad not in self._held and not layer.latched:
                         self._release(layer)
             self.log("Latch on: pads keep playing until pressed again." if self.latch
                      else "Latch off.")
@@ -512,9 +589,81 @@ class Sediment(Instrument):
                 self._refresh()
                 self.log("The map moves again.")
 
+    # Launch Control (SD-D) ------------------------------------------------------------
+
+    def _shift_button(self, pressed: bool) -> None:
+        """As in MYCELIUM: held, the knobs take their second meaning; a quick tap alone
+        latches that layer until tapped again."""
+        self.shift = pressed
+        now = self.clock()
+        if pressed:
+            self._shift_down, self._shift_used = now, False
+        elif self._shift_down is not None:
+            tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
+            self._shift_down = None
+            if tap:
+                self.layer2 = not self.layer2
+                self.log("Knob layer 2: layers' direction, tone and width; strip 5 saturation "
+                         "and diffusion. Tap Shift to go back." if self.layer2 else "Knob layer 1")
+
+    def _used_with_shift(self) -> None:
+        if self._shift_down is not None:
+            self._shift_used = True
+
+    @property
+    def second_layer(self) -> bool:
+        return self.shift or self.layer2
+
+    def resolve(self, pid: str, touched: bool = False) -> str:
+        if touched:
+            self._used_with_shift()
+        if not self.second_layer or not pid.startswith("sediment."):
+            return pid
+        name = pid[len("sediment."):]
+        base, _, n = name.rpartition("_") if name[-1:].isdigit() else (name, "", "")
+        second = SECOND.get(base)
+        if second is None:
+            return pid
+        return f"sediment.{second}_{n}" if n else f"sediment.{second}"
+
+    def control_colour(self, pid: str, colour: tuple) -> tuple:
+        if self.second_layer and self.resolve(pid) != pid:
+            return tuple(min(127, int(c * 0.5 + 60)) for c in colour)   # paler: layer 2
+        return colour
+
+    def _layer_button(self, action: str) -> None:
+        """Upper buttons 1-4 mute a layer; lower buttons 1-4 latch the one playing (press
+        again to let it go)."""
+        kind, n = action.split("_")
+        index = int(n) - 1
+        if not 0 <= index < LAYERS:
+            return
+        layer = self.layers.get(index)
+        if kind == "mute":
+            if index in self.muted:
+                self.muted.discard(index)
+            else:
+                self.muted.add(index)
+            if layer is not None:
+                self.engine.synth_set(layer.node, self._layer_args(layer))
+            self.log(f"Layer {n} {'muted' if index in self.muted else 'on'}.")
+        elif layer is not None:
+            if layer.latched:
+                self._release(layer)
+            else:
+                layer.latched = True
+                self.log(f"Layer {n} latched: it keeps playing. Press again to let it go.")
+
     def button_colour(self, action: str, colour: tuple) -> tuple:
         def dim(c, k=0.22):
             return tuple(int(v * k) for v in c)
+        if action.startswith(("mute_", "latch_")):
+            index = int(action.split("_")[1]) - 1
+            own = tuple(c // 2 for c in LAYER_COLOURS[index % LAYERS])
+            if action.startswith("mute_"):
+                return dim(own, 0.12) if index in self.muted else own
+            layer = self.layers.get(index)
+            return own if layer is not None and layer.latched else dim(own, 0.15)
         if action == "modifier":
             return colour if self.modifier else dim(colour)
         if action == "clear":
@@ -715,10 +864,12 @@ class Sediment(Instrument):
 
     def led_state(self, device: str, driver) -> dict:
         leds = {}
+        wear = self.params.value("sediment.erosion") * 0.6
         for y in range(ROWS):
+            k = 1.0 - wear * y / (ROWS - 1)           # SD-D: older rows darken with erosion
             for x in range(COLS):
                 level, bright = self.slices[y * COLS + x]
-                r, g, b = colour_of(level, bright)
+                r, g, b = colour_of(level * k, bright * k)
                 leds[driver.led_index("pad", x, y)] = (r // 2, g // 2, b // 2)   # 0-127
         now = self.clock()
         pulse = 0.65 + 0.35 * math.sin(now * 2 * math.pi * 2)   # BIOME's own pulse (R4)
