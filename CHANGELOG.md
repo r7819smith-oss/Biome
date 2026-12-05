@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.5.0a2 (changing Sound in/out can no longer leave BIOME silent, 2026-12-05)
+
+- Roy: BIOME "crashed when I changed the audio input/output settings and audio went off".
+  If the chosen input and output cannot run together (for example at different sample
+  rates, or the UMC22's input with the Mac mini's built-in output, as in Roy's log),
+  BIOME goes back to the last pair that worked (or the Mac's own setting) and says so.
+- If the sound is off, choosing a device on the System page now always tries again.
+  Before, it was ignored once the audio server had failed, so the only way back was to
+  quit.
+- Any fault while starting the audio server leaves BIOME running with the sound off,
+  instead of stopping its control thread.
+
 ## 0.5.0a1 (SEDIMENT SD-A: the memory, 2026-12-04)
 
 - **SEDIMENT is no longer a placeholder.** It listens to the input and keeps the last

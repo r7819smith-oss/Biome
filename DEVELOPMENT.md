@@ -14,6 +14,7 @@ line in"). Built and tested in the cloud; **waiting for Roy's test** (TESTING.md
 | Real audio server: the memory reports four times a second, a tone on the input bus is heard (peak 0.225), Memory in at 0 writes silence | Tested (cloud), JACK dummy driver |
 | Sound in chooser: follows or overrides the Mac's input, saved; output still follows the Mac (`tests/test_audio_devices.py`, 2 new) | Tested (cloud, stand-in Core Audio) |
 | On the mini with real sound, the Launchpad lights, Sound in with the UMC22 and the line in | Waiting for Roy |
+| 0.5.0a2: Roy's mini went silent after changing Sound in/out (2026-12-05). Fixed: a device pair that fails falls back to the Mac's setting, choosing again always retries, start-up faults never stop the control thread. 1 new test. The exact cause on the mini is not confirmed until his log is read | Tested (cloud, stand-in devices) |
 
 **UPD-A: updates from GitHub (0.4.4rc1).** Roy approved the plan and the startup
 check on 2026-12-04 ("I like the startup option"). He chose to build it after his
