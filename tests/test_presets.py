@@ -66,6 +66,21 @@ class StoreTests(unittest.TestCase):
             for pid, v in values.items():
                 self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
 
+    def test_sediment_factory_presets(self):
+        """SD-F: seven SEDIMENT presets, each naming every parameter, all in range."""
+        from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
+        from biome.instruments.sediment import Sediment
+        reg = build_parameters(Sediment)
+        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS]
+        factory = [p for p in self.store.list("sediment") if p.kind == "factory"]
+        self.assertEqual(len(factory), 7)
+        for info in factory:
+            self.assertEqual(info.problem, "")
+            values = self.store.load(info, "sediment")
+            self.assertEqual(sorted(values), sorted(own), info.name)
+            for pid, v in values.items():
+                self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
+
     def test_save_list_load(self):
         info = self.store.save(TV, "  Night   air ", {"voice.cutoff": 900.0})
         self.assertEqual(info.name, "Night air")
@@ -249,7 +264,9 @@ class ControlThreadPresetTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: self.snap().preset == "Soft swell"))
         c.command("select_instrument", "sediment")
         self.assertTrue(wait_for(lambda: self.snap().instrument_id == "sediment"))
-        self.assertEqual((self.snap().presets, self.snap().preset), ((), ""))
+        self.assertEqual(self.snap().preset, "")
+        self.assertEqual({p.name for p in self.snap().presets} & {"Soft swell"}, set(),
+                         "only SEDIMENT's own presets")
         c.command("select_instrument", TV)
         self.assertTrue(wait_for(lambda: self.snap().preset == "Soft swell"))
         self.assertAlmostEqual(self.c.params.value("voice.attack"), 1.5)
