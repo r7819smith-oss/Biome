@@ -502,8 +502,9 @@ class Sediment(Instrument):
         self.engine.synth_set(layer.node, {"start": start, "span": (older - newer) * sr / frames})
 
     def _release(self, layer: Layer, quick: bool = False) -> None:
-        if self.layers.get(layer.index) is layer:
-            del self.layers[layer.index]
+        if self.layers.get(layer.index) is not layer:
+            return                            # already released (a second call must not
+        del self.layers[layer.index]          # count it twice among the fading layers)
         if layer.node is not None and self.engine is not None:
             if quick:
                 self.engine.synth_kill(layer.node, 0.1)
@@ -515,8 +516,8 @@ class Sediment(Instrument):
     def _bound_fading(self, node: int, release: float) -> None:
         """Fast playing with a long Release must not pile up voices (SD-F soak)."""
         now = self.clock()
-        while self._fading and self._fading[0][1] <= now:
-            self._fading.popleft()
+        while self._fading and self._fading[0][1] <= now + 0.5:
+            self._fading.popleft()           # ending anyway: a cut would arrive after it is gone
         self._fading.append((node, now + release))
         while len(self._fading) > MAX_FADING:
             oldest, _ = self._fading.popleft()
