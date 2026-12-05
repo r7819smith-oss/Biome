@@ -152,6 +152,7 @@ class PlaySession:
         self.slot_arm: int | None = None       # SP-B2: the slot Record has armed
         self.input_level = lambda: 0.0         # set by the control thread: input peak 0-1
         self._grid_diag = 0                    # grid-page presses logged so far
+        self._previewing = False               # line in raised for an armed slot
         self.slot_action = None                # set by the control thread: (kind, slot) SP-B
         self.record_slot = lambda: None        # set by the control thread: slot recording now
         self.slot_confirm: tuple | None = None # SP-B: ("delete", slot) awaiting a second Clear
@@ -549,6 +550,25 @@ class PlaySession:
         return leds
 
     METER_FLOOR_DB = -48.0
+    PREVIEW_DB = -12.0          # SP-B2: line in heard while a slot is armed or recording
+
+    def previewing(self) -> bool:
+        return self.slot_arm is not None or self.record_slot() is not None
+
+    def _apply_input(self) -> None:
+        """Input gain and dry monitoring; while a grid slot is armed or recording, the
+        line input is heard at PREVIEW_DB at least (Roy: "there was not audio preview").
+        The Dry monitoring setting itself is not changed."""
+        dry = self.params.value("input.dry")
+        if self._previewing:
+            dry = max(dry, self.PREVIEW_DB)
+        self.engine.set_input(self.params.value("input.gain"), dry)
+
+    def _update_preview(self) -> None:
+        want = self.previewing()
+        if want != self._previewing:
+            self._previewing = want
+            self._apply_input()
 
     def _meter_leds(self, driver, leds) -> None:
         """Armed or recording: the whole grid is an input level meter, rising from the
@@ -829,7 +849,7 @@ class PlaySession:
         if pid == "master.volume":
             self.engine.set_master_db(self.params.value(pid))
         elif pid in ("input.gain", "input.dry"):
-            self.engine.set_input(self.params.value("input.gain"), self.params.value("input.dry"))
+            self._apply_input()
         elif pid in EFFECT_IDS:
             self.apply_effects()
         else:
@@ -876,6 +896,7 @@ class PlaySession:
         if not self.switching:
             self.instrument.update(now)
         self.update_nav()
+        self._update_preview()
         if now - self._last_led_flush >= self.led_interval:
             self._last_led_flush = now
             self.flush_leds()

@@ -200,7 +200,8 @@ class ControlThread:
         self._import_slot: int | None = None     # SP-B: where the next import starts
         self.recorder = Recorder(self.samples.user_folder, log=self.log,
                                  on_saved=self._recorded,
-                                 monitoring=lambda: self.params.value("input.dry") > -59.0)
+                                 monitoring=lambda: self.params.value("input.dry") > -59.0
+                                 or self._record_slot is not None)   # grid: preview on
         self.bank.listeners.append(self.recorder.on_event)
         self.importer = Importer(self.samples.user_folder, log=self.log,
                                  on_saved=self._imported)

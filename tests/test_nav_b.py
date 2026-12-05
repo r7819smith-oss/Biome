@@ -234,6 +234,28 @@ class NavTests(unittest.TestCase):
         self.assertEqual(actions[-1], ("record_stop", 7))
         self.assertEqual(self.m.sounding, 0, "Record, Shift and Clear stay on the grid")
 
+    def test_armed_slot_is_heard(self):
+        """Roy: "there was not audio preview". Armed or recording, line in is heard at
+        PREVIEW_DB at least; afterwards Dry monitoring is as it was."""
+        actions, recording = self._grid_page()
+        dry = self.s.params.value("input.dry")
+        self.button("left_8")
+        self.advance(0.05)
+        self.assertEqual(self.engine.input[1], max(dry, self.s.PREVIEW_DB))
+        self.button("left_8")
+        recording[0] = self.s.nav.sample
+        self.advance(0.05)
+        self.assertEqual(self.engine.input[1], max(dry, self.s.PREVIEW_DB), "while recording")
+        recording[0] = None
+        self.advance(0.05)
+        self.assertEqual(self.engine.input[1], dry, "back as it was")
+        self.assertEqual(self.s.params.value("input.dry"), dry, "the setting never changed")
+        self.button("left_8")
+        self.advance(0.05)
+        self.button(BACK)
+        self.advance(0.05)
+        self.assertEqual(self.engine.input[1], dry, "Note: off again")
+
     def test_arrows_do_not_move_the_field_while_a_page_is_open(self):
         self.button(SEQUENCER)
         self.button(RIGHT)
