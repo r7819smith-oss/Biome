@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.5.0b7 (sample grid: hear what you are about to record, 2026-12-05)
+
+- Roy: the Record flow worked, "but there was not audio preview". While a slot is armed
+  or recording, the line input is now heard at -12 dB (or at your Dry monitoring level if
+  that is higher). It goes off again when you cancel with Note or stop recording. The Dry
+  monitoring setting itself is not changed. Use headphones if a microphone is near the
+  speakers.
+
 ## 0.5.0b6 (sample grid: Record and Clear without holding, 2026-12-05)
 
 - Roy: recording still did not work with Shift + pad, and he asked for no holding. On the

@@ -2,6 +2,13 @@
 
 ## Current milestone
 
+**0.5.0b7: armed slot preview.** Roy tested 0.5.0b6: "that worked, but there was not
+audio preview, though usefully the launchpad became a level meter". While a grid slot is
+armed or recording, dry monitoring is raised to at least -12 dB (session `PREVIEW_DB`,
+a reversible choice) without changing the setting; it returns when the arm ends. Test:
+`tests/test_nav_b.py` test_armed_slot_is_heard (cloud). Waiting for Roy's ear. Next:
+the SEDIMENT Launch Control layout, then SP-C trimming.
+
 **Sample grid SP-B2: Record and Clear without holding (0.5.0b6).** Roy tested 0.5.0b5:
 "that still isn't working. No record ... a pad needs to be selected, then pressing the
 record button in bottom left arms it ..., giving a preview volume and then a second press

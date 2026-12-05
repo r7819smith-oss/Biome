@@ -169,6 +169,12 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## Grid preview (0.5.0b7)
+
+Headphones on. Select a pad, press **Record**: you hear the line input (and see the meter).
+**Note**: it goes quiet again (unless Dry monitoring is up on the System page). Record,
+Record, Record: heard while recording, quiet after.
+
 ## Sample grid SP-B2: Record and Clear without holding (0.5.0b6)
 
 Deploy, press **Custom** (the Samples grid), something plugged into the line input.
