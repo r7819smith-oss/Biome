@@ -206,6 +206,18 @@ class WebRemote:
         self._save({"code": self.code})
         return self.code
 
+    def set_code(self, code: str) -> bool:
+        """A code of the player's own choosing (Roy, 2026-12-05: one fixed code that is
+        easy to type on his phone), 4 to 8 digits, kept in the user settings and never
+        in the repository. A changed code signs every phone out. False: not accepted."""
+        code = str(code).strip()
+        if not (code.isdigit() and code.isascii() and 4 <= len(code) <= 8):
+            return False
+        if code != self.code:
+            self.code = code
+            self._save({"code": self.code})
+        return True
+
     def addresses(self) -> list[str]:
         """Looked up when the page is switched on (the screen asks often)."""
         if self._addresses is None:

@@ -111,8 +111,8 @@ class SystemPage(QWidget):
         self.web = TouchButton("Phone and iPad page: off", theme.ACCENT, checkable=True,
                                on_text="Phone and iPad page: on")
         self.web.toggled.connect(self._web_switched)
-        self.web_code = TouchButton("New access code", theme.ACCENT)
-        self.web_code.clicked.connect(self._web_new_code)
+        self.web_code = TouchButton("Choose access code", theme.ACCENT)
+        self.web_code.clicked.connect(self._web_choose_code)
         self.web_note = QLabel("")
         self.web_note.setWordWrap(True)
         web_row = QHBoxLayout()
@@ -172,8 +172,23 @@ class SystemPage(QWidget):
         self.web.set_checked(self.remote.switch(on))
         self._show_web()
 
-    def _web_new_code(self) -> None:
-        self.remote.new_code()
+    def _web_choose_code(self) -> None:
+        """Type a code (4-8 digits) that stays until changed; leave it empty for a new
+        random one."""
+        from PySide6.QtWidgets import QInputDialog
+        text, ok = QInputDialog.getText(self, "Access code",
+                                        "Access code for the phone and iPad page (4-8 digits).\n"
+                                        "Leave empty for a new random code.",
+                                        text=self.remote.code)
+        if ok:
+            self._web_set_code(text)
+
+    def _web_set_code(self, text: str) -> None:
+        if not text.strip():
+            self.remote.new_code()
+        elif not self.remote.set_code(text):
+            self.web_note.setText("The access code must be 4 to 8 digits.")
+            return
         self._show_web()
 
     def _show_web(self) -> None:

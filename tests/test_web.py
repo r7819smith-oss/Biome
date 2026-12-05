@@ -211,6 +211,11 @@ class Switching(unittest.TestCase):
 
         r.new_code()
         self.assertEqual(c.sent[-1], ("save_settings", {"web": {"code": r.code}}))
+        self.assertTrue(r.set_code(" 4321 "))                 # one of his own choosing
+        self.assertEqual(c.sent[-1], ("save_settings", {"web": {"code": "4321"}}))
+        for bad in ("12a456", "123", "123456789", "１２３４"):
+            self.assertFalse(r.set_code(bad), bad)
+        self.assertEqual(r.code, "4321")
 
     def test_starts_when_the_settings_say_so(self):
         c = self.Control()
@@ -252,8 +257,14 @@ class SystemPageSwitch(unittest.TestCase):
             self.assertTrue(page.web.checked and r.running)
             self.assertIn("Access code: 112233", page.web_note.text())
             self.assertIn(f":{r.port}", page.web_note.text())
-            page._web_new_code()
+            page._web_set_code("")                            # empty: a new random one
+            self.assertNotEqual(r.code, "112233")
             self.assertIn(f"Access code: {r.code}", page.web_note.text())
+            page._web_set_code("24680")
+            self.assertIn("Access code: 24680", page.web_note.text())
+            page._web_set_code("abc")
+            self.assertEqual(r.code, "24680")
+            self.assertIn("4 to 8 digits", page.web_note.text())
             page._web_switched(False)
             self.assertFalse(page.web.checked or r.running)
         finally:
