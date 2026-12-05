@@ -169,6 +169,34 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## Two instruments at once: the background bed (0.6.0a1)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. Choose MYCELIUM and plant a seed bed. Let it grow for a minute.
+2. Projects (Instruments page). Hold Shift (Launchpad top left) and press SEDIMENT's
+   pad. SEDIMENT is in front at once; MYCELIUM carries on, a little quieter. The top
+   button on the screen says "SEDIMENT + MYCELIUM".
+3. Play SEDIMENT: pads, knobs and lights act only on SEDIMENT.
+4. Hold the Launchpad's Shift and move fader 8: the background level (the master stays
+   where it was). The System page shows it as "Background level". (Launch Control Shift
+   + fader 8 should work too, if the Launch Control sends the fader while its Shift is
+   held: please tell me.)
+5. Projects again: MYCELIUM's pad is brighter than the others. Press it: MYCELIUM is in
+   front, SEDIMENT fades out. Repeat step 2, then Shift + MYCELIUM's pad: the two change
+   places.
+6. Projects, press Clear, then the background instrument's pad: it fades out.
+7. On the screen: Instruments page, "Keep current playing", then a tile; "Stop
+   background" stops it.
+8. With both playing, look at the audio load (System page, or the line at the bottom).
+   What does the mini show? If it stays over 85% for 5 seconds, the background fades
+   out with a message.
+9. Mute and All off: both instruments.
+
 ## SEDIMENT release candidate on the Mac mini (0.5.0rc1)
 
 Deploy from the MacBook, one command at a time:

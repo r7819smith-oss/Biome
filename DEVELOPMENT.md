@@ -2,9 +2,27 @@
 
 ## Current milestone
 
+**Background bed BG-A (0.6.0a1).** Roy approved the ORBITAL proposal and the bed on
+2026-12-05 ("go ahead as described and suggested"; DESIGN_SPEC R10): bed first (BG-A,
+then BG-B), then ORBITAL OR-A to OR-F. Built in the cloud: AD-49 (instrument lanes,
+`Seat`, `LaneEngine`, `biome_lane`), `bed.level` shared parameter, Instruments page
+Shift / Clear, screen buttons, load guard, `soak_test.py --bed`. Small decisions: three
+lanes; the background starts at -6 dB; the effects follow the front instrument; the
+load guard is 85% for 5 s; the Background level sits on the System page (not on the
+Controls tabs). **Waiting for Roy's test** (TESTING.md "Two instruments at once"). Next:
+BG-B, SEDIMENT records the background.
+
+| Test | Result |
+|------|--------|
+| `tests/test_bed.py` (10): keep playing, own lanes and parameters, level and Shift + fader 8, bring forward and swap, Clear + pad, one at a time, load guard, all off and restart, chooser lights, close | Tested (cloud) |
+| Real audio server: a lane is heard, its level fades it out and back | Tested (cloud), JACK dummy |
+| Full suite with the audio server, 531 tests | Tested (cloud) |
+| Soak `--bed` (MYCELIUM seed bed under simulated SEDIMENT playing), 2-minute trial: most synths 29, worst pass 31 ms, 0 late, 6 synths left | Passed (cloud) |
+| On the mini: how it feels, the levels, the audio load with two instruments | Waiting for Roy |
+
 **SEDIMENT finished: 0.5.0.** Roy approved 0.5.0rc1 on 2026-12-05 ("all approved"),
 along with SD-E, the presets, updates from GitHub and the Launch Control tempo step.
-Stage 3 is complete. Nothing new is authorised: waiting for Roy's next direction.
+Stage 3 is complete.
 
 **SEDIMENT SD-F: release candidate 0.5.0rc1.** Roy asked (2026-12-05, heading out) for
 SD-E then SD-F, held back from deployment until he is back. Seven factory presets in

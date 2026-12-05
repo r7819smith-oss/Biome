@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 0.6.0a1 (two instruments at once: the background bed, BG-A, 2026-12-05)
+
+- Roy: "set up a mycelium seed bed and then move to sediment to add some sampled loops
+  over what it develops". One instrument can now **keep playing in the background**
+  while you play another.
+- **On the Launchpad:** open the Instruments page (Projects), hold **Shift** (top left)
+  and press another instrument's pad (or OK). The one you were playing carries on by
+  itself, a little quieter; the new one is in front with the pads, knobs and lights.
+- **Background level:** -6 dB to start. Hold Shift and move fader 8, or use the System
+  page. At the bottom it is off.
+- **Back and forth:** on the Instruments page the background instrument's pad is
+  brighter. Press it to bring it to the front (the other fades out); with Shift the two
+  change places.
+- **Stop it:** on the Instruments page press **Clear**, then the background
+  instrument's pad. On the screen: "Stop background".
+- **On the screen:** the Instruments page has "Keep current playing" (for the next tile
+  you tap) and "Stop background"; the top button shows both names, and the background
+  tile says "Playing in the background".
+- One background instrument at a time. If the computer stays too busy (audio load over
+  85% for 5 seconds) the background fades out and a message says why. Mute and All off
+  act on both. The delay and reverb follow the instrument in front.
+- Under the hood: each instrument plays into its own audio lane, mixed in before the
+  effects, the recorder and the master safety stage (AD-49).
+
 ## 0.5.0 (SEDIMENT finished, 2026-12-05)
 
 - Roy approved the release candidate on 2026-12-05 ("all approved"). No changes from

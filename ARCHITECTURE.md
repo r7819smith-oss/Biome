@@ -655,6 +655,24 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-49 Two instruments at once: the background bed (BG-A). Adopted 2026-12-05.
+One instrument plays in front (pads, knobs, lights, screen) and at most one more keeps
+playing in the background with the parameters it had. Each instrument gets a `Seat`
+(`biome/core/session.py`) as its host: its own parameter registry, mapping and audio
+lane, everything else the session's. Each lane is a stereo bus (after the resample
+bus); `biome_lane` at the head of the output group mixes it into the mix bus at the
+lane's level (smoothed 0.5 s), before the shared effects, the recorder and the master
+safety stage. The instrument sees the engine through `LaneEngine`, a view whose only
+difference is `mix_bus`, so no instrument code changed. Three lanes: front, background,
+and one fading out. The front lane plays at 1, the background at the shared
+"Background level" (`bed.level`, -6 dB, System page or Shift + fader 8). If the
+server's average load stays above 85% for 5 s, the background fades out. Effects
+follow the front instrument's settings. *Why:* Roy, 2026-12-05, wants a MYCELIUM seed
+bed under SEDIMENT; spec §5.8 names this as a later step, and he approved the plan
+("go ahead as described and suggested"). *Rejected:* moving each synth's output when an
+instrument changes role (many messages, and synths already started would be missed);
+any number of instruments (CPU on the Mac mini and the Pi).
+
 ### AD-48 Trimming a sound (SP-C). Adopted 2026-12-05.
 `biome/core/trim.py`. A worker thread reads a WAV or AIFF file's loudness as 64 boxes
 (16 short stretches per box, never the whole file) and hands it back through a queue.
