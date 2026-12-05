@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.5.0 (SEDIMENT finished, 2026-12-05)
+
+- Roy approved the release candidate on 2026-12-05 ("all approved"). No changes from
+  0.5.0rc1.
+
 ## 0.5.0rc1 (SEDIMENT release candidate, 2026-12-05)
 
 - **Seven factory presets** for SEDIMENT: Clear water, Slow strata, Crumbling, Reverse

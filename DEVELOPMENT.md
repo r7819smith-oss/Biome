@@ -2,6 +2,10 @@
 
 ## Current milestone
 
+**SEDIMENT finished: 0.5.0.** Roy approved 0.5.0rc1 on 2026-12-05 ("all approved"),
+along with SD-E, the presets, updates from GitHub and the Launch Control tempo step.
+Stage 3 is complete. Nothing new is authorised: waiting for Roy's next direction.
+
 **SEDIMENT SD-F: release candidate 0.5.0rc1.** Roy asked (2026-12-05, heading out) for
 SD-E then SD-F, held back from deployment until he is back. Seven factory presets in
 `presets/sediment/`; `scripts/soak_test.py --sediment` (simulated playing, test tone on the
@@ -11,8 +15,7 @@ now `MAX_FADING` = 8, the oldest cut in 0.1 s); after an audio-server restart th
 list kept old nodes; a fade ending within half a second could be cut after it had gone
 ("node not found"). The cloud's JACK dummy server also dropped scsynth on two runs; BIOME
 restarted it by itself each time. Small decisions: 8 fading layers; the soak re-creates its
-tone after a restart. **Waiting for Roy's playing checklist** (TESTING.md), then his
-decision on approving 0.5.0.
+tone after a restart. Approved by Roy 2026-12-05 as 0.5.0.
 
 | Test | Result |
 |------|--------|
@@ -20,7 +23,7 @@ decision on approving 0.5.0.
 | `tests/test_sediment.py`: fading layers bounded, forgotten after a restart | Tested (cloud) |
 | Full suite, 520 tests | Tested (cloud) |
 | Hour soak `--sediment --window`, final run: worst pass 59.5 ms, DSP peak 64.7%, 0 late, most synths 19 (limit 21), 3 left, no server errors | Passed (cloud, JACK dummy) |
-| Playing checklist and hour soak on the mini | Waiting for Roy |
+| Playing checklist on the mini | Roy, 2026-12-05: "all approved" |
 
 **SEDIMENT SD-E: the picture (0.5.0b11).** Roy approved SP-C trimming and the b9 access
 code on 2026-12-05 ("That works really well ... Please work on the next steps") and asked
@@ -34,7 +37,7 @@ yet. Next: SD-F, release candidate 0.5.0rc1.
 | Test | Result |
 |------|--------|
 | `tests/test_sediment.py` (2 new): the cross-section draws (screenshot `screens/sediment-sd-e.png`), touching a band sends that pad and a stone its fossil; the instrument plays a touched pad and marks where it reads | Tested (cloud) |
-| On the mini: how it looks and how touch plays | Waiting for Roy |
+| On the mini: how it looks and how touch plays | Roy, 2026-12-05: approved |
 
 **Sample grid SP-C: trimming (0.5.0b10).** Roy approved 0.5.0b8 (layout 2) and the grid
 Record/Clear flow on 2026-12-05 ("next step that is all working weel") and asked for the
