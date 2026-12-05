@@ -17,7 +17,8 @@ saving through the Record button wait for SD-D. Next: SD-D (shaping), after Roy'
 |------|--------|
 | Full suite 460 tests OK. `tests/test_sediment.py` (9 new): keeping a fossil (where, how long, which buffers), playing and clearing it, eight slots and the fossil level, loops between two pads, Latch, Reverse, Loop length, Clear, Hold still, presets, Launchpad X side buttons, joining the two halves into one file | Tested (cloud) |
 | Real audio server: a fossil copied across the memory's wrap point, saved (file peak 0.37), and played backwards after the memory recorded silence over the original (0.054) | Tested (cloud), JACK dummy driver |
-| On the mini: feel, lights, Launch Control, saving to the library | Waiting for Roy |
+| On the mini: feel, lights, Launch Control, saving to the library | Roy, 2026-12-05: "This is working", with two asks (below) |
+| 0.5.0b2, Roy's asks: Shift while a pad plays keeps what it plays (loops too, up to 30 s); silent or unrecorded moments are refused with a message; a new fossil's button flashes white (2 new tests) | Tested (cloud); waiting for Roy |
 
 **SEDIMENT SD-B: playing the memory (0.5.0a3), Stage 3.** Roy chose "Yes, build SD-B"
 on 2026-12-05. Pads play a moment of the memory as a grain cloud (press, hold, pressure,

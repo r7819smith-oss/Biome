@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.5.0b2 (keep what you're hearing as a fossil, 2026-12-05)
+
+- Roy: "much better if heard something cool while playing and then save it as a
+  fossil". **While a pad is playing, press Shift**: what it plays is kept as a fossil (the
+  whole loop if you are looping between two pads, up to 30 s). It keeps playing. With
+  several pads playing, the one pressed last is kept. Shift + pad still works too.
+- Roy found some fossils gave no sound. A silent moment (a dark pad) is no longer kept:
+  the message line says "Nothing kept: ... is silent there". It also says so when the
+  moment is not recorded yet.
+- A new fossil's button flashes white, and the message says where it came from and to
+  press its gold button to play it.
+
 ## 0.5.0b1 (SEDIMENT SD-C: fossils and loops, 2026-12-05)
 
 - **Fossils.** Hold Shift (Launchpad Pro, top-left) and press a pad: that moment is kept

@@ -169,6 +169,14 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## SEDIMENT: keep what you're hearing (0.5.0b2)
+
+1. Play a pad (or a loop between two pads). When it sounds good, press Shift (top-left)
+   while still holding it: the next gold button flashes white and the message line says
+   "Fossil N kept from layer N". The sound keeps playing.
+2. Let go, then press the new gold button: you hear what you kept.
+3. Hold Shift and press a dark pad: nothing is kept, and the message line says it is silent.
+
 ## SEDIMENT SD-C: fossils and loops (0.5.0b1)
 
 Deploy, headphones on, something going into the line input; let it listen for 30 s.
