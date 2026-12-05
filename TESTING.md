@@ -169,6 +169,60 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## SEDIMENT release candidate on the Mac mini (0.5.0rc1)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+Headphones, something into the line input. One list for SEDIMENT as a whole: note anything odd; nothing needs doing in order.
+
+**A. Listening and the map**
+1. Choose SEDIMENT. Sound enters at the top right of the pads and settles down; the
+   screen's earth bands show the same, with the times beside them.
+2. Memory length (strip 8 top) 30 s and back to 120 s; Memory in (strip 8 middle) to 0
+   stops new sound coming in.
+3. Hold still (Play): the map stops, recording carries on. Press again: it moves.
+
+**B. Playing**
+4. Press, hold and press harder on pads: grain clouds from that moment, up to four
+   layers in their colours, a fifth press takes the quietest.
+5. Two pads in one row: a loop between them. Loop length (Fixed Length) 1, 2, 4 beats
+   with Tempo on the Launch Control's track ◄ ►.
+6. Latch (Duplicate), Reverse (Quantise), Clear + pad stops a layer.
+7. Touch the bands on the screen: they play like the pads.
+
+**C. Fossils**
+8. Shift while a pad plays keeps it: a gold button under the grid and a gold stone on the
+   screen. Press either to play it. Shift + fossil button forgets it.
+9. Save a preset with fossils, change them, recall the preset: they come back.
+
+**D. Shaping (Launch Control)**
+10. Strips 1-4 speed, size, scatter, faders 1-4 levels; Shift layer Direction, Tone,
+    Width. Strip 5 Erosion (bands crumble on the screen), Resample (bounded), Saturation;
+    strip 6 delay, strip 7 reverb; faders 6 and 7 the sends.
+11. Upper buttons 1-4 mute a layer, lower buttons 1-4 latch it.
+
+**E. Presets (new in rc1)**
+12. Seven factory presets (Sequencer, or page up/down): Clear water, Slow strata,
+    Crumbling, Reverse tide, Dust and echo, Deep layers, Short memory. Play a few pads in
+    each: does each have its own character? Any too loud or too quiet?
+
+**F. Samples grid (with any instrument)**
+13. Custom: record into a slot (Record arms, Record records, Record stops), Clear twice
+    deletes, Fixed Length trims, Import goes to the selected slot.
+
+**G. Endurance**
+14. If you have time: the hour-long soak from the MacBook, BIOME stopped first
+    (`.worktrees/macmini/deploy/macmini/macmini.sh soak 60 --window --sediment`). It
+    plays SEDIMENT quietly by itself with a tone on the input and prints PASSED or FAILED.
+15. Play for a while as you would: anything that sounds wrong, clicks, or that you would
+    change before calling SEDIMENT finished?
+
+Then: approve 0.5.0 (SEDIMENT finished), or list what to change.
+
 ## SEDIMENT Launch Control layout 2 (0.5.0b8)
 
 1. Strip 6: top Delay time, middle Delay feedback, bottom Movement; fader 6 the delay.
