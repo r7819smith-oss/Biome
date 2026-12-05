@@ -1,8 +1,9 @@
 """The Samples page (shared sample library, milestone SL-C, DESIGN_SPEC.md §5.2).
 
-Choose a category on the left; the sounds in it are listed on the right with their
-length, channels, and "streamed" for long ones that play from disk. Tap a sound to hear
-it; tap it again, or Stop, to fade it out. The audition level (Roy, SL-B: "a little
+Since SP-A (Roy, 2026-12-05: the list was "a mess to look at and not helpful for
+navigation") the page is the sample grid: 64 tiles, the same as the Launchpad's pads,
+each in its sound's colour with its name. Tap a tile to select it and hear it; tap it
+again, or Stop, to fade it out. Hold a tile to rename or delete its sound. The audition level (Roy, SL-B: "a little
 quiet") goes from 18 dB quieter to 6 dB louder than before, and is remembered.
 Auditions always pass the master volume and safety stage.
 
@@ -12,7 +13,8 @@ Opening it looks through the sample folders again, so new sounds appear.
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QFileDialog, QLineEdit, QHBoxLayout, QLabel, QScrollArea, QScroller, QVBoxLayout,
                                QWidget)
 
@@ -21,8 +23,6 @@ from ..core.sample_bank import AUDITION_DB_RANGE, STREAM_SECONDS
 from . import theme
 from .widgets import ParamSlider, TouchButton, _font
 
-ALL = ""                    # the "All" category
-MAX_ROWS = 200              # rows shown at once; more are listed by category
 LEVEL_ID = "audition.level"
 HOLD_MS = 600               # hold a sound this long to rename or delete it
 
@@ -72,6 +72,89 @@ def _scroll(inner: QWidget) -> QScrollArea:
     return area
 
 
+class SlotGrid(QWidget):
+    """The 64 sample slots as tiles (SP-A). Emits `tapped(index)` and, held for
+    HOLD_MS, `held(index)`."""
+    tapped = Signal(int)
+    held = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.slots: tuple = ()
+        self.selected = 0
+        self.playing = ""
+        self.scale = 1.0
+        self._press = None
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._long)
+        self.setMinimumHeight(200)
+
+    def show_slots(self, slots: tuple, selected: int, playing: str) -> None:
+        if (slots, selected, playing) != (self.slots, self.selected, self.playing):
+            self.slots, self.selected, self.playing = slots, selected, playing
+            self.update()
+
+    def _tile(self, i: int) -> QRectF:
+        gap = 4 * self.scale
+        w = (self.width() - 7 * gap) / 8
+        h = (self.height() - 7 * gap) / 8
+        return QRectF((i % 8) * (w + gap), (i // 8) * (h + gap), w, h)
+
+    def _index_at(self, pos) -> int | None:
+        for i in range(64):
+            if self._tile(i).contains(pos):
+                return i
+        return None
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setFont(_font(theme.BASE_FONT * 0.78 * self.scale))
+        radius = 5 * self.scale
+        for i in range(64):
+            r = self._tile(i)
+            view = self.slots[i] if i < len(self.slots) else None
+            if view is None or not view.rel:
+                p.setPen(QPen(QColor(theme.BORDER), 1))
+                p.setBrush(QColor(theme.PANEL))
+                p.drawRoundedRect(r, radius, radius)
+            else:
+                c = QColor(*view.colour)
+                lit = view.rel == self.playing
+                fill = QColor(c) if lit else QColor(c.red() // 3, c.green() // 3, c.blue() // 3)
+                if view.missing:
+                    fill = QColor(c.red() // 8, c.green() // 8, c.blue() // 8)
+                p.setPen(QPen(c, 1.5 * self.scale))
+                p.setBrush(fill)
+                p.drawRoundedRect(r, radius, radius)
+                p.setPen(QColor("#0e1011") if lit else QColor(theme.TEXT))
+                text = view.name + (" (gone)" if view.missing else "")
+                p.drawText(r.adjusted(3 * self.scale, 2, -3 * self.scale, -2),
+                           Qt.AlignCenter | Qt.TextWordWrap, text)
+            if i == self.selected:
+                p.setPen(QPen(QColor("#ffffff"), 2.5 * self.scale))
+                p.setBrush(Qt.NoBrush)
+                p.drawRoundedRect(r.adjusted(1, 1, -1, -1), radius, radius)
+        p.end()
+
+    def mousePressEvent(self, event) -> None:
+        self._press = self._index_at(event.position())
+        if self._press is not None:
+            self._timer.start(HOLD_MS)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._timer.isActive():
+            self._timer.stop()
+            if self._press is not None and self._press == self._index_at(event.position()):
+                self.tapped.emit(self._press)
+        self._press = None
+
+    def _long(self) -> None:
+        if self._press is not None:
+            self.held.emit(self._press)
+
+
 class SamplesPage(QWidget):
     back = Signal()
 
@@ -79,8 +162,6 @@ class SamplesPage(QWidget):
         super().__init__(parent)
         self.control = control
         self.scale = 1.0
-        self.category = ALL
-        self._nav_sample = ""            # NAV-B: the sound the Launchpad arrows are on
         self.heading = QLabel("Samples")
         self.back_button = TouchButton("Back", theme.ACCENT)
         self.back_button.clicked.connect(self.back.emit)
@@ -88,22 +169,11 @@ class SamplesPage(QWidget):
         head.addWidget(self.heading, 1)
         head.addWidget(self.back_button, 0)
 
-        self.cat_box = QVBoxLayout()
-        self.cat_box.addStretch(1)
-        cat_inner = QWidget()
-        cat_inner.setLayout(self.cat_box)
-        self.cat_scroll = _scroll(cat_inner)
-        self.cat_rows: dict[str, TouchButton] = {}
-
+        self.grid = SlotGrid()                       # SP-A: the 64 slots
+        self.grid.tapped.connect(lambda i: self.control.command("sample_slot", i))
+        self.grid.held.connect(self._hold_slot)
         self.empty = QLabel("")
         self.empty.setWordWrap(True)
-        self.sound_box = QVBoxLayout()
-        self.sound_box.addWidget(self.empty)
-        self.sound_box.addStretch(1)
-        sound_inner = QWidget()
-        sound_inner.setLayout(self.sound_box)
-        self.sound_scroll = _scroll(sound_inner)
-        self.sound_rows: dict[str, TouchButton] = {}
 
         self.level = ParamSlider(LEVEL_ID, "Audition level")
         self.level.moved.connect(lambda _p, pos: self.control.command("audition_level", level_db(pos)))
@@ -159,18 +229,19 @@ class SamplesPage(QWidget):
         self.edit = edit
 
         body = QHBoxLayout()
-        body.addWidget(self.cat_scroll, 2)
-        body.addWidget(self.sound_scroll, 5)
+        body.addWidget(self.grid, 1)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addLayout(head)
+        outer.addWidget(self.empty)
         outer.addLayout(body, 1)
         outer.addWidget(self.controls_box)
         outer.addWidget(self.edit_box)
         outer.addWidget(self.status)
         self.head, self.body, self.controls, self.outer = head, body, controls, outer
         self._sounds: tuple = ()
-        self._shown: tuple = (None, None)       # (sounds, category) the rows were built for
+        self._grid: tuple = ()
+        self._selected = ""
 
     def hideEvent(self, event) -> None:
         super().hideEvent(event)
@@ -185,8 +256,8 @@ class SamplesPage(QWidget):
     def set_scale(self, scale: float) -> None:
         self.scale = scale
         gap = int(8 * scale)
-        for layout in (self.head, self.body, self.controls, self.outer, self.cat_box,
-                       self.sound_box, self.edit):
+        self.grid.scale = scale
+        for layout in (self.head, self.body, self.controls, self.outer, self.edit):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -205,31 +276,27 @@ class SamplesPage(QWidget):
             f"QLineEdit {{ background: {theme.PANEL}; color: {theme.TEXT}; "
             f"border: 1px solid {theme.BORDER}; border-radius: {int(6 * scale)}px; "
             f"padding: 0 {int(10 * scale)}px; }}")
-        for b in (*self.cat_rows.values(), *self.sound_rows.values()):
-            b.set_scale(scale)
 
     # Feedback ----------------------------------------------------------------
 
     def show_snapshot(self, snap) -> None:
         v = snap.samples
-        if v.sounds != self._sounds or tuple(v.categories) != tuple(self._cats()):
-            self._sounds = v.sounds
-            self._rebuild_categories(v)
-        nav = getattr(snap, "nav_sample", "")
-        if nav and nav != self._nav_sample and nav not in self.sound_rows:
-            self.category = ALL                  # NAV-B: the arrows walk the whole library
-        if (self._sounds, self.category) != self._shown:
-            self._rebuild_sounds(v)
-        for name, row in self.cat_rows.items():
-            row.set_checked(name == self.category)
+        self._sounds = v.sounds
         state, rel, how = snap.audition
-        for key, row in self.sound_rows.items():
-            row.set_checked((state in ("loading", "playing") and key == rel) or key == self.editing)
-            row.set_outlined(key == nav)
-        if nav != self._nav_sample:              # NAV-B: keep the highlighted sound in view
-            self._nav_sample = nav
-            if nav in self.sound_rows:
-                self.sound_scroll.ensureWidgetVisible(self.sound_rows[nav])
+        playing = rel if state in ("loading", "playing") else ""
+        self._grid = snap.sample_grid
+        if not v.count:
+            folder = next((f.path for f in v.folders if f.kind == "user"), "")
+            home = str(Path.home())
+            folder = "~" + folder[len(home):] if folder.startswith(home + "/") else folder
+            self.empty.setText("No sounds yet. Put WAV or AIFF files in " + (folder or
+                               "your sample folder") + ", drag them onto this window, use "
+                               "Import, or Record.")
+        else:
+            self.empty.setText("")
+        self.empty.setVisible(bool(self.empty.text()))
+        self.grid.show_slots(snap.sample_grid, snap.nav_slot, playing)
+        self._selected = snap.nav_sample
         self.level.show_value(level_position(snap.audition_db), f"{snap.audition_db:+.0f} dB"
                               if snap.audition_db else "0 dB")
         recording, seconds, name = snap.recording
@@ -241,6 +308,7 @@ class SamplesPage(QWidget):
         self._slots = snap.sample_slots
         self._focus = next((s for s in self._slots if s[0] == snap.sample_focus),
                            self._slots[0] if self._slots else None)
+        self._tapped = self._selected
         if self._focus:                  # the species of the strip touched last (SG-D2)
             slot, label, chosen = self._focus
             self.use_button.text = self.use_button.on_text = \
@@ -253,7 +321,30 @@ class SamplesPage(QWidget):
             self.status.setText("Type a new name and press Rename, or Delete to move it "
                                 "to the Trash (you can put it back from there).")
         else:
-            self.status.setText(self._status(v, snap.audition, snap.recording, snap.importing))
+            self.status.setText(self._status(v, snap.audition, snap.recording, snap.importing,
+                                             self._slot_line(snap)))
+
+    @staticmethod
+    def _slot_line(snap) -> str:
+        """The selected slot, in words."""
+        i = snap.nav_slot
+        slots = snap.sample_grid
+        view = slots[i] if i < len(slots) else None
+        where = f"Slot {i + 1} (row {i // 8 + 1}, pad {i % 8 + 1})"
+        if view is None or not view.rel:
+            return f"{where} is empty."
+        if view.missing:
+            return f"{where}: {view.name} is no longer in the sample folder."
+        return f"{where}: {view.name}, {length_text(view.seconds)}."
+
+    def slot_of(self, rel: str) -> int | None:
+        """The slot a sound is in (tests and the web page)."""
+        return next((v.index for v in self._grid if v.rel == rel), None)
+
+    def _hold_slot(self, index: int) -> None:
+        slots = getattr(self, "_grid", ())
+        if index < len(slots) and slots[index].rel:
+            self.open_edit(slots[index].rel)
 
     def choose_files(self) -> None:
         """The computer's own file picker (GUI thread); the copying happens on the
@@ -263,61 +354,6 @@ class SamplesPage(QWidget):
             "Sounds (*.wav *.wave *.aif *.aiff)")
         if paths:
             self.control.command("samples_import", list(paths))
-
-    def _cats(self) -> list:
-        return [(k, n) for k, n in getattr(self, "_cat_counts", ())]
-
-    def _rebuild_categories(self, v) -> None:
-        for row in self.cat_rows.values():
-            self.cat_box.removeWidget(row)
-            row.hide()
-            row.setParent(None)
-        self.cat_rows = {}
-        self._cat_counts = tuple(v.categories)
-        names = [(ALL, f"All ({v.count})")] + [(c, f"{c} ({n})") for c, n in v.categories]
-        if self.category not in dict(names):
-            self.category = ALL
-        for i, (key, label) in enumerate(names):
-            row = TouchButton(label, theme.ACCENT_DIM, on_text=label)
-            row.clicked.connect(lambda k=key: self._choose(k))
-            row.set_scale(self.scale)
-            self.cat_rows[key] = row
-            self.cat_box.insertWidget(i, row)
-        self._shown = (None, None)
-
-    def _choose(self, category: str) -> None:
-        self.category = category
-
-    def _rebuild_sounds(self, v) -> None:
-        for row in self.sound_rows.values():
-            self.sound_box.removeWidget(row)
-            row.hide()
-            row.setParent(None)
-        self.sound_rows = {}
-        sounds = [s for s in v.sounds if self.category in (ALL, s.category)]
-        for i, sound in enumerate(sounds[:MAX_ROWS]):
-            label = row_text(sound)
-            row = TouchButton(label, theme.ACCENT_DIM, on_text=label)
-            row.clicked.connect(lambda r=sound.rel: self._tap(r))
-            row.long_press_ms = HOLD_MS
-            row.long_pressed.connect(lambda r=sound.rel: self.open_edit(r))
-            row.set_scale(self.scale)
-            self.sound_rows[sound.rel] = row
-            self.sound_box.insertWidget(i + 1, row)
-        if not v.count:
-            folder = next((f.path for f in v.folders if f.kind == "user"), "")
-            home = str(Path.home())
-            folder = "~" + folder[len(home):] if folder.startswith(home + "/") else folder
-            self.empty.setText("No sounds yet. Put WAV or AIFF files in " + (folder or
-                               "your sample folder") + " (its subfolders become categories), "
-                               "drag them onto this window, use Import, or Record.")
-        elif len(sounds) > MAX_ROWS:
-            self.empty.setText(f"Showing the first {MAX_ROWS} of {len(sounds)}: choose a "
-                               "category on the left to see the rest.")
-        else:
-            self.empty.setText("")
-        self.empty.setVisible(bool(self.empty.text()))
-        self._shown = (self._sounds, self.category)
 
     # Rename and delete ---------------------------------------------------------
 
@@ -335,8 +371,6 @@ class SamplesPage(QWidget):
         self.controls_box.hide()
         self.edit_box.show()
         self.name_edit.setFocus()
-        for key, row in self.sound_rows.items():
-            row.set_checked(key == rel)
 
     def close_edit(self) -> None:
         self.editing = None
@@ -362,16 +396,8 @@ class SamplesPage(QWidget):
         if self._focus and self._tapped:
             self.control.command("use_sample", self._focus[0], self._tapped)
 
-    def _tap(self, rel: str) -> None:
-        self._tapped = rel
-        row = self.sound_rows.get(rel)
-        if row is not None and row.checked:
-            self.control.command("audition_stop")        # tap the playing sound: stop
-        else:
-            self.control.command("audition", rel)
-
     @staticmethod
-    def _status(v, audition, recording=(False, 0.0, ""), importing=False) -> str:
+    def _status(v, audition, recording=(False, 0.0, ""), importing=False, slot="") -> str:
         state, rel, how = audition
         if recording[0]:
             return f"Recording line in: {recording[2]} ({clock(recording[1])})."
@@ -383,7 +409,8 @@ class SamplesPage(QWidget):
             return f"Stopping {rel}."
         if v.state == "not scanned" or (v.state == "scanning" and not v.count):
             return "Looking through the sample folders..."
-        text = "Tap a sound to hear it; tap it again or Stop to fade it out."
+        text = (slot + " " if slot else "") + "Tap a slot (or press its pad) to hear it; " \
+            "again or Stop to fade it out. Hold a slot to rename or delete it."
         if v.problems:
             n = len(v.problems)
             text += f" {n} file{'s' if n != 1 else ''} cannot be used (see the System page)."

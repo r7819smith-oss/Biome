@@ -146,7 +146,8 @@ class SamplesPageEditTests(unittest.TestCase):
         self.window.show()
         self.window._show_page("samples")
         self.page = self.window.samples
-        self.assertTrue(self.until(lambda: len(self.page.sound_rows) == 3))
+        self.assertTrue(self.until(lambda: sum(1 for v in self.page.grid.slots if v.rel) == 3))
+        # SP-A: demo first, then the user's sounds: Bloom, Recording 1, hum
 
     def tearDown(self):
         self.window.close()
@@ -164,15 +165,15 @@ class SamplesPageEditTests(unittest.TestCase):
         return False
 
     def test_hold_rename(self):
-        row = self.page.sound_rows["Recorded/Recording 1.wav"]
-        self.assertEqual(row.long_press_ms, 600)
-        row.long_pressed.emit()
+        self.assertEqual(self.page.slot_of("Recorded/Recording 1.wav"), 1)
+        self.page.grid.held.emit(1)
         self.assertTrue(self.page.edit_box.isVisible())
         self.assertEqual(self.page.name_edit.text(), "Recording 1")
         self.page.name_edit.setText("Kalimba line")
         self.page.rename_button.clicked.emit()
         self.assertFalse(self.page.edit_box.isVisible())
-        self.assertTrue(self.until(lambda: "Recorded/Kalimba line.wav" in self.page.sound_rows))
+        self.assertTrue(self.until(lambda: self.page.slot_of("Recorded/Kalimba line.wav") == 1),
+                        "the slot follows the renamed file")
         self.assertTrue((self.root / "Recorded" / "Kalimba line.wav").exists())
 
     def test_real_hold_opens_the_panel_and_does_not_play(self):
@@ -181,14 +182,16 @@ class SamplesPageEditTests(unittest.TestCase):
         sent = []
         real = self.control.command
         self.control.command = lambda *a: (sent.append(a), real(*a))
-        row = self.page.sound_rows["Textures/hum.wav"]
-        QTest.mousePress(row, Qt.LeftButton)
+        grid = self.page.grid
+        hum = grid._tile(2).center().toPoint()
+        QTest.mousePress(grid, Qt.LeftButton, pos=hum)
         self.until(lambda: self.page.edit_box.isVisible(), timeout=1.5)
-        QTest.mouseRelease(row, Qt.LeftButton)
+        QTest.mouseRelease(grid, Qt.LeftButton, pos=hum)
         self.assertTrue(self.page.edit_box.isVisible())
-        self.assertFalse(any(c[0] == "audition" for c in sent))
-        QTest.mouseClick(self.page.sound_rows["Recorded/Recording 1.wav"], Qt.LeftButton)
-        self.assertIn(("audition", "Recorded/Recording 1.wav"), sent)      # a tap still plays
+        self.assertEqual(self.page.editing, "Textures/hum.wav")
+        self.assertFalse(any(c[0] == "sample_slot" for c in sent))
+        QTest.mouseClick(grid, Qt.LeftButton, pos=grid._tile(1).center().toPoint())
+        self.assertIn(("sample_slot", 1), sent)                            # a tap still plays
 
     def test_delete_needs_a_second_tap(self):
         self.page.open_edit("Textures/hum.wav")
@@ -199,6 +202,8 @@ class SamplesPageEditTests(unittest.TestCase):
         self.assertTrue(self.until(lambda: self.trashed == [self.root / "Textures" / "hum.wav"]))
         self.assertTrue(self.until(lambda: any("Moved hum.wav to the Trash" in m
                                                for m in self.control.snapshot().messages)))
+        self.assertTrue(self.until(lambda: self.page.slot_of("Textures/hum.wav") is None),
+                        "its slot is emptied")
 
     def test_cancel_and_escape(self):
         self.page.open_edit("Textures/hum.wav")

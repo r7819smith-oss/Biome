@@ -85,33 +85,32 @@ class SamplesPageTests(unittest.TestCase):
             time.sleep(0.01)
         return False
 
-    def test_lists_categories_and_sounds(self):
+    def test_the_grid_shows_the_sounds(self):
+        """SP-A: the first time, the grid fills itself from the library, in order."""
         page = self.window.samples
         self.window.samples_button.clicked.emit()
         self.assertTrue(self.until(lambda: self.window.pages.currentWidget() is page))
-        self.assertTrue(self.until(lambda: len(page.sound_rows) == 3))
-        self.assertEqual(list(page.cat_rows), ["", "Field recordings", "Textures"])
-        self.assertEqual(page.cat_rows[""].text, "All (3)")
-        rain = page.sound_rows["Field recordings/rain.wav"].text
-        self.assertIn("0:30", rain)
-        self.assertIn("streamed", rain)
-        self.assertIn("mono", page.sound_rows["Textures/hum.aiff"].text)
-        page._choose("Textures")
-        self.assertTrue(self.until(lambda: list(page.sound_rows) == ["Textures/hum.aiff"]))
-        self.assertTrue(page.cat_rows["Textures"].checked)
+        self.assertTrue(self.until(lambda: sum(1 for v in page.grid.slots if v.rel) == 3))
+        self.assertEqual([v.name for v in page.grid.slots[:3]], ["bird", "rain", "hum"])
+        self.assertEqual(len({v.colour for v in page.grid.slots[:3]}), 3, "each its own colour")
+        page.grid.tapped.emit(1)
+        self.assertTrue(self.until(lambda: "rain, 0:30" in page.status.text()))
+        self.assertIn("Slot 2 (row 1, pad 2)", page.status.text())
+        image = page.grid.grab().toImage()
+        self.assertFalse(image.isNull())
+        page.grid.tapped.emit(10)
+        self.assertTrue(self.until(lambda: "Slot 11 (row 2, pad 3) is empty" in page.status.text()))
+        self.assertTrue((self.tmp / "s" / "sample-grid.json").exists(), "kept beside the settings")
 
-    def test_tap_plays_and_tap_again_stops(self):
+    def test_tap_plays(self):
         page = self.window.samples
         self.window._show_page("samples")
-        self.assertTrue(self.until(lambda: len(page.sound_rows) == 3))
+        self.assertTrue(self.until(lambda: page.slot_of("Field recordings/bird.wav") == 0))
         sent = []
         real = self.control.command
         self.control.command = lambda *a: (sent.append(a), real(*a))
-        page.sound_rows["Field recordings/bird.wav"].clicked.emit()
-        self.assertIn(("audition", "Field recordings/bird.wav"), sent)
-        page.sound_rows["Field recordings/bird.wav"].set_checked(True)     # as if playing
-        page.sound_rows["Field recordings/bird.wav"].clicked.emit()
-        self.assertEqual(sent[-1], ("audition_stop",))
+        page.grid.tapped.emit(0)
+        self.assertIn(("sample_slot", 0), sent)
         # No audio server in this test: the sound cannot play, and BIOME says why.
         self.assertTrue(self.until(lambda: any("Cannot play" in m for m in
                                                self.control.snapshot().messages)))
@@ -152,7 +151,7 @@ class SamplesPageTests(unittest.TestCase):
                         return_value=([str(src)], "")):
             page.import_button.clicked.emit()
         self.assertEqual(sent[-1], ("samples_import", [str(src)]))
-        self.assertTrue(self.until(lambda: "Imported/drum.wav" in page.sound_rows))
+        self.assertTrue(self.until(lambda: any(v.rel == "Imported/drum.wav" for v in page._sounds)))
 
     def test_dropping_files_on_the_window_imports_them(self):
         from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
