@@ -691,6 +691,14 @@ works out the start from the newest reported frame, sends it once, and then only
 changes speed, size, scatter, density and level. At most four layers (bounded voices),
 each with an amp of at most 0.12 (a test tone peaked at about 0.1), and all go through
 the safety synth.
+*SD-D addendum (2026-12-05):* each layer also writes to a private resample bus (the bus
+after the input bus); `biome_sed_memory`, which runs later in the same block (output
+group), reads it with In.ar (silence when no layer wrote it), adds it times Resample
+(at most 0.7) to the input, turns the input down a little while the layers are loud,
+and writes the sum through a Limiter at 0.9. The layer synth's shaping (erode, tone,
+width, move, drift, sat, diffuse) is all inside scsynth; Python sends erode as Erosion
+x age / Memory length and refreshes it once a second while a layer plays. The Launch
+Control's second knob layer uses `resolve` as in MYCELIUM.
 *SD-C addendum (2026-12-05):* fossils are pairs of mono buffers 80-95 (fossil n: 80 + 2n
 left, 81 + 2n right). `AudioEngine.fossil_keep` sends /b_alloc, then /b_gen "copy" from
 the memory (two copies across the wrap point), then /b_write of each half (24-bit WAV)

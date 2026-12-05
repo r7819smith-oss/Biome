@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.5.0b4 (SEDIMENT SD-D: shaping, 2026-12-05)
+
+- **Strip 5:** top **Erosion** (older moments wear: grains drop out, the sound darkens and
+  crumbles, and the older pad rows dim; fossils never wear), middle **Resample** (what you
+  play is written back into the memory, so it builds up layers; it is capped well below
+  feedback and limited), bottom **Pitch drift** (a slow wander, up to a semitone).
+- **Strip 6:** **Movement** (layers drift slowly around the stereo field), **Tempo** (for
+  Loop length), **Delay time**. **Strip 7:** **Reverb size**, **Delay feedback**.
+  **Faders 6 and 7:** delay and reverb sends (at zero to start). Strip 8 as you set it.
+- **Shift layer** on the Launch Control (hold Shift, or tap it to latch, as in MYCELIUM):
+  strips 1-4 become each layer's **Direction** (forwards through slow to backwards),
+  **Tone** (dark to thin) and **Width**; strip 5 becomes **Saturation** and **Diffusion**.
+  The knob lights go paler on the second layer.
+- **Launch Control buttons 1-4:** upper mutes that layer, lower latches the one playing
+  (it keeps going when you let go of its pad; press again to let it go).
+- Controls page: new **Shaping** and **Space** tabs; each Layer tab has Direction, Tone and
+  Width. The phone and iPad page show the same.
+- While SEDIMENT's layers are loud, the input is recorded a little quieter, so speakers
+  playing into a microphone cannot build up.
+
 ## 0.5.0b3 (sample grid SP-A: the grid and choosing, 2026-12-05)
 
 - Roy: the Samples page was "a mess to look at and not helpful for navigation"; he asked

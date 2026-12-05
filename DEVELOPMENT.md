@@ -2,6 +2,23 @@
 
 ## Current milestone
 
+**SEDIMENT SD-D: shaping (0.5.0b4), Stage 3.** Roy: "Do sd-d" (2026-12-05), before
+testing SP-A. Erosion, Resample (bounded), Pitch drift, Movement, the effects, a Shift
+knob layer (Direction, Tone, Width; Saturation, Diffusion), and the Launch Control's
+mute and latch buttons. Built and tested in the cloud; **waiting for Roy's test on the
+mini** (TESTING.md "SEDIMENT SD-D"). Small decisions (reversible, recorded here): strip 8
+stays as Roy set it, so the proposal's strips 5-8 became strips 5-7 (strip 5 Erosion,
+Resample, Pitch drift; strip 6 Movement, Tempo, Delay time; strip 7 Reverb size, Delay
+feedback); the effect sends start at zero, so nothing changes until turned up; Direction
+never goes below a quarter speed. AD-46 SD-D addendum. Next: SD-E (picture) after Roy's
+go; SP-B waits for his SP-A test.
+
+| Test | Result |
+|------|--------|
+| Full suite 499 tests OK. `tests/test_sediment.py` (4 new): erosion by age and never on fossils, older rows dimmer, resample reaches the memory, the Shift layer (held and latched), Direction never stops, mute and latch buttons, the new mapping and tabs | Tested (cloud) |
+| Real audio server: four layers with every shaping control at its extreme and Resample at its top for 8 s: output peak 0.049 (under the ceiling), memory peak 0.31 (under its limiter), no server errors | Tested (cloud), JACK dummy driver |
+| On the mini: how it sounds and feels | Waiting for Roy |
+
 **Sample grid SP-A: the grid and choosing (0.5.0b3).** Roy asked on 2026-12-05 to replace
 the Samples list with grid-based slots; plan doc "BIOME: sample grid plan" (folds in the
 NAV-G sample-slot idea). He chose "Sample grid first" (before SD-D), then "go for it then

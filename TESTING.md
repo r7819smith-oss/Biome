@@ -169,6 +169,27 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## SEDIMENT SD-D: shaping (0.5.0b4)
+
+Deploy, headphones, volume low, let it listen for 30 s, then hold a pad or two (or latch
+them with the Launch Control's lower buttons 1-4).
+
+1. **Erosion** (strip 5 top): turn it up. Older moments (lower rows) sound darker, sparser
+   and grittier, and the lower rows of lights dim. A fossil sounds the same as before.
+2. **Resample** (strip 5 middle): turn it up while a layer plays: the memory starts to
+   take in what you play (the top row lights while you play). It should build up gently,
+   never run away. Turn it down again.
+3. **Pitch drift** (strip 5 bottom) and **Movement** (strip 6 top): slow pitch and stereo
+   wandering.
+4. **Delay** and **Reverb**: faders 6 and 7 send to them; strip 6 bottom is delay time,
+   strip 7 top reverb size, strip 7 middle delay feedback.
+5. **Shift layer:** hold Shift and turn strip 1's knobs: Direction (turn left past the
+   middle: backwards), Tone, Width. Tap Shift once to latch the layer (knob lights paler),
+   tap again to go back. Strip 5 on the Shift layer: Saturation and Diffusion.
+6. **Upper buttons 1-4** mute a layer; **lower buttons 1-4** latch it.
+7. Controls page: the Shaping and Space tabs; the same on the iPad.
+8. Anything too loud, harsh or runaway?
+
 ## Sample grid SP-A: the grid and choosing (0.5.0b3)
 
 1. Press **Custom** on the Launchpad: the pads show your sounds in colours, the screen the
