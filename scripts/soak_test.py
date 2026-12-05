@@ -50,6 +50,7 @@ from biome.config import load_config  # noqa: E402
 from biome.core.control import ControlThread  # noqa: E402
 from biome.hal.controllers import load_profiles  # noqa: E402
 from biome.hal.midi import MidiManager  # noqa: E402
+from biome.engine.engine import AudioEngine  # noqa: E402
 
 LPP = "Launchpad Pro MK3 LPProMK3 MIDI"
 LCX_IN, LCX_OUT = "LCXL3 9 DAW Out", "LCXL3 9 DAW In"
@@ -192,13 +193,20 @@ def sediment_player(backend, stop, rng):
         backend.inputs[LPP].callback(mido.Message("note_on", note=note, velocity=0))
 
 
+# The output group's own synths: effects, input stage, master and the instrument lanes
+# (BG-A, AD-49).
+OUTPUT_SYNTHS = 3 + AudioEngine.LANES
+
+
 class SedimentWatch:
     """Follows SEDIMENT's layers, fossils and synths (SD-F)."""
 
-    MAX_SYNTHS = 3 + 1 + 1 + 4 + 8 + 4  # output group, memory, test tone, layers, fading (MAX_FADING),
+    MAX_SYNTHS = OUTPUT_SYNTHS + 1 + 1 + 4 + 8 + 4  # memory, test tone, layers, fading (MAX_FADING),
                                         # and up to 4 quick 0.1 s cuts still ending
 
-    def __init__(self):
+    def __init__(self, bed: bool = False):
+        if bed:                         # BG-A: MYCELIUM in the background as well
+            self.MAX_SYNTHS += FieldWatch.MAX_SYNTHS - OUTPUT_SYNTHS
         self.samples = self.sounding = self.over = 0
         self.most_layers = self.most_synths = self.most_fossils = 0
         self.peak = 0.0
@@ -250,7 +258,7 @@ def plant_mycelium(control) -> None:
 class FieldWatch:
     """Follows MYCELIUM while it plays itself (2F)."""
 
-    MAX_SYNTHS = 3 + 16 + 16 + 1        # output group, living, fading, the pulse clock
+    MAX_SYNTHS = OUTPUT_SYNTHS + 16 + 16 + 1   # living, fading, the pulse clock
 
     def __init__(self):
         self.samples = 0
@@ -298,7 +306,10 @@ def main() -> int:
                     help="MYCELIUM left alone after planting (2F) instead of simulated playing")
     ap.add_argument("--sediment", action="store_true",
                     help="simulated playing of SEDIMENT with a tone on the input (SD-F)")
+    ap.add_argument("--bed", action="store_true",
+                    help="--sediment with MYCELIUM playing in the background (BG-A)")
     args = ap.parse_args()
+    args.sediment = args.sediment or args.bed
     if args.sediment:                   # keep fossils and settings out of the real folders
         import os
         import tempfile
@@ -327,7 +338,13 @@ def main() -> int:
         random.seed(args.seed)
         plant_mycelium(control)
     elif args.sediment:
-        control.command("select_instrument", "sediment")
+        if args.bed:                                  # BG-A: a seed bed first, kept playing
+            random.seed(args.seed)
+            plant_mycelium(control)
+            time.sleep(5)
+            control.command("select_instrument", "sediment", True)
+        else:
+            control.command("select_instrument", "sediment")
         time.sleep(2.5)
         from biome.engine.engine import SOURCES_GROUP
         tone = 990000
@@ -372,7 +389,7 @@ def main() -> int:
     worst_loop = worst_peak = 0.0
     print(" min   DSP avg/peak  late  loop ms  voices  synths  RSS MB  errors  instrument")
     field = FieldWatch() if args.autonomous else None
-    sed = SedimentWatch() if args.sediment else None
+    sed = SedimentWatch(args.bed) if args.sediment else None
     next_tone = time.monotonic() + 4
     tone_engine, tone_started, restarts = None, 0, 0
     growth_rng = random.Random(args.seed + 2000)
@@ -456,6 +473,10 @@ def main() -> int:
     if tone is not None and control.engine is not None:
         control.engine.client.send("/n_set", tone, "gate", 0)
         time.sleep(3.5)
+    if args.bed:
+        bed_seen = control.snapshot().bed
+        print(f"In the background at the end: {bed_seen or 'nothing'}.")
+        control.command("stop_bed")
     control.command("select_instrument", "test_voice")
     control.command("mute", False)
     control.command("all_off")
@@ -474,14 +495,15 @@ def main() -> int:
           f"late messages {s.late_messages}, internal errors {s.internal_errors}.")
     # Every played synth must have freed itself: only the output group's own synths
     # remain (shared effects, input stage and master since 2E, so 3 is the clean figure).
-    ok = synths == 3 and not failures and s.internal_errors == 0
+    ok = synths == OUTPUT_SYNTHS and not failures and s.internal_errors == 0
     if sed:
         ok = sed.report() and ok
     if field:
         ok = field.report() and ok
         print(f"Most sounds loaded at once: {most_sounds} (at most 8, one per species).")
         ok = ok and most_sounds <= 8 + 2           # plus ones fading out after a change
-    print(f"Synths left: {synths} (expected 3: effects, input stage and master). Server errors: {failures or 'none'}.")
+    print(f"Synths left: {synths} (expected {OUTPUT_SYNTHS}: effects, input stage, master, "
+          f"lanes). Server errors: {failures or 'none'}.")
     print("SOAK TEST PASSED" if ok else "SOAK TEST FAILED")
     return 0 if ok else 1
 
