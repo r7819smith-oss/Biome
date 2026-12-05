@@ -23,6 +23,13 @@ once a minute flips a species' Synth/Grains switch or gives a species another de
 sound, so sounds are loaded and freed all along; it checks the number of sounds in the
 server stays bounded.
 
+Since SD-F, `--sediment` plays SEDIMENT instead: a slowly changing tone is written into
+the input (the cloud has no microphone), and the simulated hands press and hold pads,
+loop between two pads, keep and forget fossils, play fossil buttons, turn every knob,
+move the faders, tap Shift and latch layers, while the "screen" recalls SEDIMENT's
+factory presets and touches the picture. Its sample folder, settings and presets are
+in a temporary folder. It checks the layers, fossils and synths stay bounded.
+
 Plays sound at a low level (master -30 dB): turn monitoring down. Real controllers are
 not used, so it can run while they are unplugged.
 """
@@ -121,6 +128,107 @@ def player(backend, stop, rng):
         backend.inputs[LPP].callback(mido.Message("note_on", note=note, velocity=0))
 
 
+def sediment_player(backend, stop, rng):
+    """SD-F: simulated hands on SEDIMENT (Pro MK3 programmer-mode notes and CCs, Launch
+    Control XL 3 DAW mode, as in config/controllers)."""
+    held = []
+    while not stop.is_set():
+        lpp, lcx = backend.inputs.get(LPP), backend.inputs.get(LCX_IN)
+        if not (lpp and lpp.callback and lcx and lcx.callback):
+            time.sleep(0.1)
+            continue
+        cc = lambda port, n, v, ch=0: port.callback(
+            mido.Message("control_change", channel=ch, control=n, value=v))
+        r = rng.random()
+        if r < 0.2 or not held:
+            note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=rng.randrange(20, 128)))
+            held.append(note)
+        elif r < 0.27:                                   # a second pad in the same row: loop
+            row = held[-1] // 10
+            note = row * 10 + 1 + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=90))
+            held.append(note)
+        elif r < 0.45:
+            note = held.pop(rng.randrange(len(held)))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.6:
+            lpp.callback(mido.Message("polytouch", note=rng.choice(held), value=rng.randrange(128)))
+        elif r < 0.63:                                   # Shift while a pad plays: a fossil
+            cc(lpp, 90, 127)
+            cc(lpp, 90, 0)
+        elif r < 0.66:                                   # a fossil button
+            n = 101 + rng.randrange(8)
+            cc(lpp, n, 127)
+            time.sleep(rng.uniform(0.1, 1.0))
+            cc(lpp, n, 0)
+        elif r < 0.68:                                   # Shift + fossil button: forget it
+            cc(lpp, 90, 127)
+            n = 101 + rng.randrange(8)
+            cc(lpp, n, 127)
+            cc(lpp, n, 0)
+            cc(lpp, 90, 0)
+        elif r < 0.88:                                   # any of the 24 knobs
+            lcx.callback(mido.Message("control_change", channel=15, control=77 + rng.randrange(24),
+                                      value=64 + rng.choice((-4, -1, 1, 4))))
+        elif r < 0.95:                                   # faders 1-7
+            lcx.callback(mido.Message("control_change", channel=15, control=5 + rng.randrange(7),
+                                      value=rng.randrange(128)))
+        elif r < 0.97:                                   # Launch Control Shift tap
+            cc(lcx, 63, 127, 6)
+            cc(lcx, 63, 0, 6)
+        elif r < 0.99:                                   # lower button: latch a layer
+            n = 45 + rng.randrange(4)
+            cc(lcx, n, 127)
+            cc(lcx, n, 0)
+        else:                                            # upper button: mute a layer
+            n = 37 + rng.randrange(4)
+            cc(lcx, n, 127)
+            cc(lcx, n, 0)
+        while len(held) > 6:
+            lpp.callback(mido.Message("note_on", note=held.pop(0), velocity=0))
+        time.sleep(rng.uniform(0.02, 0.15))
+    for note in held:
+        backend.inputs[LPP].callback(mido.Message("note_on", note=note, velocity=0))
+
+
+class SedimentWatch:
+    """Follows SEDIMENT's layers, fossils and synths (SD-F)."""
+
+    MAX_SYNTHS = 3 + 1 + 4 + 16         # output group, memory, layers, layers fading out
+
+    def __init__(self):
+        self.samples = self.sounding = self.over = 0
+        self.most_layers = self.most_synths = self.most_fossils = 0
+        self.peak = 0.0
+        self.last = 0.0
+
+    def watch(self, s, synths: int) -> None:
+        now = time.monotonic()
+        if now - self.last < 1.0 or s.instrument_id != "sediment":
+            return
+        self.last = now
+        v = s.visual or {}
+        layers, fossils = len(v.get("layers", ())), len(v.get("fossils", ()))
+        self.samples += 1
+        self.sounding += max(s.output_levels) > 10 ** (-90 / 20)
+        self.most_layers = max(self.most_layers, layers)
+        self.most_fossils = max(self.most_fossils, fossils)
+        self.most_synths = max(self.most_synths, synths)
+        self.peak = max(self.peak, max(s.output_levels))
+        self.over += layers > 4 or fossils > 8 or synths > self.MAX_SYNTHS
+        if self.samples % 60 == 0:
+            print(f"      sediment: {layers} layers, {fossils} fossils, "
+                  f"output peak {max(s.output_levels):.4f}", flush=True)
+
+    def report(self) -> bool:
+        sounding = self.sounding / max(1, self.samples)
+        print(f"SEDIMENT: sounding {sounding:.0%} of the time, most layers {self.most_layers}, "
+              f"most fossils {self.most_fossils}, most synths {self.most_synths} (limit "
+              f"{self.MAX_SYNTHS}), output peak {self.peak:.3f}, over a limit {self.over} times.")
+        return self.over == 0 and self.samples > 0 and self.peak <= 1.0 and sounding > 0.3
+
+
 def plant_mycelium(control) -> None:
     """Choose MYCELIUM with its default settings and plant one organism of each species,
     spread over the field, as from the screen (short presses)."""
@@ -187,7 +295,18 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--autonomous", action="store_true",
                     help="MYCELIUM left alone after planting (2F) instead of simulated playing")
+    ap.add_argument("--sediment", action="store_true",
+                    help="simulated playing of SEDIMENT with a tone on the input (SD-F)")
     args = ap.parse_args()
+    if args.sediment:                   # keep fossils and settings out of the real folders
+        import os
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="biome-soak-"))
+        os.environ["BIOME_SAMPLES"] = str(tmp / "BIOME Samples")
+        os.environ["BIOME_SETTINGS"] = str(tmp / "settings" / "settings.json")
+        os.environ["BIOME_PRESETS"] = str(tmp / "presets")
+        os.environ["BIOME_SAMPLE_GRID"] = str(tmp / "sample-grid.json")
+        print(f"SEDIMENT soak: files in {tmp}")
 
     config = load_config()
     config["audio"]["initial_master_db"] = -30.0
@@ -202,9 +321,20 @@ def main() -> int:
         return 1
 
     stop = threading.Event()
+    tone = None
     if args.autonomous:
         random.seed(args.seed)
         plant_mycelium(control)
+    elif args.sediment:
+        control.command("select_instrument", "sediment")
+        time.sleep(2.5)
+        from biome.engine.engine import SOURCES_GROUP
+        tone = 990000
+        control.engine.client.send("/s_new", "biome_test_voice", tone, 0, SOURCES_GROUP,
+                                   "out", control.engine.input_bus, "amp", 0.25, "attack", 0.5,
+                                   "mod_rate", 0.3, "mod_depth", 1.5)
+        threading.Thread(target=sediment_player, args=(backend, stop, random.Random(args.seed)),
+                         daemon=True).start()
     else:
         threading.Thread(target=player, args=(backend, stop, random.Random(args.seed)),
                          daemon=True).start()
@@ -219,6 +349,7 @@ def main() -> int:
 
     screen_rng = random.Random(args.seed + 1000)
     factory = [p.name for p in control.presets.list("test_voice") if p.kind == "factory"]
+    sed_factory = [p.name for p in control.presets.list("sediment") if p.kind == "factory"]
     next_screen = time.monotonic() + 3
     screen_actions = 0
 
@@ -243,6 +374,8 @@ def main() -> int:
     worst_loop = worst_peak = 0.0
     print(" min   DSP avg/peak  late  loop ms  voices  synths  RSS MB  errors  instrument")
     field = FieldWatch() if args.autonomous else None
+    sed = SedimentWatch() if args.sediment else None
+    next_tone = time.monotonic() + 4
     growth_rng = random.Random(args.seed + 2000)
     next_growth = time.monotonic() + 60
     most_sounds = 0
@@ -263,6 +396,31 @@ def main() -> int:
                   flush=True)
         if s.audio != "running":
             print("Audio state changed to", s.audio, s.audio_detail)
+        if sed:
+            sed.watch(s, control.engine.synth_count if control.engine else -1)
+            now = time.monotonic()
+            if now >= next_tone and control.engine is not None:     # the input changes
+                next_tone = now + screen_rng.uniform(1, 5)
+                control.engine.client.send("/n_set", tone, "freq", screen_rng.choice(
+                    (55, 82, 110, 147, 220, 330, 440, 660)), "cutoff", screen_rng.uniform(300, 6000),
+                    "amp", screen_rng.choice((0.0, 0.05, 0.25, 0.4)))
+            if now >= next_screen:
+                next_screen = now + screen_rng.uniform(2, 8)
+                screen_actions += 1
+                r = screen_rng.random()
+                if r < 0.4 and sed_factory:
+                    control.command("preset_recall", screen_rng.choice(sed_factory), "factory")
+                elif r < 0.8:
+                    x, y = screen_rng.randrange(8), screen_rng.randrange(8)
+                    control.command("touch", "pad", (x, y, True))
+                    control.command("touch", "pad", (x, y, False))
+                elif r < 0.9:
+                    control.command("touch", "fossil", (screen_rng.randrange(8), True))
+                    control.command("touch", "fossil", (screen_rng.randrange(8), False))
+                else:
+                    control.command("set", "sediment.length", screen_rng.choice((30, 60, 120)))
+            time.sleep(0.02)
+            continue
         if field:
             field.watch(s, control.engine.synth_count if control.engine else -1)
             most_sounds = max(most_sounds, len(control.bank.loaded()))
@@ -289,6 +447,9 @@ def main() -> int:
 
     stop.set()
     time.sleep(0.3)
+    if tone is not None and control.engine is not None:
+        control.engine.client.send("/n_set", tone, "gate", 0)
+        time.sleep(3.5)
     control.command("select_instrument", "test_voice")
     control.command("mute", False)
     control.command("all_off")
@@ -306,6 +467,8 @@ def main() -> int:
     # Every played synth must have freed itself: only the output group's own synths
     # remain (shared effects, input stage and master since 2E, so 3 is the clean figure).
     ok = synths == 3 and not failures and s.internal_errors == 0
+    if sed:
+        ok = sed.report() and ok
     if field:
         ok = field.report() and ok
         print(f"Most sounds loaded at once: {most_sounds} (at most 8, one per species).")
