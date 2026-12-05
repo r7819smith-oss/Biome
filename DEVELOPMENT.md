@@ -2,6 +2,25 @@
 
 ## Current milestone
 
+**Sample grid SP-B2: Record and Clear without holding (0.5.0b6).** Roy tested 0.5.0b5:
+"that still isn't working. No record ... a pad needs to be selected, then pressing the
+record button in bottom left arms it ..., giving a preview volume and then a second press
+starts recording and a third stops recording ... press clear when a square is selected to
+delete as. second time to confirm. IT may be a problem with hold behaviours." Built as
+he described; **waiting for his test** (TESTING.md "Sample grid SP-B2"). Diagnosis of
+0.5.0b5: feeding the exact messages a Pro MK3 sends (Shift CC 90, Clear CC 60, pad notes)
+into BIOME in the cloud, Shift + pad and Clear + pad did reach the grid and asked their
+question on the screen ("Session confirms"), so the likely cause was that the question
+went unseen, not a hold problem; not confirmed on his unit. New grid-page log lines will
+show what arrives. Small decisions: a pad pressed while armed moves the target; pads do
+nothing while recording; Session also confirms a delete.
+
+| Test | Result |
+|------|--------|
+| `tests/test_nav_b.py` (2 rewritten): Record arms (meter on the pads), moves with a pad, records, stops; Note cancels; Clear asks, Clear again or Session deletes, Note cancels; presses are logged | Tested (cloud) |
+| The same flow fed as raw Pro MK3 MIDI (CC 10 Record, CC 60 Clear, notes) through the controller layer | Tested (cloud) |
+| On the mini: arming, the meter, recording, deleting | Waiting for Roy |
+
 **Sample grid SP-B: record, import and delete in slots (0.5.0b5).** Roy, testing 0.5.0b4:
 "I am not able to delete by holding clear and then tapping a pad. Shift and button also
 doesnt seem to start record." Those were SP-B, not yet built; the coordinator asked to

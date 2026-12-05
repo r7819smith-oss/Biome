@@ -677,6 +677,11 @@ thread remembers which slot it records into and places the finished file there.
 Imports start at the selected slot and fill only empty slots. The web state carries the
 64 tiles (`grid`, `grid_sel`); the iPad tiles use the existing `audition` and
 `use_sample` commands, so the page gained no new command.
+*SP-B2 (0.5.0b6):* Roy asked for no holding. On the Samples page the shared Record
+action goes to the grid: `slot_arm` (first press; the pads show the engine's input
+peak as an 8-row meter), then `slot_action("record")`, then `"record_stop"`. Clear
+sets `slot_confirm` for the selected slot and a second Clear (or Session) deletes.
+Shift + pad and Clear + pad were removed.
 
 ### AD-46 SEDIMENT's memory and map. Adopted 2026-12-04 (SD-A).
 One stereo buffer (number 98, below the recorder's 99 and the sample bank) holds 120 s of

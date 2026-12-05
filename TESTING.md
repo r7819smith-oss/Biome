@@ -169,6 +169,20 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## Sample grid SP-B2: Record and Clear without holding (0.5.0b6)
+
+Deploy, press **Custom** (the Samples grid), something plugged into the line input.
+
+1. Press an **empty** pad to select it, then press **Record** (bottom left). The pads
+   turn into a level meter that rises with the input; the selected slot blinks.
+2. Make a sound and watch the meter. Press **Note**: it cancels, the grid returns.
+3. Press **Record** again to arm, then **Record** again: the slot blinks fast red, it is
+   recording. Press **Record** a third time: it stops and the pad lights in its new colour.
+4. Select a pad with a sound and press **Clear**: it blinks orange and the screen asks.
+   **Note** cancels. **Clear**, then **Clear** again: the slot empties.
+5. If anything does nothing, send me `logs 100`: lines starting "Grid page:" show what
+   the Launchpad sent.
+
 ## Sample grid SP-B: record, import and delete in slots (0.5.0b5)
 
 Deploy, then press **Custom** on the Launchpad (the Samples grid).

@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 0.5.0b6 (sample grid: Record and Clear without holding, 2026-12-05)
+
+- Roy: recording still did not work with Shift + pad, and he asked for no holding. On the
+  Samples page (Custom) it now works with the selected pad and one button at a time:
+- **Record** (bottom left): the first press **arms** the selected slot. The whole grid
+  becomes an input level meter (green rising from the bottom, amber, red at the top) and
+  the slot blinks. Press a different pad to move the target. **Record** again starts
+  recording (the slot blinks fast red); a third press stops it and the take stays in that
+  slot. **Note** cancels while armed. Recording over a slot that has a sound keeps the old
+  file in the sample folder.
+- **Clear**: asks "Delete ...?" for the selected sound (the pad blinks orange). **Clear**
+  again (or Session) deletes it; **Note** cancels.
+- Shift + pad and Clear + pad no longer do anything on the grid. Shift + ◄ ► still choose
+  the voice.
+- The log now records each button that reaches the grid page (up to 30 a session), so a
+  press that does nothing can be traced.
+
 ## 0.5.0b5 (sample grid SP-B: record, import and delete in slots, 2026-12-05)
 
 - Roy found Clear + pad and Shift + pad did nothing on the grid: they had not been built
