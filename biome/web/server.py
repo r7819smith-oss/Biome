@@ -297,6 +297,10 @@ class WebRemote:
             "slot_focus": snap.sample_focus,
             "sounds_key": self._sounds(snap)[0],
             "audition": list(snap.audition[:2]),
+            # The sample grid (SP-B): 64 tiles, row by row; None = empty
+            "grid": [[v.name, list(v.colour), v.rel, v.missing] if v.rel else None
+                     for v in snap.sample_grid],
+            "grid_sel": snap.nav_slot,
         }
 
     def _sounds(self, snap) -> tuple[str, list]:

@@ -70,6 +70,15 @@
   #chips button { padding: 2px 9px; min-height: 32px; font-size: 13px; }
   #info { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; min-height: 1.25em; }
 
+  /* The sample grid (SP-B) */
+  #grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; flex: none; }
+  #grid .tile { height: 32px; min-height: 0; padding: 0 2px; border-radius: 4px;
+                background: #2a312a; border: 2px solid transparent; color: #101310;
+                font-size: 10px; line-height: 1.1; overflow: hidden; word-break: break-word; }
+  #grid .tile.sel { border-color: #f4f4ee; }
+  #grid .tile.used { box-shadow: inset 0 0 0 2px #101310; }
+  #grid .tile.missing { opacity: 0.35; }
+  #gridline { align-items: center; gap: 8px; flex: none; min-height: 34px; }
   /* The panel: Controls, Presets, Sounds */
   #views button { font-size: 14px; flex: 1; }
   #views { overflow: visible; }
@@ -156,6 +165,8 @@
       <div id="view-sounds" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="slots" class="row"></div>
         <div id="soundnow"></div>
+        <div id="grid"></div>
+        <div id="gridline" class="row"></div>
         <div id="soundlist" class="body"></div>
       </div>
       <div id="messages"></div>
@@ -169,6 +180,7 @@
 const $ = (id) => document.getElementById(id);
 let state = null, tab = "", built = "", polling = false, failures = 0, view = "controls";
 let slot = "", sounds = { key: "", sounds: [] }, soundsBuilt = "", fetchingSounds = false;
+let gridSel = null;   // the tile chosen on this page (SP-B); starts at BIOME's own
 const local = {};        // parameter id -> {pos, until}: what a finger is doing right now
 const POLL_MS = 120, HOLD_MS = 700, SEND_MS = 60;
 
@@ -582,7 +594,9 @@ function soundsView() {
   const chosen = (slots.find((x) => x[0] === slot) || ["", "", ""])[2];
   const palette = (s.visual && s.visual.palette) || [];
   const colour = (i) => (palette[i] || [null, null])[1];
-  const key = [sounds.key, slot, chosen, slots.map((x) => x[0] + x[2]).join(","), s.audition.join("|")].join("/");
+  if (gridSel === null) gridSel = s.grid_sel || 0;
+  const key = [sounds.key, slot, chosen, slots.map((x) => x[0] + x[2]).join(","), s.audition.join("|"),
+               gridSel, JSON.stringify(s.grid || [])].join("/");
   if (soundsBuilt === key) return;
   soundsBuilt = key;
   const row = $("slots"); row.innerHTML = "";
@@ -597,8 +611,11 @@ function soundsView() {
   const label = (slots.find((x) => x[0] === slot) || ["", ""])[1];
   $("soundnow").textContent = slots.length ? `${label} plays: ${chosen || "its demo sound"}` :
     "This instrument does not use sounds.";
+  gridView(s, chosen);
   const list = $("soundlist"); list.innerHTML = "";
   if (!slots.length) return;
+  const all = document.createElement("div"); all.className = "cat"; all.textContent = "All sounds";
+  list.appendChild(all);
   if (!sounds.sounds.length) {
     list.innerHTML = `<div class="dim small">No sounds in the library yet (or still looking).</div>`; return;
   }
@@ -626,6 +643,44 @@ function soundsView() {
     play.onclick = () => on ? send("audition_stop") : send("audition", rel);
     line.appendChild(use); line.appendChild(play);
     list.appendChild(line);
+  }
+}
+
+// The sample grid (SP-B): the Launchpad's 64 sample slots as tiles. A tap selects and
+// plays (tap again to stop); "Use for" gives the sound to the chosen voice.
+function gridView(s, chosen) {
+  const grid = s.grid || [], box = $("grid"), line = $("gridline");
+  box.innerHTML = ""; line.innerHTML = "";
+  if (!grid.length) return;
+  const [playing, playingRel] = s.audition;
+  grid.forEach((t, i) => {
+    const b = document.createElement("button"); b.className = "tile";
+    if (t) {
+      const [name, c, rel, missing] = t;
+      b.style.background = rgba(c, rel === playingRel && playing !== "idle" ? 1 : 0.55);
+      b.title = name; b.textContent = name;
+      if (missing) b.classList.add("missing");
+      if (rel === chosen) b.classList.add("used");
+    }
+    if (i === gridSel) b.classList.add("sel");
+    b.onclick = () => {
+      gridSel = i; soundsBuilt = "";
+      if (t) (playing !== "idle" && playingRel === t[2]) ? send("audition_stop") : send("audition", t[2]);
+      render();
+    };
+    box.appendChild(b);
+  });
+  const t = grid[gridSel];
+  const name = document.createElement("span");
+  name.textContent = t ? `${gridSel + 1}: ${t[0]}${t[3] ? " (file missing)" : ""}` : `${gridSel + 1}: empty`;
+  line.appendChild(name);
+  if (t && slot && !t[3]) {
+    const label = ((s.slots || []).find((x) => x[0] === slot) || ["", ""])[1];
+    const use = document.createElement("button");
+    use.textContent = t[2] === chosen ? `${label} plays this` : `Use for ${label}`;
+    use.classList.toggle("on", t[2] === chosen);
+    use.onclick = () => send("use_sample", slot, t[2]);
+    line.appendChild(use);
   }
 }
 

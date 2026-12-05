@@ -150,6 +150,10 @@ class Served(unittest.TestCase):
         self.assertIn("Drone low.wav", rels)
         state = json.loads(self.call("/state")[2])
         self.assertEqual(state["sounds_key"], listed["key"])
+        self.assertEqual(len(state["grid"]), 64, "SP-B: the sample grid's 64 tiles")
+        filled = [t for t in state["grid"] if t]
+        self.assertTrue(filled and all(t[2] in rels and len(t[1]) == 3 for t in filled))
+        self.assertIsInstance(state["grid_sel"], int)
         self.assertEqual([s[0] for s in state["slots"]][-2:], ["wanderer", "resonator"])
         self.assertTrue(self.command("use_sample", "wanderer", "Drone low.wav"))
         self.assertTrue(wait_for(lambda: dict((s, r) for s, _, r in self.c.snapshot().sample_slots)
