@@ -149,6 +149,10 @@ class PlaySession:
         self.sample_tap = None                 # set by the control thread: a slot pad (SP-A)
         self.sample_grid = None                # set by the control thread: the 64 slots (SP-A)
         self.shift_held = False                # Shift (either controller) held: SP-A
+        self.clear_held = False                # Clear held (SP-B)
+        self.slot_action = None                # set by the control thread: (kind, slot) SP-B
+        self.record_slot = lambda: None        # set by the control thread: slot recording now
+        self.slot_confirm: tuple | None = None # SP-B: ("delete" or "record", slot) awaiting OK
         self.sample_bank = None                # set by the control thread: sounds for
         self.sample_library = None             # instruments that play them (SG-D)
         self.recording = lambda: False
@@ -268,6 +272,7 @@ class PlaySession:
 
     def open_page(self, page: str | None) -> None:
         """Open a page (from a controller or the screen); None returns to playing."""
+        self.slot_confirm = None
         self.nav.open(page, self._current_index() if page == "instruments" else None)
 
     def _navigate(self, action: str) -> None:
@@ -279,6 +284,7 @@ class PlaySession:
             nav.changed()
         elif action in PAGE_ACTIONS:
             page = PAGE_ACTIONS[action]
+            self.slot_confirm = None
             nav.toggle(page, self._current_index() if page == "instruments" else None)
         elif action == "back":
             self._back()
@@ -298,6 +304,11 @@ class PlaySession:
 
     def _back(self) -> None:
         nav = self.nav
+        if self.slot_confirm is not None:                # SP-B: Note cancels the question
+            self.slot_confirm = None
+            self.log("Cancelled.")
+            nav.changed()
+            return
         if nav.page is not None:
             nav.open(None)
         elif nav.view == "controls":
@@ -318,6 +329,12 @@ class PlaySession:
             choices = self.choices[:8]
             if 0 <= nav.cursor < len(choices):
                 self.select(choices[nav.cursor].id)
+        elif nav.page == "samples" and self.slot_confirm is not None:   # SP-B: confirmed
+            kind, index = self.slot_confirm
+            self.slot_confirm = None
+            nav.changed()
+            if self.slot_action:
+                self.slot_action(kind, index)
         elif nav.page == "samples":
             rel = self.nav_sample_rel()
             if rel and self.sample_ok:
@@ -402,11 +419,32 @@ class PlaySession:
 
     def _on_slot_pad(self, index: int) -> None:
         """A pad on the Samples page: select that slot and play its sound; pressed again
-        while it plays, stop it."""
+        while it plays, stop it. SP-B: Shift + pad records line in into the slot (press
+        the pad again to stop); Clear + pad deletes its sound. A full slot asks first:
+        Session confirms, Note cancels."""
+        if self.slot_confirm is not None:
+            self.slot_confirm = None                    # another pad: the question goes
         self.nav.sample = index
         self.nav.changed()
         rel = self.nav_sample_rel()
-        if rel and self.sample_tap:
+        name = Path(rel).stem if rel else ""
+        if self.record_slot() == index:
+            if self.slot_action:
+                self.slot_action("record_stop", index)
+        elif self.clear_held:
+            if rel:
+                self.slot_confirm = ("delete", index)
+                self.log(f"Delete {name}? Session confirms, Note cancels.")
+            else:
+                self.log(f"Slot {index + 1} is already empty.")
+        elif self.shift_held:
+            if rel:
+                self.slot_confirm = ("record", index)
+                self.log(f"Record over slot {index + 1} ({name} stays in the sample folder)? "
+                         "Session confirms, Note cancels.")
+            elif self.slot_action:
+                self.slot_action("record", index)
+        elif rel and self.sample_tap:
             self.sample_tap(rel)
 
     def _samples_arrow(self, action: str) -> None:
@@ -441,7 +479,20 @@ class PlaySession:
                 and library.find(grid.rel(i)) is None
             div = 12 if gone else 2                         # 0-255 to 0-127, dim if gone
             leds[driver.led_index("pad", i % 8, i // 8)] = tuple(c // div for c in colour)
+        now = self.clock()
+        blink = int(now * 4) % 2 == 0
+        recording = self.record_slot()
+        if recording is not None:                       # SP-B: recording into it: red blink
+            leds[driver.led_index("pad", recording % 8, recording // 8)] = \
+                (127, 0, 0) if blink else (40, 0, 0)
+        if self.slot_confirm is not None:               # waiting for Session or Note
+            kind, j = self.slot_confirm
+            leds[driver.led_index("pad", j % 8, j // 8)] = \
+                ((127, 10, 0) if kind == "delete" else (127, 0, 40)) if blink else OFF
+            return leds
         i = self.nav.sample
+        if i == recording:
+            return leds
         phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S
         k = 0.5 + 0.5 * math.cos(2 * math.pi * phase)
         base = tuple(c // 2 for c in (grid.colour(i) or (40, 40, 40)))
@@ -552,6 +603,11 @@ class PlaySession:
             elif a and not self.switching:       # the instrument's own button (2A)
                 if a["action"] in ("modifier", "shift"):
                     self.shift_held = e.kind == "press"
+                if a["action"] == "clear":
+                    self.clear_held = e.kind == "press"
+                if self.nav.page == "samples" and e.kind == "press" and \
+                        a["action"] in ("modifier", "shift", "clear"):
+                    return                       # SP-B: on the sample grid these are its own
                 self.instrument.handle_button(a["action"], e.kind == "press")
 
     def _turn(self, pid: str, ticks: int) -> None:

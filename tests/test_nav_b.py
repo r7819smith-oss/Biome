@@ -170,6 +170,53 @@ class NavTests(unittest.TestCase):
         self.button(CUSTOM)
         self.assertIsNone(self.s.nav.page)
 
+    def _grid_page(self):
+        from biome.core.sample_grid import SampleGrid
+        grid = SampleGrid(None)
+        grid.assign(5, "a.wav")
+        self.s.sample_grid = grid
+        actions, recording = [], [None]
+        self.s.slot_action = lambda kind, i: actions.append((kind, i))
+        self.s.record_slot = lambda: recording[0]
+        self.button(CUSTOM)
+        return actions, recording
+
+    def hold(self, control, pad):
+        self.s.handle(ControlEvent(LPP, "press", control, 127, None, None))
+        self.s.handle(ControlEvent(LPP, "press", "pad", 100, pad % 8, pad // 8))
+        self.s.handle(ControlEvent(LPP, "release", "pad", 0, pad % 8, pad // 8))
+        self.s.handle(ControlEvent(LPP, "release", control, 0, None, None))
+
+    def test_clear_and_pad_deletes_after_session(self):
+        """SP-B: Clear + pad asks; Session deletes, Note cancels."""
+        actions, _ = self._grid_page()
+        self.hold("left_3", 5)
+        self.assertEqual((self.s.slot_confirm, actions), (("delete", 5), []))
+        self.button(BACK)
+        self.assertIsNone(self.s.slot_confirm)
+        self.assertEqual(self.s.nav.page, "samples", "Note cancels, the page stays")
+        self.hold("left_3", 5)
+        self.button(OK)
+        self.assertEqual(actions, [("delete", 5)])
+        self.hold("left_3", 6)
+        self.assertIsNone(self.s.slot_confirm, "an empty slot: nothing to ask")
+
+    def test_shift_and_pad_records(self):
+        """SP-B: Shift + an empty pad records at once; the pad again stops; a full slot
+        asks first."""
+        actions, recording = self._grid_page()
+        self.hold("corner_top_left", 6)
+        self.assertEqual(actions, [("record", 6)])
+        recording[0] = 6
+        self.s.handle(ControlEvent(LPP, "press", "pad", 100, 6, 0))
+        self.assertEqual(actions[-1], ("record_stop", 6))
+        recording[0] = None
+        self.hold("corner_top_left", 5)
+        self.assertEqual(self.s.slot_confirm, ("record", 5))
+        self.button(OK)
+        self.assertEqual(actions[-1], ("record", 5))
+        self.assertEqual(self.m.sounding, 0, "Shift and Clear stay on the grid")
+
     def test_arrows_do_not_move_the_field_while_a_page_is_open(self):
         self.button(SEQUENCER)
         self.button(RIGHT)
@@ -217,6 +264,44 @@ class SampleOkTests(unittest.TestCase):
         self.assertEqual(Instrument.chosen, [])
         c._sample_ok(session, Sample.rel)
         self.assertEqual(Instrument.chosen, [("drone", Sample.rel)])
+
+
+class SlotPlacingTests(unittest.TestCase):
+    """SP-B: imports and recordings land in the grid, never over a sound."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from biome.core.control import ControlThread
+        from biome.core.sample_grid import SampleGrid
+        self.root = Path(tempfile.mkdtemp())
+        c = ControlThread.__new__(ControlThread)
+        c.grid, c.log = SampleGrid(None), (lambda t: None)
+        c.samples = type("L", (), {"user_folder": self.root, "rescan": lambda self: None})()
+        c._import_slot, c._record_slot = None, None
+        self.c = c
+
+    def test_import_into_the_selected_slot(self):
+        c, r = self.c, self.root
+        c.grid.assign(3, "old.wav")
+        c._import_slot = 2
+        c._imported([r / "Imported/a.wav", r / "Imported/b.wav"])
+        self.assertEqual((c.grid.rel(2), c.grid.rel(3), c.grid.rel(4)),
+                         ("Imported/a.wav", "old.wav", "Imported/b.wav"))
+        c._import_slot = 3
+        c._imported([r / "Imported/c.wav"])
+        self.assertEqual((c.grid.rel(3), c.grid.rel(5)), ("old.wav", "Imported/c.wav"),
+                         "a full slot is not overwritten")
+
+    def test_recording_goes_to_its_slot(self):
+        c, r = self.c, self.root
+        c._record_slot = 9
+        c._recorded(r / "Recorded/x.wav")
+        self.assertEqual(c.grid.rel(9), "Recorded/x.wav")
+        c._recorded(r / "Recorded/y.wav")                 # the Record button: next free
+        self.assertEqual(c.grid.rel(0), "Recorded/y.wav")
+        c._recorded("/elsewhere/z.wav")                   # outside the folder: ignored
+        self.assertEqual(c.grid.rel(1), "")
 
 
 @unittest.skipUnless(HAVE_QT, "PySide6 not installed")

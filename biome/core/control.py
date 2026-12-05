@@ -196,12 +196,14 @@ class ControlThread:
         self.audition.set_level(config.get("samples", {}).get("audition_db", self.audition.level_db))
         self._audition_index = -1
         # Recording and importing (SL-D): new sounds appear once the library looks again.
+        self._record_slot: int | None = None     # SP-B: the slot a recording goes into
+        self._import_slot: int | None = None     # SP-B: where the next import starts
         self.recorder = Recorder(self.samples.user_folder, log=self.log,
-                                 on_saved=lambda path: self.samples.rescan(),
+                                 on_saved=self._recorded,
                                  monitoring=lambda: self.params.value("input.dry") > -59.0)
         self.bank.listeners.append(self.recorder.on_event)
         self.importer = Importer(self.samples.user_folder, log=self.log,
-                                 on_saved=lambda paths: self.samples.rescan())
+                                 on_saved=self._imported)
         self.files = FileEditor(log=self.log, on_done=self.samples.rescan)   # rename, delete
         # SP-A: the 64 sample slots, kept beside the user settings.
         self.grid = SampleGrid(grid_path(user_settings_path(config.get("platform", "macos"))),
@@ -521,6 +523,9 @@ class ControlThread:
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
         session.sample_ok = lambda rel: self._sample_ok(session, rel)   # NAV-B
         session.sample_tap = self._sample_tap                            # SP-A
+        session.slot_action = lambda kind, i: self._slot_action(session, kind, i)   # SP-B
+        session.record_slot = lambda: self._record_slot if (
+            self.recorder.recording and self._record_slot is not None) else None
         session.sample_grid = self.grid
         session.sample_bank, session.sample_library = self.bank, self.samples   # SG-D
         session.recording = lambda: self.recorder.recording
@@ -648,6 +653,8 @@ class ControlThread:
                 elif name == "record_stop":
                     self.recorder.stop()
                 elif name == "samples_import":          # list of file or folder paths
+                    # SP-B: into the slot selected on the Samples page, then the next empty
+                    self._import_slot = session.nav.sample
                     self.importer.start([str(p) for p in args[0]])
                 elif name in ("sample_rename", "sample_delete"):   # rel (, new name)
                     self._edit_sample(name, str(args[0]), *args[1:])
@@ -679,6 +686,66 @@ class ControlThread:
         sample = self.samples.find(rel)
         if sample is not None:
             self.audition.play(sample)
+
+    # The sample grid's own actions (SP-B) ----------------------------------------------
+
+    def _slot_action(self, session: PlaySession, kind: str, index: int) -> None:
+        rel = self.grid.rel(index)
+        if kind == "record":
+            if self.recorder.recording:
+                self.recorder.stop()
+            self._record_slot = index
+            if not self.recorder.start():
+                self._record_slot = None
+            else:
+                self.log(f"Recording into slot {index + 1}: press its pad again to stop.")
+        elif kind == "record_stop":
+            self.recorder.stop()
+        elif kind == "delete" and rel:
+            sample = self.samples.find(rel)
+            user = {str(Path(p).resolve()) for p, k in self.samples.folders if k == "user"}
+            if sample is None or str(Path(sample.folder).resolve()) not in user:
+                self.grid.clear(index)          # a demo sound or a missing file: slot only
+                self.log(f"Slot {index + 1} cleared" + (" (demo sounds stay in BIOME)."
+                                                       if sample is not None else "."))
+            else:
+                self._edit_sample("sample_delete", rel)
+
+    def _place(self, path, first: int | None, start: int = 0) -> int | None:
+        """Put a new sound (a file in the user's sample folder) into the grid: `first` if
+        given, else the next empty slot. Returns the slot, or None if the grid is full."""
+        root = self.samples.user_folder
+        try:
+            rel = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+        except (ValueError, TypeError, OSError):
+            return None
+        index = first if first is not None else self.grid.free_slot(start)
+        if index is None:
+            self.log(f"The sample grid is full: {Path(rel).stem} stays in the sample folder.")
+            return None
+        self.grid.assign(index, rel)
+        return index
+
+    def _recorded(self, path) -> None:
+        slot, self._record_slot = self._record_slot, None
+        index = self._place(path, slot)
+        if index is not None:
+            self.log(f"{Path(path).stem} is in slot {index + 1}.")
+        self.samples.rescan()
+
+    def _imported(self, paths) -> None:
+        first, self._import_slot = self._import_slot, None
+        placed = []
+        for k, p in enumerate(paths):
+            # the selected slot if it is empty, else the next empty one: never over a sound
+            target = first if k == 0 and first is not None and not self.grid.rel(first) else None
+            index = self._place(p, target, first or 0)
+            if index is not None:
+                placed.append(index + 1)
+        if placed:
+            self.log("Imported into slot" + ("s " if len(placed) > 1 else " ")
+                     + ", ".join(map(str, placed)) + ".")
+        self.samples.rescan()
 
     def _grid_views(self) -> tuple:
         key = (self.grid.serial, id(self.samples.result))
