@@ -30,6 +30,7 @@ from ..hal.midi import MidiManager
 from ..instruments import INSTRUMENTS, instrument_class
 from .parameters import build_parameters
 from .presets import PresetError, PresetStore, user_preset_dir
+from .sample_grid import SampleGrid, grid_path
 from .recorder import FileEditor, Importer, Recorder
 from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
@@ -82,7 +83,9 @@ class Snapshot:
     nav_tab: str = ""                  # the Controls tab the controllers are on
     nav_control: str = ""              # the bar highlighted on it
     nav_grab: bool = False             # ◄ ► change that bar's value
-    nav_sample: str = ""               # the sound highlighted on the Samples page
+    nav_sample: str = ""               # the sound in the selected slot on the Samples page
+    nav_slot: int = 0                  # SP-A: the selected slot, 0-63 row by row
+    sample_grid: tuple = ()            # SP-A: SlotView for each of the 64 slots
     nav_cursor: str = ""               # the instrument under the pad cursor (Instruments page)
     sample_slots: tuple = ()           # (slot, label, chosen path) the instrument plays (SG-D)
     sample_focus: str = ""             # the slot "Use for" chooses for now (SG-D2)
@@ -200,6 +203,9 @@ class ControlThread:
         self.importer = Importer(self.samples.user_folder, log=self.log,
                                  on_saved=lambda paths: self.samples.rescan())
         self.files = FileEditor(log=self.log, on_done=self.samples.rescan)   # rename, delete
+        # SP-A: the 64 sample slots, kept beside the user settings.
+        self.grid = SampleGrid(grid_path(user_settings_path(config.get("platform", "macos"))),
+                               log=self.log)
 
     def _edit_sample(self, command: str, rel: str, new_name: str = "") -> None:
         """Rename a sound or move it to the Trash: only the user's own sounds (Roy's
@@ -221,9 +227,14 @@ class ControlThread:
         if self.audition.view()[1] == rel:
             self.audition.stop()                    # fades; the file can still move
         if command == "sample_rename":
-            self.files.rename(path, str(new_name))
+            if self.files.rename(path, str(new_name)):
+                new_rel = Path(rel).with_name(" ".join(str(new_name).split()) + path.suffix).as_posix()
+                self.grid.rename(rel, new_rel)          # its slots follow it (SP-A)
         else:
-            self.files.delete(path)
+            if self.files.delete(path):
+                for i in range(64):
+                    if self.grid.rel(i) == rel:
+                        self.grid.clear(i)
 
     # The active instrument's class, parameters and mapping. Before the control thread
     # has started they are the starting instrument's; afterwards they change only on the
@@ -509,6 +520,8 @@ class ControlThread:
         session.preset_step = lambda step: self._preset_step(session, step)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
         session.sample_ok = lambda rel: self._sample_ok(session, rel)   # NAV-B
+        session.sample_tap = self._sample_tap                            # SP-A
+        session.sample_grid = self.grid
         session.sample_bank, session.sample_library = self.bank, self.samples   # SG-D
         session.recording = lambda: self.recorder.recording
         self._use_engine(session, self._start_audio())
@@ -561,6 +574,8 @@ class ControlThread:
         self.importer.poll()
         self.files.poll()
         line = self.samples.poll()
+        if not self.grid.filled and self.samples.result is not None and not self.samples.scanning:
+            self.grid.first_fill(self.samples.samples)     # once: the grid from the library
         if line and line != self._samples_line:     # say it once, not on every look
             self._samples_line = line
             self.log(line)
@@ -620,6 +635,10 @@ class ControlThread:
                     sample = self.samples.find(str(args[0]))
                     if sample is not None:
                         self.audition.play(sample)
+                elif name == "sample_slot":             # SP-A: a tile tapped on the screen
+                    if session.nav.page != "samples":
+                        session.open_page("samples")
+                    session._on_slot_pad(int(args[0]) % 64)
                 elif name == "use_sample":              # slot, path under the sample folder
                     session.instrument.choose_sample(str(args[0]), str(args[1]))
                 elif name == "audition_stop":
@@ -660,6 +679,24 @@ class ControlThread:
         sample = self.samples.find(rel)
         if sample is not None:
             self.audition.play(sample)
+
+    def _grid_views(self) -> tuple:
+        key = (self.grid.serial, id(self.samples.result))
+        if getattr(self, "_grid_key", None) != key:
+            self._grid_key, self._grid_cache = key, self.grid.views(self.samples)
+        return self._grid_cache
+
+    def _sample_tap(self, rel: str) -> None:
+        """A slot pad (SP-A): play its sound, or stop it if it is the one playing."""
+        state, playing, _ = self.audition.view()
+        if playing == rel and state in ("loading", "playing"):
+            self.audition.stop()
+            return
+        sample = self.samples.find(rel)
+        if sample is None:
+            self.log(f"{Path(rel).stem} is no longer in the sample folder.")
+            return
+        self.audition.play(sample)
 
     def _audition_step(self, step: int) -> None:
         sounds = self.samples.samples
@@ -818,6 +855,8 @@ class ControlThread:
             nav_control=session.nav_control_id() if session and session.nav.view == "controls" else "",
             nav_grab=bool(session.nav.grab) if session else False,
             nav_sample=session.nav_sample_rel() if session else "",
+            nav_slot=session.nav.sample if session else 0,
+            sample_grid=self._grid_views(),
             sample_slots=tuple((slot, label, session.instrument.sample_choices().get(slot, ""))
                                for slot, label in session.instrument.sample_slots.items())
             if session else (),

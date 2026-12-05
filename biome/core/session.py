@@ -146,6 +146,9 @@ class PlaySession:
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
         self.sample_ok = None                  # set by the control thread: OK on a sound (NAV-B)
+        self.sample_tap = None                 # set by the control thread: a slot pad (SP-A)
+        self.sample_grid = None                # set by the control thread: the 64 slots (SP-A)
+        self.shift_held = False                # Shift (either controller) held: SP-A
         self.sample_bank = None                # set by the control thread: sounds for
         self.sample_library = None             # instruments that play them (SG-D)
         self.recording = lambda: False
@@ -277,8 +280,6 @@ class PlaySession:
         elif action in PAGE_ACTIONS:
             page = PAGE_ACTIONS[action]
             nav.toggle(page, self._current_index() if page == "instruments" else None)
-            if nav.page == "samples":
-                nav.sample = self._sample_index()
         elif action == "back":
             self._back()
         elif action == "ok":
@@ -318,9 +319,9 @@ class PlaySession:
             if 0 <= nav.cursor < len(choices):
                 self.select(choices[nav.cursor].id)
         elif nav.page == "samples":
-            sounds = self._sounds()
-            if sounds and self.sample_ok:
-                self.sample_ok(sounds[min(nav.sample, len(sounds) - 1)].rel)
+            rel = self.nav_sample_rel()
+            if rel and self.sample_ok:
+                self.sample_ok(rel)
         elif nav.page is not None:
             pass
         elif nav.view == "controls":
@@ -397,25 +398,56 @@ class PlaySession:
             nav.control = 0
         nav.changed()
 
-    def _sounds(self) -> tuple:
-        library = self.sample_library
-        return tuple(getattr(library, "samples", ())) if library is not None else ()
+    # The sample grid (SP-A) ---------------------------------------------------------
 
-    def _sample_index(self) -> int:
-        return max(0, min(self.nav.sample, len(self._sounds()) - 1))
+    def _on_slot_pad(self, index: int) -> None:
+        """A pad on the Samples page: select that slot and play its sound; pressed again
+        while it plays, stop it."""
+        self.nav.sample = index
+        self.nav.changed()
+        rel = self.nav_sample_rel()
+        if rel and self.sample_tap:
+            self.sample_tap(rel)
 
     def _samples_arrow(self, action: str) -> None:
         nav = self.nav
-        if action in ("nav_up", "nav_down"):
-            nav.sample = max(0, min(len(self._sounds()) - 1,
-                                    nav.sample + (1 if action == "nav_down" else -1)))
-        else:                                            # ◄ ►: which voice "Use for" chooses
+        if action in ("nav_left", "nav_right") and self.shift_held:
+            # Shift + ◄ ►: which voice "Use for" chooses for
             self.instrument.step_sample_focus(1 if action == "nav_right" else -1)
+        else:
+            dx, dy = {"nav_left": (-1, 0), "nav_right": (1, 0), "nav_up": (0, -1),
+                      "nav_down": (0, 1)}[action]
+            x, y = nav.sample % 8, nav.sample // 8
+            nav.sample = max(0, min(7, y + dy)) * 8 + max(0, min(7, x + dx))
         nav.changed()
 
     def nav_sample_rel(self) -> str:
-        sounds = self._sounds()
-        return sounds[self._sample_index()].rel if sounds and self.nav.page == "samples" else ""
+        grid = self.sample_grid
+        return grid.rel(self.nav.sample) if grid is not None and self.nav.page == "samples" else ""
+
+    def _slot_leds(self, driver) -> dict:
+        """The 64 slots in their colours, empty ones dark, the selected one pulsing
+        white and its colour; a slot whose file has gone glows faintly."""
+        grid = self.sample_grid
+        leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
+        if grid is None:
+            return leds
+        library = self.sample_library
+        for i in range(64):
+            colour = grid.colour(i)
+            if colour is None:
+                continue
+            gone = library is not None and getattr(library, "result", None) is not None \
+                and library.find(grid.rel(i)) is None
+            div = 12 if gone else 2                         # 0-255 to 0-127, dim if gone
+            leds[driver.led_index("pad", i % 8, i // 8)] = tuple(c // div for c in colour)
+        i = self.nav.sample
+        phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S
+        k = 0.5 + 0.5 * math.cos(2 * math.pi * phase)
+        base = tuple(c // 2 for c in (grid.colour(i) or (40, 40, 40)))
+        leds[driver.led_index("pad", i % 8, i // 8)] = tuple(
+            int(b + (127 - b) * k * 0.7) for b in base)
+        return leds
 
     def nav_view(self, view: str) -> None:
         """The screen swapped picture and controls itself (NAV-B): follow it."""
@@ -480,6 +512,13 @@ class PlaySession:
             elif e.kind == "release" and not self.switching and e.device in self.pad_devices:
                 self.instrument.handle_pad(e)    # a pad held before the selector opened
             return
+        if e.control in ("pad", "pads") and self.nav.page == "samples" and not self.switching \
+                and e.device in self.pad_devices:
+            if e.kind == "press" and e.x is not None and e.y is not None:
+                self._on_slot_pad(e.y * 8 + e.x)
+            elif e.kind == "release":
+                self.instrument.handle_pad(e)    # a pad held before the page opened
+            return
         if e.device in self.pad_devices and e.control in ("pad", "pads"):
             if e.kind == "pressure":
                 self.instrument.handle_pressure(e)
@@ -511,6 +550,8 @@ class PlaySession:
                                               self.instrument.intercept_shared(a["action"])):
                     self._action(a["action"])
             elif a and not self.switching:       # the instrument's own button (2A)
+                if a["action"] in ("modifier", "shift"):
+                    self.shift_held = e.kind == "press"
                 self.instrument.handle_button(a["action"], e.kind == "press")
 
     def _turn(self, pid: str, ticks: int) -> None:
@@ -742,6 +783,8 @@ class PlaySession:
             leds.update(self._selector_leds(driver))
         elif self.switching and device in self.pad_devices:   # dark while changing over
             leds.update({driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)})
+        elif device in self.pad_devices and self.nav.page == "samples":
+            leds.update(self._slot_leds(driver))
         elif device in self.pad_devices:
             leds.update(self.instrument.led_state(device, driver))
         for (dev, row, strip), a in self.encoder_map.items():

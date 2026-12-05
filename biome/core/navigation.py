@@ -22,13 +22,17 @@ useable for navigation of whatever main object is selected"): while playing, the
 screen shows the picture or the controls (`view`, the Chord button swaps them). The
 arrows move what that view shows: a square on the field (`cell`, instruments with a
 field), or the highlighted bar on the Controls tab (`control`; ◄ ► change tab, and
-change the value once OK has grabbed the bar). On the Samples page ▲ ▼ move through
-the sounds (`sample`). Every change bumps `serial` so the screen follows.
+change the value once OK has grabbed the bar). Every change bumps `serial` so the screen
+follows.
+
+SP-A (Roy, 2026-12-05: "move to the grid based saving"): the Samples page shows the 64
+sample slots on the pads too. `sample` is the selected slot (0-63, row by row); the
+arrows move it on the 8x8 grid.
 """
 
 from __future__ import annotations
 
-PAD_PAGES = ("instruments",)                       # pages the pads show (NAV-A)
+PAD_PAGES = ("instruments", "samples")             # pages the pads show (NAV-A, SP-A)
 CONTROLLER_PAGES = ("instruments", "samples", "presets")
 PAGES = CONTROLLER_PAGES + ("system",)
 
@@ -45,7 +49,7 @@ class Navigation:
         self.tab = ""                   # the Controls tab
         self.control = 0                # the highlighted bar on it
         self.grab = False               # OK grabbed it: ◄ ► change its value
-        self.sample = 0                 # the highlighted sound on the Samples page
+        self.sample = 0                 # the highlighted slot on the Samples page (0-63, SP-A)
 
     def changed(self) -> None:
         self.serial += 1

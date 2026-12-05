@@ -194,7 +194,7 @@ class SwitchingTests(unittest.TestCase):
         driver = self.midi.driver(LPP)
         self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_6")], (100, 110, 100))
         self.press(0, 7)
-        self.assertEqual(len(self.engine.of("on")), 1, "pads still play on the Samples page")
+        self.assertEqual(len(self.engine.of("on")), 0, "SP-A: pads choose sample slots there")
         self.button("top_7")                             # Sequencer: Presets replaces it
         self.assertEqual(self.s.nav.page, "presets")
         self.button("top_7")                             # pressed again: closed

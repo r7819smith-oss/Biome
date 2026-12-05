@@ -122,20 +122,53 @@ class NavTests(unittest.TestCase):
         self.assertEqual(self.s.nav.tab, label)
 
     def test_samples_page_arrows(self):
+        """SP-A: the arrows move on the 8x8 sample grid; Shift + ◄ ► choose the voice."""
+        from biome.core.sample_grid import SampleGrid
+        grid = SampleGrid(None)
+        grid.assign(0, "a.wav")
+        grid.assign(9, "b.wav")
+        self.s.sample_grid = grid
         self.button(CUSTOM)
-        first = self.s.nav_sample_rel()
-        self.assertTrue(first)
+        self.assertEqual(self.s.nav_sample_rel(), "a.wav")
         self.button(DOWN)
-        self.assertNotEqual(self.s.nav_sample_rel(), first)
-        self.button(UP)
-        self.assertEqual(self.s.nav_sample_rel(), first)
-        focus = self.m.sample_focus()
+        self.assertEqual(self.s.nav_sample_rel(), "")
         self.button(RIGHT)
-        self.assertNotEqual(self.m.sample_focus(), focus, "◄ ► choose the voice for Use for")
+        self.assertEqual((self.s.nav.sample, self.s.nav_sample_rel()), (9, "b.wav"))
+        self.button(UP)
+        self.button(UP)                                       # stops at the top
+        self.assertEqual(self.s.nav.sample, 1)
+        self.button(DOWN)
+        focus = self.m.sample_focus()
+        self.s.handle(ControlEvent(LPP, "press", "corner_top_left", 127, None, None))
+        self.button(RIGHT)
+        self.s.handle(ControlEvent(LPP, "release", "corner_top_left", 0, None, None))
+        self.assertNotEqual(self.m.sample_focus(), focus, "Shift + ◄ ► choose the voice")
+        self.assertEqual(self.s.nav.sample, 9, "and do not move")
         chosen = []
         self.s.sample_ok = chosen.append
         self.button(OK)
-        self.assertEqual(chosen, [first], "OK hands the sound on (plays it, then uses it)")
+        self.assertEqual(chosen, ["b.wav"], "OK hands the sound on (plays it, then uses it)")
+
+    def test_sample_grid_on_the_pads(self):
+        from biome.core.sample_grid import PALETTE, SampleGrid
+        grid = SampleGrid(None)
+        grid.assign(5, "a.wav", colour=3)
+        self.s.sample_grid = grid
+        tapped = []
+        self.s.sample_tap = tapped.append
+        self.button(CUSTOM)
+        self.s.handle(ControlEvent(LPP, "press", "pad", 100, 5, 0))
+        self.s.handle(ControlEvent(LPP, "release", "pad", 0, 5, 0))
+        self.assertEqual((self.s.nav.sample, tapped), (5, ["a.wav"]), "select and play")
+        self.assertEqual(self.m.sounding, 0, "the pads do not play the instrument")
+        self.s.handle(ControlEvent(LPP, "press", "pad", 100, 2, 3))
+        self.assertEqual((self.s.nav.sample, tapped), (26, ["a.wav"]), "empty: only selected")
+        driver = self.midi.driver(LPP)
+        leds = self.s.desired_leds(LPP)
+        self.assertEqual(leds[driver.led_index("pad", 5, 0)], tuple(c // 2 for c in PALETTE[3]))
+        self.assertEqual(leds[driver.led_index("pad", 6, 0)], (0, 0, 0))
+        self.button(CUSTOM)
+        self.assertIsNone(self.s.nav.page)
 
     def test_arrows_do_not_move_the_field_while_a_page_is_open(self):
         self.button(SEQUENCER)
