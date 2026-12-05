@@ -2,6 +2,18 @@
 
 ## Current milestone
 
+**SEDIMENT SD-B: playing the memory (0.5.0a3), Stage 3.** Roy chose "Yes, build SD-B"
+on 2026-12-05. Pads play a moment of the memory as a grain cloud (press, hold, pressure,
+release), up to four coloured layers, knobs and faders per layer. Built and tested in
+the cloud; **waiting for Roy's test on the mini** (TESTING.md "SEDIMENT SD-B"). AD-46
+addendum. Next: SD-C (fossils and loops), after Roy's go.
+
+| Test | Result |
+|------|--------|
+| Full suite 432 tests OK. `tests/test_sediment.py` (30 in all, 8 new): press needs a recorded moment, start position, four layers and taking the quietest, pressure, release, knobs, the pulsing pad that follows its moment, the screen outlines | Tested (cloud) |
+| Real audio server: a layer plays back what was recorded (tone peaks: gentle 0.061, firm 0.108; silence 0.000) | Tested (cloud), JACK dummy driver |
+| On the mini: how it sounds and feels, the lights, Launch Control | Waiting for Roy |
+
 **SEDIMENT SD-A: the memory (0.5.0a1), Stage 3.** Roy agreed the stage plan on 2026-12-04
 ("Yes and happy with you suggestions"; DESIGN_SPEC R9, proposal doc "SEDIMENT: stage
 proposal") and asked for a choice of input ("umc22 external interface or the Mac mini

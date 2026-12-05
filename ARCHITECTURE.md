@@ -669,6 +669,14 @@ frame position. The input is chosen like the output (AD-37): `audio.input_device
 System page's "Sound in", and `-H <input> <output>`. An input not chosen follows the
 Mac's default, which BIOME follows when it changes. *Why:* Roy agreed the plan on
 2026-12-04 and asked to choose "between umc22 external interface or the Mac mini line in".
+*SD-B addendum (2026-12-05):* the memory is two mono buffers, 98 (left) and 97 (right),
+because SuperCollider's GrainBuf reads only mono buffers. `biome_sed_layer` plays one
+layer: two GrainBuf readers (left and right) moving through a span of the memory with a
+Phasor, panned together with Balance2, with an asr envelope that frees the synth. Python
+works out the start from the newest reported frame, sends it once, and then only
+changes speed, size, scatter, density and level. At most four layers (bounded voices),
+each with an amp of at most 0.12 (a test tone peaked at about 0.1), and all go through
+the safety synth.
 
 ### AD-45 Updates from GitHub on the Mac mini (UPD-A). Adopted 2026-12-04.
 `biome/hal/updates.py` (`Updater`) uses GitHub's REST API over HTTPS with Python's own

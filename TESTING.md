@@ -169,6 +169,23 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## SEDIMENT SD-B: playing the memory (0.5.0a3)
+
+Deploy, headphones on, the volume low to start, something going into the line input.
+Let it listen for about 30 seconds first.
+
+1. Press a lit pad a few rows down: that moment comes back as a soft cloud. Let go: it
+   fades out over about a second and a half.
+2. Hold a pad and press harder: the cloud gets denser and a little louder.
+3. Hold four pads at once: four layers, each pad pulsing in its own colour. Keep holding
+   one: its light slowly moves down the grid as the moment gets older.
+4. Press a fifth pad: the quietest layer moves to it.
+5. Launch Control strips 1-4 change layers 1-4: top is speed (slower and lower, or
+   faster and higher), middle is grain size, bottom is scatter. Faders 1-4 are levels.
+6. Strip 5 bottom is Release: turn it up and let go of a pad for a long fade.
+7. The screen outlines each playing layer on its band.
+8. Any clicks, sudden loud sounds or stuck layers? Switch to MYCELIUM and back: all quiet.
+
 ## Updates from GitHub (0.4.4rc1)
 
 Once, the read-only key (about 5 minutes). It can only read BIOME, not change it, and

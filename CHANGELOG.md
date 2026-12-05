@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.5.0a3 (SEDIMENT SD-B: playing the memory, 2026-12-05)
+
+- **The pads play.** Press a lit pad and that moment of the memory comes back as a
+  cloud of small grains, looping a short stretch around it. Hold to keep it going;
+  let go and it fades out (Release, strip 5 bottom). Press harder for a denser,
+  slightly louder cloud. A gentle press is quieter than a firm one.
+- Up to four layers at once, each with its own colour (teal, rose, violet, green). The
+  held pad pulses in its layer's colour and the light follows that moment down the grid
+  as it gets older. A fifth press takes over the quietest layer.
+- Launch Control: strips 1-4 are layers 1-4 (top: speed, middle: grain size, bottom:
+  scatter), faders 1-4 are their levels. Strip 5 bottom is Release.
+- The screen outlines each playing layer on the bands.
+- The memory is now two mono buffers (left and right), so playback can read it in grains.
+  Nothing changes in what it records.
+
 ## 0.5.0a2 (changing Sound in/out can no longer leave BIOME silent, 2026-12-05)
 
 - Roy: BIOME "crashed when I changed the audio input/output settings and audio went off".
