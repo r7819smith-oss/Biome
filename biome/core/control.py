@@ -31,6 +31,7 @@ from ..instruments import INSTRUMENTS, instrument_class
 from .parameters import build_parameters
 from .presets import PresetError, PresetStore, user_preset_dir
 from .sample_grid import SampleGrid, grid_path
+from .trim import Trimmer
 from .recorder import FileEditor, Importer, Recorder
 from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
@@ -86,6 +87,7 @@ class Snapshot:
     nav_sample: str = ""               # the sound in the selected slot on the Samples page
     nav_slot: int = 0                  # SP-A: the selected slot, 0-63 row by row
     sample_grid: tuple = ()            # SP-A: SlotView for each of the 64 slots
+    trim: tuple = ()                   # SP-C: Trimmer.view() while a sound is trimmed
     nav_cursor: str = ""               # the instrument under the pad cursor (Instruments page)
     sample_slots: tuple = ()           # (slot, label, chosen path) the instrument plays (SG-D)
     sample_focus: str = ""             # the slot "Use for" chooses for now (SG-D2)
@@ -193,6 +195,8 @@ class ControlThread:
         self._samples_line = ""
         self.bank = SampleBank(self.samples.memory, on_change=self.samples.changed)
         self.audition = Audition(self.bank, log=self.log)
+        self.trimmer = Trimmer(self.bank, self.samples.user_folder, log=self.log,
+                               on_saved=self._trimmed)          # SP-C
         self.audition.set_level(config.get("samples", {}).get("audition_db", self.audition.level_db))
         self._audition_index = -1
         # Recording and importing (SL-D): new sounds appear once the library looks again.
@@ -471,6 +475,7 @@ class ControlThread:
         muted = session.engine.muted
         self.engine = engine
         self.audition.reset()
+        self.trimmer.reset()
         self.bank.attach(engine)
         self.recorder.attach(engine)              # sounds loaded before went with the old server
         # Old notes died with the old server (or there is no server): the instrument
@@ -525,6 +530,8 @@ class ControlThread:
         session.sample_ok = lambda rel: self._sample_ok(session, rel)   # NAV-B
         session.sample_tap = self._sample_tap                            # SP-A
         session.slot_action = lambda kind, i: self._slot_action(session, kind, i)   # SP-B
+        session.trimmer = self.trimmer                                              # SP-C
+        session.trim_open = self._trim_open
         session.record_slot = lambda: self._record_slot if (
             self.recorder.recording and self._record_slot is not None) else None
         session.sample_grid = self.grid
@@ -578,6 +585,7 @@ class ControlThread:
         self._apply_commands(session)
         self.bank.poll()
         self.audition.tick()
+        self.trimmer.tick()
         self.recorder.tick()
         self.importer.poll()
         self.files.poll()
@@ -649,6 +657,18 @@ class ControlThread:
                     session._on_slot_pad(int(args[0]) % 64)
                 elif name == "use_sample":              # slot, path under the sample folder
                     session.instrument.choose_sample(str(args[0]), str(args[1]))
+                elif name == "trim_open":               # SP-C: a slot, from the screen
+                    if session.nav.page != "samples":
+                        session.open_page("samples")
+                    session.nav.sample = int(args[0]) % 64
+                    if not session.trimming:
+                        session._grid_trim()
+                elif name == "trim_set" and self.trimmer.active:     # start, end 0-1
+                    self.trimmer.set(float(args[0]), float(args[1]), str(args[2]) if len(args) > 2 else None)
+                elif name == "trim_save":
+                    self.trimmer.save()
+                elif name == "trim_cancel":
+                    session._end_trim()
                 elif name == "audition_stop":
                     self.audition.stop()
                 elif name == "record":                  # start or stop recording line in
@@ -713,6 +733,19 @@ class ControlThread:
                                                        if sample is not None else "."))
             else:
                 self._edit_sample("sample_delete", rel)
+
+    def _trim_open(self, index: int) -> None:
+        sample = self.samples.find(self.grid.rel(index))
+        if sample is None:
+            self.log(f"Slot {index + 1}: its file is missing, nothing to trim.")
+            return
+        self.audition.stop()
+        self.trimmer.open(index, sample)
+
+    def _trimmed(self, slot: int, path) -> None:
+        """A trimmed copy was saved: it takes the slot (the original stays in the folder)."""
+        self._place(path, slot)
+        self.samples.rescan()
 
     def _place(self, path, first: int | None, start: int = 0) -> int | None:
         """Put a new sound (a file in the user's sample folder) into the grid: `first` if
@@ -927,6 +960,7 @@ class ControlThread:
             nav_sample=session.nav_sample_rel() if session else "",
             nav_slot=session.nav.sample if session else 0,
             sample_grid=self._grid_views(),
+            trim=self.trimmer.view(),
             sample_slots=tuple((slot, label, session.instrument.sample_choices().get(slot, ""))
                                for slot, label in session.instrument.sample_slots.items())
             if session else (),

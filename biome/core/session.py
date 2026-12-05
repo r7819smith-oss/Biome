@@ -51,7 +51,8 @@ def load_mapping(instrument: str = "test_voice") -> dict:
     instrument's first); the same physical control may not be assigned twice."""
     shared, own = _read("global"), _read(instrument)
     merged = {"pads": own.get("pads", {"devices": []}),
-              "selector": shared.get("selector", {"devices": [], "row": 1})}
+              "selector": shared.get("selector", {"devices": [], "row": 1}),
+              "sample_page": shared.get("sample_page", {"assign": []})}
     for section in ("encoders", "faders", "buttons"):
         combined = dict(shared.get(section, {}))
         combined.update({k: v for k, v in own.get(section, {}).items() if k != "assign"})
@@ -153,6 +154,8 @@ class PlaySession:
         self.input_level = lambda: 0.0         # set by the control thread: input peak 0-1
         self._grid_diag = 0                    # grid-page presses logged so far
         self._previewing = False               # line in raised for an armed slot
+        self.trimmer = None                    # set by the control thread (SP-C)
+        self.trim_open = None                  # set by the control thread: open(slot)
         self.slot_action = None                # set by the control thread: (kind, slot) SP-B
         self.record_slot = lambda: None        # set by the control thread: slot recording now
         self.slot_confirm: tuple | None = None # SP-B: ("delete", slot) awaiting a second Clear
@@ -179,6 +182,9 @@ class PlaySession:
         self.fader_map = {(a["device"], a["strip"] - 1): a for a in mapping["faders"]["assign"]}
         self.button_map = {(a["device"], a["control"], a.get("strip", 0) - 1 if "strip" in a else None): a
                            for a in mapping["buttons"]["assign"]}
+        # SP-C: buttons with their own meaning on the Samples page (global.json)
+        self.page_buttons = {(a["device"], a["control"]): a["action"]
+                             for a in mapping.get("sample_page", {}).get("assign", [])}
         self.ticks_full = float(mapping["encoders"]["ticks_for_full_range"])
         self.encoder_glide_s = float(mapping["encoders"].get("glide_s", 0.0))
         self.max_ticks = int(mapping["encoders"].get("max_ticks_per_message", 64))
@@ -273,9 +279,20 @@ class PlaySession:
         current = self._pending or type(self.instrument)
         return self.choices.index(current) if current in self.choices else 0
 
+    @property
+    def trimming(self) -> bool:
+        return self.trimmer is not None and self.trimmer.active
+
+    def _end_trim(self) -> None:
+        if self.trimming:
+            self.trimmer.close()
+            self.log("Trim cancelled: the sound is as it was.")
+
     def open_page(self, page: str | None) -> None:
         """Open a page (from a controller or the screen); None returns to playing."""
         self.slot_confirm = self.slot_arm = None
+        if page != "samples":
+            self._end_trim()
         self.nav.open(page, self._current_index() if page == "instruments" else None)
 
     def _navigate(self, action: str) -> None:
@@ -288,6 +305,7 @@ class PlaySession:
         elif action in PAGE_ACTIONS:
             page = PAGE_ACTIONS[action]
             self.slot_confirm = self.slot_arm = None
+            self._end_trim()
             nav.toggle(page, self._current_index() if page == "instruments" else None)
         elif action == "back":
             self._back()
@@ -307,6 +325,10 @@ class PlaySession:
 
     def _back(self) -> None:
         nav = self.nav
+        if self.trimming:                                # SP-C: Note leaves the sound as it was
+            self._end_trim()
+            nav.changed()
+            return
         if self.slot_confirm is not None or self.slot_arm is not None:   # SP-B: Note cancels
             self.slot_confirm = self.slot_arm = None
             self.log("Cancelled.")
@@ -332,6 +354,8 @@ class PlaySession:
             choices = self.choices[:8]
             if 0 <= nav.cursor < len(choices):
                 self.select(choices[nav.cursor].id)
+        elif nav.page == "samples" and self.trimming:                  # SP-C: save a copy
+            self.trimmer.save()
         elif nav.page == "samples" and self.slot_confirm is not None:   # SP-B: confirmed
             kind, index = self.slot_confirm
             self.slot_confirm = None
@@ -425,6 +449,9 @@ class PlaySession:
         while it plays, stop it. SP-B2 (Roy, 2026-12-05: no holding): Record arms the
         selected slot, Record again records, Record a third time stops; Clear asks to
         delete the selected sound, Clear again (or Session) deletes, Note cancels."""
+        if self.trimming:                               # SP-C: the pads are the timeline
+            self.trimmer.box(index, end=True if self.shift_held else None)
+            return
         recording = self.record_slot()
         if recording is not None:
             self.log(f"Recording into slot {recording + 1}: press Record to stop.")
@@ -446,8 +473,27 @@ class PlaySession:
                  "Record starts, Note cancels.")
         self.nav.changed()
 
+    def _grid_trim(self) -> None:
+        """Fixed Length on the Samples page (SP-C): open the selected sound's timeline on
+        the pads; pressed again, leave it as it was."""
+        if self.trimming:
+            self._end_trim()
+        elif self.record_slot() is not None or self.slot_arm is not None:
+            self.log("Finish recording first (Record stops, Note cancels).")
+            return
+        elif not self.nav_sample_rel():
+            self.log(f"Slot {self.nav.sample + 1} is empty: nothing to trim.")
+            return
+        elif self.trim_open:
+            self.slot_confirm = None
+            self.trim_open(self.nav.sample)
+        self.nav.changed()
+
     def _grid_record(self) -> None:
         """Record on the Samples page: arm, record, stop (SP-B2)."""
+        if self.trimming:
+            self.log("Trimming: Session saves, Note cancels.")
+            return
         recording = self.record_slot()
         if recording is not None:
             if self.slot_action:
@@ -465,6 +511,9 @@ class PlaySession:
 
     def _grid_clear(self) -> None:
         """Clear on the Samples page: ask, then Clear again deletes (SP-B2)."""
+        if self.trimming:
+            self.log("Trimming: Session saves, Note cancels.")
+            return
         index = self.nav.sample
         if self.slot_confirm == ("delete", index):
             self.slot_confirm = None
@@ -494,6 +543,14 @@ class PlaySession:
 
     def _samples_arrow(self, action: str) -> None:
         nav = self.nav
+        if self.trimming:                               # SP-C: fine-tune; ▲ ▼ start or end
+            if action in ("nav_left", "nav_right"):
+                step = (8 if self.shift_held else 1) * (1 if action == "nav_right" else -1)
+                self.trimmer.nudge(step)
+            else:
+                self.trimmer.toggle_point()
+            nav.changed()
+            return
         if action in ("nav_left", "nav_right") and self.shift_held:
             # Shift + ◄ ►: which voice "Use for" chooses for
             self.instrument.step_sample_focus(1 if action == "nav_right" else -1)
@@ -515,6 +572,8 @@ class PlaySession:
         leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
         if grid is None:
             return leds
+        if self.trimming:
+            return self._trim_leds(driver, leds)
         library = self.sample_library
         for i in range(64):
             colour = grid.colour(i)
@@ -547,6 +606,27 @@ class PlaySession:
         base = tuple(c // 2 for c in (grid.colour(i) or (40, 40, 40)))
         leds[driver.led_index("pad", i % 8, i // 8)] = tuple(
             int(b + (127 - b) * k * 0.7) for b in base)
+        return leds
+
+    def _trim_leds(self, driver, leds) -> dict:
+        """SP-C: the 64 boxes left to right, top to bottom, lit by loudness in the slot's
+        colour; inside the kept part bright, outside dim. The start box is green, the end
+        box red; the one ◄ ► move blinks."""
+        t = self.trimmer
+        colour = (self.sample_grid.colour(t.slot) if self.sample_grid is not None else None) \
+            or (200, 200, 200)
+        peaks = t.peaks or (0.0,) * 64
+        first = min(63, int(t.start * 64))
+        last = max(first, min(63, int(math.ceil(t.end * 64)) - 1))
+        for i in range(64):
+            inside = first <= i <= last
+            k = (0.25 + 0.75 * peaks[i]) if inside else (0.03 + 0.12 * peaks[i])
+            leds[driver.led_index("pad", i % 8, i // 8)] = tuple(int(c / 2 * k) for c in colour)
+        blink = int(self.clock() * 4) % 2 == 0
+        for i, rgb, point in ((first, (0, 127, 20), "start"), (last, (127, 0, 0), "end")):
+            if t.point == point and not blink:
+                rgb = tuple(c // 4 for c in rgb)
+            leds[driver.led_index("pad", i % 8, i // 8)] = rgb
         return leds
 
     METER_FLOOR_DB = -48.0
@@ -676,6 +756,14 @@ class PlaySession:
                 pid = self.instrument.resolve(a["parameter"], touched=True)
                 self._adjusting = (pid, self.clock())
                 self._absolute((e.device, e.x, pid), pid, e.value)
+            return
+        if e.kind in ("press", "release") and self.nav.page == "samples" and \
+                (e.device, e.control) in self.page_buttons and not self.switching:
+            if e.kind == "press":
+                action = self.page_buttons[(e.device, e.control)]
+                self._grid_diagnose(e, action)
+                if action == "trim":
+                    self._grid_trim()
             return
         if e.kind in ("press", "release"):
             a = (self.button_map.get((e.device, e.control, e.x))

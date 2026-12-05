@@ -155,6 +155,89 @@ class SlotGrid(QWidget):
             self.held.emit(self._press)
 
 
+class TrimView(QWidget):
+    """SP-C: the sound as 64 bars of loudness, the kept part bright, with a start
+    (green) and end (red) marker to drag. Tapping elsewhere moves the nearer marker
+    there. Emits `moved(start, end, point)`, 0-1."""
+    moved = Signal(float, float, str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.peaks: tuple = ()
+        self.start, self.end, self.point = 0.0, 1.0, "start"
+        self.colour = (200, 200, 200)
+        self.scale = 1.0
+        self._drag = None
+        self.setMinimumHeight(160)
+
+    def show_trim(self, peaks, start, end, point, colour) -> None:
+        if self._drag is not None:
+            return                                # the hand wins while dragging
+        state = (tuple(peaks), start, end, point, colour)
+        if state != (self.peaks, self.start, self.end, self.point, self.colour):
+            self.peaks, self.start, self.end, self.point, self.colour = state
+            self.update()
+
+    def _x(self, f: float) -> float:
+        return f * self.width()
+
+    def _f(self, x: float) -> float:
+        return max(0.0, min(1.0, x / max(1, self.width())))
+
+    def paintEvent(self, _event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        w, h = self.width(), self.height()
+        p.fillRect(0, 0, w, h, QColor(theme.PANEL))
+        peaks = self.peaks or (0.0,) * 64
+        n = len(peaks)
+        c = QColor(*self.colour)
+        bw = w / n
+        for i, v in enumerate(peaks):
+            inside = self.start <= (i + 0.5) / n <= self.end
+            col = QColor(c) if inside else QColor(c.red() // 4, c.green() // 4, c.blue() // 4)
+            bh = max(2.0, v * (h - 8))
+            p.fillRect(QRectF(i * bw + 1, (h - bh) / 2, bw - 2, bh), col)
+        shade = QColor(0, 0, 0, 120)
+        p.fillRect(QRectF(0, 0, self._x(self.start), h), shade)
+        p.fillRect(QRectF(self._x(self.end), 0, w - self._x(self.end), h), shade)
+        for f, colour, point in ((self.start, "#20e050", "start"), (self.end, "#ff4040", "end")):
+            pen = QPen(QColor(colour), (4 if self.point == point else 2.5) * self.scale)
+            p.setPen(pen)
+            p.drawLine(int(self._x(f)), 0, int(self._x(f)), h)
+        p.end()
+
+    def mousePressEvent(self, event) -> None:
+        x = event.position().x()
+        near = 24 * self.scale
+        ds, de = abs(x - self._x(self.start)), abs(x - self._x(self.end))
+        if min(ds, de) <= near:
+            self._drag = "start" if ds < de else "end"
+        else:
+            self._drag = "start" if ds < de else "end"
+        self._move(x)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._drag is not None:
+            self._move(event.position().x())
+
+    def mouseReleaseEvent(self, event) -> None:
+        if self._drag is not None:
+            self._move(event.position().x())
+        self._drag = None
+
+    def _move(self, x: float) -> None:
+        f = self._f(x)
+        gap = 1 / 512
+        if self._drag == "start":
+            self.start = min(f, self.end - gap)
+        else:
+            self.end = max(f, self.start + gap)
+        self.point = self._drag
+        self.update()
+        self.moved.emit(self.start, self.end, self.point)
+
+
 class SamplesPage(QWidget):
     back = Signal()
 
@@ -186,6 +269,27 @@ class SamplesPage(QWidget):
         self.record.clicked.connect(lambda: self.control.command("record"))
         self.import_button = TouchButton("Import", theme.ACCENT)
         self.import_button.clicked.connect(self.choose_files)
+        # SP-C: trim the selected sound (the Launchpad's Fixed Length does the same)
+        self.trim_button = TouchButton("Trim", theme.ACCENT)
+        self.trim_button.clicked.connect(lambda: self.control.command("trim_open", self._slot))
+        self._slot = 0
+        self.trim = TrimView()
+        self.trim.moved.connect(lambda a, b, pt: self.control.command("trim_set", a, b, pt))
+        self.trim.hide()
+        self.trim_save = TouchButton("Save trimmed copy", theme.ACCENT)
+        self.trim_save.clicked.connect(lambda: self.control.command("trim_save"))
+        self.trim_cancel = TouchButton("Cancel", theme.ACCENT)
+        self.trim_cancel.clicked.connect(lambda: self.control.command("trim_cancel"))
+        self.trim_label = QLabel("")
+        trim_row = QHBoxLayout()
+        trim_row.setContentsMargins(0, 0, 0, 0)
+        trim_row.addWidget(self.trim_label, 3)
+        trim_row.addWidget(self.trim_save, 1)
+        trim_row.addWidget(self.trim_cancel, 1)
+        self.trim_box = QWidget()
+        self.trim_box.setLayout(trim_row)
+        self.trim_box.hide()
+        self.trim_row = trim_row
         # SG-D: give the sound tapped last to an instrument's sound slot (Spore cloud).
         self.use_button = TouchButton("Use for Spore", theme.ACCENT)
         self.use_button.clicked.connect(self._use)
@@ -200,6 +304,7 @@ class SamplesPage(QWidget):
         controls.addWidget(self.stop, 1)
         controls.addWidget(self.record, 1)
         controls.addWidget(self.import_button, 1)
+        controls.addWidget(self.trim_button, 1)
         controls.addWidget(self.use_button, 1)
         self.controls_box = QWidget()
         self.controls_box.setLayout(controls)
@@ -230,6 +335,7 @@ class SamplesPage(QWidget):
 
         body = QHBoxLayout()
         body.addWidget(self.grid, 1)
+        body.addWidget(self.trim, 1)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addLayout(head)
@@ -237,6 +343,7 @@ class SamplesPage(QWidget):
         outer.addLayout(body, 1)
         outer.addWidget(self.controls_box)
         outer.addWidget(self.edit_box)
+        outer.addWidget(self.trim_box)
         outer.addWidget(self.status)
         self.head, self.body, self.controls, self.outer = head, body, controls, outer
         self._sounds: tuple = ()
@@ -257,7 +364,10 @@ class SamplesPage(QWidget):
         self.scale = scale
         gap = int(8 * scale)
         self.grid.scale = scale
-        for layout in (self.head, self.body, self.controls, self.outer, self.edit):
+        self.trim.scale = scale
+        self.trim_label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
+        self.trim_label.setStyleSheet(f"color: {theme.TEXT};")
+        for layout in (self.head, self.body, self.controls, self.outer, self.edit, self.trim_row):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -268,7 +378,8 @@ class SamplesPage(QWidget):
         self.back_button.setFixedWidth(int(120 * scale))
         self.level.set_scale(scale)
         for b in (self.stop, self.record, self.import_button, self.rename_button,
-                  self.delete_button, self.cancel_button):
+                  self.delete_button, self.cancel_button, self.trim_button, self.trim_save,
+                  self.trim_cancel):
             b.set_scale(scale)
         self.name_edit.setFont(_font(theme.BASE_FONT * scale))
         self.name_edit.setFixedHeight(int(theme.MIN_TOUCH * scale))
@@ -296,6 +407,8 @@ class SamplesPage(QWidget):
             self.empty.setText("")
         self.empty.setVisible(bool(self.empty.text()))
         self.grid.show_slots(snap.sample_grid, snap.nav_slot, playing)
+        self._slot = snap.nav_slot
+        self._show_trim(snap)
         self._selected = snap.nav_sample
         self.level.show_value(level_position(snap.audition_db), f"{snap.audition_db:+.0f} dB"
                               if snap.audition_db else "0 dB")
@@ -323,6 +436,26 @@ class SamplesPage(QWidget):
         else:
             self.status.setText(self._status(v, snap.audition, snap.recording, snap.importing,
                                              self._slot_line(snap)))
+
+    def _show_trim(self, snap) -> None:
+        """SP-C: while a sound is trimmed, its timeline replaces the grid."""
+        trim = getattr(snap, "trim", ())
+        on = bool(trim)
+        self.grid.setVisible(not on)
+        self.trim.setVisible(on)
+        self.trim_box.setVisible(on)
+        self.controls_box.setVisible(not on and not self.editing)
+        if not on:
+            view = snap.sample_grid[snap.nav_slot] if snap.nav_slot < len(snap.sample_grid) else None
+            self.trim_button.setVisible(bool(view and view.rel and not view.missing))
+            return
+        slot, name, peaks, start, end, point, seconds, saving = trim
+        view = snap.sample_grid[slot] if slot < len(snap.sample_grid) else None
+        colour = tuple(view.colour) if view and view.rel else (200, 200, 200)
+        self.trim.show_trim(peaks, start, end, point, colour)
+        a, b = start * seconds, end * seconds
+        self.trim_label.setText(f"Trim {name}: {a:.2f} s to {b:.2f} s ({b - a:.2f} s)"
+                                + ("  Saving..." if saving else ""))
 
     @staticmethod
     def _slot_line(snap) -> str:
