@@ -35,11 +35,11 @@ carries on underneath). Fossils are saved in presets, as files in the sample lib
 
 SD-D: shaping. Strip 5: Erosion (older moments wear: grains drop out, the sound darkens
 and crumbles, the older pad rows dim), Resample (what the layers play is written back
-into the memory, bounded) and Pitch drift; strip 6: Movement, Tempo, Delay time;
-strip 7: Reverb size and Delay feedback; faders 6 and 7 the delay and reverb sends. A
-Launch Control Shift layer (hold, or tap to latch) gives each layer strip Direction,
-Tone and Width, and strip 5 Saturation and Diffusion. The upper buttons 1-4 mute a
-layer, the lower ones latch it.
+into the memory, bounded) and Saturation. Layout 2 (Roy, 2026-12-05: each effect above
+its fader): strip 6 Delay time, Delay feedback, Movement; strip 7 Reverb size,
+Diffusion, Pitch drift; faders 6 and 7 the delay and reverb sends; Tempo on track ◄ ►.
+A Launch Control Shift layer (hold, or tap to latch) gives each layer strip Direction,
+Tone and Width. The upper buttons 1-4 mute a layer, the lower ones latch it.
 """
 
 from __future__ import annotations
@@ -74,8 +74,8 @@ SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone,
 ERODE_EVERY_S = 1.0            # how often a playing layer's wear is brought up to date
 MIN_DIRECTION = 0.25           # Direction never quite stops (a frozen grain would hum)
 #: Launch Control Shift layer (SD-D): each knob's second meaning.
-SECOND = {"speed": "direction", "size": "tone", "scatter": "width",
-          "erosion": "saturation", "resample": "diffusion"}
+SECOND = {"speed": "direction", "size": "tone", "scatter": "width"}   # strips 1-4 only
+TEMPO_STEP, TEMPO_STEP_SHIFT = 1.0, 10.0   # bpm per track ◄ ► press
 SHAPING = ("sediment.erosion", "sediment.resample", "sediment.movement", "sediment.drift",
            "sediment.saturation", "sediment.diffusion")
 
@@ -580,6 +580,13 @@ class Sediment(Instrument):
             self.log("Loop length: free (each pad's own stretch)." if not self.loop_beats else
                      f"Loop length: {self.loop_beats} beat{'s' if self.loop_beats > 1 else ''}"
                      f" at {tempo:.0f} bpm.")
+        elif action in ("tempo_down", "tempo_up"):
+            # Launch Control track ◄ ► (layout 2): Tempo off the knobs; Shift held = 10 bpm
+            p = self.params["sediment.tempo"]
+            step = (TEMPO_STEP_SHIFT if self.shift else TEMPO_STEP) * (1 if action == "tempo_up" else -1)
+            value = max(p.minimum, min(p.maximum, p.value + step))
+            self.host.set_from_screen("sediment.tempo", value)
+            self.log(f"Tempo {value:.0f} bpm.")
         elif action == "hold_still":
             if self.still is None:
                 self.still = self.clock()
@@ -603,8 +610,8 @@ class Sediment(Instrument):
             self._shift_down = None
             if tap:
                 self.layer2 = not self.layer2
-                self.log("Knob layer 2: layers' direction, tone and width; strip 5 saturation "
-                         "and diffusion. Tap Shift to go back." if self.layer2 else "Knob layer 1")
+                self.log("Knob layer 2: layers' direction, tone and width. "
+                         "Tap Shift to go back." if self.layer2 else "Knob layer 1")
 
     def _used_with_shift(self) -> None:
         if self._shift_down is not None:

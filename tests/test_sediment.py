@@ -173,9 +173,11 @@ class SedimentTests(unittest.TestCase):
         expected.update({(8, 2): "sediment.memory_in", (8, 3): "sediment.release",
                          (8, 1): "sediment.length",
                          (5, 1): "sediment.erosion", (5, 2): "sediment.resample",
-                         (5, 3): "sediment.drift", (6, 1): "sediment.movement",
-                         (6, 2): "sediment.tempo", (6, 3): "fx.delay_time",
-                         (7, 1): "fx.reverb_size", (7, 2): "fx.delay_feedback"})
+                         (5, 3): "sediment.saturation",
+                         (6, 1): "fx.delay_time", (6, 2): "fx.delay_feedback",
+                         (6, 3): "sediment.movement",
+                         (7, 1): "fx.reverb_size", (7, 2): "sediment.diffusion",
+                         (7, 3): "sediment.drift"})
         self.assertEqual(enc, expected)
         faders = {a["strip"]: a["parameter"] for a in self.s.mapping["faders"]["assign"]}
         self.assertEqual(faders, {**{n: f"sediment.level_{n}" for n in range(1, 5)},
@@ -517,14 +519,28 @@ class ShapingTests(FossilAndLoopTests):
         self.button("shift", device=self.LCXL)
         self.button("shift", False, device=self.LCXL)
         self.assertTrue(self.m.layer2)
-        self.turn(5, 1, 20)                                # strip 5 top: Saturation
+        self.turn(5, 1, 20)                                # strip 5 is the same on layer 2
+        self.assertGreater(self.s.params["sediment.erosion"].value, 0)
+        self.turn(5, 3, 20)                                # strip 5 bottom: Saturation
         self.assertGreater(self.s.params["sediment.saturation"].value, 0)
-        self.assertEqual(self.s.params["sediment.erosion"].value, 0)
         last = [c[2] for c in self.engine.calls if c[0] == "synth_set"][-1]
         self.assertGreater(last["sat"], 0)
         self.s.set_from_screen("sediment.direction_1", 0.0)
         last = [c[2] for c in self.engine.calls if c[0] == "synth_set"][-1]
         self.assertEqual(last["dir"], 0.25, "never quite stops")
+
+    def test_tempo_on_track_buttons(self):
+        """Layout 2: Tempo moved off the knobs to track ◄ ► (Shift held: 10 bpm)."""
+        tempo = self.s.params["sediment.tempo"].value
+        self.button("track_right", device=self.LCXL)
+        self.button("track_right", False, device=self.LCXL)
+        self.assertEqual(self.s.params["sediment.tempo"].value, tempo + 1)
+        self.button("shift", device=self.LCXL)
+        self.button("track_left", device=self.LCXL)
+        self.button("track_left", False, device=self.LCXL)
+        self.button("shift", False, device=self.LCXL)
+        self.assertEqual(self.s.params["sediment.tempo"].value, tempo - 9)
+        self.assertFalse(self.m.layer2, "Shift used with a button does not latch")
 
     def test_mute_and_latch_buttons(self):
         self.record(60)
