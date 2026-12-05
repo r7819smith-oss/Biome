@@ -1,5 +1,5 @@
 {
-  "_note": "SEDIMENT mapping (Stage 3, plan agreed by Roy 2026-12-04). Pads: the memory, the last two minutes of the input, newest at the top right; press a pad to play that moment as a grain cloud (SD-B), hold and press harder for more. Launch Control strips 1-4: the four playing layers, each in its colour: top speed, middle grain size, bottom scatter; faders 1-4 their levels. Strip 5: middle Memory in, bottom Release. Strip 7 top: Memory length. The fossil row, the left column and strips 6-8 arrive in SD-C and SD-D. Shared controls (navigation, mute, all off, master volume, record) are in global.json.",
+  "_note": "SEDIMENT mapping (Stage 3, plan agreed by Roy 2026-12-04). Pads: the memory, the last two minutes of the input, newest at the top right; press a pad to play that moment as a grain cloud (SD-B), hold and press harder for more. Launch Control strips 1-4: the four playing layers, each in its colour: top speed, middle grain size, bottom scatter; faders 1-4 their levels. Strip 8 (Roy, 2026-12-05): top Memory length, middle Memory in, bottom Release; fader 8 stays master volume (global.json). The fossil row, the left column and strips 5-7 arrive in SD-C and SD-D. Shared controls (navigation, mute, all off, master volume, record) are in global.json.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -143,7 +143,7 @@
       {
         "device": "Launch Control XL 3",
         "row": 2,
-        "strip": 5,
+        "strip": 8,
         "parameter": "sediment.memory_in",
         "colour": [
           110,
@@ -154,7 +154,7 @@
       {
         "device": "Launch Control XL 3",
         "row": 3,
-        "strip": 5,
+        "strip": 8,
         "parameter": "sediment.release",
         "colour": [
           110,
@@ -165,7 +165,7 @@
       {
         "device": "Launch Control XL 3",
         "row": 1,
-        "strip": 7,
+        "strip": 8,
         "parameter": "sediment.length",
         "colour": [
           110,

@@ -159,8 +159,8 @@ class SedimentTests(unittest.TestCase):
                if a["device"] == "Launch Control XL 3" and a["parameter"].startswith("sediment.")}
         expected = {(n, r): f"sediment.{k}_{n}" for n in range(1, 5)
                     for r, k in ((1, "speed"), (2, "size"), (3, "scatter"))}
-        expected.update({(5, 2): "sediment.memory_in", (5, 3): "sediment.release",
-                         (7, 1): "sediment.length"})
+        expected.update({(8, 2): "sediment.memory_in", (8, 3): "sediment.release",
+                         (8, 1): "sediment.length"})
         self.assertEqual(enc, expected)
         faders = {a["strip"]: a["parameter"] for a in self.s.mapping["faders"]["assign"]
                   if a["parameter"].startswith("sediment.")}
