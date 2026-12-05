@@ -139,6 +139,9 @@ class ControlThread:
         self._outputs: tuple = ()
         self._output_now = ""
         self.input_choice = config.get("audio", {}).get("input_device") or None     # SD-A
+        self._device_fallback = False    # the chosen devices failed: the last good pair for now
+        self._last_good = None           # (input, output) the audio server last started on
+        self._last_device = None
         self._inputs: tuple = ()
         self._input_now = ""
         self._devices_at = -1e9
@@ -294,6 +297,11 @@ class ControlThread:
         if self.device:
             self._output_now = self._input_now = str(self.device).strip()
             return self.device
+        if self._device_fallback:                # the chosen devices did not start:
+            good = self._last_good               # the last pair that worked, else the Mac's
+            self._input_now = ((good[0] if good else self._started_defaults[0]) or "").strip()
+            self._output_now = ((good[1] if good else self._started_defaults[1]) or "").strip()
+            return good
         found = audio_devices.devices()
         mac_in, mac_out = self._started_defaults
         picked = {}
@@ -362,6 +370,21 @@ class ControlThread:
         self._audio, self._audio_detail = "restarting", ""
         self._restart_at = time.monotonic()
 
+    def _apply_device_choice(self, session: PlaySession, message: str) -> None:
+        """Restart the audio server on the chosen devices. If audio is off (it failed to
+        start, for example on a device pair that cannot run together), try again now
+        rather than leaving it off: choosing a device must always be able to bring the
+        sound back (Roy, 2026-12-05: audio went off after changing Sound in/out)."""
+        if self.device or self._given_engine_used:
+            return
+        if self.engine is not None and hasattr(self.engine, "server"):
+            self._move_audio(session, message)
+        elif self.engine is None:
+            self.log(message)
+            self._restarts = []
+            self._audio, self._audio_detail = "restarting", ""
+            self._restart_at = time.monotonic()
+
     def _choose_input(self, session: PlaySession, name) -> None:
         """SD-A (Roy, 2026-12-04: choose "between umc22 external interface or the Mac
         mini line in"): the input the audio server listens to."""
@@ -370,9 +393,9 @@ class ControlThread:
             return
         self.input_choice = choice
         self._save_settings({"audio": {"input_device": choice}})
-        if self.engine is not None and hasattr(self.engine, "server") and not self.device:
-            label = choice.strip() if choice else "the Mac's sound setting"
-            self._move_audio(session, f"Sound in: {label}.")
+        self._device_fallback = False            # try the new choice
+        label = choice.strip() if choice else "the Mac's sound setting"
+        self._apply_device_choice(session, f"Sound in: {label}.")
 
     def _choose_output(self, session: PlaySession, name) -> None:
         choice = str(name) if name else None
@@ -380,9 +403,9 @@ class ControlThread:
             return
         self.output_choice = choice
         self._save_settings({"audio": {"output_device": choice}})
-        if self.engine is not None and hasattr(self.engine, "server") and not self.device:
-            label = choice.strip() if choice else "the Mac's sound setting"
-            self._move_audio(session, f"Sound output: {label}.")
+        self._device_fallback = False            # try the new choice
+        label = choice.strip() if choice else "the Mac's sound setting"
+        self._apply_device_choice(session, f"Sound output: {label}.")
 
     def _start_audio(self):
         if self._given_engine is not None:
@@ -392,12 +415,28 @@ class ControlThread:
         self._audio = "starting"
         try:
             engine = self._engine_factory()
-        except (ServerError, RuntimeError, OSError) as exc:
+        except Exception as exc:     # any start-up fault leaves BIOME running, sound off
             text = str(exc) or exc.__class__.__name__
+            chosen = (self.input_choice or self.output_choice) and not self.device
+            if chosen and not self._device_fallback:
+                # A chosen input and output that cannot run together (for example at
+                # different sample rates) must not leave BIOME silent: start on the
+                # Mac's own setting instead, and say so. The choice is kept, so it is
+                # tried again next time or when chosen again.
+                back = (f"{self._last_good[0].strip()} and {self._last_good[1].strip()}"
+                        if self._last_good else "the Mac's sound setting")
+                self.log(f"Audio did not start on the chosen devices ({text.splitlines()[0]}). "
+                         f"Back to {back}. Some pairs, such as the UMC22's input with the "
+                         "built-in output, do not work together.")
+                self._device_fallback = True
+                return self._start_audio()
             self._audio, self._audio_detail = "failed", text.splitlines()[0]
             self.log(f"Audio did not start: {text}")
             return None
         self._audio, self._audio_detail = "running", ""
+        device = getattr(engine, "device", None) or getattr(getattr(engine, "server", None), "device", None)
+        if isinstance(device, (tuple, list)) and len(device) == 2:
+            self._last_good = tuple(device)
         return engine
 
     def _use_engine(self, session: PlaySession, engine) -> None:

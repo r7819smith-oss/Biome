@@ -104,8 +104,13 @@ class FollowTests(unittest.TestCase):
         config = load_config()
         config["presets"]["user_dir"] = str(tmp / "presets")
 
+        self.fail_with = None
+
         def factory():
-            engine = ServerEngine(self.c._device_for_start())
+            device = self.c._device_for_start()
+            if self.fail_with == "everything" or (self.fail_with and device == self.fail_with):
+                raise RuntimeError("could not initialize audio")
+            engine = ServerEngine(device)
             self.engines.append(engine)
             return engine
         self.c = ControlThread(config, midi=MidiManager(backend=FakeBackend([], []),
@@ -182,7 +187,39 @@ class FollowTests(unittest.TestCase):
     def test_follows_the_macs_default_input(self):
         self.api.default_in = 13
         self.assertTrue(self.until(lambda: len(self.engines) == 2))
-        self.assertTrue(any("input is now USB Audio CODEC" in m for m in self.c.snapshot().messages))
+        self.assertTrue(self.until(lambda: any("input is now USB Audio CODEC" in m
+                                               for m in self.c.snapshot().messages)))
+
+    def test_devices_that_cannot_start_fall_back_and_can_be_changed_back(self):
+        """Roy, 2026-12-05: audio went off after changing Sound in/out on the mini."""
+        self.fail_with = ("USB Audio CODEC ", "HDMI")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio == "running"
+                                   and len(self.engines) >= 2))
+        self.assertIsNone(self.engines[-1].device, "nothing worked before: the Mac's setting")
+        self.assertTrue(any("Back to the Mac's sound setting" in m for m in self.c.snapshot().messages))
+        self.assertEqual(self.c.input_choice, "USB Audio CODEC ", "the choice is kept")
+        self.fail_with = "everything"
+        self.c.command("audio_output", "Built-in Output")
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio == "failed"))
+        self.fail_with = None
+        self.c.command("audio_output", None)                     # choosing again brings it back
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio == "running"))
+        self.assertEqual(self.engines[-1].device, ("USB Audio CODEC ", "HDMI"))
+
+    def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):
+        """Roy's mini, 2026-12-05: Built-in Input + Built-in Output worked, then the
+        UMC22's input with the built-in output stopped scsynth ("could not initialize
+        audio")."""
+        self.c.command("audio_output", "Built-in Output")
+        self.c.command("audio_input", "Built-in Input")
+        self.assertTrue(self.until(lambda: self.engines[-1].device == ("Built-in Input", "Built-in Output")))
+        self.fail_with = ("USB Audio CODEC ", "Built-in Output")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: any("Back to Built-in Input and Built-in Output" in m
+                                               for m in self.c.snapshot().messages)))
+        self.assertEqual(self.engines[-1].device, ("Built-in Input", "Built-in Output"))
+        self.assertEqual(self.c.snapshot().audio, "running")
 
 
 if __name__ == "__main__":

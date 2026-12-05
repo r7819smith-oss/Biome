@@ -90,6 +90,7 @@ def diagnose(log_lines: list[str]) -> str | None:
 
 class ScsynthServer:
     def __init__(self, scsynth: Path, config: dict, device=None):
+        self.device = device                       # what -H names (None: the Mac's defaults)
         self.command = build_command(scsynth, config, device)
         self.port = config["engine"]["scsynth_port"]
         self.boot_timeout = config["engine"]["boot_timeout_s"]
