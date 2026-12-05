@@ -529,6 +529,8 @@ class ControlThread:
         session.sample_grid = self.grid
         session.sample_bank, session.sample_library = self.bank, self.samples   # SG-D
         session.recording = lambda: self.recorder.recording
+        session.input_level = lambda: max(getattr(self.engine, "input_levels", (0.0,)) or (0.0,)) \
+            if self.engine is not None else 0.0
         self._use_engine(session, self._start_audio())
         self.samples.rescan()                  # on a worker thread; poll() takes it in
         last_snapshot = last_status = 0.0

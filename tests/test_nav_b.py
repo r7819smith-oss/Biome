@@ -176,46 +176,63 @@ class NavTests(unittest.TestCase):
         grid.assign(5, "a.wav")
         self.s.sample_grid = grid
         actions, recording = [], [None]
+        self.s.recording = lambda: recording[0] is not None
         self.s.slot_action = lambda kind, i: actions.append((kind, i))
         self.s.record_slot = lambda: recording[0]
         self.button(CUSTOM)
         return actions, recording
 
-    def hold(self, control, pad):
-        self.s.handle(ControlEvent(LPP, "press", control, 127, None, None))
-        self.s.handle(ControlEvent(LPP, "press", "pad", 100, pad % 8, pad // 8))
-        self.s.handle(ControlEvent(LPP, "release", "pad", 0, pad % 8, pad // 8))
-        self.s.handle(ControlEvent(LPP, "release", control, 0, None, None))
+    def pad(self, i):
+        self.s.handle(ControlEvent(LPP, "press", "pad", 100, i % 8, i // 8))
+        self.s.handle(ControlEvent(LPP, "release", "pad", 0, i % 8, i // 8))
 
-    def test_clear_and_pad_deletes_after_session(self):
-        """SP-B: Clear + pad asks; Session deletes, Note cancels."""
+    def test_clear_twice_deletes(self):
+        """SP-B2 (Roy: no holding): select, Clear asks, Clear again deletes; Note cancels."""
         actions, _ = self._grid_page()
-        self.hold("left_3", 5)
+        tapped = []
+        self.s.sample_tap = tapped.append
+        self.pad(5)
+        self.button("left_3")
         self.assertEqual((self.s.slot_confirm, actions), (("delete", 5), []))
         self.button(BACK)
         self.assertIsNone(self.s.slot_confirm)
         self.assertEqual(self.s.nav.page, "samples", "Note cancels, the page stays")
-        self.hold("left_3", 5)
-        self.button(OK)
+        self.button("left_3")
+        self.button("left_3")
         self.assertEqual(actions, [("delete", 5)])
-        self.hold("left_3", 6)
-        self.assertIsNone(self.s.slot_confirm, "an empty slot: nothing to ask")
-
-    def test_shift_and_pad_records(self):
-        """SP-B: Shift + an empty pad records at once; the pad again stops; a full slot
-        asks first."""
-        actions, recording = self._grid_page()
-        self.hold("corner_top_left", 6)
-        self.assertEqual(actions, [("record", 6)])
-        recording[0] = 6
-        self.s.handle(ControlEvent(LPP, "press", "pad", 100, 6, 0))
-        self.assertEqual(actions[-1], ("record_stop", 6))
-        recording[0] = None
-        self.hold("corner_top_left", 5)
-        self.assertEqual(self.s.slot_confirm, ("record", 5))
+        self.button("left_3")
         self.button(OK)
-        self.assertEqual(actions[-1], ("record", 5))
-        self.assertEqual(self.m.sounding, 0, "Shift and Clear stay on the grid")
+        self.assertEqual(actions[-1], ("delete", 5), "Session confirms too")
+        self.pad(6)
+        self.button("left_3")
+        self.assertIsNone(self.s.slot_confirm, "an empty slot: nothing to ask")
+        self.assertTrue(any("Grid page:" in t for t in self.logged), "presses are logged")
+
+    def test_record_arms_records_stops(self):
+        """SP-B2: Record arms the selected slot (the pads become an input meter), Record
+        again records, a third time stops; Note cancels the arm."""
+        actions, recording = self._grid_page()
+        driver = self.midi.driver(LPP)
+        self.pad(6)
+        self.s.input_level = lambda: 0.5                  # about -6 dB: 7 of 8 rows
+        self.button("left_8")
+        self.assertEqual((self.s.slot_arm, actions), (6, []))
+        leds = self.s.desired_leds(LPP)
+        self.assertEqual(leds[driver.led_index("pad", 0, 7)], (0, 110, 20), "bottom row lit")
+        self.assertNotEqual(leds[driver.led_index("pad", 0, 0)], (127, 0, 0), "top row not")
+        self.button(BACK)
+        self.assertIsNone(self.s.slot_arm)
+        self.button("left_8")
+        self.pad(7)                                       # armed: a pad moves the target
+        self.assertEqual(self.s.slot_arm, 7)
+        self.button("left_8")
+        self.assertEqual(actions, [("record", 7)])
+        recording[0] = 7
+        self.pad(3)
+        self.assertEqual(self.s.nav.sample, 7, "pads wait while it records")
+        self.button("left_8")
+        self.assertEqual(actions[-1], ("record_stop", 7))
+        self.assertEqual(self.m.sounding, 0, "Record, Shift and Clear stay on the grid")
 
     def test_arrows_do_not_move_the_field_while_a_page_is_open(self):
         self.button(SEQUENCER)

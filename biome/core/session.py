@@ -149,10 +149,12 @@ class PlaySession:
         self.sample_tap = None                 # set by the control thread: a slot pad (SP-A)
         self.sample_grid = None                # set by the control thread: the 64 slots (SP-A)
         self.shift_held = False                # Shift (either controller) held: SP-A
-        self.clear_held = False                # Clear held (SP-B)
+        self.slot_arm: int | None = None       # SP-B2: the slot Record has armed
+        self.input_level = lambda: 0.0         # set by the control thread: input peak 0-1
+        self._grid_diag = 0                    # grid-page presses logged so far
         self.slot_action = None                # set by the control thread: (kind, slot) SP-B
         self.record_slot = lambda: None        # set by the control thread: slot recording now
-        self.slot_confirm: tuple | None = None # SP-B: ("delete" or "record", slot) awaiting OK
+        self.slot_confirm: tuple | None = None # SP-B: ("delete", slot) awaiting a second Clear
         self.sample_bank = None                # set by the control thread: sounds for
         self.sample_library = None             # instruments that play them (SG-D)
         self.recording = lambda: False
@@ -272,7 +274,7 @@ class PlaySession:
 
     def open_page(self, page: str | None) -> None:
         """Open a page (from a controller or the screen); None returns to playing."""
-        self.slot_confirm = None
+        self.slot_confirm = self.slot_arm = None
         self.nav.open(page, self._current_index() if page == "instruments" else None)
 
     def _navigate(self, action: str) -> None:
@@ -284,7 +286,7 @@ class PlaySession:
             nav.changed()
         elif action in PAGE_ACTIONS:
             page = PAGE_ACTIONS[action]
-            self.slot_confirm = None
+            self.slot_confirm = self.slot_arm = None
             nav.toggle(page, self._current_index() if page == "instruments" else None)
         elif action == "back":
             self._back()
@@ -304,8 +306,8 @@ class PlaySession:
 
     def _back(self) -> None:
         nav = self.nav
-        if self.slot_confirm is not None:                # SP-B: Note cancels the question
-            self.slot_confirm = None
+        if self.slot_confirm is not None or self.slot_arm is not None:   # SP-B: Note cancels
+            self.slot_confirm = self.slot_arm = None
             self.log("Cancelled.")
             nav.changed()
             return
@@ -419,33 +421,75 @@ class PlaySession:
 
     def _on_slot_pad(self, index: int) -> None:
         """A pad on the Samples page: select that slot and play its sound; pressed again
-        while it plays, stop it. SP-B: Shift + pad records line in into the slot (press
-        the pad again to stop); Clear + pad deletes its sound. A full slot asks first:
-        Session confirms, Note cancels."""
-        if self.slot_confirm is not None:
-            self.slot_confirm = None                    # another pad: the question goes
+        while it plays, stop it. SP-B2 (Roy, 2026-12-05: no holding): Record arms the
+        selected slot, Record again records, Record a third time stops; Clear asks to
+        delete the selected sound, Clear again (or Session) deletes, Note cancels."""
+        recording = self.record_slot()
+        if recording is not None:
+            self.log(f"Recording into slot {recording + 1}: press Record to stop.")
+            return
+        self.slot_confirm = None                        # another pad: the question goes
         self.nav.sample = index
         self.nav.changed()
         rel = self.nav_sample_rel()
-        name = Path(rel).stem if rel else ""
-        if self.record_slot() == index:
-            if self.slot_action:
-                self.slot_action("record_stop", index)
-        elif self.clear_held:
-            if rel:
-                self.slot_confirm = ("delete", index)
-                self.log(f"Delete {name}? Session confirms, Note cancels.")
-            else:
-                self.log(f"Slot {index + 1} is already empty.")
-        elif self.shift_held:
-            if rel:
-                self.slot_confirm = ("record", index)
-                self.log(f"Record over slot {index + 1} ({name} stays in the sample folder)? "
-                         "Session confirms, Note cancels.")
-            elif self.slot_action:
-                self.slot_action("record", index)
+        if self.slot_arm is not None:                   # armed: the pad moves the target
+            self._arm(index)
         elif rel and self.sample_tap:
             self.sample_tap(rel)
+
+    def _arm(self, index: int) -> None:
+        self.slot_arm = index
+        rel = self.sample_grid.rel(index) if self.sample_grid is not None else ""
+        over = f" (over {Path(rel).stem}, which stays in the sample folder)" if rel else ""
+        self.log(f"Slot {index + 1} armed{over}: the pads show the input level. "
+                 "Record starts, Note cancels.")
+        self.nav.changed()
+
+    def _grid_record(self) -> None:
+        """Record on the Samples page: arm, record, stop (SP-B2)."""
+        recording = self.record_slot()
+        if recording is not None:
+            if self.slot_action:
+                self.slot_action("record_stop", recording)
+        elif self.recording() and self.record_toggle:
+            self.record_toggle()                        # a take started elsewhere: stop it
+        elif self.slot_arm is not None:
+            index, self.slot_arm = self.slot_arm, None
+            if self.slot_action:
+                self.slot_action("record", index)
+            self.nav.changed()
+        else:
+            self.slot_confirm = None
+            self._arm(self.nav.sample)
+
+    def _grid_clear(self) -> None:
+        """Clear on the Samples page: ask, then Clear again deletes (SP-B2)."""
+        index = self.nav.sample
+        if self.slot_confirm == ("delete", index):
+            self.slot_confirm = None
+            self.nav.changed()
+            if self.slot_action:
+                self.slot_action("delete", index)
+            return
+        rel = self.nav_sample_rel()
+        if not rel:
+            self.log(f"Slot {index + 1} is already empty.")
+            return
+        self.slot_arm = None
+        self.slot_confirm = ("delete", index)
+        self.log(f"Delete {Path(rel).stem}? Press Clear again (or Session) to delete, "
+                 "Note cancels.")
+        self.nav.changed()
+
+    GRID_DIAG_LINES = 30        # grid-page button presses logged per session (SP-B2)
+
+    def _grid_diagnose(self, e: ControlEvent, action: str) -> None:
+        """Log what reaches the grid page, so the log shows what the hardware sends
+        (Roy, 2026-12-05: Shift + pad and Clear + pad seemed to do nothing)."""
+        if self._grid_diag < self.GRID_DIAG_LINES:
+            self._grid_diag += 1
+            self.log(f"Grid page: {e.device} {e.control} {e.kind} ({action}), "
+                     f"slot {self.nav.sample + 1} selected")
 
     def _samples_arrow(self, action: str) -> None:
         nav = self.nav
@@ -482,13 +526,17 @@ class PlaySession:
         now = self.clock()
         blink = int(now * 4) % 2 == 0
         recording = self.record_slot()
-        if recording is not None:                       # SP-B: recording into it: red blink
-            leds[driver.led_index("pad", recording % 8, recording // 8)] = \
-                (127, 0, 0) if blink else (40, 0, 0)
-        if self.slot_confirm is not None:               # waiting for Session or Note
-            kind, j = self.slot_confirm
-            leds[driver.led_index("pad", j % 8, j // 8)] = \
-                ((127, 10, 0) if kind == "delete" else (127, 0, 40)) if blink else OFF
+        target = recording if recording is not None else self.slot_arm
+        if target is not None:                          # SP-B2: armed or recording
+            self._meter_leds(driver, leds)
+            on = (127, 0, 0) if recording is not None else (127, 20, 20)
+            off = (40, 0, 0) if recording is not None else OFF
+            fast = int(now * (6 if recording is not None else 2)) % 2 == 0
+            leds[driver.led_index("pad", target % 8, target // 8)] = on if fast else off
+            return leds
+        if self.slot_confirm is not None:               # waiting for Clear, Session or Note
+            j = self.slot_confirm[1]
+            leds[driver.led_index("pad", j % 8, j // 8)] = (127, 10, 0) if blink else OFF
             return leds
         i = self.nav.sample
         if i == recording:
@@ -499,6 +547,22 @@ class PlaySession:
         leds[driver.led_index("pad", i % 8, i // 8)] = tuple(
             int(b + (127 - b) * k * 0.7) for b in base)
         return leds
+
+    METER_FLOOR_DB = -48.0
+
+    def _meter_leds(self, driver, leds) -> None:
+        """Armed or recording: the whole grid is an input level meter, rising from the
+        bottom row (green, then amber, the top row red at 0 dB)."""
+        level = max(0.0, float(self.input_level() or 0.0))
+        db = 20 * math.log10(level) if level > 1e-6 else -120.0
+        rows = max(0.0, min(8.0, 8 * (db - self.METER_FLOOR_DB) / -self.METER_FLOOR_DB))
+        for k in range(8):                              # k = 0 is the bottom row
+            y = 7 - k
+            colour = (0, 110, 20) if k < 5 else (110, 80, 0) if k < 7 else (127, 0, 0)
+            lit = rows > k
+            for x in range(8):
+                leds[driver.led_index("pad", x, y)] = colour if lit else \
+                    tuple(c // 14 for c in colour)
 
     def nav_view(self, view: str) -> None:
         """The screen swapped picture and controls itself (NAV-B): follow it."""
@@ -597,17 +661,21 @@ class PlaySession:
             a = (self.button_map.get((e.device, e.control, e.x))
                  or self.button_map.get((e.device, e.control, None)))
             if a and a["action"] in SHARED_ACTIONS:
+                if e.kind == "press" and self.nav.page == "samples":
+                    self._grid_diagnose(e, a["action"])
                 if e.kind == "press" and not (not self.switching and
                                               self.instrument.intercept_shared(a["action"])):
                     self._action(a["action"])
             elif a and not self.switching:       # the instrument's own button (2A)
                 if a["action"] in ("modifier", "shift"):
                     self.shift_held = e.kind == "press"
-                if a["action"] == "clear":
-                    self.clear_held = e.kind == "press"
-                if self.nav.page == "samples" and e.kind == "press" and \
-                        a["action"] in ("modifier", "shift", "clear"):
-                    return                       # SP-B: on the sample grid these are its own
+                if self.nav.page == "samples" and e.kind == "press":
+                    self._grid_diagnose(e, a["action"])
+                    if a["action"] == "clear" and self.sample_grid is not None:
+                        self._grid_clear()
+                        return
+                    if a["action"] in ("modifier", "shift", "clear"):
+                        return                   # SP-B: on the sample grid these are its own
                 self.instrument.handle_button(a["action"], e.kind == "press")
 
     def _turn(self, pid: str, ticks: int) -> None:
@@ -681,6 +749,8 @@ class PlaySession:
             self.open_selector(not self.selector_open)
         elif action in ("preset_next", "preset_previous") and self.preset_step and not self.switching:
             self.preset_step(1 if action == "preset_next" else -1)
+        elif action == "record" and self.nav.page == "samples" and self.sample_grid is not None:
+            self._grid_record()
         elif action == "record" and self.record_toggle:
             self.record_toggle()
         elif action in NAV_ACTIONS or action in PAGE_ACTIONS:
@@ -856,7 +926,7 @@ class PlaySession:
                     colour = tuple(a.get("colour", OFF))
                     if (a["action"] == "mute" and not self.engine.muted) or \
                             (a["action"] == "selector" and not self.selector_open) or \
-                            (a["action"] == "record" and not self.recording()) or \
+                            (a["action"] == "record" and not (self.recording() or self.slot_arm is not None)) or \
                             not self._nav_button_lit(a["action"]):
                         colour = tuple(c // 6 for c in colour)    # dim until active
                     elif a["action"] not in SHARED_ACTIONS:
