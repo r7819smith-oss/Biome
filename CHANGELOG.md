@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.5.0b5 (sample grid SP-B: record, import and delete in slots, 2026-12-05)
+
+- Roy found Clear + pad and Shift + pad did nothing on the grid: they had not been built
+  yet. Now, on the Samples page (Custom):
+- **Shift + an empty pad** records line in into that slot at once; the pad blinks red.
+  **Press it again to stop**: the take is saved in the Recorded folder and stays in the slot.
+  Shift + a pad that holds a sound asks first (**Session** records, **Note** cancels); the
+  old sound stays in the sample folder.
+- **Clear + a pad** asks "Delete ...?": **Session** deletes it, **Note** cancels. The slot
+  blinks while it asks. Your own sounds go to the Trash as before; a demo sound only leaves
+  its slot (demo sounds stay in BIOME).
+- On the grid, Shift and Clear are the grid's own: they no longer reach the instrument.
+- **Import** (the button, or files dropped on the window) puts the first file into the
+  selected slot if it is empty, and the rest into the next empty slots. A full slot is
+  never overwritten. The screen's Record button puts the take into the next empty slot.
+- **iPad and phone:** the Sounds panel shows the same 64 tiles in their colours with names.
+  Tap a tile to hear it (again to stop), then "Use for ..." to give it to the chosen voice.
+  The full list stays underneath, for sounds not on the grid.
+
 ## 0.5.0b4 (SEDIMENT SD-D: shaping, 2026-12-05)
 
 - **Strip 5:** top **Erosion** (older moments wear: grains drop out, the sound darkens and

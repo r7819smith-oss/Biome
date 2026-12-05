@@ -169,6 +169,23 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## Sample grid SP-B: record, import and delete in slots (0.5.0b5)
+
+Deploy, then press **Custom** on the Launchpad (the Samples grid).
+
+1. Hold **Shift** and press an **empty** (dark) pad: it blinks red and the message line
+   says "Recording into slot N". Make a sound into the line input. Press the same pad
+   again: it stops, and a moment later the pad lights in a new colour with the recording.
+2. Hold **Shift** and press a pad that has a sound: the message asks first. **Note**
+   cancels; try again and **Session** starts recording over that slot (the old sound stays
+   in the sample folder).
+3. Hold **Clear** and press a pad: the pad blinks and the message asks "Delete ...?".
+   **Note** cancels (nothing changes). Again, then **Session**: the slot empties.
+4. On the screen, select an empty slot and press **Import** (or drop a WAV on the window):
+   the sound lands in that slot.
+5. iPad: Sounds panel. The same grid of coloured tiles with names. Tap one to hear it,
+   then **Use for ...** to give it to the voice chosen above.
+
 ## SEDIMENT SD-D: shaping (0.5.0b4)
 
 Deploy, headphones, volume low, let it listen for 30 s, then hold a pad or two (or latch

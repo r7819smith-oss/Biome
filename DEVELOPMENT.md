@@ -2,6 +2,26 @@
 
 ## Current milestone
 
+**Sample grid SP-B: record, import and delete in slots (0.5.0b5).** Roy, testing 0.5.0b4:
+"I am not able to delete by holding clear and then tapping a pad. Shift and button also
+doesnt seem to start record." Those were SP-B, not yet built; the coordinator asked to
+build it now. Shift + pad records into a slot (pad again stops), Clear + pad deletes
+with Session to confirm and Note to cancel, imports land in the selected slot, and the
+grid is on the iPad page. Built and tested in the cloud; **waiting for Roy's test on the
+mini** (TESTING.md "Sample grid SP-B"). Small decisions (reversible, recorded here):
+Shift + an empty pad records at once, a full slot asks first; an import never overwrites
+a full slot; deleting a demo sound only empties its slot; the iPad tiles play through the
+audition and do not open the Samples page on the mini. AD-47 SP-B addendum. Next, after
+Roy confirms the plan posted 2026-12-05: the new Launch Control layout for SEDIMENT
+(delay on strip 6, reverb on strip 7, tempo on track ◄ ►), then SP-C, trimming a sound's
+start and end on the pads (Fixed Length).
+
+| Test | Result |
+|------|--------|
+| `tests/test_nav_b.py` (4 new): Clear + pad asks, Note cancels, Session deletes; Shift + empty pad records, the pad again stops, a full slot asks first; imports go to the selected slot and never over a sound; recordings go to their slot | Tested (cloud) |
+| `tests/test_web.py`: the iPad state carries the 64 tiles; the page drawn in a browser (screenshot `screens/sample-grid-ipad-sp-b.png`) | Tested (cloud) |
+| On the mini: recording, deleting and importing from the Launchpad; the iPad grid | Waiting for Roy |
+
 **SEDIMENT SD-D: shaping (0.5.0b4), Stage 3.** Roy: "Do sd-d" (2026-12-05), before
 testing SP-A. Erosion, Resample (bounded), Pitch drift, Movement, the effects, a Shift
 knob layer (Direction, Tone, Width; Saturation, Diffusion), and the Launch Control's

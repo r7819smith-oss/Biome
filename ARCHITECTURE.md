@@ -668,6 +668,15 @@ choose the "Use for" voice. The snapshot carries `sample_grid` (SlotView per slo
 `nav_slot`, and the screen draws the same grid. *Why:* Roy, 2026-12-05: the list was "a
 mess to look at and not helpful for navigation". *Rejected:* moving files into numbered
 folders (it would break presets and other tools that use the files).
+*SP-B addendum (2026-12-05):* on the Samples page the session tracks Shift and Clear
+itself and does not pass their presses to the instrument. Shift + pad and Clear + pad
+call the control thread's `slot_action(kind, slot)` ("record", "record_stop", "delete");
+a slot that holds a sound first sets `slot_confirm`, which Session (OK) carries out and
+Note (Back) cancels. Recording uses the existing Recorder (line in, AD-34); the control
+thread remembers which slot it records into and places the finished file there.
+Imports start at the selected slot and fill only empty slots. The web state carries the
+64 tiles (`grid`, `grid_sel`); the iPad tiles use the existing `audition` and
+`use_sample` commands, so the page gained no new command.
 
 ### AD-46 SEDIMENT's memory and map. Adopted 2026-12-04 (SD-A).
 One stereo buffer (number 98, below the recorder's 99 and the sample bank) holds 120 s of
