@@ -2,6 +2,12 @@
 
 ## Current milestone
 
+**0.5.0b9: choose the phone page code.** Roy asked (2026-12-05) for a fixed standard code
+he named. Decision: the code is typed once on the System page ("Choose access code") and
+kept in the user settings, not written into `config/defaults.json`, because the
+repository is public (CLAUDE.md: no secrets in commits). Tests: `tests/test_web.py`
+(cloud). In progress after it: SP-C trimming.
+
 **SEDIMENT Launch Control layout 2 (0.5.0b8).** Roy asked while testing 0.5.0b4 to group
 delay and reverb above their faders, move Tempo off the knobs and rethink the shaping
 knobs; plan posted 2026-12-05 and the coordinator relayed his go-ahead. Mapping in

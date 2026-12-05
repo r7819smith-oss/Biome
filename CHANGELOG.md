@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.5.0b9 (your own access code for the phone and iPad page, 2026-12-05)
+
+- Roy wants one fixed code that is easy to type on his phone. The System page button is now
+  **Choose access code**: type 4 to 8 digits and it stays until you change it (it is kept
+  in BIOME's settings on the computer, not in the code on GitHub, which anyone can read).
+  Leave it empty for a new random code. A changed code asks each phone once more.
+
 ## 0.5.0b8 (SEDIMENT: Launch Control layout 2, 2026-12-05)
 
 - Roy: "Group the delay and reverb settings above the relevant sliders ... Tempo can be
