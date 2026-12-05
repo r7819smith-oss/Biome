@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.5.0b11 (SEDIMENT SD-E: the picture, 2026-12-05)
+
+- The screen's picture is now a **cross-section of earth**: eight bands, newest at the top,
+  laid out like the pads. Each band draws the sound's waveform in earth to ochre (brighter
+  sound is more ochre). With **Erosion** up, older bands go paler and crumble into specks.
+- **Playing layers glow** in their colours over the moment they read, with a line in the
+  middle; it settles down the bands as it ages, like the pad lights.
+- **Fossils** are gold stones down the left with their length; a playing one is ringed in
+  its layer's colour; empty slots are dark.
+- **Touch to play:** touch a band to bring that moment back (as the pad under it; hold to
+  keep it, let go to release), or a gold stone to play that fossil. Two fingers in the same
+  band loop between them if the screen passes both touches.
+- The message under the picture says when Hold still has stopped the map.
+
 ## 0.5.0b10 (sample grid SP-C: trimming a sound's start and end, 2026-12-05)
 
 - Roy: "a way to slightly edit the samples ... adjustments to start and end points ...

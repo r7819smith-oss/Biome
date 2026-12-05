@@ -184,6 +184,17 @@ Headphones on. Select a pad, press **Record**: you hear the line input (and see 
 **Note**: it goes quiet again (unless Dry monitoring is up on the System page). Record,
 Record, Record: heard while recording, quiet after.
 
+## SEDIMENT SD-E: the picture (0.5.0b11)
+
+1. Choose SEDIMENT and let it listen for a minute: the top band fills with a waveform from
+   the right and the bands settle downwards, matching the pad lights.
+2. Turn **Erosion** up: lower bands go paler and grainy. Down: solid again.
+3. Play a pad: its moment glows in the layer's colour and moves down with time.
+4. Keep a fossil (Shift while a pad plays): a gold stone appears on the left with its
+   length. Touch the stone: the fossil plays (ringed in its layer colour).
+5. Touch a band: that moment plays; let go to release.
+6. Hold still (Play): the note under the picture says the map has stopped.
+
 ## Sample grid SP-C: trimming (0.5.0b10)
 
 Headphones, volume low. Press **Custom**.

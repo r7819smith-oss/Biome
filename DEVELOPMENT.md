@@ -2,6 +2,20 @@
 
 ## Current milestone
 
+**SEDIMENT SD-E: the picture (0.5.0b11).** Roy approved SP-C trimming and the b9 access
+code on 2026-12-05 ("That works really well ... Please work on the next steps") and asked
+to be bold with smaller ideas. Built in the cloud and **held back for Roy's test** (he
+is out). The instrument's visual state adds `wave` (8 bands x 48 columns of level),
+`erosion` and `marks` (where each layer reads); `handle_touch` plays "pad" and "fossil"
+from the screen. Small decisions: the stones sit on the left so the bands line up with
+the pads; touch velocity is fixed (100); the phone and iPad page do not draw the picture
+yet. Next: SD-F, release candidate 0.5.0rc1.
+
+| Test | Result |
+|------|--------|
+| `tests/test_sediment.py` (2 new): the cross-section draws (screenshot `screens/sediment-sd-e.png`), touching a band sends that pad and a stone its fossil; the instrument plays a touched pad and marks where it reads | Tested (cloud) |
+| On the mini: how it looks and how touch plays | Waiting for Roy |
+
 **Sample grid SP-C: trimming (0.5.0b10).** Roy approved 0.5.0b8 (layout 2) and the grid
 Record/Clear flow on 2026-12-05 ("next step that is all working weel") and asked for the
 next step: trimming, as planned. `biome/core/trim.py` (overview of loudness read on a
