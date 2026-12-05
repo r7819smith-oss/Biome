@@ -65,7 +65,7 @@ knobs; plan posted 2026-12-05 and the coordinator relayed his go-ahead. Mapping 
 `config/controllers/mappings/sediment.json` only, plus `tempo_down`/`tempo_up` actions
 and a smaller Shift layer (strips 1-4). Small decision: Tempo went to track ◄ ► rather
 than page up/down, because page up/down are presets in every instrument (as MYCELIUM
-puts Scale on track ◄ ►). Not confirmed on Roy's unit: whether the Launch Control sends
+puts Scale on track ◄ ►). Roy confirmed 2026-12-05 ("all of this works well") whether the Launch Control sends
 track ◄ ► while its Shift is held (the 10 bpm step). Tests: `tests/test_sediment.py`
 mapping, Shift layer and new tempo test (cloud). **Waiting for Roy's test.** Next: SP-C
 trimming.
@@ -196,7 +196,7 @@ line in"). Built and tested in the cloud. **Approved by Roy on 2026-12-05** on t
 **UPD-A: updates from GitHub (0.4.4rc1).** Roy approved the plan and the startup
 check on 2026-12-04 ("I like the startup option"). He chose to build it after his
 0.4.3rc1 approval ("lets do git hub update then start sediment"). Built and tested in the
-cloud; **waiting for Roy's test on the mini** (TESTING.md "Updates from GitHub"),
+cloud; Roy, 2026-12-05: works well (TESTING.md "Updates from GitHub"),
 after the one-time key. AD-45. One change from the plan: the key is a read-only GitHub
 token pasted in one command, not an SSH key, because the mini has no git. Next:
 the Stage 3 (SEDIMENT) proposal, for Roy's go before any building.
