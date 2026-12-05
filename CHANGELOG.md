@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.5.0a5 (SEDIMENT's memory knobs together on strip 8, 2026-12-05)
+
+- Roy asked whether Memory in, Release and Memory length would be better together on
+  strip 8. They now are: top **Memory length**, middle **Memory in**, bottom **Release**,
+  with master volume on fader 8 as before. This matches MYCELIUM, where strips 6-8 hold
+  the settings for the whole instrument. Strips 5-7 stay free for SD-C and SD-D.
+
 ## 0.5.0a4 (audio start in the log, 2026-12-05)
 
 - Roy heard the input fuzzy on SD-B until he restarted BIOME; after the restart it was

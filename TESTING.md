@@ -163,8 +163,8 @@ input (the UMC22 or the mini's own line in).
    left along the top row, then down a row every 15 seconds.
 3. Loud sounds are brighter pads. Bright sounds (hiss, cymbals, high notes) look more
    ochre than low ones (bass, hum). Silence is dark.
-4. Turn **Memory in** (strip 5, middle) down to zero: new pads stay dark. Turn it up again.
-5. Turn **Memory length** (strip 7, top) down to 30 s: everything moves faster and the
+4. Turn **Memory in** (strip 8, middle) down to zero: new pads stay dark. Turn it up again.
+5. Turn **Memory length** (strip 8, top) down to 30 s: everything moves faster and the
    map covers 30 s.
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
@@ -182,7 +182,7 @@ Let it listen for about 30 seconds first.
 4. Press a fifth pad: the quietest layer moves to it.
 5. Launch Control strips 1-4 change layers 1-4: top is speed (slower and lower, or
    faster and higher), middle is grain size, bottom is scatter. Faders 1-4 are levels.
-6. Strip 5 bottom is Release: turn it up and let go of a pad for a long fade.
+6. Strip 8 bottom is Release: turn it up and let go of a pad for a long fade.
 7. The screen outlines each playing layer on its band.
 8. Any clicks, sudden loud sounds or stuck layers? Switch to MYCELIUM and back: all quiet.
 
