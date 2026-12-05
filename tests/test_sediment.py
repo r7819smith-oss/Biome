@@ -529,6 +529,18 @@ class ShapingTests(FossilAndLoopTests):
         last = [c[2] for c in self.engine.calls if c[0] == "synth_set"][-1]
         self.assertEqual(last["dir"], 0.25, "never quite stops")
 
+    def test_touching_the_picture_plays(self):
+        """SD-E: a touch on a band plays like that pad; the picture knows where."""
+        self.record(60)
+        self.m.handle_touch("pad", (2, 1, True))
+        self.assertEqual(self.m.sounding, 1)
+        marks = self.m.visual_state()["marks"]
+        self.assertEqual(marks[0][1], 1, "in band 2")
+        self.assertTrue(0.25 <= marks[0][2] < marks[0][3] <= 0.375 + 0.01, marks)
+        self.assertEqual(len(self.m.visual_state()["wave"]), 8)
+        self.m.handle_touch("pad", (2, 1, False))
+        self.assertEqual(self.m.sounding, 0)
+
     def test_tempo_on_track_buttons(self):
         """Layout 2: Tempo moved off the knobs to track ◄ ► (Shift held: 10 bpm)."""
         tempo = self.s.params["sediment.tempo"].value
@@ -592,6 +604,44 @@ class PictureTests(unittest.TestCase):
         pic.show_state("SEDIMENT", (184, 138, 64), visual)
         image = pic.grab().toImage()
         self.assertFalse(image.isNull())
+
+    def test_cross_section_draws_and_plays_by_touch(self):
+        """SD-E: waveform bands, erosion, layer marks and fossil stones; touching a band
+        sends a pad, touching a stone a fossil."""
+        from test_gui import HAVE_QT
+        if not HAVE_QT:
+            self.skipTest("PySide6 not installed")
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtWidgets import QApplication
+        from biome.ui.picture import InstrumentPicture as Picture
+        QApplication.instance() or QApplication([])
+        import math as m
+        pic = Picture()
+        pic.resize(1000, 640)
+        wave = tuple(tuple(abs(m.sin(c / 5 + y)) for c in range(48)) for y in range(8))
+        visual = {"strata": tuple((0.6, (i % 8) / 7) for i in range(64)), "wave": wave,
+                  "erosion": 0.8, "marks": ((0, 1, 0.2, 0.35, -1, 0.5), (2, -1, 0, 1, 3, 0)),
+                  "fossils": ((0, 2.5), (3, 1.2)), "layers": (),
+                  "memory_length": 120.0, "memory_filled": 90.0, "listening": True}
+        pic.show_state("SEDIMENT", (184, 138, 64), visual)
+        image = pic.grab().toImage()
+        if os.environ.get("BIOME_SHOT"):
+            image.save(os.environ["BIOME_SHOT"])
+        touched = []
+        pic.touched.connect(lambda n, v: touched.append((n, v)))
+        stones, area, _ = pic._strata_areas(pic.rect().toRectF().adjusted(1, 1, -1, -1))
+
+        def click(x, y):
+            for kind, f in ((QMouseEvent.MouseButtonPress, pic.mousePressEvent),
+                            (QMouseEvent.MouseButtonRelease, pic.mouseReleaseEvent)):
+                f(QMouseEvent(kind, QPointF(x, y), QPointF(x, y), Qt.LeftButton,
+                              Qt.LeftButton, Qt.NoModifier))
+        click(area.left() + area.width() * 0.6, area.top() + area.height() * 0.3)
+        click(stones.center().x(), stones.top() + stones.height() * 3.5 / 8)
+        self.assertEqual(touched, [("pad", (4, 2, True)), ("pad", (4, 2, False)),
+                                   ("fossil", (3, True)), ("fossil", (3, False))])
 
 
 @unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run with a real audio server")

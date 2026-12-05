@@ -84,51 +84,149 @@ class InstrumentPicture(QWidget):
             self._cue(p, r)
         p.end()
 
+    LAYER_COLOURS = ((64, 200, 190), (236, 96, 128), (150, 120, 245), (150, 225, 90))
+
+    def _strata_areas(self, r: QRectF) -> tuple:
+        """(fossil column, bands, labels) rectangles for SEDIMENT's picture."""
+        pad = 12 * self.scale
+        stone_w = 78 * self.scale
+        label_w = 104 * self.scale
+        inner = r.adjusted(pad, pad, -pad, -pad * 3)
+        stones = QRectF(inner.left(), inner.top(), stone_w, inner.height())
+        bands = QRectF(stones.right() + pad, inner.top(),
+                       inner.width() - stone_w - label_w - 2 * pad, inner.height())
+        labels = QRectF(bands.right() + pad, inner.top(), label_w, inner.height())
+        return stones, bands, labels
+
     def _strata(self, p: QPainter, r: QRectF) -> None:
-        """SEDIMENT (SD-A): the memory as eight bands of earth, newest at the top, laid
-        out as the pads are; each slice lit by how loud it was, coloured by how bright.
-        The time each band covers is written beside it. (The full cross-section is SD-E.)"""
+        """SEDIMENT (SD-E): a cross-section of earth. Eight bands, newest at the top, laid
+        out as the pads are (oldest at the left of each band); each draws its waveform in
+        earth to ochre, paler and grainier with Erosion the older it is. Playing layers
+        glow in their colours where they read; fossils sit as gold stones down the left
+        with their length. Touching a band plays it like the pad under it; touching a
+        stone plays that fossil. The time each band covers is written beside it."""
         v = self.visual
         slices = v.get("strata", ())
+        wave = v.get("wave", ())
+        erosion = float(v.get("erosion", 0.0))
         length = float(v.get("memory_length", 120.0))
-        pad = 12 * self.scale
-        label_w = 110 * self.scale
-        area = r.adjusted(pad, pad, -pad - label_w, -pad * 3)
+        stones, area, labels = self._strata_areas(r)
         band_h = area.height() / 8
         cell_w = area.width() / 8
         p.setFont(_font(theme.BASE_FONT * 0.9 * self.scale))
+        marks = v.get("marks", ())
         for y in range(8):
             top = area.top() + y * band_h
+            band = QRectF(area.left(), top, area.width(), band_h - 2)
+            depth = y / 7
+            wear = erosion * depth                        # older bands wear more
+            ground = QColor(int(34 - 12 * depth), int(25 - 9 * depth), int(18 - 6 * depth))
+            p.setPen(Qt.NoPen)
+            p.setBrush(ground)
+            p.drawRect(band)
+            # each pad's brightness as a faint wash, so the pads can be found by eye
             for x in range(8):
                 level, bright = slices[y * 8 + x] if y * 8 + x < len(slices) else (0.0, 0.0)
                 b = max(0.0, min(1.0, bright))
-                base = [60 + (236 - 60) * b, 34 + (170 - 34) * b, 16 + (64 - 16) * b]
-                ground = (30, 22, 16)
-                c = QColor(*[int(g + (cc - g) * level) for g, cc in zip(ground, base)])
-                p.setPen(Qt.NoPen)
+                c = QColor(int(60 + 176 * b), int(34 + 136 * b), int(16 + 48 * b), int(70 * level))
                 p.setBrush(c)
-                p.drawRect(QRectF(area.left() + x * cell_w, top, cell_w - 1, band_h - 2))
-            for index, where in v.get("layers", ()):      # SD-B: playing layers
-                if where is not None and where[1] == y:
-                    colours = ((64, 200, 190), (236, 96, 128), (150, 120, 245), (150, 225, 90))
-                    pen = QPen(QColor(*colours[index % 4]), max(2.0, 3 * self.scale))
-                    p.setPen(pen)
-                    p.setBrush(Qt.NoBrush)
-                    p.drawRect(QRectF(area.left() + where[0] * cell_w + 2, top + 2,
-                                      cell_w - 5, band_h - 6))
+                p.drawRect(QRectF(area.left() + x * cell_w, top, cell_w, band_h - 2))
+            # the waveform
+            row = wave[y] if y < len(wave) else ()
+            n = len(row) or 1
+            col_w = area.width() / n
+            mid = top + (band_h - 2) / 2
+            for c_i, level in enumerate(row):
+                if level <= 0:
+                    continue
+                pad_bright = slices[y * 8 + min(7, c_i * 8 // n)][1] if slices else 0.5
+                b = max(0.0, min(1.0, pad_bright))
+                base = (60 + 176 * b, 34 + 136 * b, 16 + 48 * b)
+                pale = (196, 184, 160)
+                colour = QColor(*[int(cc + (pc - cc) * wear * 0.7) for cc, pc in zip(base, pale)])
+                h = level * (band_h - 6) / 2
+                x0 = area.left() + c_i * col_w
+                p.setBrush(colour)
+                if wear < 0.05:
+                    p.drawRect(QRectF(x0 + 0.5, mid - h, max(1.0, col_w - 1), 2 * h))
+                else:                                      # grainy: crumbled into specks
+                    step = max(2.0, 3 * self.scale)
+                    k = 0
+                    yy = mid - h
+                    while yy < mid + h:
+                        if ((c_i * 7919 + k * 104729 + y * 31) % 100) >= wear * 70:
+                            p.drawRect(QRectF(x0 + 0.5, yy, max(1.0, col_w - 1), step - 1))
+                        yy += step
+                        k += 1
+            # pad edges, faint, as touch targets
+            p.setPen(QPen(QColor(255, 255, 255, 14), 1))
+            for x in range(1, 8):
+                xx = area.left() + x * cell_w
+                p.drawLine(QPointF(xx, top), QPointF(xx, top + band_h - 2))
+            # the layers playing in this band
+            for index, by, a, b, fossil, pressure in marks:
+                if by != y:
+                    continue
+                c = self.LAYER_COLOURS[index % 4]
+                x0 = area.left() + a * area.width()
+                x1 = area.left() + b * area.width()
+                glow = QColor(*c, int(60 + 60 * pressure))
+                p.setPen(Qt.NoPen)
+                p.setBrush(glow)
+                p.drawRect(QRectF(x0, top, max(3.0, x1 - x0), band_h - 2))
+                p.setPen(QPen(QColor(*c), max(2.0, 3 * self.scale)))
+                xm = (x0 + x1) / 2
+                p.drawLine(QPointF(xm, top + 2), QPointF(xm, top + band_h - 4))
             newest, oldest = y * length / 8, (y + 1) * length / 8
             text = "now to %.0f s ago" % oldest if y == 0 else "%.0f to %.0f s ago" % (newest, oldest)
             p.setPen(QColor(theme.TEXT_DIM))
-            p.drawText(QRectF(area.right() + 8 * self.scale, top, label_w, band_h),
+            p.drawText(QRectF(labels.left(), top, labels.width(), band_h),
                        Qt.AlignVCenter | Qt.AlignLeft, text)
+        # fossils: eight stones down the left
+        kept = dict(v.get("fossils", ()))
+        playing = {f: i for i, by, a, b, f, pr in marks if f >= 0}
+        stone_h = stones.height() / 8
+        p.setFont(_font(theme.BASE_FONT * 0.8 * self.scale))
+        for slot in range(8):
+            rect = QRectF(stones.left(), stones.top() + slot * stone_h, stones.width(),
+                          stone_h - 4 * self.scale)
+            radius = rect.height() / 2
+            if slot in kept:
+                p.setBrush(QColor(214, 160, 40))
+                p.setPen(QPen(QColor(*self.LAYER_COLOURS[playing[slot] % 4]), 3 * self.scale)
+                         if slot in playing else Qt.NoPen)
+                p.drawRoundedRect(rect, radius, radius)
+                p.setPen(QColor("#1a1408"))
+                p.drawText(rect, Qt.AlignCenter, f"{slot + 1}  {kept[slot]:.1f} s")
+            else:
+                p.setBrush(QColor(28, 22, 14))
+                p.setPen(QPen(QColor(70, 56, 30), 1))
+                p.drawRoundedRect(rect, radius, radius)
+                p.setPen(QColor(90, 76, 50))
+                p.drawText(rect, Qt.AlignCenter, str(slot + 1))
         filled = float(v.get("memory_filled", 0.0))
-        note = ("Listening: sound enters at the top right and settles down; press a pad to "
-                "bring that moment back. "
-                f"{filled:.0f} of 120 s recorded." if v.get("listening")
-                else "Not listening: no audio input yet.")
+        if not v.get("listening"):
+            note = "Not listening: no audio input yet."
+        elif v.get("still"):
+            note = "Holding still: the map has stopped; the memory keeps recording."
+        else:
+            note = ("Touch a band to bring that moment back, a gold stone to play a fossil. "
+                    f"{filled:.0f} of 120 s recorded.")
         p.setPen(QColor(theme.TEXT_DIM))
-        p.drawText(QRectF(area.left(), area.bottom() + 4, area.width() + label_w, pad * 2.5),
+        p.setFont(_font(theme.BASE_FONT * 0.9 * self.scale))
+        p.drawText(QRectF(stones.left(), area.bottom() + 4, r.width(), 12 * self.scale * 2.5),
                    Qt.AlignLeft | Qt.AlignVCenter, note)
+
+    def _strata_hit(self, pos) -> tuple | None:
+        """("pad", x, y) or ("fossil", slot) under a touch on SEDIMENT's picture."""
+        stones, area, _ = self._strata_areas(QRectF(self.rect()).adjusted(1, 1, -1, -1))
+        if area.contains(pos):
+            x = int((pos.x() - area.left()) / (area.width() / 8))
+            y = int((pos.y() - area.top()) / (area.height() / 8))
+            return ("pad", max(0, min(7, x)), max(0, min(7, y)))
+        if stones.contains(pos):
+            return ("fossil", max(0, min(7, int((pos.y() - stones.top()) / (stones.height() / 8)))))
+        return None
 
     def adjusting_colour(self) -> QColor:
         species = self.adjusting[2] if len(self.adjusting) > 2 else None
@@ -343,6 +441,15 @@ class InstrumentPicture(QWidget):
         return (x, y) if 0 <= x < 8 and 0 <= y < 8 else None
 
     def mousePressEvent(self, e):
+        if "strata" in self.visual:                   # SD-E: SEDIMENT plays by touch
+            hit = self._strata_hit(e.position())
+            if hit is not None:
+                self._pressed_cell = hit
+                if hit[0] == "pad":
+                    self.touched.emit("pad", (hit[1], hit[2], True))
+                else:
+                    self.touched.emit("fossil", (hit[1], True))
+            return
         if "field" not in self.visual:
             return super().mousePressEvent(e)
         pos = e.position()
@@ -356,7 +463,13 @@ class InstrumentPicture(QWidget):
             self.touched.emit("pad", (cell[0], cell[1], True))
 
     def mouseReleaseEvent(self, e):
-        if self._pressed_cell is not None:
+        if self._pressed_cell is not None and self._pressed_cell[0] in ("pad", "fossil"):
+            hit, self._pressed_cell = self._pressed_cell, None
+            if hit[0] == "pad":
+                self.touched.emit("pad", (hit[1], hit[2], False))
+            else:
+                self.touched.emit("fossil", (hit[1], False))
+        elif self._pressed_cell is not None:
             x, y = self._pressed_cell
             self._pressed_cell = None
             self.touched.emit("pad", (x, y, False))

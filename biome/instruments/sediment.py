@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import collections
 import math
+from types import SimpleNamespace
 
 from dataclasses import dataclass
 
@@ -62,6 +63,7 @@ LAYER_AMP = 0.12               # a layer's level at full fader, velocity and pre
 MEMORY_S = 120.0               # the memory's full length (spec §7.2: about 120 seconds)
 REPORTS_PER_S = 4              # biome_sed_memory's report_rate
 ROWS = COLS = 8
+WAVE_COLS = 48                 # SD-E: the picture's waveform columns per band
 QUIET_DB, LOUD_DB = -54.0, -6.0  # the pad brightness scale
 EARTH = (60, 34, 16)           # 0-255: dark, low sound
 OCHRE = (236, 170, 64)         # 0-255: bright sound
@@ -129,6 +131,7 @@ class Sediment(Instrument):
         self.reports: collections.deque = collections.deque(
             maxlen=int(MEMORY_S * REPORTS_PER_S) + REPORTS_PER_S)
         self.slices = [(0.0, 0.0)] * (ROWS * COLS)        # (level, bright), row by row
+        self.wave = ((0.0,) * WAVE_COLS,) * ROWS             # SD-E: finer, for the picture
         self._started_at: float | None = None
         self._active = False
         self.layers: dict[int, Layer] = {}             # by layer index
@@ -309,6 +312,19 @@ class Sediment(Instrument):
                 bright = (sum(p * br for p, br in loud) / sum(p for p, _ in loud)) if loud else 0.0
                 out.append((level_of(peak), bright))
         self.slices = out
+        # SD-E: the picture's waveform, WAVE_COLS columns a band, oldest at the left
+        per_col = per_row / WAVE_COLS
+        wave = []
+        for y in range(ROWS):
+            row = []
+            for c in range(WAVE_COLS):
+                newest = y * per_row + (WAVE_COLS - 1 - c) * per_col
+                a = int(newest * REPORTS_PER_S)
+                b = max(a + 1, int((newest + per_col) * REPORTS_PER_S))
+                peak = max((self.reports[n - 1 - i][0] for i in range(a, min(b, n))), default=0.0)
+                row.append(round(level_of(peak), 3))
+            wave.append(tuple(row))
+        self.wave = tuple(wave)
 
     def parameter_changed(self, pid: str) -> None:
         if pid.startswith(("sediment.speed_", "sediment.size_", "sediment.scatter_",
@@ -510,6 +526,20 @@ class Sediment(Instrument):
     def release_all(self) -> None:
         for layer in list(self.layers.values()):
             self._release(layer)
+
+    def handle_touch(self, name: str, value) -> None:
+        """SD-E, from the screen picture: ("pad", (x, y, pressed)) plays like a pad (at a
+        fixed velocity, no pressure); ("fossil", (slot, pressed)) like a fossil button."""
+        if name == "pad":
+            x, y, pressed = value
+            event = SimpleNamespace(device="Screen", x=int(x), y=int(y),
+                                    kind="press" if pressed else "release", value=100)
+            if 0 <= event.x < COLS and 0 <= event.y < ROWS:
+                self.handle_pad(event)
+        elif name == "fossil":
+            slot, pressed = value
+            if 0 <= int(slot) < FOSSILS:
+                self.handle_button(f"fossil_{int(slot) + 1}", bool(pressed))
 
     def device_disconnected(self, device: str) -> None:
         for layer in list(self.layers.values()):
@@ -901,4 +931,32 @@ class Sediment(Instrument):
             "layers": tuple((l.index, self._layer_pad(l, self.clock())) for l in self.layers.values()),
             "fossils": tuple((s, round(f.seconds, 2)) for s, f in sorted(self.fossils.items())),
             "still": self.still is not None,
+            # SD-E: the cross-section
+            "wave": self.wave,
+            "erosion": round(self.params.value("sediment.erosion"), 3),
+            "marks": self._marks(),
         }
+
+    def _marks(self) -> tuple:
+        """Where each playing layer reads, for the picture: (layer, band, x from, x to as
+        0-1 of the band, fossil slot or -1, pressure). A loop spans its two pads."""
+        out = []
+        now = self.clock()
+        length = self.params.value("sediment.length")
+        per_row = length / ROWS
+        t = self.still if self.still is not None else now
+        for l in self.layers.values():
+            if l.fossil is not None:
+                out.append((l.index, -1, 0.0, 1.0, l.fossil, round(l.pressure, 2)))
+                continue
+            age = l.ago + (t - l.at)
+            if age < 0 or age + l.span_s > length + per_row:
+                continue
+            y = int(age // per_row)
+            if y >= ROWS:
+                continue
+            newest = 1.0 - (age - y * per_row) / per_row          # 0-1, right = newer
+            oldest = newest - l.span_s / per_row
+            out.append((l.index, y, round(max(0.0, oldest), 3), round(min(1.0, newest), 3), -1,
+                        round(l.pressure, 2)))
+        return tuple(out)
