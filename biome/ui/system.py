@@ -27,7 +27,7 @@ from .. import __version__
 from . import theme
 from .widgets import ParamSlider, TouchButton, _font
 
-INPUT_IDS = ("input.gain", "input.dry")
+INPUT_IDS = ("input.gain", "input.dry", "bed.level")   # BG-A: Background level here too
 
 
 class SystemPage(QWidget):

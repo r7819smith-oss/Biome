@@ -28,6 +28,7 @@ class InstrumentTile(QWidget):
         self.view = view
         self.current = False
         self.cursor = False             # the Launchpad's cursor is on this tile (NAV-A)
+        self.background = False         # BG-A: playing in the background
         self.pressed = False
         self.scale = 1.0
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -46,6 +47,11 @@ class InstrumentTile(QWidget):
     def set_cursor(self, cursor: bool) -> None:
         if cursor != self.cursor:
             self.cursor = cursor
+            self.update()
+
+    def set_background(self, background: bool) -> None:
+        if background != self.background:
+            self.background = background
             self.update()
 
     def mousePressEvent(self, e):
@@ -92,6 +98,8 @@ class InstrumentTile(QWidget):
             line += "\nNot built yet: no sound"
         elif self.current:
             line += "\nPlaying now"
+        elif self.background:
+            line += "\nPlaying in the background"
         p.drawText(text_rect, Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap, line)
         p.end()
 
@@ -101,6 +109,7 @@ class HomePage(QWidget):
 
     chosen = Signal(str)
     back = Signal()
+    stop_background = Signal()
 
     COLUMNS = 3
 
@@ -109,8 +118,17 @@ class HomePage(QWidget):
         self.heading = QLabel("Choose an instrument  (Launchpad: ◄ ►, then OK)")
         self.back_button = TouchButton("Back", theme.ACCENT)
         self.back_button.clicked.connect(self.back.emit)
+        # BG-A: keep the current instrument playing behind the next one (Shift on the
+        # Launchpad), and stop the one in the background (Clear, then its pad)
+        self.keep_button = TouchButton("Keep current playing", theme.ACCENT, checkable=True,
+                                       on_text="Keeps current playing")
+        self.stop_button = TouchButton("Stop background", theme.ACCENT)
+        self.stop_button.clicked.connect(self.stop_background.emit)
+        self.stop_button.hide()
         head = QHBoxLayout()
         head.addWidget(self.heading, 1)
+        head.addWidget(self.keep_button, 0)
+        head.addWidget(self.stop_button, 0)
         head.addWidget(self.back_button, 0)
         self.grid = QGridLayout()
         self.tiles: dict[str, InstrumentTile] = {}
@@ -133,6 +151,9 @@ class HomePage(QWidget):
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.back_button.set_scale(scale)
         self.back_button.setFixedWidth(int(120 * scale))
+        for b in (self.keep_button, self.stop_button):
+            b.set_scale(scale)
+            b.setFixedWidth(int(230 * scale))
         for tile in self.tiles.values():
             tile.set_scale(scale)
 
@@ -144,3 +165,16 @@ class HomePage(QWidget):
         """Frame the tile under the Launchpad's cursor ("" for none)."""
         for iid, tile in self.tiles.items():
             tile.set_cursor(iid == instrument_id)
+
+    @property
+    def keep(self) -> bool:
+        return self.keep_button.checked
+
+    def chose(self) -> None:
+        """A tile was chosen: "Keep current playing" is for one choice only."""
+        self.keep_button.set_checked(False)
+
+    def set_background(self, instrument_id: str) -> None:
+        for iid, tile in self.tiles.items():
+            tile.set_background(iid == instrument_id)
+        self.stop_button.setVisible(bool(instrument_id))

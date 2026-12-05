@@ -42,6 +42,7 @@ class MainWindow(QWidget):
         self.control = control
         self.remember = remember
         self.scale = 1.0
+        self._bed = ""                  # BG-A: the instrument in the background
         self.setWindowTitle("BIOME")
         self.setMinimumSize(int(theme.REFERENCE_SIZE[0] * 0.75), int(theme.REFERENCE_SIZE[1] * 0.75))
         pal = self.palette()
@@ -148,7 +149,8 @@ class MainWindow(QWidget):
 
         # Home screen (1B): one tile per instrument.
         self.home = HomePage(control.snapshot().instruments or ())
-        self.home.chosen.connect(lambda iid: self.control.command("select_instrument", iid))
+        self.home.chosen.connect(self._choose_instrument)
+        self.home.stop_background.connect(lambda: self.control.command("stop_bed"))
         self.home.back.connect(lambda: self._show_page(None))
         # Presets page (1C) and System page (1D).
         self.presets = PresetPage(control)
@@ -253,6 +255,10 @@ class MainWindow(QWidget):
         self.controls_button.setVisible(self.picture_enabled)
         self.controls_button.text = self.controls_button.on_text = "Picture" if bars else "Controls"
         self.controls_button.update()
+
+    def _choose_instrument(self, iid: str) -> None:
+        self.control.command("select_instrument", iid, self.home.keep)
+        self.home.chose()
 
     def _escape(self) -> None:
         """Esc closes the home screen or presets page, otherwise leaves full screen."""
@@ -374,7 +380,7 @@ class MainWindow(QWidget):
         self.title.setFont(_font(theme.BASE_FONT * 1.6 * scale, bold=True))
         self.title.setStyleSheet(f"color: {theme.ACCENT}; letter-spacing: {int(3 * scale)}px;")
         self.home_button.set_scale(scale, 0.8)
-        self.home_button.setFixedWidth(int(130 * scale))
+        self.home_button.setFixedWidth(int((270 if self._bed else 130) * scale))
         self.notice.setFont(_font(theme.BASE_FONT * 1.1 * scale))
         self.notice.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.home.set_scale(scale)
@@ -424,6 +430,14 @@ class MainWindow(QWidget):
             self.notice.setText(f"{snap.instrument} is not built yet, so it makes no sound. "
                                 "Tap its name at the top to choose another." if placeholder else "")
             self.notice.setVisible(placeholder)
+        if snap.bed_id != self._bed or snap.instrument_id != getattr(self, "_bed_front", ""):
+            self._bed, self._bed_front = snap.bed_id, snap.instrument_id   # BG-A
+            self.home.set_background(snap.bed_id)
+            name = snap.instrument or "Instruments"
+            self.home_button.text = self.home_button.on_text = \
+                f"{name} + {snap.bed}" if snap.bed else name
+            self.home_button.setFixedWidth(int((270 if snap.bed_id else 130) * self.scale))
+            self.home_button.update()
         if snap.control_groups != self._groups:     # an instrument or Sound switch changed
             self._build_tabs(snap)
         self.note.setVisible("screen_note" in snap.visual)
