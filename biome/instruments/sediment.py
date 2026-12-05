@@ -60,6 +60,8 @@ OCHRE = (236, 170, 64)         # 0-255: bright sound
 MIN_LIT = 0.12                 # any sound above QUIET_DB lights at least this much
 LOOP_BEATS = (0, 1, 2, 4)      # Loop length: free (the pad's own stretch), or beats
 FOSSIL_VELOCITY = 0.8          # a fossil button has no velocity
+MAX_FOSSIL_S = 30.0            # a fossil (for example a long loop) keeps at most this much
+FLASH_S = 0.8                  # a newly kept fossil's button flashes white this long
 
 
 def level_of(peak: float) -> float:
@@ -121,6 +123,7 @@ class Sediment(Instrument):
         self._held: set = set()                        # pads and fossil buttons held now
         self._joiner = Joiner()
         self._reload = False                           # fossils to read back into the server
+        self._flash: dict[int, float] = {}             # slot: flash until (just kept)
 
     # Description --------------------------------------------------------------
 
@@ -454,6 +457,10 @@ class Sediment(Instrument):
 
     def handle_button(self, action: str, pressed: bool) -> None:
         if action == "modifier":
+            if pressed and not self.modifier:
+                playing = [l for l in self.layers.values() if l.fossil is None]
+                if playing:                   # keep what is sounding (newest press)
+                    self._keep_layer(max(playing, key=lambda l: l.at))
             self.modifier = pressed
         elif action == "clear":
             self.clearing = pressed
@@ -520,6 +527,8 @@ class Sediment(Instrument):
             return dim(colour, (0.22, 0.5, 0.75, 1.0)[LOOP_BEATS.index(self.loop_beats)])
         if action.startswith("fossil_"):
             slot = int(action.rsplit("_", 1)[1]) - 1
+            if self._flash.get(slot, 0) > self.clock():
+                return (127, 127, 110)        # just kept: a white flash
             playing = next((l for l in self.layers.values() if l.fossil == slot), None)
             if playing is not None:
                 k = 0.65 + 0.35 * math.sin(self.clock() * 2 * math.pi * 2)
@@ -534,16 +543,39 @@ class Sediment(Instrument):
         return library if library is not None and library.user_folder is not None else None
 
     def _keep_fossil(self, x: int, y: int) -> None:
+        """Shift + pad (nothing playing): keep that pad's moment."""
+        ago, span = self._pad_slice(x, y)
+        self._keep_moment(max(ago, NEWEST_S), span, f"pad {x + 1}, row {y + 1}")
+
+    def _keep_layer(self, layer: Layer) -> None:
+        """Shift while a pad plays (Roy, 2026-12-05: "much better if heard something cool
+        while playing and then save it as a fossil"): keep what that layer is playing,
+        the whole loop if it loops between two pads."""
+        age = layer.ago + (self.clock() - layer.at)
+        self._keep_moment(age, layer.span_s, f"layer {layer.index + 1}")
+
+    def _moment_peak(self, ago: float, span: float) -> float:
+        """The loudest report in a stretch `ago` to `ago + span` seconds back."""
+        n = len(self.reports)
+        a = int(ago * REPORTS_PER_S)
+        b = max(a + 1, int(math.ceil((ago + span) * REPORTS_PER_S)))
+        return max((self.reports[n - 1 - i][0] for i in range(a, min(b, n))), default=0.0)
+
+    def _keep_moment(self, ago: float, span: float, what: str) -> None:
         if self.node is None or self._frame is None or not hasattr(self.engine, "fossil_keep"):
+            self.log("Nothing to keep yet: SEDIMENT has not recorded anything.")
             return
         slot = next((i for i in range(FOSSILS) if i not in self.fossils), None)
         if slot is None:
             self.log("All 8 fossils are kept: hold Shift and press a fossil button to clear one.")
             return
-        ago, span = self._pad_slice(x, y)
-        ago = max(ago, NEWEST_S)
+        span = min(span, MAX_FOSSIL_S)
         filled = len(self.reports) / REPORTS_PER_S
         if ago >= filled or ago + span > MEMORY_S:
+            self.log("Nothing kept: that moment has not been recorded yet, or has gone.")
+            return
+        if level_of(self._moment_peak(ago, span)) == 0.0:
+            self.log(f"Nothing kept: {what} is silent there. Keep a moment that lights up.")
             return
         sr = self._sr()
         start = int(round(self._now_frame() - (ago + span) * sr))
@@ -559,7 +591,9 @@ class Sediment(Instrument):
                                 int(round(span * sr)), self._memory_frames(),
                                 fossil.parts or None)
         self.fossils[slot] = fossil
-        self.log(f"Fossil {slot + 1} kept ({span:.1f} s): it is never recorded over.")
+        self._flash[slot] = self.clock() + FLASH_S
+        self.log(f"Fossil {slot + 1} kept from {what} ({span:.1f} s): press its gold button "
+                 "under the grid to play it.")
 
     def _forget_fossil(self, slot: int, quiet: bool = False) -> None:
         fossil = self.fossils.pop(slot, None)

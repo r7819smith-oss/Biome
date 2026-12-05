@@ -318,6 +318,43 @@ class FossilAndLoopTests(PlayingTests):
         self.assertIn(("free", 80, 81), self.engine.memory)
         self.assertEqual(self.m.fossils, {})
 
+    def test_shift_while_playing_keeps_what_is_heard(self):
+        """Roy, 2026-12-05: "much better if heard something cool while playing and then
+        save it as a fossil"."""
+        self.record(60)
+        self.press(6, 1)
+        self.press(2, 1)                        # a loop between two pads
+        self.clock.t += 3.0
+        self.button("corner_top_left")
+        self.button("corner_top_left", False)
+        (keep,) = self.keeps()
+        _, pairs, start, frames, total, paths = keep
+        self.assertAlmostEqual(frames / 48000, 5 * 1.875, delta=0.05, msg="the whole loop")
+        now_frame = 60 * 48000 + 3.0 * 48000
+        self.assertAlmostEqual((now_frame - start) / 48000, 3 + 15 + 6 * 1.875, delta=0.1)
+        self.assertEqual(self.m.sounding, 1, "it keeps playing")
+        self.assertTrue(any("Fossil 1 kept from layer 1" in m for m in self.logged))
+        driver = self.midi.driver(LPP)
+        leds = self.s.desired_leds(LPP)
+        self.assertEqual(leds[driver.led_index("track_select_1")], (127, 127, 110), "flashes")
+        self.clock.t += 1.0
+        leds = self.s.desired_leds(LPP)
+        self.assertNotEqual(leds[driver.led_index("track_select_1")], (127, 127, 110))
+
+    def test_silent_moments_are_not_kept(self):
+        self.record(30, peak=0.0)
+        self.record(30, peak=0.3, frame0=30 * 48000)
+        self.button("corner_top_left")
+        self.press(3, 2)                        # about 40 s ago: silence
+        self.button("corner_top_left", False)
+        self.assertEqual(self.keeps(), [])
+        self.assertTrue(any("is silent there" in m for m in self.logged))
+        self.button("corner_top_left")
+        self.press(0, 6)                        # not recorded yet
+        self.button("corner_top_left", False)
+        self.assertTrue(any("has not been recorded yet" in m for m in self.logged))
+        self.assertEqual(self.m.fossils, {})
+
     def test_fossil_level_and_eight_slots(self):
         self.record(60)
         self.button("corner_top_left")
