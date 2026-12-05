@@ -85,6 +85,7 @@ class AudioEngine:
         self.sample_events: queue.SimpleQueue = queue.SimpleQueue()
         # SEDIMENT's memory reports (SD-A): (write frame, peak, brightness, arrival time).
         self.memory_events: queue.SimpleQueue = queue.SimpleQueue()
+        self.fossil_events: queue.SimpleQueue = queue.SimpleQueue()   # SD-C
         self.memory_node: int | None = None
         self._sample_nodes: set[int] = set()
         audio = config["audio"]
@@ -293,9 +294,10 @@ class AudioEngine:
                          "resonator": ("ring", "metal", "damping")}.items():
         INSTRUMENT_SYNTHS[f"biome_myc_{_name}"] = dict(INSTRUMENT_SYNTHS[f"biome_myc_{_name}"],
                                                        **{k: (0.0, 1.0) for k in _keys})
-    # SEDIMENT's playing layers (SD-B): grains of the memory buffers (97 right, 98 left).
+    # SEDIMENT's playing layers (SD-B): grains of the memory buffers (97 right, 98 left)
+    # or of a fossil's pair (SD-C, 80-95). `dir` -1 plays backwards (Reverse).
     INSTRUMENT_SYNTHS["biome_sed_layer"] = {
-        "bufl": (97, 98), "bufr": (97, 98), "start": (0.0, 1.0), "span": (0.0001, 1.0),
+        "bufl": (80, 98), "bufr": (80, 98), "dir": (-1.0, 1.0), "start": (0.0, 1.0), "span": (0.0001, 1.0),
         "speed": (0.25, 2.0), "grain": (0.02, 1.0), "scatter": (0.0, 1.0),
         "density": (2.0, 40.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
         "attack": (0.005, 5.0), "release": (0.05, 8.0)}
@@ -468,7 +470,11 @@ class AudioEngine:
 
     def _on_done(self, _address: str, params: list) -> None:
         if len(params) >= 2 and str(params[0]).startswith("/b_"):
-            self.sample_events.put(("done", str(params[0]), int(params[1])))
+            buf = int(params[1])
+            if self.FOSSIL_BUFFERS[0] <= buf <= self.FOSSIL_BUFFERS[1]:
+                self.fossil_events.put(("done", str(params[0]), buf))
+                return
+            self.sample_events.put(("done", str(params[0]), buf))
 
     def _on_node_end(self, _address: str, params: list) -> None:
         if params and int(params[0]) in self._sample_nodes:
@@ -515,6 +521,47 @@ class AudioEngine:
     def memory_frames_per_second(self) -> float:
         return float(self.server.sample_rate or self.config["audio"]["sample_rate"])
 
+    # Fossils (SD-C): a moment copied out of the memory into its own pair of mono buffers
+    # (80-95), so the memory can wrap over the original. /b_gen "copy" (Server Command
+    # Reference, buffer fill commands: destination frame, source buffer, source frame,
+    # frames) runs on the server's own thread after /b_alloc, in the order sent; /b_write
+    # then saves each buffer to a file (24-bit WAV) for the sample library and presets.
+    # Replies for these buffers go to `fossil_events`, not to the sample bank.
+
+    FOSSIL_BUFFERS = (80, 95)
+
+    def fossil_keep(self, pairs, start: int, frames: int, total: int, paths=None) -> None:
+        """Copy `frames` frames from `start` of each (fossil buffer, memory buffer) in
+        `pairs`, wrapping at `total`; then write each to its path in `paths` if given."""
+        start, frames, total = int(start) % int(total), int(frames), int(total)
+        for i, (dst, src) in enumerate(pairs):
+            self._check_fossil(dst)
+            self.client.send("/b_alloc", int(dst), frames, 1)
+            first = min(frames, total - start)
+            self.client.send("/b_gen", int(dst), "copy", 0, int(src), start, first)
+            if first < frames:
+                self.client.send("/b_gen", int(dst), "copy", first, int(src), 0, frames - first)
+            if paths:
+                self.client.send("/b_write", int(dst), str(paths[i]), "wav", "int24", -1, 0, 0)
+
+    def fossil_load(self, bufl: int, bufr: int, path: str, channels: int) -> None:
+        """Read a fossil (or any sound) file into a pair of mono buffers."""
+        self._check_fossil(bufl)
+        self._check_fossil(bufr)
+        self.client.send("/b_allocReadChannel", int(bufl), str(path), 0, 0, 0)
+        self.client.send("/b_allocReadChannel", int(bufr), str(path), 0, 0,
+                         1 if channels > 1 else 0)
+
+    def fossil_free(self, bufl: int, bufr: int) -> None:
+        """Free a fossil's buffers, after any layer reading them has had time to fade."""
+        self._check_fossil(bufl)
+        self._check_fossil(bufr)
+        self.client.send_bundle(self.latency + 0.25, [("/b_free", int(bufl)), ("/b_free", int(bufr))])
+
+    def _check_fossil(self, buf: int) -> None:
+        if not self.FOSSIL_BUFFERS[0] <= int(buf) <= self.FOSSIL_BUFFERS[1]:
+            raise ValueError(f"not a fossil buffer: {buf}")
+
     def _on_memory(self, _address: str, params: list) -> None:
         # SendReply params: node id, reply id, then write position, peak, brightness.
         if len(params) >= 5 and self.memory_node is not None and int(params[0]) == self.memory_node:
@@ -549,6 +596,10 @@ class AudioEngine:
             # A buffer command that failed (a missing or unreadable file): the sample
             # bank reports it on screen. Not an engine failure.
             buf = next((int(p) for p in params[2:] if isinstance(p, int)), -1)
+            if self.FOSSIL_BUFFERS[0] <= buf <= self.FOSSIL_BUFFERS[1]:
+                self.fossil_events.put(("fail", str(params[0]), buf,
+                                        str(params[1]) if len(params) > 1 else ""))
+                return
             self.sample_events.put(("fail", str(params[0]), buf,
                                     str(params[1]) if len(params) > 1 else ""))
             return
