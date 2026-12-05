@@ -2,6 +2,23 @@
 
 ## Current milestone
 
+**Sample grid SP-C: trimming (0.5.0b10).** Roy approved 0.5.0b8 (layout 2) and the grid
+Record/Clear flow on 2026-12-05 ("next step that is all working weel") and asked for the
+next step: trimming, as planned. `biome/core/trim.py` (overview of loudness read on a
+worker thread, `Trimmer`), SynthDefs `biome_trim_loop1/2` (BufRd looping between frames,
+5 ms edge fades, through the master and safety stage), the server writes the trimmed
+copy itself (/b_write with start frame and frame count). Fixed Length is a Samples-page
+button (global.json `sample_page`). AD-48. Small decisions: the copy goes in a
+"Trimmed" folder and takes the slot, the original stays; the loop plays at -12 dB; up to
+5-minute sounds; the iPad page does not trim yet. **Waiting for Roy's test.**
+
+| Test | Result |
+|------|--------|
+| `tests/test_trim.py` (9): loudness picture of 16- and 24-bit WAV and AIFF; the trimmer loops, moves ends, never crosses them, saves the right frames to a new file and keeps the original, cancels and frees; the Launchpad timeline (Fixed Length, pads, arrows, Session, Note); the screen's markers | Tested (cloud) |
+| Real audio server: loops a region, writes the trimmed file (16000 frames, 24-bit, the loud part) | Tested (cloud), JACK dummy |
+| Full suite with the audio server, 514 tests | Tested (cloud) |
+| On the mini: how it looks, sounds and feels | Waiting for Roy |
+
 **0.5.0b9: choose the phone page code.** Roy asked (2026-12-05) for a fixed standard code
 he named. Decision: the code is typed once on the System page ("Choose access code") and
 kept in the user settings, not written into `config/defaults.json`, because the

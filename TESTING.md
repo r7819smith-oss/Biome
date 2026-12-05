@@ -184,6 +184,21 @@ Headphones on. Select a pad, press **Record**: you hear the line input (and see 
 **Note**: it goes quiet again (unless Dry monitoring is up on the System page). Record,
 Record, Record: heard while recording, quiet after.
 
+## Sample grid SP-C: trimming (0.5.0b10)
+
+Headphones, volume low. Press **Custom**.
+
+1. Select a sound and press **Fixed Length**: the pads show the sound left to right, top
+   to bottom, bright where it is loud. It loops.
+2. Press a pad near the beginning: the start (green) moves there and the loop starts
+   later. Press one near the end: the end (red) moves. Shift + pad always moves the end.
+3. ◄ ► fine-tune the blinking one; ▲ ▼ switch start and end. Listen for clicks at the
+   loop point.
+4. **Session**: a "... trim" copy takes the slot (its pad plays the trimmed sound). The
+   original is still in the sample folder.
+5. Again on another sound, then **Note**: nothing changes.
+6. On the screen: the Trim button, drag the green and red lines, Save trimmed copy.
+
 ## Sample grid SP-B2: Record and Clear without holding (0.5.0b6)
 
 Deploy, press **Custom** (the Samples grid), something plugged into the line input.

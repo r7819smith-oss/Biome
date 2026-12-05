@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.5.0b10 (sample grid SP-C: trimming a sound's start and end, 2026-12-05)
+
+- Roy: "a way to slightly edit the samples ... adjustments to start and end points ...
+  clicking Fixed length and then that opening the wave as a set of boxes ... play it in
+  loop and use the boxes as a timeline".
+- On the Samples page, select a sound and press **Fixed Length** (or **Trim** on the
+  screen). The 64 pads become the sound from start (top left) to end (bottom right), lit
+  by how loud each part is; the kept part is bright. The sound loops between the start
+  (green pad) and the end (red pad) while you change them.
+- **Press a pad**: the nearer of start or end moves there. **Shift + pad** always moves
+  the end. **◄ ►** fine-tune the blinking one (an eighth of a box; with Shift a whole
+  box), **▲ ▼** switch between start and end.
+- **Session** saves a trimmed copy, "<name> trim.wav", in the sample folder's Trimmed
+  folder, and it takes the slot; the original file stays in the sample folder.
+  **Note** (or Fixed Length again) cancels and leaves everything as it was.
+- On the screen the same sound is drawn as bars with a green start and red end line to
+  drag; Save trimmed copy and Cancel underneath.
+- Sounds up to 5 minutes can be trimmed (they are loaded whole while trimming).
+
 ## 0.5.0b9 (your own access code for the phone and iPad page, 2026-12-05)
 
 - Roy wants one fixed code that is easy to type on his phone. The System page button is now

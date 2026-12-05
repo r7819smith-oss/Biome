@@ -655,6 +655,21 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-48 Trimming a sound (SP-C). Adopted 2026-12-05.
+`biome/core/trim.py`. A worker thread reads a WAV or AIFF file's loudness as 64 boxes
+(16 short stretches per box, never the whole file) and hands it back through a queue.
+The control thread's `Trimmer` loads the sound whole into the sample bank (up to 5
+minutes), loops the region with `biome_trim_loop1/2` (Phasor and BufRd between `start`
+and `end` frames, which may change while it plays; 5 ms fades at each edge; mix bus, so
+through master and safety), and saves with the server's /b_write (start frame, frame
+count; int24, or float for float files) into `<sample folder>/Trimmed`. Python never
+handles the audio. The finished file takes the slot; the original is not changed.
+Buttons that mean something else on the Samples page are listed in global.json's
+`sample_page` section (Fixed Length = `trim`), not in code. *Why:* Roy, 2026-12-05,
+asked to adjust start and end on a timeline of boxes while it loops. *Rejected:* writing
+the file in Python (it would need a decoder and encoder for every format the server
+already reads and writes).
+
 ### AD-47 The sample grid (SP-A). Adopted 2026-12-05.
 `biome/core/sample_grid.py` (`SampleGrid`) holds 64 slots, each a path under a sample
 folder plus a colour (one of 16), in `sample-grid.json` beside the user settings
