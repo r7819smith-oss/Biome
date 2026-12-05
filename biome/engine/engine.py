@@ -368,9 +368,11 @@ class AudioEngine:
 
     STREAM_FRAMES = 131072          # VDiskIn cue buffer: a power of two, as its help asks
     SAMPLE_SYNTHS = ("biome_sample_play1", "biome_sample_play2",
-                     "biome_sample_stream1", "biome_sample_stream2")
+                     "biome_sample_stream1", "biome_sample_stream2",
+                     "biome_trim_loop1", "biome_trim_loop2")          # SP-C: trimming
     SAMPLE_RANGES = {"amp": (0.0, 0.5), "rate": (0.125, 8.0), "pan": (-1.0, 1.0),
-                     "loop": (0.0, 1.0), "attack": (0.005, 8.0), "release": (0.02, 10.0)}
+                     "loop": (0.0, 1.0), "attack": (0.005, 8.0), "release": (0.02, 10.0),
+                     "start": (0.0, 2.0 ** 31), "end": (0.0, 2.0 ** 31)}   # frames (SP-C)
 
     def buffer_load(self, buf: int, path: str, channels: list | None = None) -> None:
         """Read a whole file into buffer `buf`; `channels` picks file channels (e.g. [0]
@@ -393,6 +395,17 @@ class AudioEngine:
         else:
             self.client.send("/b_readChannel", int(buf), str(path), int(start), frames, 0, 1,
                              *[int(c) for c in file_channels])
+
+    def buffer_write(self, buf: int, path: str, sample_format: str, frames: int,
+                     start: int) -> None:
+        """Write `frames` frames of buffer `buf` from frame `start` to a new WAV file
+        (SP-C trimming). Server Command Reference, /b_write: path, header format, sample
+        format, number of frames, starting frame, leave file open (0: written and
+        closed). ("done", "/b_write", buf) follows when the file is complete."""
+        if sample_format not in ("int16", "int24", "float"):
+            raise ValueError(sample_format)
+        self.client.send("/b_write", int(buf), str(path), "wav", sample_format,
+                         int(frames), int(start), 0)
 
     def buffer_free(self, buf: int, close: bool = False) -> None:
         """Release a buffer; `close` first closes the file a streaming buffer holds open.
