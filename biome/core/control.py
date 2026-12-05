@@ -105,6 +105,8 @@ class Snapshot:
     voices_word: str = "voice"   # what the instrument counts ("organism" for MYCELIUM)
     adjusting: tuple = ()        # the control last moved by hand: (name, value, species, waiting)
     screen_note: bool = False
+    bed: str = ""                      # BG-A: the instrument playing in the background
+    bed_id: str = ""
     messages: tuple = field(default=())   # recent status lines, newest last
     # Resource monitoring (0F)
     dsp_avg: float = 0.0               # scsynth average CPU load, %
@@ -629,8 +631,10 @@ class ControlThread:
                     session.touch(str(args[0]), args[1])
                 elif name == "all_off":
                     session.all_off()
-                elif name == "select_instrument":       # instrument id
-                    session.select(str(args[0]))
+                elif name == "select_instrument":       # instrument id (, keep: BG-A)
+                    session.select(str(args[0]), keep=bool(args[1]) if len(args) > 1 else False)
+                elif name == "stop_bed":                # BG-A: fade the background out
+                    session.stop_bed()
                 elif name == "selector":                # True / False: open or close it
                     session.open_selector(bool(args[0]))
                 elif name == "page":                    # a page name, or None: playing (NAV-A)
@@ -976,6 +980,8 @@ class ControlThread:
             voices_word=session.instrument.sounding_word if session else "voice",
             adjusting=session.adjusting() if session else (),
             screen_note=self._screen_note,
+            bed=type(session.bed).name if session and session.bed is not None else "",
+            bed_id=type(session.bed).id if session and session.bed is not None else "",
             messages=tuple(self._messages),
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
             dsp_peak=float(getattr(engine, "dsp_peak", 0.0)) if engine else 0.0,

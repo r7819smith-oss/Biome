@@ -110,7 +110,7 @@ class ParameterRegistry:
         return self._params[pid].value
 
 
-SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry")
+SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level")
 
 
 def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
@@ -118,6 +118,9 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
     return [Parameter("master.volume", "Master volume", -60.0, 0.0, initial_master_db, "lin", "dB"),
             Parameter("input.gain", "Input gain", -24.0, 24.0, 0.0, "lin", "dB"),
             Parameter("input.dry", "Dry monitoring", -60.0, 0.0, -60.0, "lin", "dB",
+                      off_at_minimum=True),
+            # BG-A: the instrument kept playing in the background (Shift + fader 8)
+            Parameter("bed.level", "Background level", -40.0, 0.0, -6.0, "lin", "dB",
                       off_at_minimum=True)]
 
 

@@ -22,6 +22,9 @@ the instrument (biome/instruments/base.py):
 - Navigation (NAV-A, biome/core/navigation.py): the Launchpad Pro's top row is ◄ ► OK
   Back and three page buttons, ▲ ▼ the top of its left column; the same actions on the
   Launchpad X. The page that is open is shared with the screen through the snapshot.
+- Background bed (BG-A, AD-49): one more instrument may keep playing behind the one in
+  front. Only the front one gets the pads, knobs and lights; the bed runs on by itself
+  with its own parameters, on its own audio lane at the Background level.
 """
 
 import math
@@ -37,6 +40,28 @@ from .parameters import EFFECT_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, eff
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
 
 OFF = (0, 0, 0)
+
+BUSY_DSP = 85.0          # BG-A: average audio load (%) the background may not hold...
+BUSY_S = 5.0             # ...for longer than this, or it fades out
+
+
+class Seat:
+    """What one instrument sees of the session (BG-A): its own parameters, mapping and
+    audio lane; everything else is the session's. The front instrument's parameters and
+    mapping are the session's own objects, so nothing changes for it."""
+
+    def __init__(self, session, params, mapping, lane: int):
+        self.__dict__.update(session=session, params=params, mapping=mapping, lane=lane)
+
+    @property
+    def engine(self):
+        return self.session.lane_engine(self.lane)
+
+    def __getattr__(self, name):
+        return getattr(self.session, name)
+
+    def __setattr__(self, name, value):
+        setattr(self.session, name, value)
 
 
 def _read(name: str) -> dict:
@@ -137,6 +162,10 @@ class PlaySession:
         self.nav = Navigation()
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
+        self.bed = None                      # BG-A: the instrument playing in the background
+        self._fading_out: list = []          # BG-A: (instrument, time its fade ends)
+        self._busy_since: float | None = None
+        self._chooser_clear = False          # BG-A: Clear pressed on the Instruments page
         self.led_interval = 1.0 / max(1.0, led_max_rate_hz)
         self._led_sent: dict[str, dict[int, tuple]] = {}
         self._last_led_flush = 0.0
@@ -170,8 +199,10 @@ class PlaySession:
         self.takeover = SoftTakeover(mapping["faders"].get("pickup_tolerance", 0.03))
         self._use(instrument, params, mapping)
 
-    def _use(self, instrument_cls, params: ParameterRegistry, mapping: dict) -> None:
-        """Make `instrument_cls` the active instrument with this registry and mapping."""
+    def _use(self, instrument_cls, params: ParameterRegistry, mapping: dict,
+             instance=None) -> None:
+        """Make `instrument_cls` the active instrument with this registry and mapping
+        (`instance`: an instrument already playing in the background, BG-A)."""
         self.params = params
         self.mapping = mapping
         self.pad_devices = set(mapping["pads"]["devices"])
@@ -188,12 +219,19 @@ class PlaySession:
         self.ticks_full = float(mapping["encoders"]["ticks_for_full_range"])
         self.encoder_glide_s = float(mapping["encoders"].get("glide_s", 0.0))
         self.max_ticks = int(mapping["encoders"].get("max_ticks_per_message", 64))
-        self.instrument = instrument_cls(self)
+        if instance is None:
+            instance = instrument_cls(Seat(self, params, mapping, self._free_lane()))
+            fresh = True
+        else:
+            fresh = False                    # back from the background: still playing
+        self.instrument = instance
         for a in list(self.encoder_map.values()) + list(self.fader_map.values()):
             if self.instrument.resolve(a["parameter"]) not in params:
                 raise ValueError(f"mapping names an unknown parameter: {a['parameter']}")
         self.apply_effects()
-        self.instrument.activate()
+        if fresh:
+            self.instrument.activate()
+        self._apply_lanes()
 
     # Switching instruments (1B) ---------------------------------------------------
 
@@ -212,10 +250,12 @@ class PlaySession:
             self._registries[instrument_cls.id] = reg
         return reg
 
-    def select(self, instrument_id: str) -> bool:
+    def select(self, instrument_id: str, keep: bool = False) -> bool:
         """Switch to another instrument: fade the current one out, then start the new one.
         Returns False for an unknown id. Choosing the current instrument just closes the
-        selector."""
+        selector. BG-A: `keep` (Shift on the Instruments page) keeps the current one
+        playing in the background; choosing the background instrument brings it to the
+        front (with `keep`, the two change places)."""
         cls = next((c for c in self.choices if c.id == instrument_id), None)
         if cls is None:
             return False
@@ -223,6 +263,8 @@ class PlaySession:
             self.nav.open(None)
         if self._pending is None and cls is type(self.instrument):
             return True
+        if self._pending is None and (keep or (self.bed is not None and cls is type(self.bed))):
+            return self._select_with_bed(cls, keep)
         if self._pending is not None and cls is type(self.instrument):
             mapping, registry = self.mapping, self.params     # back to the one leaving
         else:
@@ -237,15 +279,27 @@ class PlaySession:
             self._next = (registry, mapping)
             return True
         self.log(f"Switching to {cls.name}...")
-        for pid, glide in list(self._glide.items()):   # a recall still gliding lands now,
-            self._set(pid, glide[4], gliding=True)     # so the instrument's values are kept
-        self._glide.clear()
+        self._land_glides()
         old = self.instrument
         old.deactivate()
         self._leaving = (old, self.clock() + self.switch_fade_s)
         self._pending = cls
         self._next = (registry, mapping)
         return True
+
+    def _land_glides(self) -> None:
+        for pid, glide in list(self._glide.items()):   # a recall still gliding lands now,
+            self._set(pid, glide[4], gliding=True)     # so the instrument's values are kept
+        self._glide.clear()
+
+    def _leave_controls(self) -> None:
+        """The front instrument changes: faders must pick up the new parameters."""
+        old_ids = [pid for pid in self.params.ids() if pid not in SHARED_PARAMETER_IDS]
+        for pid in old_ids:
+            self.takeover.release_parameter(pid)
+        self._fader_hint.clear()
+        self._changed = {pid: t for pid, t in self._changed.items() if pid in SHARED_PARAMETER_IDS}
+        self._glide.clear()
 
     def _finish_switch(self) -> None:
         old, _ = self._leaving
@@ -255,14 +309,112 @@ class PlaySession:
             self._leaving = None
         cls, self._pending = self._pending, None
         registry, mapping = self._next
-        old_ids = [pid for pid in self.params.ids() if pid not in SHARED_PARAMETER_IDS]
-        for pid in old_ids:                      # faders must pick up the new parameters
-            self.takeover.release_parameter(pid)
-        self._fader_hint.clear()
-        self._changed = {pid: t for pid, t in self._changed.items() if pid in SHARED_PARAMETER_IDS}
-        self._glide.clear()
+        self._leave_controls()
         self._use(cls, registry, mapping)
         self.log(f"{cls.name}" + ("" if cls.available else " (not built yet: no sound)"))
+
+    # The background bed (BG-A, AD-49) ---------------------------------------------
+
+    def lane_engine(self, lane: int):
+        """The engine as an instrument on `lane` sees it (its own lane bus)."""
+        e = self.engine
+        return e.lane(lane) if hasattr(e, "lane_buses") else e
+
+    def _seats(self) -> list:
+        others = [self.bed, self._leaving[0] if self._leaving else None]
+        others += [inst for inst, _ in self._fading_out]
+        return [i.host for i in others if i is not None and isinstance(i.host, Seat)]
+
+    def _free_lane(self) -> int:
+        used = {seat.lane for seat in self._seats()}
+        lanes = getattr(self.engine, "LANES", 3)
+        return next((i for i in range(lanes) if i not in used), 0)
+
+    def bed_amp(self) -> float:
+        p = self.params["bed.level"] if "bed.level" in self.params else None
+        if p is None or p.is_off:
+            return 0.0
+        return 10 ** (p.value / 20)
+
+    def _apply_lanes(self) -> None:
+        e = self.engine
+        if not hasattr(e, "set_lane_amp"):
+            return
+        if isinstance(self.instrument.host, Seat):
+            e.set_lane_amp(self.instrument.host.lane, 1.0)
+        if self.bed is not None and isinstance(self.bed.host, Seat):
+            e.set_lane_amp(self.bed.host.lane, self.bed_amp())
+
+    def _fade_out(self, inst) -> None:
+        inst.deactivate()
+        self._fading_out.append((inst, self.clock() + self.switch_fade_s))
+
+    def _select_with_bed(self, cls, keep: bool) -> bool:
+        front = self.instrument
+        if self.bed is not None and cls is type(self.bed):
+            bed, self.bed = self.bed, None
+            self._land_glides()
+            self._leave_controls()
+            if keep:
+                self.bed = front                       # the two change places
+            else:
+                self._fade_out(front)
+            self._use(cls, bed.host.params, bed.host.mapping, instance=bed)
+            self.log(f"{cls.name} back in front" + (f"; {type(front).name} plays in the "
+                                                    "background." if keep else "."))
+            return True
+        try:
+            mapping = self._mapping_loader(cls.id)
+        except (OSError, ValueError, KeyError) as exc:
+            self.log(f"Cannot switch to {cls.name}: its mapping file could not be read ({exc})")
+            return False
+        registry = self.registry_for(cls)
+        if self.bed is not None:                       # one background at a time
+            self.log(f"{type(self.bed).name} in the background fades out.")
+            self._fade_out(self.bed)
+        self._land_glides()
+        self._leave_controls()
+        self.bed = front
+        self._use(cls, registry, mapping)
+        self._apply_lanes()
+        self.log(f"{type(front).name} keeps playing in the background; {cls.name} in front.")
+        return True
+
+    def stop_bed(self) -> bool:
+        """Fade out the instrument playing in the background (Clear + its pad)."""
+        if self.bed is None:
+            return False
+        bed, self.bed = self.bed, None
+        self._fade_out(bed)
+        self.log(f"{type(bed).name} in the background fades out.")
+        return True
+
+    def _tick_bed(self, now: float) -> None:
+        for item in list(self._fading_out):
+            inst, ends = item
+            if now >= ends:
+                self._fading_out.remove(item)
+                try:
+                    inst.release_resources()
+                except Exception as exc:               # never stop the front instrument
+                    self.log(f"{type(inst).name} did not stop cleanly ({exc}).")
+            else:
+                inst.update(now)
+        if self.bed is None:
+            self._busy_since = None
+            return
+        self.bed.update(now)
+        load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        if load < BUSY_DSP:
+            self._busy_since = None
+        elif self._busy_since is None:
+            self._busy_since = now
+        elif now - self._busy_since >= BUSY_S:
+            self._busy_since = None
+            name = type(self.bed).name
+            self.stop_bed()
+            self.log(f"The computer is too busy for two instruments (audio load {load:.0f}%): "
+                     f"{name} in the background faded out.")
 
     @property
     def selector_open(self) -> bool:
@@ -291,6 +443,7 @@ class PlaySession:
     def open_page(self, page: str | None) -> None:
         """Open a page (from a controller or the screen); None returns to playing."""
         self.slot_confirm = self.slot_arm = None
+        self._chooser_clear = False
         if page != "samples":
             self._end_trim()
         self.nav.open(page, self._current_index() if page == "instruments" else None)
@@ -353,7 +506,7 @@ class PlaySession:
         if nav.page == "instruments":
             choices = self.choices[:8]
             if 0 <= nav.cursor < len(choices):
-                self.select(choices[nav.cursor].id)
+                self._choose(choices[nav.cursor])
         elif nav.page == "samples" and self.trimming:                  # SP-C: save a copy
             self.trimmer.save()
         elif nav.page == "samples" and self.slot_confirm is not None:   # SP-B: confirmed
@@ -687,7 +840,22 @@ class PlaySession:
     def _on_selector_pad(self, e: ControlEvent) -> None:
         if e.kind == "press" and e.control == "pad" and e.y == self.selector_row \
                 and e.x is not None and e.x < len(self.choices):
-            self.select(self.choices[e.x].id)
+            self._choose(self.choices[e.x])
+
+    def _choose(self, cls) -> None:
+        """An instrument chosen on the Instruments page (pad or OK). BG-A: with Shift
+        held, the current one keeps playing in the background; after Clear, the
+        background instrument fades out."""
+        if self._chooser_clear:
+            self._chooser_clear = False
+            self.nav.changed()
+            if self.bed is not None and cls is type(self.bed):
+                self.stop_bed()
+            else:
+                self.log("Clear and then an instrument stops it only while it plays in "
+                         "the background.")
+            return
+        self.select(cls.id, keep=self.shift_held)
 
     # Events -----------------------------------------------------------------
 
@@ -754,6 +922,8 @@ class PlaySession:
             a = self.fader_map.get((e.device, e.x))
             if a:
                 pid = self.instrument.resolve(a["parameter"], touched=True)
+                if pid == "master.volume" and self.shift_held and self.bed is not None:
+                    pid = "bed.level"            # BG-A: Shift + fader 8
                 self._adjusting = (pid, self.clock())
                 self._absolute((e.device, e.x, pid), pid, e.value)
             return
@@ -777,6 +947,12 @@ class PlaySession:
             elif a and not self.switching:       # the instrument's own button (2A)
                 if a["action"] in ("modifier", "shift"):
                     self.shift_held = e.kind == "press"
+                if self.selector_open and a["action"] in ("modifier", "shift", "clear"):
+                    if a["action"] == "clear" and e.kind == "press":
+                        self._chooser_clear = not self._chooser_clear   # BG-A
+                        self.nav.changed()
+                    if e.kind == "press":
+                        return                   # on the Instruments page they are its own
                 if self.nav.page == "samples" and e.kind == "press":
                     self._grid_diagnose(e, a["action"])
                     if a["action"] == "clear" and self.sample_grid is not None:
@@ -876,6 +1052,8 @@ class PlaySession:
 
     def all_off(self) -> None:
         self.instrument.release_all()
+        if self.bed is not None:
+            self.bed.release_all()
         self.log("All voices released")
 
     def set_from_screen(self, pid: str, value: float) -> None:
@@ -938,6 +1116,8 @@ class PlaySession:
             self.engine.set_master_db(self.params.value(pid))
         elif pid in ("input.gain", "input.dry"):
             self._apply_input()
+        elif pid == "bed.level":
+            self._apply_lanes()
         elif pid in EFFECT_IDS:
             self.apply_effects()
         else:
@@ -962,6 +1142,9 @@ class PlaySession:
         self.instrument.engine_replaced()
         if self._leaving:
             self._leaving[0].engine_replaced()
+        for inst in ([self.bed] if self.bed else []) + [i for i, _ in self._fading_out]:
+            inst.engine_replaced()
+        self._apply_lanes()
 
     def _on_disconnect(self, device: str) -> None:
         self.instrument.device_disconnected(device)
@@ -983,6 +1166,8 @@ class PlaySession:
             self._advance_glides(now)
         if not self.switching:
             self.instrument.update(now)
+        if self.bed is not None or self._fading_out:
+            self._tick_bed(now)
         self.update_nav()
         self._update_preview()
         if now - self._last_led_flush >= self.led_interval:
@@ -999,6 +1184,11 @@ class PlaySession:
             if self._leaving:
                 self._leaving[0].release_resources()
                 self._leaving = None
+            if self.bed is not None:
+                self._fade_out(self.bed)
+                self.bed = None
+            while self._fading_out:
+                self._fading_out.pop()[0].release_resources()
         finally:
             if not self.switching:
                 try:
@@ -1071,7 +1261,8 @@ class PlaySession:
         leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
         for x, cls in enumerate(self.choices[:8]):
             r, g, b = (c // 2 for c in cls.palette[0])       # 0-255 to 0-127
-            div = 1 if cls is current else (3 if cls.available else 6)
+            div = 1 if cls is current else (2 if self.bed is not None and cls is type(self.bed)
+                                            else (3 if cls.available else 6))
             leds[driver.led_index("pad", x, self.selector_row)] = (r // div, g // div, b // div)
         if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
             # pulses between white and the instrument's own colour, so it stays recognisable

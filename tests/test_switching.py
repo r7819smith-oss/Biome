@@ -82,7 +82,7 @@ class SwitchingTests(unittest.TestCase):
         self.assertFalse(self.s.switching)
         self.assertEqual(self.s.instrument.id, "orbital")
         self.assertEqual(len(self.engine.of("kill")), 2, "long release tails ended after the fade")
-        self.assertEqual(self.s.params.ids(), ["master.volume", "input.gain", "input.dry"])
+        self.assertEqual(self.s.params.ids(), ["master.volume", "input.gain", "input.dry", "bed.level"])
         self.assertEqual(len(set(self.pad_leds().values())), 1, "placeholder shows one dim colour")
         self.assertNotEqual(set(self.pad_leds().values()), {(0, 0, 0)})
 
@@ -254,7 +254,7 @@ class ControlThreadSwitchTests(unittest.TestCase):
             self.assertTrue(wait_for(lambda: c.snapshot().instrument == "RESONANCE"))
             snap = c.snapshot()
             self.assertFalse(snap.selector_open or snap.switching)
-            self.assertEqual([p.id for p in snap.params], ["master.volume", "input.gain", "input.dry"])
+            self.assertEqual([p.id for p in snap.params], ["master.volume", "input.gain", "input.dry", "bed.level"])
             self.assertTrue(snap.visual.get("placeholder"))
         finally:
             c.stop()
