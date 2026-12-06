@@ -126,7 +126,7 @@ against what each controller was last sent and flushed at most `led_max_rate_hz`
 | `biome/core/session.py` | `PlaySession` is now the framework around the active instrument: encoders, faders and soft takeover, mute, all off, master volume, LED sending, disconnects |
 | `config/controllers/mappings/global.json` | Shared controls: mute, all off, master volume fader, encoder and fader settings |
 | `config/controllers/mappings/<instrument>.json` | The instrument's pads, encoders and faders. Combined with `global.json`; a control may not be assigned twice |
-| `biome/instruments/placeholders.py` (1B) | MYCELIUM, SEDIMENT, ORBITAL, PRISM, RESONANCE as silent placeholders with their spec colours; each has a near-empty mapping file |
+| `biome/instruments/placeholders.py` (1B) | MYCELIUM, SEDIMENT, ORBITAL, PRISM, RESONANCE as silent placeholders (now only PRISM and RESONANCE) with their spec colours; each has a near-empty mapping file |
 | `PlaySession.select()` (1B) | Instrument switching (AD-22) and the Launchpad selector |
 | `biome/ui/home.py` (1B) | Home screen: one static tile per instrument |
 | `biome/core/presets.py` (1C) | `PresetStore`: factory presets (`presets/<instrument>/`, read only) and user presets (beside the settings file); versioned JSON; save, rename, duplicate, delete (AD-23) |
@@ -654,6 +654,16 @@ buttons, in two columns, remembering the tab per instrument. The groups may chan
 with the instrument's state (MYCELIUM shows grain controls only on a species in grain
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
+
+### AD-50 ORBITAL's physics on the control thread. Adopted 2026-12-06 (OR-A).
+
+ORBITAL moves its objects in `update()` on the control thread (AD-3), in fixed steps of
+1/240 s whatever the loop rate, never catching up more than 0.1 s after a stall, so the
+motion is the same on the mini and the MacBook. Up to 8 objects, so the cost is tiny.
+Sound stays in scsynth: one `biome_orb_hum` per object, started on placing, released on
+removal, and updated at most 15 times a second with only the values that changed by
+more than 1%. Coordinates are in pad units (0 to 8, y down like the pads' rows), so
+the lights, the picture and the physics share one space.
 
 ### AD-49 Two instruments at once: the background bed (BG-A). Adopted 2026-12-05.
 One instrument plays in front (pads, knobs, lights, screen) and at most one more keeps

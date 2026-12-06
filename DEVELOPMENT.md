@@ -2,6 +2,25 @@
 
 ## Current milestone
 
+**ORBITAL OR-A: the space, the sun and humming objects (0.6.0a3).** Roy said "Start
+orbital" on 2026-12-06 (plan: DESIGN_SPEC R10, proposal doc OR-A to OR-F). New
+`biome/instruments/orbital.py` (fixed 240 Hz physics steps, softened gravity to a sun
+at the centre corner of the 4 centre pads, soft walls and a sun bounce), new
+`biome_orb_hum` SynthDef (one per object, updates limited to 15 a second, changes under
+1% not sent), `config/controllers/mappings/orbital.json`, the "space" screen picture,
+and `--orbital` in the soak. Small decisions: objects start on a circular orbit
+(velocity 0.8-1.2x by pad velocity); slot decides the family (1-2 Bell, 3-4 Pluck, 5-6
+Glass, 7-8 Low); Clear is a toggle then a pad (Roy prefers single presses); a fixed
+pentatonic note per object until Scale and Key arrive in OR-B. **Waiting for Roy's
+test** (TESTING.md "ORBITAL OR-A"). BG-B (0.6.0a2) also still waits for his test.
+
+| Test | Result |
+|------|--------|
+| `tests/test_orbital.py` (15): place, sun refused, a bounded orbit, update limit, select, Clear, eight at most, velocity, lights, picture, touch, leaving, restart | Tested (cloud) |
+| Real audio server: eight hums are heard, stay below 0.5 and end after removal | See TESTING.md |
+| Soak `--orbital` | See TESTING.md |
+| On the mini: how it sounds, looks and feels | Waiting for Roy |
+
 **Background bed BG-B: SEDIMENT records the background (0.6.0a2).** Roy approved BG-A
 on 2026-12-05 ("all working well", DSP 7-12% on the mini with both) and the coordinator
 relayed the go for BG-B. `sediment.source` (Input, Other instrument, Both) on the

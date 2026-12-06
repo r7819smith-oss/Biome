@@ -169,6 +169,31 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## ORBITAL OR-A (0.6.0a3)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. Projects, ORBITAL's pad. The pads go dark blue with a softly glowing sun in the
+   middle four; the screen shows the same space.
+2. Press an empty pad a few pads from the sun: an object appears and circles the sun,
+   leaving a fading trail, with a soft hum that moves left and right as it goes.
+3. Add more (up to eight). Objects 1-2 pale blue, 3-4 orange, 5-6 violet, 7-8 green.
+   A ninth press says all eight are in.
+4. Press hard and softly: harder starts faster. Press a sun pad: nothing happens.
+5. Press an object: it blinks (selected). Press Clear (left column, third), then an
+   object: it fades out. Clear twice cancels.
+6. Launch Control: strip 1-4 Energy (middle) speeds up or slows that family; Mass
+   (top) moves its register; Brightness (bottom); faders 1-4 their levels.
+7. Strip 5 top Gravity (stronger: tighter, faster orbits), bottom Friction (objects
+   spiral in and settle against the sun). Strip 8 top Simulation speed, bottom Release.
+8. Tap the screen's space: it places and selects like the pads.
+9. Leave for another instrument and come back: the hums fade, the space is empty.
+10. Optional: ORBITAL in the background (Shift + another instrument) keeps orbiting.
+
 ## SEDIMENT records the background (0.6.0a2)
 
 Deploy from the MacBook, one command at a time:

@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 0.6.0a3 (ORBITAL OR-A: the space, the sun and humming objects, 2026-12-06)
+
+- **ORBITAL is playable** (Stage 4, first milestone). Choose it on the Instruments page.
+- **The pads are the space**, dark blue, with a glowing **sun** in the four centre pads.
+- **Press an empty pad** to add an object. It starts already orbiting the sun
+  (anticlockwise); press harder to throw it faster. Up to **eight objects**: objects
+  1-2 are Bells, 3-4 Plucks, 5-6 Glass, 7-8 Low, each family in its own colour.
+- **Press an object** to select it (it blinks). **Clear** (left column, third button),
+  then an object's pad removes it; press Clear again to cancel. The sun pads do nothing.
+- Objects leave **fading trails** on the pads and the screen. They bounce softly off
+  the edges and off the sun.
+- **Each object hums**: a soft tone that moves left and right with it, gets brighter and
+  a little louder when it moves fast, and duller when it is far from the sun.
+- **Launch Control:** strips 1-4 are the four families (Mass = register, Energy = how
+  fast they move, Brightness), faders 1-4 their levels. Strip 5: Gravity and Friction.
+  Strip 6: delay time and feedback, fader 6 the delay. Strip 7: reverb size, fader 7
+  the reverb. Strip 8: Simulation speed and Release.
+- The screen shows the space from above; tapping it works like the pads.
+- Not yet (later milestones OR-B to OR-F): notes when objects pass each other or the
+  sun, scale and key, presets, CHRONOS. For now each hum uses a fixed pentatonic note.
+
 ## 0.6.0a2 (SEDIMENT records the background, BG-B, 2026-12-06)
 
 - Roy tested 0.6.0a1 on the mini: "all working well", audio load 7-12% with both
