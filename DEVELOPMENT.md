@@ -17,8 +17,9 @@ test** (TESTING.md "ORBITAL OR-A"). BG-B (0.6.0a2) also still waits for his test
 | Test | Result |
 |------|--------|
 | `tests/test_orbital.py` (15): place, sun refused, a bounded orbit, update limit, select, Clear, eight at most, velocity, lights, picture, touch, leaving, restart | Tested (cloud) |
-| Real audio server: eight hums are heard, stay below 0.5 and end after removal | See TESTING.md |
-| Soak `--orbital` | See TESTING.md |
+| Real audio server: eight hums are heard, stay below 0.5 and end after removal | Tested (cloud), JACK dummy |
+| Soak `--orbital`, 10 min: 8 objects most of the time, 16 synths at most (limit 22), worst loop 15.7 ms, 6 synths left | Passed (cloud) |
+| Soak `--bed`, 60 min (the earlier 2 leftover synths not seen again in 2 runs) | Passed (cloud) |
 | On the mini: how it sounds, looks and feels | Waiting for Roy |
 
 **Background bed BG-B: SEDIMENT records the background (0.6.0a2).** Roy approved BG-A
