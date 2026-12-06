@@ -27,7 +27,7 @@ from .. import __version__
 from . import theme
 from .widgets import ParamSlider, TouchButton, _font
 
-INPUT_IDS = ("input.gain", "input.dry", "bed.level")   # BG-A: Background level here too
+INPUT_IDS = ("input.gain", "input.dry", "bed.level", "bed.fade")   # BG-A: the background here too
 
 
 class SystemPage(QWidget):
@@ -138,7 +138,7 @@ class SystemPage(QWidget):
         update_row.addWidget(self.go_back, 1)
         self.update_row = update_row
         self._confirm = ("", 0.0)          # (which button, when) waiting for a second tap
-        if updater is None or not updater.available:
+        if updater is None or not updater.available or not updater.enabled:
             for w in (self.update, self.go_back, self.update_note):
                 w.hide()
         left.addStretch(1)

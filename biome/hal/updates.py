@@ -110,6 +110,9 @@ class Updater:
         self.repo = u.get("repo", "")
         self.branch = u.get("branch", "")
         self.check_at_start = bool(u.get("check_at_start", True))
+        # AD-51: off for gigs and under a launcher (--no-update, --gig-mode on): no
+        # check at start and no update buttons. Confirming a restart still works.
+        self.enabled = bool(u.get("enabled", True))
         self.home = Path(os.path.expanduser(u.get("home", "~/BIOME")))
         self.key_file = key_path(settings_path)
         self.code_dir = Path(code_dir) if code_dir else Path(__file__).resolve().parents[2]
@@ -180,7 +183,7 @@ class Updater:
     # 1. Check ------------------------------------------------------------------
 
     def check(self, wait: bool = False) -> bool:
-        if not (self.available and self.has_key):
+        if not (self.available and self.enabled and self.has_key):
             return False
         started = self._start(self._check)
         if wait and self._thread:
@@ -343,7 +346,7 @@ echo {q(release)} > {q(run / 'update-failed')}
         return True
 
     def go_back(self) -> bool:
-        if not (self.available and self.previous()):
+        if not (self.available and self.enabled and self.previous()):
             return False
         self._set("restarting")
         self.log(f"Going back to {self.previous()}")
