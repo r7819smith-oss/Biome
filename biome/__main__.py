@@ -7,6 +7,8 @@
   python -m biome --save-device X     remember an audio device
   python -m biome --github-key        save the read-only GitHub key for updates (UPD-A)
   python -m biome midi [--all]        MIDI monitor (milestone 0C)
+  python -m biome --no-update         no update check or buttons this time (AD-51)
+  python -m biome --gig-mode on|off   remember: no update check or buttons (AD-51)
 """
 
 import argparse
@@ -101,6 +103,11 @@ def main() -> int:
     parser.add_argument("--show-clock", action="store_true",
                         help="midi: also show MIDI clock, transport and active sensing")
     parser.add_argument("--fullscreen", action="store_true", help="gui: start fullscreen")
+    parser.add_argument("--no-update", action="store_true",
+                        help="no update check at start and no update buttons, this time only "
+                             "(for gigs and a launcher)")
+    parser.add_argument("--gig-mode", choices=["on", "off"],
+                        help="remember gig mode: on turns off the update check and buttons")
     parser.add_argument("--version", action="version", version=f"BIOME {__version__}")
     args = parser.parse_args()
     if args.save_device:
@@ -108,6 +115,12 @@ def main() -> int:
         device = None if args.save_device.lower() == "default" else args.save_device
         path = save_user_settings({"audio": {"device": device}})
         print(f"Saved audio device {device or '(system default)'} in {path}")
+        return 0
+    if args.gig_mode:
+        from .config import save_user_settings
+        path = save_user_settings({"updates": {"enabled": args.gig_mode == "off"}})
+        print(f"Gig mode {args.gig_mode}: updates {'off' if args.gig_mode == 'on' else 'on'} "
+              f"(saved in {path}).")
         return 0
     if args.check:
         return check()
@@ -146,11 +159,20 @@ def _run_command(args) -> int:
     if args.command == "audio":
         from .audio_check import run
         return run(config, args.device)
-    if args.command == "play":
-        from .play import run
-        return run(config, args.device)
-    from .gui import run as run_gui
-    return run_gui(config, args.device, fullscreen=True if args.fullscreen else None)
+    if args.no_update:
+        config.setdefault("updates", {})["enabled"] = False
+    from .runtime import open_log
+    log = open_log(config)                      # AD-51: BIOME's own log and crash trace
+    try:
+        if not config.get("updates", {}).get("enabled", True):
+            print("Updates are off (gig mode or --no-update).", flush=True)
+        if args.command == "play":
+            from .play import run
+            return run(config, args.device)
+        from .gui import run as run_gui
+        return run_gui(config, args.device, fullscreen=True if args.fullscreen else None)
+    finally:
+        log.close()
 
 
 if __name__ == "__main__":

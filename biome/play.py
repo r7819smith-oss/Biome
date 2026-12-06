@@ -9,6 +9,7 @@ import signal
 import time
 
 from .core.control import ControlThread
+from .runtime import STATUS_NAME, StatusFile, run_dir
 
 
 def _interrupt(_signum, _frame):
@@ -40,13 +41,19 @@ def run(config: dict, device: str | None = None) -> int:
         print(f"The controller mapping file could not be read ({exc}). "
               "See config/controllers/mappings/ (global.json and the instrument's file).")
         return 1
+    status = StatusFile(run_dir(config) / STATUS_NAME, log=lambda text: print(text, flush=True))
+    status.update()                                      # AD-51: "starting"
     print("Starting the audio server...", flush=True)
     control.start()
     from .web.server import WebRemote
     remote = WebRemote.from_config(control, config)      # phone and iPad page (WEB-A)
+
+    def follow():
+        status.follow(control.snapshot(), remote.port if remote is not None and remote.running else None)
     try:
         while control.snapshot().audio == "starting" and control.alive:
             time.sleep(0.05)
+        follow()
         snap = control.snapshot()
         if snap.audio != "running":
             print("Audio did not start; see the message above.")
@@ -60,11 +67,14 @@ def run(config: dict, device: str | None = None) -> int:
         print("Ctrl-C to quit.\n", flush=True)
         while control.alive:
             time.sleep(0.1)
+            follow()
     except KeyboardInterrupt:
         print()
     finally:
+        status.update(state="stopping")
         print("Releasing voices, fading out and stopping...", flush=True)
         remote.stop()
         control.stop()
+        status.remove()
         print("Stopped. Controllers are back in their normal modes.")
     return 0

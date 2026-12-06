@@ -225,3 +225,7 @@ __marimo__/
 # BIOME
 .DS_Store
 recordings/
+
+# BIOME status and logs (AD-51) when ~/BIOME is this folder (macOS ignores case)
+/run/
+/logs/

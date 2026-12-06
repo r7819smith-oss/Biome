@@ -16,7 +16,8 @@
     "scsynth_port": 57510,
     "scsynth_paths": [],
     "realtime_memory_kb": 65536,
-    "boot_timeout_s": 10.0
+    "boot_timeout_s": 10.0,
+    "watchdog": true
   },
   "midi": {
     "poll_interval_s": 1.0,
@@ -54,7 +55,15 @@
     "repo": "r7819smith-oss/Biome",
     "branch": "claude/project-thread-why07s",
     "check_at_start": true,
+    "enabled": true,
     "home": "~/BIOME"
+  },
+  "runtime": {
+    "_note": "Coexistence safeguards (AD-51): the status file biome.status in run_dir, BIOME's own rotating log (biome.log, about log_max_kb each, log_keep old ones) and crash.log in log_dir. updates.enabled false (or --no-update, or --gig-mode on) turns off the update check and buttons for gigs and a launcher.",
+    "run_dir": "~/BIOME/run",
+    "log_dir": "~/BIOME/logs",
+    "log_max_kb": 1024,
+    "log_keep": 5
   },
   "profile": "standard"
 }

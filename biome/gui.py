@@ -24,7 +24,10 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     from .config import detect_platform, user_settings_path
     from .hal.updates import OK_AFTER_S, Updater
     from .web.server import WebRemote
+    from .runtime import STATUS_NAME, StatusFile, run_dir
 
+    status = StatusFile(run_dir(config) / STATUS_NAME, log=lambda text: print(text, flush=True))
+    status.update()                                       # AD-51: "starting"
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("BIOME")
     control = ControlThread(config, device, log=lambda text: print(text, flush=True))
@@ -47,22 +50,26 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, ask_quit)
     tick = QTimer()
-    tick.timeout.connect(lambda: None)
+    tick.timeout.connect(lambda: status.follow(
+        control.snapshot(), remote.port if remote is not None and remote.running else None))
     tick.start(200)
     if updater.available:
         # The window has been open a few seconds: this release started properly (the
         # update helper waits for this), then the startup check for a newer build.
         QTimer.singleShot(int(OK_AFTER_S * 1000), updater.confirm_started)
-        if updater.check_at_start and updater.has_key:
+        if updater.check_at_start and updater.enabled and updater.has_key:
             QTimer.singleShot(15000, updater.check)
 
     print("BIOME window open. Close it (or press Ctrl-C here) to quit.", flush=True)
     try:
         app.exec()
     finally:
+        tick.stop()
+        status.update(state="stopping")
         window.timer.stop()
         remote.stop()
         print("Releasing voices, fading out and stopping...", flush=True)
         control.stop()
+        status.remove()
         print("Stopped. Controllers are back in their normal modes.", flush=True)
     return 0
