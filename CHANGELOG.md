@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.6.0a2 (SEDIMENT records the background, BG-B, 2026-12-06)
+
+- Roy tested 0.6.0a1 on the mini: "all working well", audio load 7-12% with both
+  instruments.
+- SEDIMENT has a new **Memory source** (Controls, Memory tab): **Input** (as before),
+  **Other instrument** or **Both**. "Other instrument" is whichever other instrument
+  is playing: the background one when SEDIMENT is in front, the front one when SEDIMENT
+  is in the background. So with a MYCELIUM seed bed behind it, SEDIMENT's pads fill with
+  what MYCELIUM grows, ready to loop and keep as fossils.
+- The memory hears the other instrument before the Background level, so turning the
+  background down (or off) does not change what SEDIMENT records.
+- Presets leave Memory source as it is: it is a setup choice, not part of the sound.
+- With no other instrument playing, "Other instrument" records silence (the screen
+  says so) and "Both" records the input.
+
 ## 0.6.0a1 (two instruments at once: the background bed, BG-A, 2026-12-05)
 
 - Roy: "set up a mycelium seed bed and then move to sediment to add some sampled loops

@@ -169,6 +169,27 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## SEDIMENT records the background (0.6.0a2)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. Start a MYCELIUM seed bed. Projects, Shift + SEDIMENT's pad.
+2. Controls, Memory tab: set Memory source to "Other instrument". Within a few seconds
+   the top right pads light with MYCELIUM's sound, and it moves down the grid.
+3. Play pads, loop two pads in a row, keep a fossil (Shift + pad): it is MYCELIUM.
+4. Turn the background down with Shift + fader 8, even to off: SEDIMENT still records
+   it (the pads keep lighting).
+5. "Both": the line input and MYCELIUM together.
+6. Recall a SEDIMENT preset: Memory source stays as you set it.
+7. Swap them (Projects, Shift + MYCELIUM's pad): now SEDIMENT is in the background and
+   records MYCELIUM in front.
+8. Stop the background (Projects, Clear, its pad) with "Other instrument" set: the
+   screen says only silence is recorded now.
+
 ## Two instruments at once: the background bed (0.6.0a1)
 
 Deploy from the MacBook, one command at a time:

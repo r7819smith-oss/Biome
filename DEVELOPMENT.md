@@ -2,6 +2,24 @@
 
 ## Current milestone
 
+**Background bed BG-B: SEDIMENT records the background (0.6.0a2).** Roy approved BG-A
+on 2026-12-05 ("all working well", DSP 7-12% on the mini with both) and the coordinator
+relayed the go for BG-B. `sediment.source` (Input, Other instrument, Both) on the
+Memory tab; `biome_sed_memory` gains `other_bus`, `src_in`, `src_other`; the session's
+`other_bus(seat)` gives the other running instrument's lane bus, checked every pass.
+Small decisions: "Other instrument" (not "Background"), so it also works with SEDIMENT
+in the background; recorded before the Background level; Memory source is not saved in
+presets (`not_in_presets`); the starting source goes in the memory synth's own start
+message (an /n_set could arrive before the synth exists). **Waiting for Roy's test**
+(TESTING.md "SEDIMENT records the background"). Next: ORBITAL OR-A after his go.
+
+| Test | Result |
+|------|--------|
+| `tests/test_bed.py` (4 new): records the background, in the background it records the front one, presets leave it, Memory tab | Tested (cloud) |
+| Real audio server: the memory hears a note on another lane and not the input, also with that lane's level at 0 | Tested (cloud), JACK dummy |
+| Full suite with the audio server, 536 tests | Tested (cloud) |
+| On the mini: how it sounds and feels | Waiting for Roy |
+
 **Background bed BG-A (0.6.0a1).** Roy approved the ORBITAL proposal and the bed on
 2026-12-05 ("go ahead as described and suggested"; DESIGN_SPEC R10): bed first (BG-A,
 then BG-B), then ORBITAL OR-A to OR-F. Built in the cloud: AD-49 (instrument lanes,
@@ -10,7 +28,8 @@ Shift / Clear, screen buttons, load guard, `soak_test.py --bed`. Small decisions
 lanes; the background starts at -6 dB; the effects follow the front instrument; the
 load guard is 85% for 5 s; the Background level sits on the System page (not on the
 Controls tabs). **Waiting for Roy's test** (TESTING.md "Two instruments at once"). Next:
-BG-B, SEDIMENT records the background.
+BG-B, SEDIMENT records the background. **Approved by Roy 2026-12-05** ("all working
+well"; audio load 7-12% on the mini with both instruments).
 
 | Test | Result |
 |------|--------|
@@ -18,7 +37,7 @@ BG-B, SEDIMENT records the background.
 | Real audio server: a lane is heard, its level fades it out and back | Tested (cloud), JACK dummy |
 | Full suite with the audio server, 531 tests | Tested (cloud) |
 | Soak `--bed` (MYCELIUM seed bed under simulated SEDIMENT playing), 2-minute trial: most synths 29, worst pass 31 ms, 0 late, 6 synths left | Passed (cloud) |
-| On the mini: how it feels, the levels, the audio load with two instruments | Waiting for Roy |
+| On the mini: how it feels, the levels, the audio load with two instruments | Roy, 2026-12-05: all working well, DSP 7-12% |
 
 **SEDIMENT finished: 0.5.0.** Roy approved 0.5.0rc1 on 2026-12-05 ("all approved"),
 along with SD-E, the presets, updates from GitHub and the Launch Control tempo step.
