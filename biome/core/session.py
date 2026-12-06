@@ -142,6 +142,8 @@ CURSOR_PULSE_S = 1.2        # the cursor pad pulses white (white = selected, pul
 
 
 class PlaySession:
+    _role_fade: float | None = None      # 0.6.0a4: the Swap fade while roles change
+
     def __init__(self, engine, midi, params: ParameterRegistry, mapping: dict, instrument,
                  led_max_rate_hz: float = 30.0, log=None, clock=time.monotonic,
                  choices=None, switch_fade_s: float = 1.0, mapping_loader=None):
@@ -336,14 +338,20 @@ class PlaySession:
             return 0.0
         return 10 ** (p.value / 20)
 
+    def swap_fade(self) -> float:
+        """0.6.0a4 (Roy): seconds for levels and effects to settle when the front and
+        background instruments change places."""
+        return float(self.params.value("bed.fade")) if "bed.fade" in self.params else 8.0
+
     def _apply_lanes(self) -> None:
         e = self.engine
         if not hasattr(e, "set_lane_amp"):
             return
+        lag = self._role_fade or 0.5
         if isinstance(self.instrument.host, Seat):
-            e.set_lane_amp(self.instrument.host.lane, 1.0)
+            e.set_lane_amp(self.instrument.host.lane, 1.0, lag=lag)
         if self.bed is not None and isinstance(self.bed.host, Seat):
-            e.set_lane_amp(self.bed.host.lane, self.bed_amp())
+            e.set_lane_amp(self.bed.host.lane, self.bed_amp(), lag=lag)
 
     def other_bus(self, seat) -> int | None:
         """BG-B: the lane bus of the other instrument playing (the background one for
@@ -363,6 +371,14 @@ class PlaySession:
         self._fading_out.append((inst, self.clock() + self.switch_fade_s))
 
     def _select_with_bed(self, cls, keep: bool) -> bool:
+        """Roles change: levels and effects glide over the Swap fade (0.6.0a4)."""
+        self._role_fade = self.swap_fade()
+        try:
+            return self._change_roles(cls, keep)
+        finally:
+            self._role_fade = None
+
+    def _change_roles(self, cls, keep: bool) -> bool:
         front = self.instrument
         if self.bed is not None and cls is type(self.bed):
             bed, self.bed = self.bed, None
@@ -896,7 +912,14 @@ class PlaySession:
     def handle(self, e: ControlEvent) -> None:
         self._diagnose(e)
         if e.kind == "connected":
-            self._led_sent.pop(e.device, None)          # send the full LED state again
+            # Send the full LED state again, and clear every other LED too: another app
+            # may have left lights on (coexistence safeguards, 0.6.0a4).
+            driver = self.midi.driver(e.device)
+            every = driver.all_led_indices() if driver is not None else []
+            if every:
+                self._led_sent[e.device] = {i: None for i in every}
+            else:
+                self._led_sent.pop(e.device, None)
             return
         if e.kind == "disconnected":
             self._on_disconnect(e.device)
@@ -1148,7 +1171,11 @@ class PlaySession:
             return
         values = {name: self.params.value(pid) for pid, name in EFFECT_IDS.items()
                   if pid in self.params}
-        self.engine.set_effects({"reverb": 0.0, "delay": 0.0, **values})
+        values = {"reverb": 0.0, "delay": 0.0, **values}
+        if self._role_fade:                       # 0.6.0a4: glide when roles change
+            self.engine.set_effects(values, glide=self._role_fade)
+        else:
+            self.engine.set_effects(values)
 
     def engine_replaced(self, engine) -> None:
         """The audio server restarted (or stopped): the instrument's synths are gone."""

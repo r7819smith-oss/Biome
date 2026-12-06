@@ -61,8 +61,9 @@ class FakeEngine:
         self.master_db = db
         return db
 
-    def set_effects(self, values):
+    def set_effects(self, values, glide=0.3):
         self.effects = dict(values)
+        self.effects_glide = glide
 
     def set_input(self, gain_db, dry_db):
         self.input = (gain_db, dry_db)
@@ -297,8 +298,8 @@ class PlaySessionTests(unittest.TestCase):
         first = out.sent[start:]
         self.assertTrue(first and all(m.type == "sysex" for m in first))
         specs = sum((len(m.data) - 6) // 5 for m in first)
-        self.assertEqual(specs, 64 + 13, "64 pads, mute, all off and the eleven navigation "
-                         "and record buttons (NAV-A, NAV-B)")
+        self.assertEqual(specs, 64 + 41, "since 0.6.0a4 every light on connect: the 64 pads and "
+                         "41 buttons, those BIOME does not use set to off (AD-51)")
         self.now += 1
         self.s.tick()
         self.assertEqual(len(out.sent), start + len(first), "nothing changed, nothing sent")
@@ -308,7 +309,10 @@ class PlaySessionTests(unittest.TestCase):
         [msg] = out.sent[start + len(first):]
         self.assertEqual(list(msg.data[6:]), [0x03, 11, 127, 127, 110])
         lcx_sent = [m for m in self.backend.opened_out[LCX_OUT].sent if m.type == "sysex"]
-        self.assertEqual(len(lcx_sent), 8 + 5, "8 mapped encoders plus 5 buttons (2 preset 2G, record SL-D)")
+        self.assertEqual(len(lcx_sent), 49, "every Launch Control light once on connect (AD-51): "
+                         "24 encoders, 16 strip buttons and 9 others")
+        lit = [m for m in lcx_sent if any(m.data[-3:])]
+        self.assertEqual(len(lit), 8 + 5, "8 mapped encoders plus 5 buttons (2 preset 2G, record SL-D)")
 
     def test_launch_control_record_button_toggles_recording_and_lights(self):
         recording = []
@@ -350,7 +354,7 @@ class PlaySessionTests(unittest.TestCase):
         self.s.tick()
         sent = [m for m in self.backend.opened_out[LPP_PORT].sent if m.type == "sysex"
                 and m.data[5] == 0x03]
-        self.assertEqual(sum((len(m.data) - 6) // 5 for m in sent), 77)
+        self.assertEqual(sum((len(m.data) - 6) // 5 for m in sent), 105)
 
 
 if __name__ == "__main__":

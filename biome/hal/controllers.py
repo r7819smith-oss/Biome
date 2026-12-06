@@ -93,6 +93,11 @@ class Driver:
         """Messages setting LEDs: {led index: (red, green, blue)}, each 0-127."""
         return []
 
+    def all_led_indices(self) -> list[int]:
+        """Every LED BIOME can set on this device, so they can all be cleared when it
+        connects (another app may have left some lit). Uses only the LED messages above."""
+        return []
+
     def event(self, kind, control, value=0, x=None, y=None, msg=None) -> ControlEvent:
         raw = tuple(msg.bytes()) if msg is not None else ()
         return ControlEvent(self.name, kind, control, value, x, y, raw)
@@ -145,6 +150,10 @@ class Launchpad(Driver):
             if name == control:
                 return int(number)
         return None
+
+    def all_led_indices(self):
+        pads = [self.led_index("pad", x, y) for y in range(8) for x in range(8)]
+        return sorted(set(pads) | {int(n) for n in self.profile["buttons"]["cc"]})
 
     def led_messages(self, colours):
         items = sorted(colours.items())
@@ -274,6 +283,13 @@ class LaunchControlXL3(Driver):
             if name == control:
                 return int(number)
         return None
+
+    def all_led_indices(self):
+        p = self.profile
+        out = {row["first_cc"] + x for row in p["encoders"]["rows"] for x in range(8)}
+        out |= {row["first_cc"] + x for row in p["button_rows"]["rows"] for x in range(8)}
+        out |= {int(n) for n in p["buttons"]["cc"]}
+        return sorted(out)
 
     def led_messages(self, colours):
         return [sysex(*self.RGB_HEADER, index, _seven_bit(r), _seven_bit(g), _seven_bit(b))
