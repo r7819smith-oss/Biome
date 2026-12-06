@@ -20,7 +20,7 @@ instrument started in front also glides to full level over the Swap fade. The
 `biomectl.sh` change is committed on the PR 2 branch locally, **not pushed**: pushing to
 that branch needs Roy's yes. No MIDI output exists yet; the rule stands that any clock
 or Digitone output in ORBITAL (CHRONOS) is off by default and chosen per port.
-**Waiting for Roy's test** (TESTING.md "Safeguards and smoother swaps").
+**Approved by Roy 2026-12-06 11:39** ("test passed").
 
 | Test | Result |
 |------|--------|
@@ -28,7 +28,7 @@ or Digitone output in ORBITAL (CHRONOS) is off by default and chosen per port.
 | `tests/test_bed.py` (2 new): swaps glide over the Swap fade, the level control and knobs stay quick, setting shared and on the System page | Tested (cloud) |
 | Real audio server: a lane fading over 4 s is still heard after 1 s and silent after; effects accept a glide | Tested (cloud), JACK dummy |
 | Full suite 568 without the server; server suites (integration, bed, SEDIMENT) 125 | Tested (cloud) |
-| On the mini: the swap sounds smooth; lights; log and status files; gig mode | Waiting for Roy |
+| On the mini: the swap sounds smooth; lights; log and status files; gig mode | Tested by Roy 2026-12-06: passed |
 
 **ORBITAL OR-A: the space, the sun and humming objects (0.6.0a3).** Roy said "Start
 orbital" on 2026-12-06 (plan: DESIGN_SPEC R10, proposal doc OR-A to OR-F). New
