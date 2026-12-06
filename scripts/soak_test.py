@@ -343,6 +343,8 @@ def main() -> int:
             plant_mycelium(control)
             time.sleep(5)
             control.command("select_instrument", "sediment", True)
+            time.sleep(0.5)
+            control.command("set", "sediment.source", 2)    # BG-B: input and MYCELIUM
         else:
             control.command("select_instrument", "sediment")
         time.sleep(2.5)
@@ -483,6 +485,9 @@ def main() -> int:
     time.sleep(8 + 2.5)              # the longest possible release (8 s), then a fresh count
     engine = control.engine
     synths = engine.synth_count if engine else -1
+    if engine is not None and synths != OUTPUT_SYNTHS:      # which ones are left over?
+        reply = engine.client.request("/g_queryTree", (0, 1), "/g_queryTree.reply", 2.0)
+        print("Node tree at the end:", reply)
     failures = list(engine.failures) if engine else ["no engine"]
     s = control.snapshot()
     if window:
