@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.6.0a6 (ORBITAL: the sun absorbs settled objects, 2026-12-06)
+
+- Roy approved 0.6.0a5 (notes): "ok that is working, collisions are great".
+- **Objects no longer get stuck at the sun** (Roy's request). Bouncing off the edges and
+  the sun slowly takes their energy, so objects end up circling the sun. Now an object
+  that stays at the sun (the four middle pads) for 5 seconds sinks into it: a soft,
+  low note, the sun glows white, its hum fades and its slot is free for a new object.
+  Objects that only swing past the sun are kept.
+- New setting **Sun absorbs after** (Controls, Space tab; 1-30 s, 5 s to start).
+
 ## 0.6.0a5 (ORBITAL OR-B: notes, 2026-12-06)
 
 - Roy approved 0.6.0a4 (smoother swaps and safeguards): "test passed".

@@ -169,6 +169,22 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## ORBITAL: the sun absorbs (0.6.0a6)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. ORBITAL, add a few objects and let them play. When one settles at the sun (circling
+   the four middle pads), after about 5 seconds it sinks in: a soft, low note, the sun
+   glows white, its hum fades and the object is gone.
+2. Its slot is free: press an empty pad and a new object appears in that colour family.
+3. Objects that swing past the sun and out again stay.
+4. Controls, Space tab: Sun absorbs after. Try 1 s (quick) and 30 s (lets them circle
+   the sun for a while).
+
 ## ORBITAL OR-B: notes (0.6.0a5)
 
 Deploy from the MacBook, one command at a time:

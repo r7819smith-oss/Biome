@@ -2,7 +2,31 @@
 
 ## Current milestone
 
-**ORBITAL OR-B: notes (0.6.0a5).** Roy approved 0.6.0a4 on 2026-12-06 ("test passed")
+**ORBITAL: the sun absorbs settled objects (0.6.0a6).** Roy approved OR-B (0.6.0a5)
+on 2026-12-06 17:20 ("ok that is working, collisions are great") and asked: "all balls
+end up in the middle though and then get stuck. Perhaps after a short while they
+should be absorbed or cleared so that more can be added." Cause, found in a
+simulation: a press launches an object a little faster than a circle, it swings out to
+the edge, and each edge or sun bounce loses energy and sideways motion, so within
+about 15 s it falls in and circles the sun's surface. The physics stays as Roy
+approved it; instead an object that spends long enough within 1 pad of the sun's
+centre (the four sun pads) is absorbed: a soft, low note an octave under its family's
+first note (twice as long, dark), the sun glows white for 0.8 s and the screen
+ripples, its hum fades over Release, its slot is free, and the log says so. New
+setting **Sun absorbs after** (`orbital.absorb`, Space tab, 1-30 s, default 5 s).
+Small decisions: time at the sun drains twice as fast while away, so ellipses that only
+swing past the sun are kept; the absorb note is not limited by Global activity (only by
+the 16 ringing notes) so it is always heard; no knob for it yet (screen and phone).
+**Waiting for Roy's test** (TESTING.md "ORBITAL: the sun absorbs").
+
+| Test | Result |
+|------|--------|
+| `tests/test_orbital.py` (3 new): absorbed after 5 s at the sun with a low soft note, sun glow, hum released, slot reused; the time is a setting; a true circle 2 pads out is kept for 60 s | Tested (cloud) |
+| Full suite without the server, 628 | Tested (cloud) |
+| Soak `--orbital` 10 min (absorb time 1, 5 or 30 s among the screen changes): passed, most synths 34 (limit 42), 6 left, worst pass 38.9 ms, 0 late, no server errors | Tested (cloud), JACK dummy |
+| On the mini: how absorbing sounds and feels | Waiting for Roy |
+
+**ORBITAL OR-B: notes (0.6.0a5).** **Approved by Roy 2026-12-06 17:20.** Roy approved 0.6.0a4 on 2026-12-06 ("test passed")
 and the coordinator relayed the go for OR-B (proposal doc "ORBITAL: stage proposal",
 milestone 2). New SynthDefs `biome_orb_bell`, `_pluck`, `_glass`, `_low` (one-shot,
 bounded, free themselves); `scale_hz()` (MYCELIUM's scales and keys; each family its own
@@ -17,7 +41,7 @@ note rises the closer to the sun it plays; orbit notes are the family's first no
 gets a Hum level; default key A (as OR-A's fixed notes); the Notes tab holds Key,
 Scale, Global activity, Collision level, Hum level, Quantise and Tempo. In a 60 s
 simulation one object played about 0.6 notes a second, three about 1.6, eight about
-4.8. **Waiting for Roy's test** (TESTING.md "ORBITAL OR-B").
+4.8.
 
 | Test | Result |
 |------|--------|
