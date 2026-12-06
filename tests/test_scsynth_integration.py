@@ -156,6 +156,24 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=12), "hums did not end")
         self.assertEqual(self.engine.failures, [])
 
+    def test_orbital_note_voices_sound_stay_bounded_and_free_themselves(self):
+        """OR-B: each family's struck note is heard, stays well under the ceiling, and
+        frees itself; a quantised start waits."""
+        from biome.instruments.orbital import FAMILY_VOICE
+        self.engine.set_master_db(0)
+        for voice in FAMILY_VOICE:
+            self.engine.synth_on(voice, {"freq": 330.0, "amp": 0.25, "pan": 0.0,
+                                         "bright": 1.0, "decay": 0.6})
+            self.assertTrue(self.wait_for_output(lambda level: level > 0.005), f"{voice} not heard")
+            self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=4),
+                            f"{voice} did not end")
+        self.engine.synth_on(FAMILY_VOICE[0], {"freq": 440.0, "amp": 0.1, "decay": 0.3}, at=1.0)
+        time.sleep(0.5)
+        self.assertLess(max(self.engine.output_levels), 1e-4, "a quantised note waits")
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.003, timeout=2))
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=4))
+        self.assertEqual(self.engine.failures, [])
+
     def test_input_stage_takes_gain_and_dry_level(self):
         """1D: biome_input runs in the output group and accepts its controls."""
         self.engine.set_input(12, -6)

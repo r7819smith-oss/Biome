@@ -217,6 +217,9 @@ def orbital_player(backend, stop, rng):
             note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
             lpp.callback(mido.Message("note_on", note=note, velocity=100))
             lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.53:                                   # OR-B: Quantise (left_5 = CC 40)
+            lpp.callback(mido.Message("control_change", control=40, value=127))
+            lpp.callback(mido.Message("control_change", control=40, value=0))
         elif r < 0.85:                                   # any of the 24 knobs
             lcx.callback(mido.Message("control_change", channel=15, control=77 + rng.randrange(24),
                                       value=64 + rng.choice((-4, -1, 1, 4))))
@@ -229,7 +232,8 @@ def orbital_player(backend, stop, rng):
 class OrbitalWatch:
     """Follows ORBITAL's objects and synths (OR-A)."""
 
-    MAX_SYNTHS = 3 + 3 + 8 + 8               # output group, lanes, hums, hums fading out
+    # output group, lanes, hums, hums fading out, and (OR-B) 16 notes plus a few ending
+    MAX_SYNTHS = 3 + 3 + 8 + 8 + 16 + 4
 
     def __init__(self):
         self.samples = self.over = 0
@@ -535,8 +539,15 @@ def main() -> int:
                     control.command("set", "orbital.gravity", screen_rng.uniform(0.25, 3.0))
                 elif r < 0.85:
                     control.command("set", "orbital.sim_speed", screen_rng.uniform(0.1, 3.0))
-                elif r < 0.95:
+                elif r < 0.9:
                     control.command("set", "orbital.friction", screen_rng.choice((0.0, 0.0, 0.3, 1.0)))
+                elif r < 0.95:                           # OR-B
+                    pid = screen_rng.choice(("orbital.key", "orbital.scale", "orbital.activity",
+                                             "orbital.tempo"))
+                    value = {"orbital.key": screen_rng.randrange(12), "orbital.scale": screen_rng.randrange(4),
+                             "orbital.activity": screen_rng.choice((1, 8, 16)),
+                             "orbital.tempo": screen_rng.uniform(40, 200)}[pid]
+                    control.command("set", pid, value)
                 else:
                     control.command("preset_defaults")
             time.sleep(0.02)

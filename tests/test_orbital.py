@@ -10,13 +10,15 @@ from biome.core.session import PlaySession, load_mapping
 from biome.hal.controllers import load_profiles
 from biome.hal.midi import ControlEvent, MidiManager
 from biome.instruments import INSTRUMENTS
-from biome.instruments.orbital import (EDGE, MAX_OBJECTS, SIZE, SPACE_COLOUR, SUN,
-                                       SUN_PADS, Orbital)
+from biome.instruments.mycelium_sound import SCALES
+from biome.instruments.orbital import (EDGE, FAMILY_VOICE, MAX_NOTE_VOICES, MAX_OBJECTS, SIZE,
+                                       SPACE_COLOUR, SUN, SUN_PADS, Body, Orbital, scale_hz)
 from biome.instruments.placeholders import PLACEHOLDERS
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
 from test_session import FakeEngine
 
 LPP = "Launchpad Pro MK3"
+LCX = "Launch Control XL 3"
 
 
 def ev(device, kind, control, value=0, x=None, y=None):
@@ -184,6 +186,136 @@ class OrbitalTests(unittest.TestCase):
 
     def test_space_colour_is_dark(self):
         self.assertLess(sum(SPACE_COLOUR), 60)
+
+
+
+class OrbitalNoteTests(OrbitalTests):
+    """OR-B: notes at the closest pass, each orbit and collisions; Scale and Key; the
+    density limit; Quantise and Tempo."""
+
+    def setUp(self):
+        super().setUp()
+        self.kinds = []
+        play = self.o._play
+        self.o._play = lambda body, kind, now: (self.kinds.append((body.slot, kind)),
+                                                play(body, kind, now))
+
+    def notes(self):
+        return [c for c in self.engine.of("synth_on") if c[2] in FAMILY_VOICE]
+
+    def test_an_elliptical_orbit_plays_at_its_closest_pass_and_each_orbit(self):
+        self.press(1, 3, velocity=127)                 # faster than circular: an ellipse
+        self.run_for(30)
+        kinds = [k for _, k in self.kinds]
+        self.assertGreaterEqual(kinds.count("pass"), 2)
+        self.assertGreaterEqual(kinds.count("orbit"), 2)
+        notes = self.notes()
+        self.assertEqual({c[2] for c in notes}, {"biome_orb_bell"}, "object 1 is a Bell")
+        for c in notes:
+            self.assertLessEqual(c[3]["amp"], 0.25)
+            self.assertGreater(c[3]["decay"], 0.1)
+
+    def test_each_family_has_its_own_voice(self):
+        free = [(x, y) for y in range(SIZE) for x in range(SIZE) if (x, y) not in SUN_PADS]
+        for x, y in free[::7][:8]:
+            self.press(x, y, velocity=127)
+        self.run_for(20)
+        self.assertEqual({c[2] for c in self.notes()}, set(FAMILY_VOICE))
+
+    def test_two_objects_collide_bounce_and_both_play(self):
+        now = self.now
+        self.o.bodies[0] = Body(0, 2.0, 1.0, 1.0, 0.0, now)
+        self.o.bodies[2] = Body(2, 3.0, 1.0, -1.0, 0.0, now)
+        self.s.set_from_screen("orbital.gravity", 0.25)
+        self.run_for(0.6)
+        self.assertIn((0, "collision"), self.kinds)
+        self.assertIn((2, "collision"), self.kinds)
+        self.assertLess(self.o.bodies[0].vx, 0.5, "bounced back")
+        self.assertGreater(self.o.bodies[2].vx, -0.5)
+        loud = [c for c in self.notes() if c[2] in ("biome_orb_bell", "biome_orb_pluck")]
+        self.assertEqual(len(loud), 2)
+        self.s.set_from_screen("orbital.collision", 0.0)  # fader 5 down: silent collisions
+        self.assertEqual(self.o.note_args(self.o.bodies[0], "collision")["amp"], 0.0)
+
+    def test_notes_are_in_the_scale_and_key(self):
+        for key in (0, 2, 9):
+            for scale in (0, 1, 2):
+                steps = {(key + i) % 12 for i in SCALES[scale]}
+                for family in range(4):
+                    for degree in range(8):
+                        for octave in (-1, 0, 1):
+                            hz = scale_hz(family, degree, key, scale, octave)
+                            self.assertTrue(40 <= hz <= 3000)
+                            note = round(69 + 12 * math.log2(hz / 440))
+                            self.assertIn(note % 12, steps, (key, scale, family, degree))
+        self.s.set_from_screen("orbital.key", 2)
+        self.press(1, 3)
+        self.run_for(0.2)
+        hz = self.hums()[-1][3]["freq"]
+        self.assertIn(round(69 + 12 * math.log2(hz / 440)) % 12, {(2 + i) % 12 for i in SCALES[0]},
+                      "the hum is in the key too")
+
+    def test_closer_to_the_sun_is_higher(self):
+        b = Body(0, 4.0, 1.0, 1.0, 0.0, self.now)
+        far = self.o.note_args(b, "pass")["freq"]
+        b.y = 3.0
+        self.assertGreater(self.o.note_args(b, "pass")["freq"], far)
+
+    def test_global_activity_limits_notes_a_second(self):
+        self.s.set_from_screen("orbital.activity", 1.0)
+        for i in range(MAX_OBJECTS):
+            self.o._events += [(i, "pass")] * 3
+            self.o.bodies[i] = Body(i, 1.0 + (i % 4), 1.0 + (i // 4) * 5, 0.0, 0.0, self.now)
+        self.run_for(0.05)
+        self.assertLessEqual(len(self.kinds), 1, "a budget of one note a second")
+        self.assertGreater(self.o.notes_dropped, 10)
+
+    def test_an_object_waits_between_notes_and_voices_are_bounded(self):
+        self.o.bodies[0] = Body(0, 1.0, 1.0, 0.0, 0.0, self.now)
+        self.o._events += [(0, "pass"), (0, "orbit")]
+        self.run_for(0.02)
+        self.assertEqual(len(self.kinds), 1, "120 ms between one object's notes")
+        self.o._ringing = [self.now + 10] * MAX_NOTE_VOICES
+        self.o.bodies[1] = Body(1, 6.0, 1.0, 0.0, 0.0, self.now)
+        self.o._events.append((1, "pass"))
+        self.run_for(0.02)
+        self.assertEqual(len(self.kinds), 1, "no more than 16 notes ringing")
+
+    def test_quantise_snaps_notes_to_sixteenths_of_the_tempo(self):
+        self.s.handle(ev(LPP, "press", "left_5"))       # Quantise
+        self.assertEqual(self.s.params.value("orbital.quantise"), 1)
+        self.assertTrue(any("Quantise on" in t for t in self.logged))
+        self.s.set_from_screen("orbital.tempo", 120.0)
+        self.press(1, 3, velocity=127)
+        self.run_for(20, step=0.013)
+        grid = 60 / 120 / 4
+        timed = [n for n in self.notes() if self.engine.starts_at[n[1]]]
+        self.assertTrue(timed, "notes wait for the grid")
+        for n in timed:
+            self.assertLess(self.engine.starts_at[n[1]], grid + 1e-6)
+        self.s.handle(ev(LPP, "press", "left_5"))
+        self.assertEqual(self.s.params.value("orbital.quantise"), 0)
+
+    def test_track_buttons_step_the_tempo(self):
+        self.s.handle(ev(LCX, "press", "track_right"))
+        self.assertEqual(self.s.params.value("orbital.tempo"), 91)
+        self.s.handle(ev(LCX, "press", "track_left"))
+        self.s.handle(ev(LCX, "press", "track_left"))
+        self.assertEqual(self.s.params.value("orbital.tempo"), 89)
+
+    def test_a_note_flashes_its_pad_white(self):
+        self.o.bodies[0] = Body(0, 1.5, 1.5, 0.0, 0.0, self.now)
+        self.o._events.append((0, "pass"))
+        self.run_for(0.02)
+        r, g, b = self.pads()[(1, 1)]
+        self.assertGreater(min(r, g, b), 80, "white flash")
+        self.run_for(0.3)
+        self.assertLess(min(self.pads()[(1, 1)]), 80, "and it fades")
+
+    def test_notes_tab_on_the_screen(self):
+        groups = {name: ids for name, _c, ids in self.o.control_groups()}
+        self.assertIn("orbital.scale", groups["Notes"])
+        self.assertIn("orbital.quantise", groups["Notes"])
 
 
 if __name__ == "__main__":

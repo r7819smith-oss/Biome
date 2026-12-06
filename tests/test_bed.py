@@ -48,7 +48,7 @@ class LaneFake(MemoryEngine):
         self.lane_lags = getattr(self, "lane_lags", {})
         self.lane_lags[index] = lag
 
-    def synth_on(self, synthdef, params):
+    def synth_on(self, synthdef, params, at=0.0):
         node = FakeEngine.synth_on(self, synthdef, params)     # (no super(): runs on views)
         self.calls.append(("bus", node, self.mix_bus))
         return node

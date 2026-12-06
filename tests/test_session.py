@@ -40,9 +40,11 @@ class FakeEngine:
     def note_kill(self, node):
         self.calls.append(("kill", node))
 
-    def synth_on(self, synthdef, params):
+    def synth_on(self, synthdef, params, at=0.0):
         self._next += 1
         self.calls.append(("synth_on", self._next, synthdef, dict(params)))
+        self.starts_at = getattr(self, "starts_at", {})
+        self.starts_at[self._next] = at
         return self._next
 
     def synth_set(self, node, params):
