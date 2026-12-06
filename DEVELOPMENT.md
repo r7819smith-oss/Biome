@@ -11,8 +11,8 @@ at the centre corner of the 4 centre pads, soft walls and a sun bounce), new
 and `--orbital` in the soak. Small decisions: objects start on a circular orbit
 (velocity 0.8-1.2x by pad velocity); slot decides the family (1-2 Bell, 3-4 Pluck, 5-6
 Glass, 7-8 Low); Clear is a toggle then a pad (Roy prefers single presses); a fixed
-pentatonic note per object until Scale and Key arrive in OR-B. **Waiting for Roy's
-test** (TESTING.md "ORBITAL OR-A"). BG-B (0.6.0a2) also still waits for his test.
+pentatonic note per object until Scale and Key arrive in OR-B. **Approved by Roy
+2026-12-06 11:17** ("that works"), together with BG-B 0.6.0a2.
 
 | Test | Result |
 |------|--------|
@@ -20,7 +20,7 @@ test** (TESTING.md "ORBITAL OR-A"). BG-B (0.6.0a2) also still waits for his test
 | Real audio server: eight hums are heard, stay below 0.5 and end after removal | Tested (cloud), JACK dummy |
 | Soak `--orbital`, 10 min: 8 objects most of the time, 16 synths at most (limit 22), worst loop 15.7 ms, 6 synths left | Passed (cloud) |
 | Soak `--bed`, 60 min (the earlier 2 leftover synths not seen again in 2 runs) | Passed (cloud) |
-| On the mini: how it sounds, looks and feels | Waiting for Roy |
+| On the mini: how it sounds, looks and feels | Tested by Roy 2026-12-06: works |
 
 **Background bed BG-B: SEDIMENT records the background (0.6.0a2).** Roy approved BG-A
 on 2026-12-05 ("all working well", DSP 7-12% on the mini with both) and the coordinator
@@ -30,15 +30,15 @@ Memory tab; `biome_sed_memory` gains `other_bus`, `src_in`, `src_other`; the ses
 Small decisions: "Other instrument" (not "Background"), so it also works with SEDIMENT
 in the background; recorded before the Background level; Memory source is not saved in
 presets (`not_in_presets`); the starting source goes in the memory synth's own start
-message (an /n_set could arrive before the synth exists). **Waiting for Roy's test**
-(TESTING.md "SEDIMENT records the background"). Next: ORBITAL OR-A after his go.
+message (an /n_set could arrive before the synth exists). **Approved by Roy 2026-12-06
+11:17** (tested on the mini: works).
 
 | Test | Result |
 |------|--------|
 | `tests/test_bed.py` (4 new): records the background, in the background it records the front one, presets leave it, Memory tab | Tested (cloud) |
 | Real audio server: the memory hears a note on another lane and not the input, also with that lane's level at 0 | Tested (cloud), JACK dummy |
 | Full suite with the audio server, 536 tests | Tested (cloud) |
-| On the mini: how it sounds and feels | Waiting for Roy |
+| On the mini: how it sounds and feels | Tested by Roy 2026-12-06: works |
 
 **Background bed BG-A (0.6.0a1).** Roy approved the ORBITAL proposal and the bed on
 2026-12-05 ("go ahead as described and suggested"; DESIGN_SPEC R10): bed first (BG-A,
