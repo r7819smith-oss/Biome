@@ -605,6 +605,11 @@ class Mycelium(Instrument):
     def sample_focus(self) -> str:
         return SPECIES[self.sample_focus_species]
 
+    def sample_slot_in_use(self, slot: str) -> bool:
+        """Spore cloud, Wanderer and Resonator always play their sound; the others only
+        with their Grains switch on."""
+        return slot in SPECIES and self.needs_sound(SPECIES.index(slot))
+
     def use_samples(self, choices: dict) -> None:
         self._build_from = None                 # a preset or the defaults: build up again
         for s, sound in zip(SPECIES, self.sounds):

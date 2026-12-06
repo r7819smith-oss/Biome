@@ -159,6 +159,11 @@ class Instrument:
         the first."""
         return next(iter(self.sample_slots), "")
 
+    def sample_slot_in_use(self, slot: str) -> bool:
+        """True if that slot's sound is what it plays right now (0.6.0a5, the phone and
+        iPad page marks the others). By default every slot is."""
+        return True
+
     @classmethod
     def default_resolve(cls, pid: str) -> str:
         """What `resolve` gives with the default settings (for checking mapping files)."""

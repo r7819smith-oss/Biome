@@ -87,6 +87,16 @@ class Served(unittest.TestCase):
         status, _, body = self.call("/command", {"name": name, "args": list(args)})
         return status == 200 and json.loads(body)["ok"]
 
+    def test_state_says_which_voices_use_a_sound(self):
+        """0.6.0a5 (Roy): the page marks the voices that play a sound now."""
+        status, _, body = self.call("/state")
+        state = json.loads(body)
+        self.assertEqual(set(state["slots_in_use"]), {"spore", "wanderer", "resonator"})
+        self.assertEqual(len(state["slots"]), 8)
+        page = self.call("/", cookie=False)[2]
+        self.assertIn(b"Choose sound", page)
+        self.assertIn(b"slots_in_use", page)
+
     def test_page_and_signing_in(self):
         status, headers, body = self.call("/", cookie=False)
         self.assertEqual(status, 200)

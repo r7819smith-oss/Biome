@@ -307,6 +307,7 @@ class WebRemote:
             # Sounds (Roy, 2026-12-04: "no sample choice options for phone or iPad")
             "slots": [[slot, label, rel] for slot, label, rel in snap.sample_slots],
             "slot_focus": snap.sample_focus,
+            "slots_in_use": list(snap.sample_in_use),       # 0.6.0a5 (Roy): which use a sound
             "sounds_key": self._sounds(snap)[0],
             "audition": list(snap.audition[:2]),
             # The sample grid (SP-B): 64 tiles, row by row; None = empty

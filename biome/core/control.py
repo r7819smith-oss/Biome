@@ -90,6 +90,7 @@ class Snapshot:
     trim: tuple = ()                   # SP-C: Trimmer.view() while a sound is trimmed
     nav_cursor: str = ""               # the instrument under the pad cursor (Instruments page)
     sample_slots: tuple = ()           # (slot, label, chosen path) the instrument plays (SG-D)
+    sample_in_use: tuple = ()          # the slots whose sound plays right now (0.6.0a5)
     sample_focus: str = ""             # the slot "Use for" chooses for now (SG-D2)
     control_groups: tuple = ()         # Controls page tabs: (label, RGB or None, ids)
     switching: bool = False            # fading from one instrument to another
@@ -969,6 +970,8 @@ class ControlThread:
                                for slot, label in session.instrument.sample_slots.items())
             if session else (),
             sample_focus=session.instrument.sample_focus() if session else "",
+            sample_in_use=tuple(slot for slot in session.instrument.sample_slots
+                                if session.instrument.sample_slot_in_use(slot)) if session else (),
             control_groups=session.instrument.control_groups() if session else (),
             switching=bool(session.switching) if session else False,
             presets=presets, preset=preset, preset_kind=preset_kind, preset_modified=modified,

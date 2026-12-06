@@ -71,7 +71,7 @@
   #info { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; min-height: 1.25em; }
 
   /* The sample grid (SP-B) */
-  #grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; flex: none; }
+  #grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; flex: 0 1 auto; min-height: 104px; overflow-y: auto; }  /* 0.6.0a5: scrolls on short phones */
   #grid .tile { height: 32px; min-height: 0; padding: 0 2px; border-radius: 4px;
                 background: #2a312a; border: 2px solid transparent; color: #101310;
                 font-size: 10px; line-height: 1.1; overflow: hidden; word-break: break-word; }
@@ -105,7 +105,10 @@
   #presetlist button.user { border-style: dashed; }
   #presetactions button { flex: 1; font-size: 13px; }
   #slots button { padding: 2px 9px; min-height: 32px; font-size: 13px; }
-  #soundnow { font-size: 13px; color: var(--dim); flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #slots button.idle { opacity: 0.5; }          /* 0.6.0a5: plays its synth now */
+  .soundchip { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px;
+               justify-content: space-between; font-size: 14px; flex: none; }
+  #soundnow { font-size: 13px; color: var(--dim); flex: none; }
   #soundlist .cat { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin: 8px 2px 4px; }
   .sound { display: flex; gap: 6px; margin-bottom: 5px; }
   .sound .use { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; min-height: 40px; }
@@ -405,6 +408,16 @@ function render() {
   $("messages").textContent = (last ? last + " · " : "") + `BIOME ${s.version} · load ${s.dsp[0]}%`;
 }
 
+// 0.6.0a5 (Roy): the slot a Controls tab belongs to ("Spore" tab -> "Spore cloud" slot).
+function slotForTab(s, label) {
+  return (s.slots || []).find(([, l]) => l === label || l.startsWith(label + " ")) || null;
+}
+
+function showView(name) {
+  const b = [...$("views").children].find((x) => x.dataset.view === name);
+  if (b) b.onclick();
+}
+
 for (const b of $("views").children) b.onclick = () => {
   view = b.dataset.view;
   for (const o of $("views").children) o.classList.toggle("on", o === b);
@@ -516,11 +529,31 @@ function controls() {
     const on = tabs.querySelector(".on");
     if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
     const box = $("controls"); box.innerHTML = "";
+    const owned = slotForTab(s, tab);                    // 0.6.0a5 (Roy): choose its sound here
+    if (owned) {
+      const chip = document.createElement("button"); chip.className = "soundchip"; chip.id = "soundchip";
+      chip.onclick = () => { slot = owned[0]; soundsBuilt = ""; showView("sounds"); };
+      box.appendChild(chip);
+    }
     for (const pid of group[2]) {
       const p = byId[pid]; if (!p) continue;
       box.appendChild(p.labels && p.labels.length <= 4 ? choice(p) : slider(p, group[1]));
     }
     sizeRows();
+  }
+  const chip = $("soundchip"), owned = slotForTab(s, tab);
+  if (chip && owned) {
+    const using = (s.slots_in_use || []).includes(owned[0]);
+    const file = (owned[2] || "").split("/").pop().replace(/\.[^.]+$/, "") || "its demo sound";
+    const text = using ? `♪ Sound: ${file}` : `Sound (plays its synth now): ${file}`;
+    if (chip.dataset.text !== text) {
+      chip.dataset.text = text;
+      chip.innerHTML = "";
+      const t = document.createElement("span"); t.textContent = text;
+      const c = document.createElement("b"); c.textContent = "Choose sound ›";
+      chip.appendChild(t); chip.appendChild(c);
+      chip.style.opacity = using ? "1" : "0.6";
+    }
   }
   for (const el of $("controls").children) {
     const p = byId[el.dataset.id]; if (!p) continue;
@@ -588,29 +621,36 @@ async function loadSounds() {
 }
 
 function soundsView() {
-  const s = state, slots = s.slots || [];
+  const s = state, inUse = new Set(s.slots_in_use || []);
+  // 0.6.0a5 (Roy): the voices that play a sound now come first, the others dimmed.
+  const slots = [...(s.slots || [])].sort((a, b) => inUse.has(b[0]) - inUse.has(a[0]));
   if (sounds.key !== s.sounds_key) { loadSounds(); }
   if (!slots.some((x) => x[0] === slot)) slot = s.slot_focus || (slots[0] || [""])[0];
   const chosen = (slots.find((x) => x[0] === slot) || ["", "", ""])[2];
   const palette = (s.visual && s.visual.palette) || [];
   const colour = (i) => (palette[i] || [null, null])[1];
   if (gridSel === null) gridSel = s.grid_sel || 0;
-  const key = [sounds.key, slot, chosen, slots.map((x) => x[0] + x[2]).join(","), s.audition.join("|"),
+  const key = [sounds.key, slot, chosen, slots.map((x) => x[0] + x[2]).join(","), [...inUse].join(","),
+               s.audition.join("|"),
                gridSel, JSON.stringify(s.grid || [])].join("/");
   if (soundsBuilt === key) return;
   soundsBuilt = key;
   const row = $("slots"); row.innerHTML = "";
-  slots.forEach(([id, label], i) => {
-    const b = document.createElement("button"), c = colour(i);
-    b.textContent = label;
+  const order = (s.slots || []).map((x) => x[0]);
+  slots.forEach(([id, label]) => {
+    const b = document.createElement("button"), c = colour(order.indexOf(id));
+    b.textContent = (inUse.has(id) ? "♪ " : "") + label;
+    if (!inUse.has(id)) b.classList.add("idle");
     if (c) { b.style.borderColor = rgba(c, 1); b.style.color = id === slot ? "#101310" : rgba(c, 1); }
     if (id === slot) { b.classList.add("on"); if (c) b.style.background = rgba(c, 1); }
     b.onclick = () => { slot = id; soundsBuilt = ""; render(); };
     row.appendChild(b);
   });
   const label = (slots.find((x) => x[0] === slot) || ["", ""])[1];
-  $("soundnow").textContent = slots.length ? `${label} plays: ${chosen || "its demo sound"}` :
-    "This instrument does not use sounds.";
+  const name = (path) => (path || "").split("/").pop().replace(/\.[^.]+$/, "");
+  $("soundnow").textContent = !slots.length ? "This instrument does not use sounds." :
+    inUse.has(slot) ? `${label} plays: ${name(chosen) || "its demo sound"}. Tap a sound below to change it (▶ listens first).` :
+    `${label} plays its synth now. Switch its Grains on (Controls, ${label} tab) to hear a sound; you can still choose one here.`;
   gridView(s, chosen);
   const list = $("soundlist"); list.innerHTML = "";
   if (!slots.length) return;
