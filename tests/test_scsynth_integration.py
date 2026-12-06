@@ -105,6 +105,39 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertEqual(self.engine.failures, [])
 
 
+    def test_orbital_objects_hum_stay_quiet_and_fade_when_cleared(self):
+        """OR-A: eight orbiting objects each start a biome_orb_hum that is heard, stays
+        well below the ceiling, follows the motion and fades out when removed."""
+        import time as _time
+        from biome.core.parameters import build_parameters
+        from biome.core.session import PlaySession, load_mapping
+        from biome.hal.controllers import load_profiles
+        from biome.hal.events import ControlEvent
+        from biome.hal.midi import MidiManager
+        from biome.instruments.orbital import SUN_PADS, Orbital
+        from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+        self.engine.set_master_db(0)
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        session = PlaySession(self.engine, midi, build_parameters(Orbital, -18),
+                              load_mapping("orbital"), Orbital)
+        for e in midi.drain():
+            session.handle(e)
+        free = [(x, y) for y in range(8) for x in range(8) if (x, y) not in SUN_PADS]
+        for x, y in free[::7][:8]:
+            session.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 127, x, y))
+        peak = 0.0
+        end = _time.monotonic() + 4.0
+        while _time.monotonic() < end:
+            session.tick()
+            _time.sleep(0.02)
+            peak = max(peak, max(self.engine.output_levels))
+        self.assertGreater(peak, 0.005, "objects not heard")
+        self.assertLess(peak, 0.5, "eight hums too loud")
+        session.instrument.deactivate()
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=12), "hums did not end")
+        self.assertEqual(self.engine.failures, [])
+
     def test_input_stage_takes_gain_and_dry_level(self):
         """1D: biome_input runs in the output group and accepts its controls."""
         self.engine.set_input(12, -6)
