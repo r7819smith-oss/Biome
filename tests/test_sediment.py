@@ -30,8 +30,9 @@ class MemoryEngine(FakeEngine):
         self.memory_events = queue.SimpleQueue()
         self.memory = []
 
-    def memory_start(self, buf, seconds, rec=1.0, resample=0.0):
+    def memory_start(self, buf, seconds, rec=1.0, resample=0.0, **source):
         self.memory.append(("start", buf, seconds, rec))
+        self.started_with = dict(source)                     # BG-B: the source it starts with
         return 4242
 
     def memory_set(self, node, params):
@@ -697,6 +698,44 @@ class RealServerTests(unittest.TestCase):
             self.assertEqual(engine.failures, [])
             print(f"\n  memory reports: quiet peak {max(q[1] for q in quiet):.4f}, "
                   f"tone peak {min(q[1] for q in loud):.3f}, brightness {loud[-1][2]:.2f}")
+        finally:
+            engine.stop(fade_s=0.1)
+
+    def test_memory_records_the_other_instrument(self):
+        """BG-B: with Memory source "Other instrument" the memory hears a note played on
+        another lane, and not the input."""
+        from biome.config import find_scsynth
+        from biome.engine.engine import SOURCES_GROUP, AudioEngine
+        from biome.engine.server import ScsynthServer
+        config = load_config()
+        engine = AudioEngine(ScsynthServer(find_scsynth(config), config), config)
+        engine.start()
+        try:
+            node = engine.memory_start(MEMORY_BUFFER, MEMORY_S, src_in=0.0, src_other=1.0,
+                                       other_bus=engine.lane_buses[1])
+
+            def peaks(seconds):
+                got, end = [], time.monotonic() + seconds
+                while time.monotonic() < end:
+                    try:
+                        got.append(engine.memory_events.get(timeout=0.1)[1])
+                    except queue.Empty:
+                        pass
+                return got[-3:]
+
+            engine.client.send("/s_new", "biome_test_voice", 7001, 0, SOURCES_GROUP,
+                               "out", engine.input_bus, "amp", 0.3, "attack", 0.01)
+            self.assertLess(max(peaks(1.5)), 0.01, "the input is not recorded")
+            lane = engine.lane(1)
+            note = lane.note_on({"freq": 330.0, "amp": 0.3, "cutoff": 3000})
+            heard = peaks(1.5)
+            self.assertGreater(min(heard), 0.05, "the other lane is recorded")
+            engine.set_lane_amp(1, 0.0)                     # Background level off...
+            self.assertGreater(min(peaks(1.2)), 0.05, "...the memory still hears it")
+            lane.note_off(note, 0.05)
+            engine.client.send("/n_free", 7001)
+            engine.memory_stop(node, MEMORY_BUFFER)
+            self.assertEqual(engine.failures, [])
         finally:
             engine.stop(fade_s=0.1)
 

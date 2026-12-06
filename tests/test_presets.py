@@ -71,7 +71,8 @@ class StoreTests(unittest.TestCase):
         from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
         from biome.instruments.sediment import Sediment
         reg = build_parameters(Sediment)
-        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS]
+        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS
+               and pid not in Sediment.not_in_presets]          # BG-B: Memory source
         factory = [p for p in self.store.list("sediment") if p.kind == "factory"]
         self.assertEqual(len(factory), 7)
         for info in factory:

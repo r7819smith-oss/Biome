@@ -32,6 +32,16 @@ class LaneFake(MemoryEngine):
         self.lane_amps = [1.0, 1.0, 1.0]
         self._lane_views = {}
         self.dsp_avg = 0.0
+        self.sources = []
+
+    def memory_start(self, buf, seconds, rec=1.0, resample=0.0, **source):
+        self.sources.append(dict(source))
+        return MemoryEngine.memory_start(self, buf, seconds, rec, resample, **source)
+
+    def memory_set(self, node, params):
+        if "src_in" in params:
+            self.sources.append(dict(params))
+        MemoryEngine.memory_set(self, node, params)
 
     def set_lane_amp(self, index, amp):
         self.lane_amps[index] = amp
@@ -206,6 +216,60 @@ class BedTests(unittest.TestCase):
         self.s.close()
         self.assertEqual(freed, [1])
         self.assertIsNone(self.s.bed)
+
+
+class MemorySourceTests(unittest.TestCase):
+    setUp = BedTests.setUp
+    advance = BedTests.advance
+
+    def sources(self):
+        return self.engine.sources
+
+    def test_sediment_records_mycelium_in_the_background(self):
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        self.advance(0.2)
+        self.assertEqual(self.sources()[-1], {"src_in": 1.0, "src_other": 0.0},
+                         "the input, as before")
+        self.s.set_from_screen("sediment.source", 1)       # Other instrument
+        last = self.sources()[-1]
+        self.assertEqual(last["src_other"], 1.0)
+        self.assertEqual(last["src_in"], 0.0)
+        self.assertEqual(last["other_bus"], self.engine.lane_buses[myc.host.lane])
+        self.s.set_from_screen("sediment.source", 2)       # Both
+        self.assertEqual((self.sources()[-1]["src_in"], self.sources()[-1]["src_other"]), (1.0, 1.0))
+        n = len(self.sources())
+        self.advance(0.5)
+        self.assertEqual(len(self.sources()), n, "sent only when something changes")
+        self.s.stop_bed()                                   # nothing else plays now
+        self.advance(0.1)
+        self.assertEqual(self.sources()[-1], {"src_in": 1.0, "src_other": 0.0})
+        self.assertTrue(any("no other instrument" in line for line in self.log))
+
+    def test_in_the_background_it_records_the_front_one(self):
+        self.s.select("sediment")
+        self.advance(1.5)
+        sed = self.s.instrument
+        self.s.set_from_screen("sediment.source", 1)
+        self.s.select("mycelium", keep=True)                # SEDIMENT now in the background
+        self.advance(0.1)
+        myc = self.s.instrument
+        self.assertIs(self.s.bed, sed)
+        self.assertEqual(self.sources()[-1]["other_bus"], self.engine.lane_buses[myc.host.lane])
+
+    def test_a_preset_leaves_the_source_alone(self):
+        self.s.select("sediment", keep=True)
+        self.s.set_from_screen("sediment.source", 2)
+        self.assertNotIn("sediment.source", self.s.instrument_values())
+        self.s.apply_values({})                             # defaults
+        self.assertEqual(self.s.params.value("sediment.source"), 2)
+
+    def test_the_choice_is_on_the_memory_tab(self):
+        self.s.select("sediment", keep=True)
+        tabs = dict((g[0], g[2]) for g in self.s.instrument.control_groups())
+        self.assertIn("sediment.source", tabs["Memory"])
+        self.assertEqual(self.s.params["sediment.source"].labels,
+                         ("Input", "Other instrument", "Both"))
 
 
 if __name__ == "__main__":

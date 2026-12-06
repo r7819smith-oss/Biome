@@ -71,6 +71,7 @@ MIN_LIT = 0.12                 # any sound above QUIET_DB lights at least this m
 LOOP_BEATS = (0, 1, 2, 4)      # Loop length: free (the pad's own stretch), or beats
 FOSSIL_VELOCITY = 0.8          # a fossil button has no velocity
 MAX_FOSSIL_S = 30.0            # a fossil (for example a long loop) keeps at most this much
+SOURCES = ("Input", "Other instrument", "Both")   # BG-B: Memory source
 MAX_FADING = 8                 # released layers fading out at once; more cuts the oldest short
 FLASH_S = 0.8                  # a newly kept fossil's button flashes white this long
 SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
@@ -126,6 +127,9 @@ class Sediment(Instrument):
     effects = {"fx.reverb": 0.0, "fx.delay": 0.0, "fx.reverb_size": 0.7,
                "fx.delay_time": 0.5, "fx.delay_feedback": 0.35}
 
+    #: BG-B: where the memory listens is a setup choice, so a preset leaves it as it is
+    not_in_presets = ("sediment.source",)
+
     def __init__(self, host):
         super().__init__(host)
         self.node: int | None = None
@@ -173,6 +177,10 @@ class Sediment(Instrument):
                     Parameter(f"sediment.width_{n}", f"Layer {n} width", 0.0, 1.0, 1.0)]
         return out + [
             Parameter("sediment.memory_in", "Memory in", 0.0, 1.0, 1.0),
+            # BG-B: what the memory records: the input, the other instrument playing
+            # (MYCELIUM in the background, for example), or both
+            Parameter("sediment.source", "Memory source", 0.0, 2.0, 0.0, step=1.0,
+                      labels=SOURCES),
             Parameter("sediment.length", "Memory length", 30.0, MEMORY_S, MEMORY_S,
                       unit="s", step=15.0),
             Parameter("sediment.release", "Release", 0.05, 8.0, 1.5, curve="exp", unit="s"),
@@ -193,7 +201,8 @@ class Sediment(Instrument):
                 "for more. Shift + pad keeps a fossil; the row under the grid plays them.")
 
     def control_groups(self) -> tuple:
-        groups = [("Memory", None, ("sediment.memory_in", "sediment.length", "sediment.release",
+        groups = [("Memory", None, ("sediment.memory_in", "sediment.source", "sediment.length",
+                                    "sediment.release",
                                     "sediment.fossil_level", "sediment.tempo"))]
         groups.append(("Shaping", None, SHAPING))
         for n in range(1, LAYERS + 1):
@@ -251,12 +260,43 @@ class Sediment(Instrument):
     def _start_memory(self) -> None:
         if self.node is not None or not self._active or not self._can_record():
             return
+        state, source = self._source()
         self.node = self.engine.memory_start(MEMORY_BUFFER, MEMORY_S,
                                              self.params.value("sediment.memory_in"),
-                                             resample=self.params.value("sediment.resample"))
+                                             resample=self.params.value("sediment.resample"),
+                                             **source)
+        self._source_sent = state            # (in the start: a set could arrive too early)
         self._started_at = self.clock()
         self.reports.clear()
         self.log("SEDIMENT is listening: the last two minutes of the input show on the pads.")
+
+    def _other_bus(self):
+        find = getattr(self.host, "other_bus", None)
+        return find(self.host) if callable(find) else None
+
+    def _source(self) -> tuple:
+        choice = int(self.params.value("sediment.source"))
+        bus = self._other_bus() if choice else None
+        args = {"src_in": 1.0 if choice in (0, 2) else 0.0,
+                "src_other": 1.0 if choice in (1, 2) and bus is not None else 0.0}
+        if bus is not None:
+            args["other_bus"] = bus
+        return (choice, bus), args
+
+    def _send_source(self) -> None:
+        """BG-B: tell the memory what to record. Checked on every pass, because the
+        other instrument can start, stop or change place at any time."""
+        if self.node is None or self.engine is None:
+            return
+        state, args = self._source()
+        if state == getattr(self, "_source_sent", None):
+            return
+        self._source_sent = state
+        self.engine.memory_set(self.node, args)
+        choice, bus = state
+        if choice and bus is None:
+            self.log("Memory source: no other instrument is playing, so only "
+                     + ("the input is recorded." if choice == 2 else "silence is recorded."))
 
     def _stop_memory(self) -> None:
         if self.node is not None and self.engine is not None and hasattr(self.engine, "memory_stop"):
@@ -271,6 +311,8 @@ class Sediment(Instrument):
     def update(self, now: float) -> None:
         if self.node is None:
             self._start_memory()             # after an audio restart, or audio came back
+        else:
+            self._send_source()
         if self._reload and self._active and self._can_record():
             self._reload_fossils()
         self._fossil_events()
@@ -346,6 +388,8 @@ class Sediment(Instrument):
             for layer in self.layers.values():
                 if layer.fossil is not None:
                     self.engine.synth_set(layer.node, self._layer_args(layer))
+        elif pid == "sediment.source":
+            self._send_source()
         elif pid == "sediment.memory_in" and self.node is not None and self.engine is not None:
             self.engine.memory_set(self.node, {"rec": self.params.value(pid)})
         elif pid == "sediment.length":

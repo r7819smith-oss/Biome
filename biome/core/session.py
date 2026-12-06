@@ -345,6 +345,19 @@ class PlaySession:
         if self.bed is not None and isinstance(self.bed.host, Seat):
             e.set_lane_amp(self.bed.host.lane, self.bed_amp())
 
+    def other_bus(self, seat) -> int | None:
+        """BG-B: the lane bus of the other instrument playing (the background one for
+        the one in front, and the other way round), or None."""
+        e = self.engine
+        if not hasattr(e, "lane_buses"):
+            return None
+        for inst in (self.instrument, self.bed):
+            if inst is not None and isinstance(inst.host, Seat) and inst.host is not seat:
+                if inst is self.instrument and self.switching:
+                    continue
+                return e.lane_buses[inst.host.lane]
+        return None
+
     def _fade_out(self, inst) -> None:
         inst.deactivate()
         self._fading_out.append((inst, self.clock() + self.switch_fade_s))
@@ -1071,8 +1084,9 @@ class PlaySession:
     def instrument_values(self) -> dict[str, float]:
         """The active instrument's own parameter values (what a preset saves). A value
         still gliding after a recall counts as already at its target."""
+        keep = getattr(self.instrument, "not_in_presets", ())
         return {pid: self._glide[pid][4] if pid in self._glide else self.params.value(pid)
-                for pid in self.params.ids() if pid not in SHARED_PARAMETER_IDS}
+                for pid in self.params.ids() if pid not in SHARED_PARAMETER_IDS and pid not in keep}
 
     def apply_values(self, values: dict[str, float], glide_s: float = 0.0) -> None:
         """Recall a preset (1C): every instrument parameter moves to its value in
@@ -1081,8 +1095,9 @@ class PlaySession:
         once. Shared parameters (master volume) are never touched. Faders must pick the
         new values up again (soft takeover)."""
         now = self.clock()
+        keep = getattr(self.instrument, "not_in_presets", ())   # routing, not sound (BG-B)
         for pid in self.params.ids():
-            if pid in SHARED_PARAMETER_IDS:
+            if pid in SHARED_PARAMETER_IDS or pid in keep:
                 continue
             p = self.params[pid]
             target = p._clean(float(values.get(pid, p.default)))
