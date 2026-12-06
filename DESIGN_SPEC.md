@@ -23,7 +23,7 @@ Status values: **Proposed** (recommended, awaiting Roy), **Agreed** (Roy approve
 | R9 | 2026-12-04 | Agreed | 7.2 | SEDIMENT plan (proposal doc "SEDIMENT: stage proposal", Roy: "Yes and happy with you suggestions"). Navigation and the Launch Control layout follow MYCELIUM (strips 1-4 the four layers, 5-8 the memory, Shift layer); the Launchpad is the difference: 8x8 grid = the last 120 s, top row newest, oldest at the left of each row, pads lit by loudness and brightness; press plays a grain cloud locked to its moment, pressure = density, two pads in a row loop between them, Shift + pad keeps a fossil; the row under the grid holds 8 fossils. Milestones SD-A to SD-F, versions 0.5.x. The input is chosen on the System page (UMC22 or the Mac's line in). |
 | R10 | 2026-12-05 | Agreed | 5.8, 7.3 | Proposal doc "ORBITAL: stage proposal" (Roy: "go ahead as described and suggested"). Two instruments at once in a simple form first: one in front, one more kept playing in the background (BG-A: Shift + instrument on the Instruments page; Clear then its pad stops it; Background level; the background fades out if the computer is too busy), then BG-B: SEDIMENT can record the background. Then ORBITAL (OR-A to OR-F, 0.6.x): the pads are the space with a sun in the middle, up to 8 objects in four families, hums plus notes at closest pass, orbit and collision; Shift + pad attractor, again repulsor; Clear then pad removes; soft bouncing edges; new objects start in orbit; Quantise off at start; regions after 0.6.0. |
 | R11 | 2026-12-05 | Agreed | 7, 10 | Roadmap after ORBITAL (review doc "BIOME roadmap review: after ORBITAL"; Roy: "I like this, please go with these as we develop", with its suggested defaults). Order stays: background bed (BG-A, BG-B), then ORBITAL (with CHRONOS's ideas inside it), then a short gig-focused stage (scenes, recording BIOME's own output, bringing back a living MYCELIUM field), then RESONANCE (RIPPLE and LATTICE folded in), then PRISM reshaped to transform sound BIOME is already making, last and after a load check on the mini. TERRAIN, ENTANGLE and WEATHER become shared features every instrument can use; GHOST and RELAY later. |
-| R12 | 2026-12-06 | Idea, to settle in the RESONANCE proposal | 7.5 | Roy's idea for RESONANCE: a percussion side that is not a conventional drum machine but can fill that role. Crisp hits, clicks, snaps and beats to contrast the washy, blurred sounds elsewhere; it takes his hits and touches on the Launchpad and grows them into complex, evolving, generative patterns (IDM: Aphex Twin, Autechre, Four Tet, Burial, Boards of Canada; ratchets, glitches, "spiders crawling across a drum skin in the rain"). Suggested fit: a Rhythm mode inside RESONANCE, not a new instrument (see 7.5 "Rhythm mode"). |
+| R12 | 2026-12-06 | Agreed (fit); details in the RESONANCE proposal | 7.5 | Roy's idea for RESONANCE: a percussion side that is not a conventional drum machine but can fill that role. Crisp hits, clicks, snaps and beats to contrast the washy, blurred sounds elsewhere; it takes his hits and touches on the Launchpad and grows them into complex, evolving, generative patterns (IDM: Aphex Twin, Autechre, Four Tet, Burial, Boards of Canada; ratchets, glitches, "spiders crawling across a drum skin in the rain"). Fit agreed by Roy 2026-12-06 ("Agree this is a mode within Resonance rather than a separate instrument"): a Rhythm mode inside RESONANCE (see 7.5 "Rhythm mode"). |
 | R13 | 2026-12-06 | Agreed requirement | 5.8, 7.5 | Roy: "It's important that Resonance can play with the other instruments, ideally all instruments could play at the same time eventually or at least three." Requirement: at least three instruments sounding at once (one in front, two or more in the background), all instruments eventually if the computer allows. RESONANCE must work in front and in the background. Planned as a later step that turns the single background slot (AD-49) into a list, each with its own level, under the load guard; new instruments must not assume there is only one other instrument. |
 
 ---
@@ -1439,7 +1439,7 @@ The instrument should respond to delicate interventions and support sustained, c
 
 Expand towards 64 points only if performance and stability allow.
 
-#### Rhythm mode (Roy's idea, R12, to be settled in the RESONANCE proposal)
+#### Rhythm mode (Roy's idea, R12; a mode of RESONANCE, agreed; details in the RESONANCE proposal)
 
 Roy (2026-12-06): "not a conventional drum machine, but something that can fill that
 role ... takes human interactions, hits and touches on the launchpad and builds them
@@ -1449,7 +1449,7 @@ glitches, spiders crawling across a drum skin in the rain." It should lean towar
 crisp hits, clicks, snaps and beats, in contrast to the washy, ambient, diffused sounds
 of the other instruments, while RESONANCE still acts as described above.
 
-Suggested fit (Claude, for Roy to confirm): a **mode of RESONANCE**, not a separate
+Agreed fit (Roy, 2026-12-06: "Agree this is a mode within Resonance rather than a separate instrument"): a **mode of RESONANCE**, not a separate
 instrument. Roy prefers growing existing instruments over adding samey new ones, and
 the two halves share their core: struck membranes, wood, metal and glass resonators are
 already percussion; the difference is very short excitations, high damping and time.
