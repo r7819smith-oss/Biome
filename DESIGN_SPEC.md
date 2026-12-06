@@ -23,6 +23,7 @@ Status values: **Proposed** (recommended, awaiting Roy), **Agreed** (Roy approve
 | R9 | 2026-12-04 | Agreed | 7.2 | SEDIMENT plan (proposal doc "SEDIMENT: stage proposal", Roy: "Yes and happy with you suggestions"). Navigation and the Launch Control layout follow MYCELIUM (strips 1-4 the four layers, 5-8 the memory, Shift layer); the Launchpad is the difference: 8x8 grid = the last 120 s, top row newest, oldest at the left of each row, pads lit by loudness and brightness; press plays a grain cloud locked to its moment, pressure = density, two pads in a row loop between them, Shift + pad keeps a fossil; the row under the grid holds 8 fossils. Milestones SD-A to SD-F, versions 0.5.x. The input is chosen on the System page (UMC22 or the Mac's line in). |
 | R10 | 2026-12-05 | Agreed | 5.8, 7.3 | Proposal doc "ORBITAL: stage proposal" (Roy: "go ahead as described and suggested"). Two instruments at once in a simple form first: one in front, one more kept playing in the background (BG-A: Shift + instrument on the Instruments page; Clear then its pad stops it; Background level; the background fades out if the computer is too busy), then BG-B: SEDIMENT can record the background. Then ORBITAL (OR-A to OR-F, 0.6.x): the pads are the space with a sun in the middle, up to 8 objects in four families, hums plus notes at closest pass, orbit and collision; Shift + pad attractor, again repulsor; Clear then pad removes; soft bouncing edges; new objects start in orbit; Quantise off at start; regions after 0.6.0. |
 | R11 | 2026-12-05 | Agreed | 7, 10 | Roadmap after ORBITAL (review doc "BIOME roadmap review: after ORBITAL"; Roy: "I like this, please go with these as we develop", with its suggested defaults). Order stays: background bed (BG-A, BG-B), then ORBITAL (with CHRONOS's ideas inside it), then a short gig-focused stage (scenes, recording BIOME's own output, bringing back a living MYCELIUM field), then RESONANCE (RIPPLE and LATTICE folded in), then PRISM reshaped to transform sound BIOME is already making, last and after a load check on the mini. TERRAIN, ENTANGLE and WEATHER become shared features every instrument can use; GHOST and RELAY later. |
+| R12 | 2026-12-06 | Idea, to settle in the RESONANCE proposal | 7.5 | Roy's idea for RESONANCE: a percussion side that is not a conventional drum machine but can fill that role. Crisp hits, clicks, snaps and beats to contrast the washy, blurred sounds elsewhere; it takes his hits and touches on the Launchpad and grows them into complex, evolving, generative patterns (IDM: Aphex Twin, Autechre, Four Tet, Burial, Boards of Canada; ratchets, glitches, "spiders crawling across a drum skin in the rain"). Suggested fit: a Rhythm mode inside RESONANCE, not a new instrument (see 7.5 "Rhythm mode"). |
 
 ---
 
@@ -1429,6 +1430,44 @@ The instrument should respond to delicate interventions and support sustained, c
 - Visual energy feedback.
 
 Expand towards 64 points only if performance and stability allow.
+
+#### Rhythm mode (Roy's idea, R12, to be settled in the RESONANCE proposal)
+
+Roy (2026-12-06): "not a conventional drum machine, but something that can fill that
+role ... takes human interactions, hits and touches on the launchpad and builds them
+into complex and evolving patterns that have a generative and developmental nature.
+Think idm, aphex twin, autechre, four tet, burial, boards of Canada etc. ratchets,
+glitches, spiders crawling across a drum skin in the rain." It should lean towards
+crisp hits, clicks, snaps and beats, in contrast to the washy, ambient, diffused sounds
+of the other instruments, while RESONANCE still acts as described above.
+
+Suggested fit (Claude, for Roy to confirm): a **mode of RESONANCE**, not a separate
+instrument. Roy prefers growing existing instruments over adding samey new ones, and
+the two halves share their core: struck membranes, wood, metal and glass resonators are
+already percussion; the difference is very short excitations, high damping and time.
+In Rhythm mode:
+
+- **The sculpture becomes the kit.** Each point is a small resonator tuned and damped
+  for a crisp hit (skin, click, snap, tick, metal), so it sounds like percussion
+  without being a drum sample.
+- **Your hits are the seed.** Pads played in time are remembered as a loop (on the
+  shared clock, 5.7). It is not quantised hard: a little of your timing stays.
+- **It develops by itself.** Generative rules act on the loop: ratchets (a hit splits
+  into fast repeats), probability and dropout, displacement (hits drift off and back on
+  the beat), glitch (stutters, reversed tails, sudden gaps), and energy crawling to
+  neighbouring points through the coupling, so a hit sets off small runs across the
+  grid ("spiders on a drum skin"). A Development knob sets how far it strays from what
+  you played; a press brings it back.
+- **Rain**: an optional sparse, random scatter of tiny hits under everything.
+- **Shared sample library (5.2):** short sounds from the library can be the exciter
+  (their attack strikes the resonator) or be cut into micro-hits; Roy's own recordings
+  become clicks and snaps with the same patterns.
+- **With other instruments:** it suits the background bed (AD-49), e.g. a pattern
+  developing behind ORBITAL or SEDIMENT, and SEDIMENT can record it.
+
+Open for the proposal: how much of the grid is the pattern versus the sculpture, how
+loops are cleared and kept, and whether the clock follows tap tempo or an external
+clock.
 
 ## 8. User interface design
 
