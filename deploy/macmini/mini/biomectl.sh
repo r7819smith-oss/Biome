@@ -29,8 +29,11 @@ biome_pid() {  # prints the PID if BIOME is running
 }
 # BIOME runs as python -m biome; scsynth is its child. Find both by command line too, in
 # case BIOME was started by hand in Terminal rather than with `start`.
-python_pids() { pgrep -f -- "-m biome" || true; }
-scsynth_pids() { pgrep -x scsynth || true; }
+# Only BIOME's own: its Python, and the scsynth on BIOME's port (57510, or
+# BIOME_SCSYNTH_PORT), never another app's audio server (coexistence review, AD-51).
+SC_PORT="${BIOME_SCSYNTH_PORT:-57510}"
+python_pids() { pgrep -f -- "python.* -m biome( |$)" || true; }
+scsynth_pids() { pgrep -f -- "scsynth .*-u ${SC_PORT}( |$)" || true; }
 
 resolve_release() {  # NAME|stable|previous -> folder
   local want="$1"
