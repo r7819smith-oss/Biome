@@ -68,7 +68,7 @@ class SwitchingTests(unittest.TestCase):
         self.press(0, 7)
         self.press(1, 7)
         old = self.s.instrument
-        self.assertTrue(self.s.select("orbital"))
+        self.assertTrue(self.s.select("prism"))
         self.assertTrue(self.s.switching)
         self.assertEqual(len(self.engine.of("off")), 2, "held notes released at once")
         ons = len(self.engine.of("on"))
@@ -80,7 +80,7 @@ class SwitchingTests(unittest.TestCase):
         self.assertIs(self.s.instrument, old)
         self.advance(0.6)
         self.assertFalse(self.s.switching)
-        self.assertEqual(self.s.instrument.id, "orbital")
+        self.assertEqual(self.s.instrument.id, "prism")
         self.assertEqual(len(self.engine.of("kill")), 2, "long release tails ended after the fade")
         self.assertEqual(self.s.params.ids(), ["master.volume", "input.gain", "input.dry", "bed.level"])
         self.assertEqual(len(set(self.pad_leds().values())), 1, "placeholder shows one dim colour")
@@ -88,7 +88,7 @@ class SwitchingTests(unittest.TestCase):
 
     def test_parameters_are_kept_and_master_volume_is_shared(self):
         self.s.set_from_screen("voice.cutoff", 3000)
-        self.s.select("orbital")
+        self.s.select("prism")
         self.advance(1.1)
         self.s.set_from_screen("master.volume", -30)
         self.assertEqual(self.engine.master_db, -30)
@@ -317,8 +317,8 @@ class HomeScreenTests(unittest.TestCase):
         self.assertEqual(len(w.home.tiles), 6)
         for tile in w.home.tiles.values():
             self.assertGreaterEqual(tile.height(), 88, "large touch targets")
-        QTest.mouseClick(w.home.tiles["orbital"], Qt.LeftButton)
-        self.assertTrue(self.until(lambda: w.home_button.text == "ORBITAL"
+        QTest.mouseClick(w.home.tiles["prism"], Qt.LeftButton)
+        self.assertTrue(self.until(lambda: w.home_button.text == "PRISM"
                                    and w.pages.currentWidget() is w.play_page))
         self.assertEqual(list(w.sliders), ["master.volume"], "input bars are on the System page")
         self.assertTrue(self.until(lambda: w.picture.visual.get("placeholder")), "picture says so")

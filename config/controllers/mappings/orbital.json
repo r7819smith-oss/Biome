@@ -1,6 +1,270 @@
 {
-  "_note": "ORBITAL is not built yet: this placeholder mapping only names the pad controllers, so its pads can show its colour. Its real assignments arrive with the instrument. Shared controls (mute, all off, master volume, instrument selector) are in global.json.",
+  "_note": "ORBITAL mapping (Stage 4, OR-A; plan agreed by Roy 2026-12-05, DESIGN_SPEC R10). Pads: the space, the sun in the four centre pads. An empty pad adds an object (already orbiting; harder = faster), an object's pad selects it, Clear (Pro MK3 left_3) then a pad removes one. Launch Control strips 1-4: the four families (objects 1-2, 3-4, 5-6, 7-8) in their colours: top Mass (register), middle Energy (how fast they move), bottom Brightness; faders 1-4 their levels. Strip 5: top Gravity, bottom Friction (middle: Attraction in OR-C). Strip 6: Delay time, Delay feedback; fader 6 the delay. Strip 7: Reverb size; fader 7 the reverb. Strip 8: top Simulation speed, bottom Release; fader 8 master (global.json). Knobs left free here arrive with OR-B to OR-D (proposal doc 'ORBITAL: stage proposal'). Shared controls are in global.json.",
   "pads": {
-    "devices": ["Launchpad Pro MK3", "Launchpad X"]
+    "devices": [
+      "Launchpad Pro MK3",
+      "Launchpad X"
+    ]
+  },
+  "encoders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 1,
+        "parameter": "orbital.mass_1",
+        "colour": [
+          75,
+          107,
+          117
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 1,
+        "parameter": "orbital.energy_1",
+        "colour": [
+          75,
+          107,
+          117
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 1,
+        "parameter": "orbital.bright_1",
+        "colour": [
+          75,
+          107,
+          117
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 2,
+        "parameter": "orbital.mass_2",
+        "colour": [
+          120,
+          85,
+          35
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 2,
+        "parameter": "orbital.energy_2",
+        "colour": [
+          120,
+          85,
+          35
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 2,
+        "parameter": "orbital.bright_2",
+        "colour": [
+          120,
+          85,
+          35
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 3,
+        "parameter": "orbital.mass_3",
+        "colour": [
+          102,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 3,
+        "parameter": "orbital.energy_3",
+        "colour": [
+          102,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 3,
+        "parameter": "orbital.bright_3",
+        "colour": [
+          102,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 4,
+        "parameter": "orbital.mass_4",
+        "colour": [
+          60,
+          107,
+          65
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 4,
+        "parameter": "orbital.energy_4",
+        "colour": [
+          60,
+          107,
+          65
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 4,
+        "parameter": "orbital.bright_4",
+        "colour": [
+          60,
+          107,
+          65
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 5,
+        "parameter": "orbital.gravity",
+        "colour": [
+          20,
+          35,
+          75
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 5,
+        "parameter": "orbital.friction",
+        "colour": [
+          20,
+          35,
+          75
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 6,
+        "parameter": "fx.delay_time",
+        "colour": [
+          20,
+          35,
+          75
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "fx.delay_feedback",
+        "colour": [
+          20,
+          35,
+          75
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 7,
+        "parameter": "fx.reverb_size",
+        "colour": [
+          20,
+          35,
+          75
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 8,
+        "parameter": "orbital.sim_speed",
+        "colour": [
+          75,
+          107,
+          112
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 8,
+        "parameter": "orbital.release",
+        "colour": [
+          75,
+          107,
+          112
+        ]
+      }
+    ]
+  },
+  "faders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "strip": 1,
+        "parameter": "orbital.level_1"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 2,
+        "parameter": "orbital.level_2"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 3,
+        "parameter": "orbital.level_3"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 4,
+        "parameter": "orbital.level_4"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 6,
+        "parameter": "fx.delay"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 7,
+        "parameter": "fx.reverb"
+      }
+    ]
+  },
+  "buttons": {
+    "assign": [
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_3",
+        "action": "clear",
+        "colour": [
+          110,
+          40,
+          20
+        ]
+      }
+    ]
   }
 }
