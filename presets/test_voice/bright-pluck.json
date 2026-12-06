@@ -1,0 +1,19 @@
+{
+  "format": "biome-preset",
+  "version": 1,
+  "instrument": "test_voice",
+  "name": "Bright pluck",
+  "saved": "2026-12-02T10:45:00Z",
+  "_note": "Factory example for the test voice (1C). Provisional: these show how presets work, they are not a musical design decision.",
+  "parameters": {
+    "voice.level": 0.1,
+    "voice.cutoff": 4000.0,
+    "voice.rq": 0.3,
+    "voice.mod_rate": 0.1,
+    "voice.mod_depth": 0.1,
+    "voice.attack": 0.005,
+    "voice.release": 0.4,
+    "voice.pressure_depth": 1.0,
+    "voice.transpose": 0.0
+  }
+}

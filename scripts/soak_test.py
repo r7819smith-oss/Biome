@@ -1,0 +1,625 @@
+"""Developer soak test (0F): BIOME's control thread and real audio server under steady,
+simulated playing for a number of minutes.
+
+    .venv/bin/python scripts/soak_test.py --minutes 30 [--window]
+
+Simulated Launchpad and Launch Control messages arrive from a separate thread, as real
+MIDI does, and press pads, apply pressure, turn encoders, move faders, toggle mute and
+(since 1B) now and then switch instrument with the Launchpad selector, mostly back to the
+test voice. Since 1E the "screen" also acts every few seconds, as the window would:
+recalling presets, default settings, input gain, the hold-to-play note and switching
+instrument from the home screen.
+Every 30 seconds it prints the audio load, late messages, control-loop delay, memory
+and the number of synths in the server. At the end it releases everything and checks
+that no synths are left over and the server reported no errors.
+
+Since 2F, `--autonomous` instead chooses MYCELIUM, plants one organism of each species
+and then leaves it alone (no MIDI, no screen), as Roy might leave it growing for an
+hour. It also reports the population and output level, and checks that the field stays
+within its limits, keeps living and keeps sounding.
+
+Since SG-F, `--autonomous` plants all eight species with Mist and Bloom on grains, and
+once a minute flips a species' Synth/Grains switch or gives a species another demo
+sound, so sounds are loaded and freed all along; it checks the number of sounds in the
+server stays bounded.
+
+Since SD-F, `--sediment` plays SEDIMENT instead: a slowly changing tone is written into
+the input (the cloud has no microphone), and the simulated hands press and hold pads,
+loop between two pads, keep and forget fossils, play fossil buttons, turn every knob,
+move the faders, tap Shift and latch layers, while the "screen" recalls SEDIMENT's
+factory presets and touches the picture. Its sample folder, settings and presets are
+in a temporary folder. It checks the layers, fossils and synths stay bounded.
+
+Since OR-A, `--orbital` plays ORBITAL: the simulated hands place objects, select
+them, Clear and remove them, turn every knob and move the faders, while the "screen"
+taps the picture and changes gravity and simulation speed. It checks there are never
+more than eight objects and the synths stay bounded.
+
+Plays sound at a low level (master -30 dB): turn monitoring down. Real controllers are
+not used, so it can run while they are unplugged.
+"""
+
+import argparse
+import random
+import resource
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import mido  # noqa: E402
+
+from biome.config import load_config  # noqa: E402
+from biome.core.control import ControlThread  # noqa: E402
+from biome.hal.controllers import load_profiles  # noqa: E402
+from biome.hal.midi import MidiManager  # noqa: E402
+from biome.engine.engine import AudioEngine  # noqa: E402
+
+LPP = "Launchpad Pro MK3 LPProMK3 MIDI"
+LCX_IN, LCX_OUT = "LCXL3 9 DAW Out", "LCXL3 9 DAW In"
+
+
+class Port:
+    def __init__(self, callback=None):
+        self.callback = callback
+        self.sent = 0
+
+    def send(self, msg):
+        self.sent += 1
+
+    def close(self):
+        self.callback = None
+
+
+class SimulatedBackend:
+    def __init__(self):
+        self.inputs = {}
+
+    def input_names(self):
+        return [LPP, LCX_IN]
+
+    def output_names(self):
+        return [LPP, LCX_OUT]
+
+    def open_input(self, name, callback):
+        self.inputs[name] = Port(callback)
+        return self.inputs[name]
+
+    def open_output(self, name):
+        return Port()
+
+
+def player(backend, stop, rng):
+    held = []
+    while not stop.is_set():
+        lpp, lcx = backend.inputs.get(LPP), backend.inputs.get(LCX_IN)
+        if not (lpp and lpp.callback and lcx and lcx.callback):
+            time.sleep(0.1)
+            continue
+        r = rng.random()
+        if r < 0.25 or not held:
+            note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=rng.randrange(1, 128)))
+            held.append(note)
+        elif r < 0.45:
+            note = held.pop(rng.randrange(len(held)))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.75:
+            lpp.callback(mido.Message("polytouch", note=rng.choice(held), value=rng.randrange(128)))
+        elif r < 0.9:
+            cc = 77 + rng.randrange(8)                      # relative top-row encoders
+            lcx.callback(mido.Message("control_change", channel=15, control=cc,
+                                      value=64 + rng.choice((-3, -1, 1, 3))))
+        elif r < 0.993:
+            lcx.callback(mido.Message("control_change", channel=15, control=5,   # fader 1
+                                      value=rng.randrange(128)))
+        elif r < 0.996:
+            for value in (127, 0):                           # mute button press and release
+                lcx.callback(mido.Message("control_change", channel=0, control=52, value=value))
+        else:                                                # selector (top_1, CC 91), then
+            for note in held:                                # a top-row pad
+                lpp.callback(mido.Message("note_on", note=note, velocity=0))
+            held.clear()
+            lpp.callback(mido.Message("control_change", control=91, value=127))
+            lpp.callback(mido.Message("control_change", control=91, value=0))
+            x = 0 if rng.random() < 0.6 else rng.randrange(6)
+            lpp.callback(mido.Message("note_on", note=81 + x, velocity=100))
+            lpp.callback(mido.Message("note_on", note=81 + x, velocity=0))
+        while len(held) > 10:
+            lpp.callback(mido.Message("note_on", note=held.pop(0), velocity=0))
+        time.sleep(rng.uniform(0.005, 0.05))
+    for note in held:
+        backend.inputs[LPP].callback(mido.Message("note_on", note=note, velocity=0))
+
+
+def sediment_player(backend, stop, rng):
+    """SD-F: simulated hands on SEDIMENT (Pro MK3 programmer-mode notes and CCs, Launch
+    Control XL 3 DAW mode, as in config/controllers)."""
+    held = []
+    while not stop.is_set():
+        lpp, lcx = backend.inputs.get(LPP), backend.inputs.get(LCX_IN)
+        if not (lpp and lpp.callback and lcx and lcx.callback):
+            time.sleep(0.1)
+            continue
+        cc = lambda port, n, v, ch=0: port.callback(
+            mido.Message("control_change", channel=ch, control=n, value=v))
+        r = rng.random()
+        if r < 0.2 or not held:
+            note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=rng.randrange(20, 128)))
+            held.append(note)
+        elif r < 0.27:                                   # a second pad in the same row: loop
+            row = held[-1] // 10
+            note = row * 10 + 1 + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=90))
+            held.append(note)
+        elif r < 0.45:
+            note = held.pop(rng.randrange(len(held)))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.6:
+            lpp.callback(mido.Message("polytouch", note=rng.choice(held), value=rng.randrange(128)))
+        elif r < 0.63:                                   # Shift while a pad plays: a fossil
+            cc(lpp, 90, 127)
+            cc(lpp, 90, 0)
+        elif r < 0.66:                                   # a fossil button
+            n = 101 + rng.randrange(8)
+            cc(lpp, n, 127)
+            time.sleep(rng.uniform(0.1, 1.0))
+            cc(lpp, n, 0)
+        elif r < 0.68:                                   # Shift + fossil button: forget it
+            cc(lpp, 90, 127)
+            n = 101 + rng.randrange(8)
+            cc(lpp, n, 127)
+            cc(lpp, n, 0)
+            cc(lpp, 90, 0)
+        elif r < 0.88:                                   # any of the 24 knobs
+            lcx.callback(mido.Message("control_change", channel=15, control=77 + rng.randrange(24),
+                                      value=64 + rng.choice((-4, -1, 1, 4))))
+        elif r < 0.95:                                   # faders 1-7
+            lcx.callback(mido.Message("control_change", channel=15, control=5 + rng.randrange(7),
+                                      value=rng.randrange(128)))
+        elif r < 0.97:                                   # Launch Control Shift tap
+            cc(lcx, 63, 127, 6)
+            cc(lcx, 63, 0, 6)
+        elif r < 0.99:                                   # lower button: latch a layer
+            n = 45 + rng.randrange(4)
+            cc(lcx, n, 127)
+            cc(lcx, n, 0)
+        else:                                            # upper button: mute a layer
+            n = 37 + rng.randrange(4)
+            cc(lcx, n, 127)
+            cc(lcx, n, 0)
+        while len(held) > 6:
+            lpp.callback(mido.Message("note_on", note=held.pop(0), velocity=0))
+        time.sleep(rng.uniform(0.02, 0.15))
+    for note in held:
+        backend.inputs[LPP].callback(mido.Message("note_on", note=note, velocity=0))
+
+
+def orbital_player(backend, stop, rng):
+    """OR-A: simulated hands on ORBITAL (Pro MK3 programmer-mode notes, left_3 = CC 60
+    for Clear; Launch Control XL 3 DAW mode, as in config/controllers)."""
+    while not stop.is_set():
+        lpp, lcx = backend.inputs.get(LPP), backend.inputs.get(LCX_IN)
+        if not (lpp and lpp.callback and lcx and lcx.callback):
+            time.sleep(0.1)
+            continue
+        r = rng.random()
+        if r < 0.35:                                     # a pad: place or select
+            note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=rng.randrange(20, 128)))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.5:                                    # Clear, then a pad
+            lpp.callback(mido.Message("control_change", control=60, value=127))
+            lpp.callback(mido.Message("control_change", control=60, value=0))
+            note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=100))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.53:                                   # OR-B: Quantise (left_5 = CC 40)
+            lpp.callback(mido.Message("control_change", control=40, value=127))
+            lpp.callback(mido.Message("control_change", control=40, value=0))
+        elif r < 0.85:                                   # any of the 24 knobs
+            lcx.callback(mido.Message("control_change", channel=15, control=77 + rng.randrange(24),
+                                      value=64 + rng.choice((-4, -1, 1, 4))))
+        else:                                            # faders 1-7
+            lcx.callback(mido.Message("control_change", channel=15, control=5 + rng.randrange(7),
+                                      value=rng.randrange(128)))
+        time.sleep(rng.uniform(0.05, 0.6))
+
+
+class OrbitalWatch:
+    """Follows ORBITAL's objects and synths (OR-A)."""
+
+    # output group, lanes, hums, hums fading out, and (OR-B) 16 notes plus a few ending
+    MAX_SYNTHS = 3 + 3 + 8 + 8 + 16 + 4
+
+    def __init__(self):
+        self.samples = self.over = 0
+        self.most_objects = self.most_synths = 0
+        self.peak = 0.0
+        self.last = 0.0
+
+    def watch(self, s, synths: int) -> None:
+        now = time.monotonic()
+        if now - self.last < 1.0 or s.instrument_id != "orbital":
+            return
+        self.last = now
+        bodies = len((s.visual or {}).get("bodies", ()))
+        self.samples += 1
+        self.most_objects = max(self.most_objects, bodies)
+        self.most_synths = max(self.most_synths, synths)
+        self.peak = max(self.peak, max(s.output_levels))
+        self.over += bodies > 8 or synths > self.MAX_SYNTHS
+        if self.samples % 60 == 0:
+            print(f"      orbital: {bodies} objects, output peak {max(s.output_levels):.4f}",
+                  flush=True)
+
+    def report(self) -> bool:
+        print(f"ORBITAL: most objects {self.most_objects}, most synths {self.most_synths} "
+              f"(limit {self.MAX_SYNTHS}), output peak {self.peak:.3f}, over a limit "
+              f"{self.over} times.")
+        return self.over == 0 and self.samples > 0 and self.peak <= 1.0 and self.most_objects > 0
+
+
+# The output group's own synths: effects, input stage, master and the instrument lanes
+# (BG-A, AD-49).
+OUTPUT_SYNTHS = 3 + AudioEngine.LANES
+
+
+class SedimentWatch:
+    """Follows SEDIMENT's layers, fossils and synths (SD-F)."""
+
+    MAX_SYNTHS = OUTPUT_SYNTHS + 1 + 1 + 4 + 8 + 4  # memory, test tone, layers, fading (MAX_FADING),
+                                        # and up to 4 quick 0.1 s cuts still ending
+
+    def __init__(self, bed: bool = False):
+        if bed:                         # BG-A: MYCELIUM in the background as well
+            self.MAX_SYNTHS += FieldWatch.MAX_SYNTHS - OUTPUT_SYNTHS
+        self.samples = self.sounding = self.over = 0
+        self.most_layers = self.most_synths = self.most_fossils = 0
+        self.peak = 0.0
+        self.last = 0.0
+
+    def watch(self, s, synths: int) -> None:
+        now = time.monotonic()
+        if now - self.last < 1.0 or s.instrument_id != "sediment":
+            return
+        self.last = now
+        v = s.visual or {}
+        layers, fossils = len(v.get("layers", ())), len(v.get("fossils", ()))
+        self.samples += 1
+        self.sounding += max(s.output_levels) > 10 ** (-90 / 20)
+        self.most_layers = max(self.most_layers, layers)
+        self.most_fossils = max(self.most_fossils, fossils)
+        self.most_synths = max(self.most_synths, synths)
+        self.peak = max(self.peak, max(s.output_levels))
+        self.over += layers > 4 or fossils > 8 or synths > self.MAX_SYNTHS
+        if self.samples % 60 == 0:
+            print(f"      sediment: {layers} layers, {fossils} fossils, "
+                  f"output peak {max(s.output_levels):.4f}", flush=True)
+
+    def report(self) -> bool:
+        sounding = self.sounding / max(1, self.samples)
+        print(f"SEDIMENT: sounding {sounding:.0%} of the time, most layers {self.most_layers}, "
+              f"most fossils {self.most_fossils}, most synths {self.most_synths} (limit "
+              f"{self.MAX_SYNTHS}), output peak {self.peak:.3f}, over a limit {self.over} times.")
+        return self.over == 0 and self.samples > 0 and self.peak <= 1.0 and sounding > 0.3
+
+
+def plant_mycelium(control) -> None:
+    """Choose MYCELIUM with its default settings and plant one organism of each species,
+    spread over the field, as from the screen (short presses)."""
+    control.command("select_instrument", "mycelium")
+    time.sleep(2.0)                                   # the switching fade
+    control.command("preset_defaults")
+    # Second growth (SG-F): all eight species, Mist and Bloom on grains.
+    control.command("set", "mycelium.grains_mist", 1)
+    control.command("set", "mycelium.grains_bloom", 1)
+    for species, (x, y) in enumerate(((1, 6), (3, 4), (5, 5), (6, 2), (2, 1), (0, 3),
+                                      (7, 7), (4, 0))):
+        control.command("set", "mycelium.species", species)
+        control.command("touch", "pad", (x, y, True))
+        control.command("touch", "pad", (x, y, False))
+        time.sleep(0.2)
+
+
+class FieldWatch:
+    """Follows MYCELIUM while it plays itself (2F)."""
+
+    MAX_SYNTHS = OUTPUT_SYNTHS + 16 + 16 + 1   # living, fading, the pulse clock
+
+    def __init__(self):
+        self.samples = 0
+        self.alive = 0                  # samples with at least one organism
+        self.sounding = 0               # samples with output above -90 dB
+        self.most = self.most_synths = 0
+        self.over_limit = 0
+        self.last_report = 0.0
+        self.first_rss = None
+
+    def watch(self, s, synths: int) -> None:
+        now = time.monotonic()
+        if now - self.last_report < 1.0:
+            return
+        self.last_report = now
+        v = s.visual or {}
+        population = len(v.get("field", ()))
+        limit = int({p.id: p.value for p in s.params}.get("mycelium.population", 16))
+        self.samples += 1
+        self.alive += population > 0
+        self.sounding += max(s.output_levels) > 10 ** (-90 / 20)
+        self.most = max(self.most, population)
+        self.most_synths = max(self.most_synths, synths)
+        self.over_limit += population > limit or synths > self.MAX_SYNTHS
+        if self.samples % 30 == 0:
+            species = sorted({f[1] for f in v.get("field", ())})
+            print(f"      field: {population} organisms, species {species}, "
+                  f"output peak {max(s.output_levels):.4f}", flush=True)
+
+    def report(self) -> bool:
+        alive = self.alive / max(1, self.samples)
+        sounding = self.sounding / max(1, self.samples)
+        print(f"Field: alive {alive:.0%} of the time, sounding {sounding:.0%}, most organisms "
+              f"{self.most}, most synths {self.most_synths} (limit {self.MAX_SYNTHS}), "
+              f"over a limit {self.over_limit} times.")
+        return self.over_limit == 0 and alive > 0.95 and sounding > 0.9
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--minutes", type=float, default=5)
+    ap.add_argument("--window", action="store_true", help="also run the window (offscreen is fine)")
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--autonomous", action="store_true",
+                    help="MYCELIUM left alone after planting (2F) instead of simulated playing")
+    ap.add_argument("--sediment", action="store_true",
+                    help="simulated playing of SEDIMENT with a tone on the input (SD-F)")
+    ap.add_argument("--bed", action="store_true",
+                    help="--sediment with MYCELIUM playing in the background (BG-A)")
+    ap.add_argument("--orbital", action="store_true",
+                    help="simulated playing of ORBITAL (OR-A)")
+    args = ap.parse_args()
+    args.sediment = args.sediment or args.bed
+    if args.sediment:                   # keep fossils and settings out of the real folders
+        import os
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="biome-soak-"))
+        os.environ["BIOME_SAMPLES"] = str(tmp / "BIOME Samples")
+        os.environ["BIOME_SETTINGS"] = str(tmp / "settings" / "settings.json")
+        os.environ["BIOME_PRESETS"] = str(tmp / "presets")
+        os.environ["BIOME_SAMPLE_GRID"] = str(tmp / "sample-grid.json")
+        print(f"SEDIMENT soak: files in {tmp}")
+
+    config = load_config()
+    config["audio"]["initial_master_db"] = -30.0
+    backend = SimulatedBackend()
+    control = ControlThread(config, midi=MidiManager(backend=backend, profiles=load_profiles()))
+    control.start()
+    while control.snapshot().audio == "starting":
+        time.sleep(0.05)
+    if control.snapshot().audio != "running":
+        print("Audio did not start:", control.snapshot().audio_detail)
+        control.stop()
+        return 1
+
+    stop = threading.Event()
+    tone = None
+    if args.autonomous:
+        random.seed(args.seed)
+        plant_mycelium(control)
+    elif args.orbital:
+        control.command("select_instrument", "orbital")
+        time.sleep(2.5)
+        threading.Thread(target=orbital_player, args=(backend, stop, random.Random(args.seed)),
+                         daemon=True).start()
+    elif args.sediment:
+        if args.bed:                                  # BG-A: a seed bed first, kept playing
+            random.seed(args.seed)
+            plant_mycelium(control)
+            time.sleep(5)
+            control.command("select_instrument", "sediment", True)
+            time.sleep(0.5)
+            control.command("set", "sediment.source", 2)    # BG-B: input and MYCELIUM
+        else:
+            control.command("select_instrument", "sediment")
+        time.sleep(2.5)
+        from biome.engine.engine import SOURCES_GROUP
+        tone = 990000
+        threading.Thread(target=sediment_player, args=(backend, stop, random.Random(args.seed)),
+                         daemon=True).start()
+    else:
+        threading.Thread(target=player, args=(backend, stop, random.Random(args.seed)),
+                         daemon=True).start()
+
+    app = window = None
+    if args.window:
+        from PySide6.QtWidgets import QApplication
+        from biome.ui.window import MainWindow
+        app = QApplication([])
+        window = MainWindow(control)
+        window.show()
+
+    screen_rng = random.Random(args.seed + 1000)
+    factory = [p.name for p in control.presets.list("test_voice") if p.kind == "factory"]
+    sed_factory = [p.name for p in control.presets.list("sediment") if p.kind == "factory"]
+    next_screen = time.monotonic() + 3
+    screen_actions = 0
+
+    def screen_action():
+        r = screen_rng.random()
+        if r < 0.45:
+            control.command("preset_recall", screen_rng.choice(factory), "factory")
+        elif r < 0.55:
+            control.command("preset_defaults")
+        elif r < 0.7:
+            control.command("set", "input.gain", screen_rng.uniform(-12, 12))
+        elif r < 0.85:
+            control.command("screen_note", True)
+            control.command("screen_note", False)
+        elif r < 0.95:
+            control.command("select_instrument", screen_rng.choice(["mycelium", "prism"]))
+        else:
+            control.command("select_instrument", "test_voice")
+
+    end = time.monotonic() + args.minutes * 60
+    next_report = 0.0
+    worst_loop = worst_peak = 0.0
+    print(" min   DSP avg/peak  late  loop ms  voices  synths  RSS MB  errors  instrument")
+    field = FieldWatch() if args.autonomous else None
+    sed = SedimentWatch(args.bed) if args.sediment else None
+    orb = OrbitalWatch() if args.orbital else None
+    next_tone = time.monotonic() + 4
+    tone_engine, tone_started, restarts = None, 0, 0
+    growth_rng = random.Random(args.seed + 2000)
+    next_growth = time.monotonic() + 60
+    most_sounds = 0
+    while time.monotonic() < end:
+        if app:
+            app.processEvents()
+        s = control.snapshot()
+        worst_loop, worst_peak = max(worst_loop, s.loop_ms), max(worst_peak, s.dsp_peak)
+        if time.monotonic() >= next_report:
+            next_report = time.monotonic() + 30
+            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            rss_mb = rss / (1024 * 1024) if sys.platform == "darwin" else rss / 1024
+            synths = control.engine.synth_count if control.engine else -1
+            elapsed = args.minutes - (end - time.monotonic()) / 60
+            print(f"{elapsed:4.1f}  {s.dsp_avg:5.1f}/{s.dsp_peak:5.1f}  {s.late_messages:4d}  "
+                  f"{s.loop_ms:7.1f}  {s.voices:6d}  {synths:6d}  {rss_mb:6.1f}  {s.internal_errors:6d}  "
+                  f"{s.instrument}",
+                  flush=True)
+        if s.audio != "running":
+            print("Audio state changed to", s.audio, s.audio_detail)
+        if sed:
+            sed.watch(s, control.engine.synth_count if control.engine else -1)
+            now = time.monotonic()
+            if control.engine is not None and control.engine is not tone_engine:
+                tone_engine = control.engine                         # (again after a restart)
+                restarts += tone_started
+                tone_started = 1
+                control.engine.client.send("/s_new", "biome_test_voice", tone, 0, SOURCES_GROUP,
+                                           "out", control.engine.input_bus, "amp", 0.25,
+                                           "attack", 0.5, "mod_rate", 0.3, "mod_depth", 1.5)
+            if now >= next_tone and control.engine is not None:     # the input changes
+                next_tone = now + screen_rng.uniform(1, 5)
+                control.engine.client.send("/n_set", tone, "freq", screen_rng.choice(
+                    (55, 82, 110, 147, 220, 330, 440, 660)), "cutoff", screen_rng.uniform(300, 6000),
+                    "amp", screen_rng.choice((0.0, 0.05, 0.25, 0.4)))
+            if now >= next_screen:
+                next_screen = now + screen_rng.uniform(2, 8)
+                screen_actions += 1
+                r = screen_rng.random()
+                if r < 0.4 and sed_factory:
+                    control.command("preset_recall", screen_rng.choice(sed_factory), "factory")
+                elif r < 0.8:
+                    x, y = screen_rng.randrange(8), screen_rng.randrange(8)
+                    control.command("touch", "pad", (x, y, True))
+                    control.command("touch", "pad", (x, y, False))
+                elif r < 0.9:
+                    control.command("touch", "fossil", (screen_rng.randrange(8), True))
+                    control.command("touch", "fossil", (screen_rng.randrange(8), False))
+                else:
+                    control.command("set", "sediment.length", screen_rng.choice((30, 60, 120)))
+            time.sleep(0.02)
+            continue
+        if orb:
+            orb.watch(s, control.engine.synth_count if control.engine else -1)
+            now = time.monotonic()
+            if now >= next_screen:
+                next_screen = now + screen_rng.uniform(2, 8)
+                screen_actions += 1
+                r = screen_rng.random()
+                if r < 0.5:
+                    x, y = screen_rng.randrange(8), screen_rng.randrange(8)
+                    control.command("touch", "pad", (x, y, True))
+                    control.command("touch", "pad", (x, y, False))
+                elif r < 0.7:
+                    control.command("set", "orbital.gravity", screen_rng.uniform(0.25, 3.0))
+                elif r < 0.85:
+                    control.command("set", "orbital.sim_speed", screen_rng.uniform(0.1, 3.0))
+                elif r < 0.9:
+                    control.command("set", "orbital.friction", screen_rng.choice((0.0, 0.0, 0.3, 1.0)))
+                elif r < 0.95:                           # OR-B
+                    pid = screen_rng.choice(("orbital.key", "orbital.scale", "orbital.activity",
+                                             "orbital.tempo"))
+                    value = {"orbital.key": screen_rng.randrange(12), "orbital.scale": screen_rng.randrange(4),
+                             "orbital.activity": screen_rng.choice((1, 8, 16)),
+                             "orbital.tempo": screen_rng.uniform(40, 200)}[pid]
+                    control.command("set", pid, value)
+                else:
+                    control.command("preset_defaults")
+            time.sleep(0.02)
+            continue
+        if field:
+            field.watch(s, control.engine.synth_count if control.engine else -1)
+            most_sounds = max(most_sounds, len(control.bank.loaded()))
+            if time.monotonic() >= next_growth:         # SG-F: switches and sound changes
+                next_growth = time.monotonic() + 60
+                from biome.instruments.ecosystem import SPECIES
+                name = growth_rng.choice([n for n in SPECIES if n != "spore"])
+                if growth_rng.random() < 0.5:
+                    on = int({p.id: p.value for p in s.params}.get(f"mycelium.grains_{name}", 0))
+                    control.command("set", f"mycelium.grains_{name}", 1 - on)
+                else:
+                    sounds = [x.rel for x in control.samples.samples]
+                    if sounds:
+                        control.command("use_sample", name, growth_rng.choice(sounds))
+            time.sleep(0.02)
+            continue
+        if time.monotonic() >= next_screen:
+            next_screen = time.monotonic() + screen_rng.uniform(2, 6)
+            screen_action()
+            screen_actions += 1
+            if s.instrument_id != "test_voice" and screen_rng.random() < 0.5:
+                control.command("select_instrument", "test_voice")
+        time.sleep(0.02)
+
+    stop.set()
+    time.sleep(0.3)
+    if tone is not None and control.engine is not None:
+        control.engine.client.send("/n_set", tone, "gate", 0)
+        time.sleep(3.5)
+    if args.bed:
+        bed_seen = control.snapshot().bed
+        print(f"In the background at the end: {bed_seen or 'nothing'}.")
+        control.command("stop_bed")
+    control.command("select_instrument", "test_voice")
+    control.command("mute", False)
+    control.command("all_off")
+    time.sleep(8 + 2.5)              # the longest possible release (8 s), then a fresh count
+    engine = control.engine
+    synths = engine.synth_count if engine else -1
+    if engine is not None and synths != OUTPUT_SYNTHS:      # which ones are left over?
+        reply = engine.client.request("/g_queryTree", (0, 1), "/g_queryTree.reply", 2.0)
+        print("Node tree at the end:", reply)
+    failures = list(engine.failures) if engine else ["no engine"]
+    s = control.snapshot()
+    if window:
+        window.close()
+    control.stop()
+    print(f"\nScreen actions: {screen_actions}.")
+    if sed:
+        print(f"Audio server restarts during the run: {restarts}.")
+    print(f"Worst control-loop pass {worst_loop:.1f} ms, worst DSP peak {worst_peak:.1f}%, "
+          f"late messages {s.late_messages}, internal errors {s.internal_errors}.")
+    # Every played synth must have freed itself: only the output group's own synths
+    # remain (shared effects, input stage and master since 2E, so 3 is the clean figure).
+    ok = synths == OUTPUT_SYNTHS and not failures and s.internal_errors == 0
+    if sed:
+        ok = sed.report() and ok
+    if orb:
+        ok = orb.report() and ok
+    if field:
+        ok = field.report() and ok
+        print(f"Most sounds loaded at once: {most_sounds} (at most 8, one per species).")
+        ok = ok and most_sounds <= 8 + 2           # plus ones fading out after a change
+    print(f"Synths left: {synths} (expected {OUTPUT_SYNTHS}: effects, input stage, master, "
+          f"lanes). Server errors: {failures or 'none'}.")
+    print("SOAK TEST PASSED" if ok else "SOAK TEST FAILED")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,1331 @@
+"""The play session: the shared framework around the active instrument (0D, Stage 1 1A).
+
+All state lives here and is changed only by the control thread (ARCHITECTURE.md AD-3):
+the caller drains MIDI events, passes each to `handle()`, and calls `tick()` regularly.
+The session never touches MIDI ports or the audio server directly except through the
+`engine` and `midi` objects it is given, so tests can use fakes.
+
+The session handles what is the same in every instrument (AD-21) and passes the rest to
+the instrument (biome/instruments/base.py):
+- Launch Control encoders change parameters in relative steps (no jumps).
+- Faders use soft takeover: they act only once moved to the parameter's current value.
+- Mute, all notes off and master volume (config/controllers/mappings/global.json).
+- Pads and pressure go to the instrument; its parameters' changes are passed on to it.
+- LEDs: the instrument's pad colours plus mapped encoders and buttons; sent as changes
+  only, at most `led_max_rate_hz` times a second.
+- A disconnected controller makes the instrument release what it held; a reconnected
+  controller gets its LEDs again. Audio carries on either way.
+- Switching instruments (1B, spec §5.8): the old instrument fades out for
+  `switch_fade_s`, then frees its resources; the new one is created and activated with
+  its own parameters (kept between switches) and mapping. The Instruments page on the
+  Launchpad shows the instruments on one pad row.
+- Navigation (NAV-A, biome/core/navigation.py): the Launchpad Pro's top row is ◄ ► OK
+  Back and three page buttons, ▲ ▼ the top of its left column; the same actions on the
+  Launchpad X. The page that is open is shared with the screen through the snapshot.
+- Background bed (BG-A, AD-49): one more instrument may keep playing behind the one in
+  front. Only the front one gets the pads, knobs and lights; the bed runs on by itself
+  with its own parameters, on its own audio lane at the Background level.
+"""
+
+import math
+
+import json
+import time
+from pathlib import Path
+
+from ..hal.events import ControlEvent
+from .navigation import Navigation
+from .parameters import EFFECT_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
+
+MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
+
+OFF = (0, 0, 0)
+
+BUSY_DSP = 85.0          # BG-A: average audio load (%) the background may not hold...
+BUSY_S = 5.0             # ...for longer than this, or it fades out
+
+
+class Seat:
+    """What one instrument sees of the session (BG-A): its own parameters, mapping and
+    audio lane; everything else is the session's. The front instrument's parameters and
+    mapping are the session's own objects, so nothing changes for it."""
+
+    def __init__(self, session, params, mapping, lane: int):
+        self.__dict__.update(session=session, params=params, mapping=mapping, lane=lane)
+
+    @property
+    def engine(self):
+        return self.session.lane_engine(self.lane)
+
+    def __getattr__(self, name):
+        return getattr(self.session, name)
+
+    def __setattr__(self, name, value):
+        setattr(self.session, name, value)
+
+
+def _read(name: str) -> dict:
+    with (MAPPING_DIR / f"{name}.json").open(encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load_mapping(instrument: str = "test_voice") -> dict:
+    """The instrument's mapping file combined with the shared one (global.json).
+
+    Encoder, fader and button assignments from both files are combined (the
+    instrument's first); the same physical control may not be assigned twice."""
+    shared, own = _read("global"), _read(instrument)
+    merged = {"pads": own.get("pads", {"devices": []}),
+              "selector": shared.get("selector", {"devices": [], "row": 1}),
+              "sample_page": shared.get("sample_page", {"assign": []})}
+    for section in ("encoders", "faders", "buttons"):
+        combined = dict(shared.get(section, {}))
+        combined.update({k: v for k, v in own.get(section, {}).items() if k != "assign"})
+        combined["assign"] = list(own.get(section, {}).get("assign", [])) + \
+            list(shared.get(section, {}).get("assign", []))
+        merged[section] = combined
+    seen = set()
+    for section in ("encoders", "faders", "buttons"):
+        for a in merged[section]["assign"]:
+            where = (section, a["device"], a.get("control"), a.get("row"), a.get("strip"))
+            if where in seen:
+                raise ValueError(f"{instrument}.json assigns a control already used: "
+                                 f"{a['device']} {section} {a.get('control') or ''} "
+                                 f"{a.get('strip') or ''}".strip())
+            seen.add(where)
+    return merged
+
+
+class SoftTakeover:
+    """Absolute controls (faders) act only after reaching the parameter's value."""
+
+    def __init__(self, tolerance: float = 0.03):
+        self.tolerance = tolerance
+        self.picked: dict = {}
+        self.last: dict = {}
+
+    def reset(self, device: str | None = None) -> None:
+        for store in (self.picked, self.last):
+            for key in [k for k in store if device is None or k[0] == device]:
+                del store[key]
+
+    def release_parameter(self, pid: str) -> None:
+        """Call when something else changed the parameter: faders must pick it up again."""
+        for key in [k for k in self.picked if k[2] == pid]:
+            del self.picked[key]
+
+    def move(self, key: tuple, position: float, target: float) -> bool:
+        """Fader `key` moved to `position` (0-1); the parameter is at `target` (0-1).
+        Returns True once the fader controls the parameter."""
+        last = self.last.get(key)
+        self.last[key] = position
+        if self.picked.get(key):
+            return True
+        crossed = last is not None and (last - target) * (position - target) <= 0
+        if crossed or abs(position - target) <= self.tolerance:
+            self.picked[key] = True
+        return bool(self.picked.get(key))
+
+
+#: Button actions handled by the framework; any other action in a mapping file belongs
+#: to the instrument (Instrument.handle_button).
+SHARED_ACTIONS = ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
+                  "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
+                  "page_instruments", "page_samples", "page_presets", "page_controls")
+NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back", "page_controls")
+PAGE_ACTIONS = {"page_instruments": "instruments", "page_samples": "samples",
+                "page_presets": "presets"}
+CELL_SHOW_S = 10.0          # the field square hides this long after the arrows were used
+VALUE_STEPS = 50            # a grabbed bar: ◄ ► move it by 1/50 of its range (or one step)
+CURSOR_PULSE_S = 1.2        # the cursor pad pulses white (white = selected, pulsing =
+                            # changing: DESIGN_SPEC.md §6.2 LED language)
+
+
+class PlaySession:
+    _role_fade: float | None = None      # 0.6.0a4: the Swap fade while roles change
+
+    def __init__(self, engine, midi, params: ParameterRegistry, mapping: dict, instrument,
+                 led_max_rate_hz: float = 30.0, log=None, clock=time.monotonic,
+                 choices=None, switch_fade_s: float = 1.0, mapping_loader=None):
+        """`instrument` is an Instrument subclass; the session creates and activates it.
+        `choices` are the instrument classes that can be switched to (home-screen order);
+        `mapping_loader(id)` reads an instrument's mapping (default: load_mapping)."""
+        self.engine = engine
+        self.midi = midi
+        self.log = log or (lambda text: None)
+        self.clock = clock
+        self.choices = list(choices or [instrument])
+        if instrument not in self.choices:
+            self.choices.insert(0, instrument)
+        self.switch_fade_s = float(switch_fade_s)
+        self._mapping_loader = mapping_loader or load_mapping
+        self._registries: dict[str, ParameterRegistry] = {instrument.id: params}
+        self._shared = [params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS]
+        self.nav = Navigation()
+        self._leaving = None                 # (old instrument, time its fade ends)
+        self._pending = None                 # instrument class waiting for the fade to end
+        self.bed = None                      # BG-A: the instrument playing in the background
+        self._fading_out: list = []          # BG-A: (instrument, time its fade ends)
+        self._busy_since: float | None = None
+        self._chooser_clear = False          # BG-A: Clear pressed on the Instruments page
+        self.led_interval = 1.0 / max(1.0, led_max_rate_hz)
+        self._led_sent: dict[str, dict[int, tuple]] = {}
+        self._last_led_flush = 0.0
+        self._changed: dict[str, float] = {}   # parameter id -> time changed, for the log
+        self._shift_held: dict[str, bool] = {}  # controller diagnostics (SG-D2)
+        self._diag_seen: set = set()
+        self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
+        self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
+        self.record_toggle = None              # set by the control thread (SL-D)
+        self.sample_ok = None                  # set by the control thread: OK on a sound (NAV-B)
+        self.sample_tap = None                 # set by the control thread: a slot pad (SP-A)
+        self.sample_grid = None                # set by the control thread: the 64 slots (SP-A)
+        self.shift_held = False                # Shift (either controller) held: SP-A
+        self.slot_arm: int | None = None       # SP-B2: the slot Record has armed
+        self.input_level = lambda: 0.0         # set by the control thread: input peak 0-1
+        self._grid_diag = 0                    # grid-page presses logged so far
+        self._previewing = False               # line in raised for an armed slot
+        self.trimmer = None                    # set by the control thread (SP-C)
+        self.trim_open = None                  # set by the control thread: open(slot)
+        self.slot_action = None                # set by the control thread: (kind, slot) SP-B
+        self.record_slot = lambda: None        # set by the control thread: slot recording now
+        self.slot_confirm: tuple | None = None # SP-B: ("delete", slot) awaiting a second Clear
+        self.sample_bank = None                # set by the control thread: sounds for
+        self.sample_library = None             # instruments that play them (SG-D)
+        self.recording = lambda: False
+        self._last_report = 0.0
+        self._fader_hint: set[tuple] = set()
+        self._glide: dict[str, tuple] = {}     # pid -> (start, target 0-1, start time, length, value)
+        self._turning: set[str] = set()        # glides that come from encoder turns (2C)
+        self._step_pos: dict[str, float] = {}   # unrounded encoder position of stepped parameters
+        self.takeover = SoftTakeover(mapping["faders"].get("pickup_tolerance", 0.03))
+        self._use(instrument, params, mapping)
+
+    def _use(self, instrument_cls, params: ParameterRegistry, mapping: dict,
+             instance=None) -> None:
+        """Make `instrument_cls` the active instrument with this registry and mapping
+        (`instance`: an instrument already playing in the background, BG-A)."""
+        self.params = params
+        self.mapping = mapping
+        self.pad_devices = set(mapping["pads"]["devices"])
+        self.selector_devices = set(mapping.get("selector", {}).get("devices", []))
+        self.selector_row = int(mapping.get("selector", {}).get("row", 1)) - 1
+        self.encoder_map = {(a["device"], a["row"] - 1, a["strip"] - 1): a
+                            for a in mapping["encoders"]["assign"]}
+        self.fader_map = {(a["device"], a["strip"] - 1): a for a in mapping["faders"]["assign"]}
+        self.button_map = {(a["device"], a["control"], a.get("strip", 0) - 1 if "strip" in a else None): a
+                           for a in mapping["buttons"]["assign"]}
+        # SP-C: buttons with their own meaning on the Samples page (global.json)
+        self.page_buttons = {(a["device"], a["control"]): a["action"]
+                             for a in mapping.get("sample_page", {}).get("assign", [])}
+        self.ticks_full = float(mapping["encoders"]["ticks_for_full_range"])
+        self.encoder_glide_s = float(mapping["encoders"].get("glide_s", 0.0))
+        self.max_ticks = int(mapping["encoders"].get("max_ticks_per_message", 64))
+        if instance is None:
+            instance = instrument_cls(Seat(self, params, mapping, self._free_lane()))
+            fresh = True
+        else:
+            fresh = False                    # back from the background: still playing
+        self.instrument = instance
+        for a in list(self.encoder_map.values()) + list(self.fader_map.values()):
+            if self.instrument.resolve(a["parameter"]) not in params:
+                raise ValueError(f"mapping names an unknown parameter: {a['parameter']}")
+        self.apply_effects()
+        if fresh:
+            self.instrument.activate()
+        self._apply_lanes()
+
+    # Switching instruments (1B) ---------------------------------------------------
+
+    @property
+    def switching(self) -> bool:
+        return self._pending is not None
+
+    def registry_for(self, instrument_cls) -> ParameterRegistry:
+        """The instrument's parameters, kept between switches; shared ones (master volume)
+        are the same objects in every registry."""
+        reg = self._registries.get(instrument_cls.id)
+        if reg is None:
+            effects = getattr(instrument_cls, "effects", None)
+            extra = effect_parameters(effects) if effects is not None else []
+            reg = ParameterRegistry(list(instrument_cls.parameters()) + extra + self._shared)
+            self._registries[instrument_cls.id] = reg
+        return reg
+
+    def select(self, instrument_id: str, keep: bool = False) -> bool:
+        """Switch to another instrument: fade the current one out, then start the new one.
+        Returns False for an unknown id. Choosing the current instrument just closes the
+        selector. BG-A: `keep` (Shift on the Instruments page) keeps the current one
+        playing in the background; choosing the background instrument brings it to the
+        front (with `keep`, the two change places)."""
+        cls = next((c for c in self.choices if c.id == instrument_id), None)
+        if cls is None:
+            return False
+        if self.selector_open:
+            self.nav.open(None)
+        if self._pending is None and cls is type(self.instrument):
+            return True
+        if self._pending is None and (keep or (self.bed is not None and cls is type(self.bed))):
+            return self._select_with_bed(cls, keep)
+        if self._pending is not None and cls is type(self.instrument):
+            mapping, registry = self.mapping, self.params     # back to the one leaving
+        else:
+            try:                                    # read before anything stops: a bad
+                mapping = self._mapping_loader(cls.id)   # file leaves the current one playing
+            except (OSError, ValueError, KeyError) as exc:
+                self.log(f"Cannot switch to {cls.name}: its mapping file could not be read ({exc})")
+                return False
+            registry = self.registry_for(cls)
+        if self._pending is not None:
+            self._pending = cls                # a later choice during the fade wins
+            self._next = (registry, mapping)
+            return True
+        self.log(f"Switching to {cls.name}...")
+        self._land_glides()
+        old = self.instrument
+        old.deactivate()
+        self._leaving = (old, self.clock() + self.switch_fade_s)
+        self._pending = cls
+        self._next = (registry, mapping)
+        return True
+
+    def _land_glides(self) -> None:
+        for pid, glide in list(self._glide.items()):   # a recall still gliding lands now,
+            self._set(pid, glide[4], gliding=True)     # so the instrument's values are kept
+        self._glide.clear()
+
+    def _leave_controls(self) -> None:
+        """The front instrument changes: faders must pick up the new parameters."""
+        old_ids = [pid for pid in self.params.ids() if pid not in SHARED_PARAMETER_IDS]
+        for pid in old_ids:
+            self.takeover.release_parameter(pid)
+        self._fader_hint.clear()
+        self._changed = {pid: t for pid, t in self._changed.items() if pid in SHARED_PARAMETER_IDS}
+        self._glide.clear()
+
+    def _finish_switch(self) -> None:
+        old, _ = self._leaving
+        try:
+            old.release_resources()
+        finally:
+            self._leaving = None
+        cls, self._pending = self._pending, None
+        registry, mapping = self._next
+        self._leave_controls()
+        self._use(cls, registry, mapping)
+        self.log(f"{cls.name}" + ("" if cls.available else " (not built yet: no sound)"))
+
+    # The background bed (BG-A, AD-49) ---------------------------------------------
+
+    def lane_engine(self, lane: int):
+        """The engine as an instrument on `lane` sees it (its own lane bus)."""
+        e = self.engine
+        return e.lane(lane) if hasattr(e, "lane_buses") else e
+
+    def _seats(self) -> list:
+        others = [self.bed, self._leaving[0] if self._leaving else None]
+        others += [inst for inst, _ in self._fading_out]
+        return [i.host for i in others if i is not None and isinstance(i.host, Seat)]
+
+    def _free_lane(self) -> int:
+        used = {seat.lane for seat in self._seats()}
+        lanes = getattr(self.engine, "LANES", 3)
+        return next((i for i in range(lanes) if i not in used), 0)
+
+    def bed_amp(self) -> float:
+        p = self.params["bed.level"] if "bed.level" in self.params else None
+        if p is None or p.is_off:
+            return 0.0
+        return 10 ** (p.value / 20)
+
+    def swap_fade(self) -> float:
+        """0.6.0a4 (Roy): seconds for levels and effects to settle when the front and
+        background instruments change places."""
+        return float(self.params.value("bed.fade")) if "bed.fade" in self.params else 8.0
+
+    def _apply_lanes(self) -> None:
+        e = self.engine
+        if not hasattr(e, "set_lane_amp"):
+            return
+        lag = self._role_fade or 0.5
+        if isinstance(self.instrument.host, Seat):
+            e.set_lane_amp(self.instrument.host.lane, 1.0, lag=lag)
+        if self.bed is not None and isinstance(self.bed.host, Seat):
+            e.set_lane_amp(self.bed.host.lane, self.bed_amp(), lag=lag)
+
+    def other_bus(self, seat) -> int | None:
+        """BG-B: the lane bus of the other instrument playing (the background one for
+        the one in front, and the other way round), or None."""
+        e = self.engine
+        if not hasattr(e, "lane_buses"):
+            return None
+        for inst in (self.instrument, self.bed):
+            if inst is not None and isinstance(inst.host, Seat) and inst.host is not seat:
+                if inst is self.instrument and self.switching:
+                    continue
+                return e.lane_buses[inst.host.lane]
+        return None
+
+    def _fade_out(self, inst) -> None:
+        inst.deactivate()
+        self._fading_out.append((inst, self.clock() + self.switch_fade_s))
+
+    def _select_with_bed(self, cls, keep: bool) -> bool:
+        """Roles change: levels and effects glide over the Swap fade (0.6.0a4)."""
+        self._role_fade = self.swap_fade()
+        try:
+            return self._change_roles(cls, keep)
+        finally:
+            self._role_fade = None
+
+    def _change_roles(self, cls, keep: bool) -> bool:
+        front = self.instrument
+        if self.bed is not None and cls is type(self.bed):
+            bed, self.bed = self.bed, None
+            self._land_glides()
+            self._leave_controls()
+            if keep:
+                self.bed = front                       # the two change places
+            else:
+                self._fade_out(front)
+            self._use(cls, bed.host.params, bed.host.mapping, instance=bed)
+            self.log(f"{cls.name} back in front" + (f"; {type(front).name} plays in the "
+                                                    "background." if keep else "."))
+            return True
+        try:
+            mapping = self._mapping_loader(cls.id)
+        except (OSError, ValueError, KeyError) as exc:
+            self.log(f"Cannot switch to {cls.name}: its mapping file could not be read ({exc})")
+            return False
+        registry = self.registry_for(cls)
+        if self.bed is not None:                       # one background at a time
+            self.log(f"{type(self.bed).name} in the background fades out.")
+            self._fade_out(self.bed)
+        self._land_glides()
+        self._leave_controls()
+        self.bed = front
+        self._use(cls, registry, mapping)
+        self._apply_lanes()
+        self.log(f"{type(front).name} keeps playing in the background; {cls.name} in front.")
+        return True
+
+    def stop_bed(self) -> bool:
+        """Fade out the instrument playing in the background (Clear + its pad)."""
+        if self.bed is None:
+            return False
+        bed, self.bed = self.bed, None
+        self._fade_out(bed)
+        self.log(f"{type(bed).name} in the background fades out.")
+        return True
+
+    def _tick_bed(self, now: float) -> None:
+        for item in list(self._fading_out):
+            inst, ends = item
+            if now >= ends:
+                self._fading_out.remove(item)
+                try:
+                    inst.release_resources()
+                except Exception as exc:               # never stop the front instrument
+                    self.log(f"{type(inst).name} did not stop cleanly ({exc}).")
+            else:
+                inst.update(now)
+        if self.bed is None:
+            self._busy_since = None
+            return
+        self.bed.update(now)
+        load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        if load < BUSY_DSP:
+            self._busy_since = None
+        elif self._busy_since is None:
+            self._busy_since = now
+        elif now - self._busy_since >= BUSY_S:
+            self._busy_since = None
+            name = type(self.bed).name
+            self.stop_bed()
+            self.log(f"The computer is too busy for two instruments (audio load {load:.0f}%): "
+                     f"{name} in the background faded out.")
+
+    @property
+    def selector_open(self) -> bool:
+        """The Instruments page is open (it replaced the Stage 1 selector, NAV-A)."""
+        return self.nav.page == "instruments"
+
+    def open_selector(self, open_: bool = True) -> None:
+        if open_:
+            self.open_page("instruments")
+        elif self.selector_open:
+            self.open_page(None)
+
+    def _current_index(self) -> int:
+        current = self._pending or type(self.instrument)
+        return self.choices.index(current) if current in self.choices else 0
+
+    @property
+    def trimming(self) -> bool:
+        return self.trimmer is not None and self.trimmer.active
+
+    def _end_trim(self) -> None:
+        if self.trimming:
+            self.trimmer.close()
+            self.log("Trim cancelled: the sound is as it was.")
+
+    def open_page(self, page: str | None) -> None:
+        """Open a page (from a controller or the screen); None returns to playing."""
+        self.slot_confirm = self.slot_arm = None
+        self._chooser_clear = False
+        if page != "samples":
+            self._end_trim()
+        self.nav.open(page, self._current_index() if page == "instruments" else None)
+
+    def _navigate(self, action: str) -> None:
+        nav = self.nav
+        if action == "page_controls":                     # Chord: picture <-> controls (NAV-B)
+            nav.page = None
+            nav.view = "picture" if nav.view == "controls" else "controls"
+            nav.grab = False
+            nav.changed()
+        elif action in PAGE_ACTIONS:
+            page = PAGE_ACTIONS[action]
+            self.slot_confirm = self.slot_arm = None
+            self._end_trim()
+            nav.toggle(page, self._current_index() if page == "instruments" else None)
+        elif action == "back":
+            self._back()
+        elif action == "ok":
+            self._ok()
+        elif nav.page == "instruments":
+            if action in ("nav_left", "nav_right"):
+                nav.move(-1 if action == "nav_left" else 1, len(self.choices[:8]))
+        elif nav.page == "samples":
+            self._samples_arrow(action)
+        elif nav.page is None and nav.view == "controls":
+            self._controls_arrow(action)
+        elif nav.page is None and self.instrument.field_nav:
+            self._field_arrow(action)
+
+    # NAV-B: what OK, Back and the arrows do while playing and on the Samples page.
+
+    def _back(self) -> None:
+        nav = self.nav
+        if self.trimming:                                # SP-C: Note leaves the sound as it was
+            self._end_trim()
+            nav.changed()
+            return
+        if self.slot_confirm is not None or self.slot_arm is not None:   # SP-B: Note cancels
+            self.slot_confirm = self.slot_arm = None
+            self.log("Cancelled.")
+            nav.changed()
+            return
+        if nav.page is not None:
+            nav.open(None)
+        elif nav.view == "controls":
+            if nav.grab:
+                nav.grab = False
+            else:
+                nav.view = "picture"
+            nav.changed()
+        elif self.instrument.field_nav:
+            nav.cell = None
+            self.instrument.nav_cell = None
+            self.instrument.nav_cancel()
+            nav.changed()
+
+    def _ok(self) -> None:
+        nav = self.nav
+        if nav.page == "instruments":
+            choices = self.choices[:8]
+            if 0 <= nav.cursor < len(choices):
+                self._choose(choices[nav.cursor])
+        elif nav.page == "samples" and self.trimming:                  # SP-C: save a copy
+            self.trimmer.save()
+        elif nav.page == "samples" and self.slot_confirm is not None:   # SP-B: confirmed
+            kind, index = self.slot_confirm
+            self.slot_confirm = None
+            nav.changed()
+            if self.slot_action:
+                self.slot_action(kind, index)
+        elif nav.page == "samples":
+            rel = self.nav_sample_rel()
+            if rel and self.sample_ok:
+                self.sample_ok(rel)
+        elif nav.page is not None:
+            pass
+        elif nav.view == "controls":
+            if self.nav_controls():
+                nav.grab = not nav.grab
+                nav.changed()
+        elif self.instrument.field_nav and not self.switching:
+            if self._show_cell():
+                x, y = nav.cell
+                self.instrument.handle_touch("pad", (x, y, True))
+                self.instrument.handle_touch("pad", (x, y, False))
+        else:
+            self.open_page(nav.last)                     # reopen the page used last
+
+    def _show_cell(self) -> bool:
+        """Show the field square (where it was, or the middle). True if it was showing."""
+        nav, now = self.nav, self.clock()
+        shown = nav.cell is not None and now - nav.cell_at < CELL_SHOW_S
+        if nav.cell is None:
+            nav.cell = (3, 3)
+        nav.cell_at = now
+        self.instrument.nav_cell = nav.cell
+        nav.changed()
+        return shown
+
+    def _field_arrow(self, action: str) -> None:
+        nav = self.nav
+        if self._show_cell():
+            dx, dy = {"nav_left": (-1, 0), "nav_right": (1, 0), "nav_up": (0, -1),
+                      "nav_down": (0, 1)}[action]
+            nav.cell = (max(0, min(7, nav.cell[0] + dx)), max(0, min(7, nav.cell[1] + dy)))
+            self.instrument.nav_cell = nav.cell
+
+    def nav_groups(self) -> list:
+        """The Controls tabs: the instrument's groups, or one tab of all its controls."""
+        groups = [(g[0], tuple(g[2])) for g in self.instrument.control_groups()]
+        if not groups:
+            groups = [("", tuple(pid for pid in self.params.ids()
+                                 if not pid.startswith("input.")))]
+        return groups
+
+    def nav_controls(self) -> tuple:
+        """The bars on the current Controls tab."""
+        groups = dict(self.nav_groups())
+        if self.nav.tab not in groups:
+            self.nav.tab = self.nav_groups()[0][0]
+        return tuple(pid for pid in groups[self.nav.tab] if pid in self.params.ids())
+
+    def nav_control_id(self) -> str:
+        pids = self.nav_controls()
+        return pids[min(self.nav.control, len(pids) - 1)] if pids else ""
+
+    def _controls_arrow(self, action: str) -> None:
+        nav = self.nav
+        pids = self.nav_controls()
+        if not pids:
+            return
+        nav.control = min(nav.control, len(pids) - 1)
+        if action in ("nav_up", "nav_down"):
+            nav.grab = False
+            nav.control = max(0, min(len(pids) - 1, nav.control + (1 if action == "nav_down" else -1)))
+        elif nav.grab:                                   # ◄ ► change the grabbed value
+            p = self.params[pids[nav.control]]
+            sign = 1 if action == "nav_right" else -1
+            if p.step:
+                value = p.value + sign * p.step
+            else:
+                value = p.from_normalized(p.normalized() + sign / VALUE_STEPS)
+            self.set_from_screen(p.id, value)
+        else:                                            # ◄ ► change tab
+            labels = [g[0] for g in self.nav_groups()]
+            i = labels.index(nav.tab) if nav.tab in labels else 0
+            nav.tab = labels[max(0, min(len(labels) - 1, i + (1 if action == "nav_right" else -1)))]
+            nav.control = 0
+        nav.changed()
+
+    # The sample grid (SP-A) ---------------------------------------------------------
+
+    def _on_slot_pad(self, index: int) -> None:
+        """A pad on the Samples page: select that slot and play its sound; pressed again
+        while it plays, stop it. SP-B2 (Roy, 2026-12-05: no holding): Record arms the
+        selected slot, Record again records, Record a third time stops; Clear asks to
+        delete the selected sound, Clear again (or Session) deletes, Note cancels."""
+        if self.trimming:                               # SP-C: the pads are the timeline
+            self.trimmer.box(index, end=True if self.shift_held else None)
+            return
+        recording = self.record_slot()
+        if recording is not None:
+            self.log(f"Recording into slot {recording + 1}: press Record to stop.")
+            return
+        self.slot_confirm = None                        # another pad: the question goes
+        self.nav.sample = index
+        self.nav.changed()
+        rel = self.nav_sample_rel()
+        if self.slot_arm is not None:                   # armed: the pad moves the target
+            self._arm(index)
+        elif rel and self.sample_tap:
+            self.sample_tap(rel)
+
+    def _arm(self, index: int) -> None:
+        self.slot_arm = index
+        rel = self.sample_grid.rel(index) if self.sample_grid is not None else ""
+        over = f" (over {Path(rel).stem}, which stays in the sample folder)" if rel else ""
+        self.log(f"Slot {index + 1} armed{over}: the pads show the input level. "
+                 "Record starts, Note cancels.")
+        self.nav.changed()
+
+    def _grid_trim(self) -> None:
+        """Fixed Length on the Samples page (SP-C): open the selected sound's timeline on
+        the pads; pressed again, leave it as it was."""
+        if self.trimming:
+            self._end_trim()
+        elif self.record_slot() is not None or self.slot_arm is not None:
+            self.log("Finish recording first (Record stops, Note cancels).")
+            return
+        elif not self.nav_sample_rel():
+            self.log(f"Slot {self.nav.sample + 1} is empty: nothing to trim.")
+            return
+        elif self.trim_open:
+            self.slot_confirm = None
+            self.trim_open(self.nav.sample)
+        self.nav.changed()
+
+    def _grid_record(self) -> None:
+        """Record on the Samples page: arm, record, stop (SP-B2)."""
+        if self.trimming:
+            self.log("Trimming: Session saves, Note cancels.")
+            return
+        recording = self.record_slot()
+        if recording is not None:
+            if self.slot_action:
+                self.slot_action("record_stop", recording)
+        elif self.recording() and self.record_toggle:
+            self.record_toggle()                        # a take started elsewhere: stop it
+        elif self.slot_arm is not None:
+            index, self.slot_arm = self.slot_arm, None
+            if self.slot_action:
+                self.slot_action("record", index)
+            self.nav.changed()
+        else:
+            self.slot_confirm = None
+            self._arm(self.nav.sample)
+
+    def _grid_clear(self) -> None:
+        """Clear on the Samples page: ask, then Clear again deletes (SP-B2)."""
+        if self.trimming:
+            self.log("Trimming: Session saves, Note cancels.")
+            return
+        index = self.nav.sample
+        if self.slot_confirm == ("delete", index):
+            self.slot_confirm = None
+            self.nav.changed()
+            if self.slot_action:
+                self.slot_action("delete", index)
+            return
+        rel = self.nav_sample_rel()
+        if not rel:
+            self.log(f"Slot {index + 1} is already empty.")
+            return
+        self.slot_arm = None
+        self.slot_confirm = ("delete", index)
+        self.log(f"Delete {Path(rel).stem}? Press Clear again (or Session) to delete, "
+                 "Note cancels.")
+        self.nav.changed()
+
+    GRID_DIAG_LINES = 30        # grid-page button presses logged per session (SP-B2)
+
+    def _grid_diagnose(self, e: ControlEvent, action: str) -> None:
+        """Log what reaches the grid page, so the log shows what the hardware sends
+        (Roy, 2026-12-05: Shift + pad and Clear + pad seemed to do nothing)."""
+        if self._grid_diag < self.GRID_DIAG_LINES:
+            self._grid_diag += 1
+            self.log(f"Grid page: {e.device} {e.control} {e.kind} ({action}), "
+                     f"slot {self.nav.sample + 1} selected")
+
+    def _samples_arrow(self, action: str) -> None:
+        nav = self.nav
+        if self.trimming:                               # SP-C: fine-tune; ▲ ▼ start or end
+            if action in ("nav_left", "nav_right"):
+                step = (8 if self.shift_held else 1) * (1 if action == "nav_right" else -1)
+                self.trimmer.nudge(step)
+            else:
+                self.trimmer.toggle_point()
+            nav.changed()
+            return
+        if action in ("nav_left", "nav_right") and self.shift_held:
+            # Shift + ◄ ►: which voice "Use for" chooses for
+            self.instrument.step_sample_focus(1 if action == "nav_right" else -1)
+        else:
+            dx, dy = {"nav_left": (-1, 0), "nav_right": (1, 0), "nav_up": (0, -1),
+                      "nav_down": (0, 1)}[action]
+            x, y = nav.sample % 8, nav.sample // 8
+            nav.sample = max(0, min(7, y + dy)) * 8 + max(0, min(7, x + dx))
+        nav.changed()
+
+    def nav_sample_rel(self) -> str:
+        grid = self.sample_grid
+        return grid.rel(self.nav.sample) if grid is not None and self.nav.page == "samples" else ""
+
+    def _slot_leds(self, driver) -> dict:
+        """The 64 slots in their colours, empty ones dark, the selected one pulsing
+        white and its colour; a slot whose file has gone glows faintly."""
+        grid = self.sample_grid
+        leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
+        if grid is None:
+            return leds
+        if self.trimming:
+            return self._trim_leds(driver, leds)
+        library = self.sample_library
+        for i in range(64):
+            colour = grid.colour(i)
+            if colour is None:
+                continue
+            gone = library is not None and getattr(library, "result", None) is not None \
+                and library.find(grid.rel(i)) is None
+            div = 12 if gone else 2                         # 0-255 to 0-127, dim if gone
+            leds[driver.led_index("pad", i % 8, i // 8)] = tuple(c // div for c in colour)
+        now = self.clock()
+        blink = int(now * 4) % 2 == 0
+        recording = self.record_slot()
+        target = recording if recording is not None else self.slot_arm
+        if target is not None:                          # SP-B2: armed or recording
+            self._meter_leds(driver, leds)
+            on = (127, 0, 0) if recording is not None else (127, 20, 20)
+            off = (40, 0, 0) if recording is not None else OFF
+            fast = int(now * (6 if recording is not None else 2)) % 2 == 0
+            leds[driver.led_index("pad", target % 8, target // 8)] = on if fast else off
+            return leds
+        if self.slot_confirm is not None:               # waiting for Clear, Session or Note
+            j = self.slot_confirm[1]
+            leds[driver.led_index("pad", j % 8, j // 8)] = (127, 10, 0) if blink else OFF
+            return leds
+        i = self.nav.sample
+        if i == recording:
+            return leds
+        phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S
+        k = 0.5 + 0.5 * math.cos(2 * math.pi * phase)
+        base = tuple(c // 2 for c in (grid.colour(i) or (40, 40, 40)))
+        leds[driver.led_index("pad", i % 8, i // 8)] = tuple(
+            int(b + (127 - b) * k * 0.7) for b in base)
+        return leds
+
+    def _trim_leds(self, driver, leds) -> dict:
+        """SP-C: the 64 boxes left to right, top to bottom, lit by loudness in the slot's
+        colour; inside the kept part bright, outside dim. The start box is green, the end
+        box red; the one ◄ ► move blinks."""
+        t = self.trimmer
+        colour = (self.sample_grid.colour(t.slot) if self.sample_grid is not None else None) \
+            or (200, 200, 200)
+        peaks = t.peaks or (0.0,) * 64
+        first = min(63, int(t.start * 64))
+        last = max(first, min(63, int(math.ceil(t.end * 64)) - 1))
+        for i in range(64):
+            inside = first <= i <= last
+            k = (0.25 + 0.75 * peaks[i]) if inside else (0.03 + 0.12 * peaks[i])
+            leds[driver.led_index("pad", i % 8, i // 8)] = tuple(int(c / 2 * k) for c in colour)
+        blink = int(self.clock() * 4) % 2 == 0
+        for i, rgb, point in ((first, (0, 127, 20), "start"), (last, (127, 0, 0), "end")):
+            if t.point == point and not blink:
+                rgb = tuple(c // 4 for c in rgb)
+            leds[driver.led_index("pad", i % 8, i // 8)] = rgb
+        return leds
+
+    METER_FLOOR_DB = -48.0
+    PREVIEW_DB = -12.0          # SP-B2: line in heard while a slot is armed or recording
+
+    def previewing(self) -> bool:
+        return self.slot_arm is not None or self.record_slot() is not None
+
+    def _apply_input(self) -> None:
+        """Input gain and dry monitoring; while a grid slot is armed or recording, the
+        line input is heard at PREVIEW_DB at least (Roy: "there was not audio preview").
+        The Dry monitoring setting itself is not changed."""
+        dry = self.params.value("input.dry")
+        if self._previewing:
+            dry = max(dry, self.PREVIEW_DB)
+        self.engine.set_input(self.params.value("input.gain"), dry)
+
+    def _update_preview(self) -> None:
+        want = self.previewing()
+        if want != self._previewing:
+            self._previewing = want
+            self._apply_input()
+
+    def _meter_leds(self, driver, leds) -> None:
+        """Armed or recording: the whole grid is an input level meter, rising from the
+        bottom row (green, then amber, the top row red at 0 dB)."""
+        level = max(0.0, float(self.input_level() or 0.0))
+        db = 20 * math.log10(level) if level > 1e-6 else -120.0
+        rows = max(0.0, min(8.0, 8 * (db - self.METER_FLOOR_DB) / -self.METER_FLOOR_DB))
+        for k in range(8):                              # k = 0 is the bottom row
+            y = 7 - k
+            colour = (0, 110, 20) if k < 5 else (110, 80, 0) if k < 7 else (127, 0, 0)
+            lit = rows > k
+            for x in range(8):
+                leds[driver.led_index("pad", x, y)] = colour if lit else \
+                    tuple(c // 14 for c in colour)
+
+    def nav_view(self, view: str) -> None:
+        """The screen swapped picture and controls itself (NAV-B): follow it."""
+        if view in ("picture", "controls") and view != self.nav.view:
+            self.nav.view, self.nav.grab = view, False
+            self.nav.changed()
+
+    def nav_tab(self, label: str) -> None:
+        """A tab chosen on the screen (NAV-B)."""
+        if label in [g[0] for g in self.nav_groups()] and label != self.nav.tab:
+            self.nav.tab, self.nav.control, self.nav.grab = label, 0, False
+            self.nav.changed()
+
+    def update_nav(self) -> None:
+        """The field square hides a while after the arrows were last used."""
+        nav = self.nav
+        if nav.cell is not None and self.clock() - nav.cell_at > CELL_SHOW_S:
+            self.instrument.nav_cell = None
+            nav.cell = None
+            nav.changed()
+
+    def _on_selector_pad(self, e: ControlEvent) -> None:
+        if e.kind == "press" and e.control == "pad" and e.y == self.selector_row \
+                and e.x is not None and e.x < len(self.choices):
+            self._choose(self.choices[e.x])
+
+    def _choose(self, cls) -> None:
+        """An instrument chosen on the Instruments page (pad or OK). BG-A: with Shift
+        held, the current one keeps playing in the background; after Clear, the
+        background instrument fades out."""
+        if self._chooser_clear:
+            self._chooser_clear = False
+            self.nav.changed()
+            if self.bed is not None and cls is type(self.bed):
+                self.stop_bed()
+            else:
+                self.log("Clear and then an instrument stops it only while it plays in "
+                         "the background.")
+            return
+        self.select(cls.id, keep=self.shift_held)
+
+    # Events -----------------------------------------------------------------
+
+    DIAG_LINES = 40             # at most this many controller diagnostics per session
+
+    def _diagnose(self, e: ControlEvent) -> None:
+        """Log what a controller sends while its Shift is held, and messages BIOME does
+        not recognise, each once (SG-D2: Roy found Shift + knob did nothing), so the
+        log shows what the hardware really does."""
+        if e.control == "shift" and e.kind in ("press", "release"):
+            self._shift_held[e.device] = e.kind == "press"
+            return
+        if e.kind == "unmapped" and e.device != "MIDI":
+            key, text = (e.device, "unmapped", e.control), f"{e.device} sent a message BIOME does not use: {e.control}"
+        elif self._shift_held.get(e.device) and e.kind in ("press", "turn", "position"):
+            key = (e.device, "shift", e.control, e.x, e.y, e.kind)
+            where = "" if e.x is None else f" {e.x + 1}" + ("" if e.y is None else f", row {e.y + 1}")
+            text = f"With Shift held, {e.device} sent: {e.control}{where} {e.kind}"
+        else:
+            return
+        if key not in self._diag_seen and len(self._diag_seen) < self.DIAG_LINES:
+            self._diag_seen.add(key)
+            self.log(text)
+
+    def handle(self, e: ControlEvent) -> None:
+        self._diagnose(e)
+        if e.kind == "connected":
+            # Send the full LED state again, and clear every other LED too: another app
+            # may have left lights on (coexistence safeguards, 0.6.0a4).
+            driver = self.midi.driver(e.device)
+            every = driver.all_led_indices() if driver is not None else []
+            if every:
+                self._led_sent[e.device] = {i: None for i in every}
+            else:
+                self._led_sent.pop(e.device, None)
+            return
+        if e.kind == "disconnected":
+            self._on_disconnect(e.device)
+            return
+        if e.control in ("pad", "pads") and (self.selector_open or self.switching) \
+                and e.device in (self.selector_devices | self.pad_devices):
+            if e.kind == "press" and self.selector_open and e.device in self.selector_devices:
+                self._on_selector_pad(e)
+            elif e.kind == "release" and not self.switching and e.device in self.pad_devices:
+                self.instrument.handle_pad(e)    # a pad held before the selector opened
+            return
+        if e.control in ("pad", "pads") and self.nav.page == "samples" and not self.switching \
+                and e.device in self.pad_devices:
+            if e.kind == "press" and e.x is not None and e.y is not None:
+                self._on_slot_pad(e.y * 8 + e.x)
+            elif e.kind == "release":
+                self.instrument.handle_pad(e)    # a pad held before the page opened
+            return
+        if e.device in self.pad_devices and e.control in ("pad", "pads"):
+            if e.kind == "pressure":
+                self.instrument.handle_pressure(e)
+            elif e.kind in ("press", "release"):
+                self.instrument.handle_pad(e)
+            return
+        if e.control == "encoder":
+            a = self.encoder_map.get((e.device, e.y, e.x))
+            pid = self.instrument.resolve(a["parameter"], touched=True) if a else None
+            if a:
+                self._adjusting = (pid, self.clock())
+            if a and e.kind == "turn":
+                self._turn(pid, e.value)
+            elif a and e.kind == "position":     # encoder in absolute mode: treat as a fader
+                self._absolute(("enc", e.device, pid, e.x, e.y), pid, e.value)
+            return
+        if e.control == "fader":
+            a = self.fader_map.get((e.device, e.x))
+            if a:
+                pid = self.instrument.resolve(a["parameter"], touched=True)
+                if pid == "master.volume" and self.shift_held and self.bed is not None:
+                    pid = "bed.level"            # BG-A: Shift + fader 8
+                self._adjusting = (pid, self.clock())
+                self._absolute((e.device, e.x, pid), pid, e.value)
+            return
+        if e.kind in ("press", "release") and self.nav.page == "samples" and \
+                (e.device, e.control) in self.page_buttons and not self.switching:
+            if e.kind == "press":
+                action = self.page_buttons[(e.device, e.control)]
+                self._grid_diagnose(e, action)
+                if action == "trim":
+                    self._grid_trim()
+            return
+        if e.kind in ("press", "release"):
+            a = (self.button_map.get((e.device, e.control, e.x))
+                 or self.button_map.get((e.device, e.control, None)))
+            if a and a["action"] in SHARED_ACTIONS:
+                if e.kind == "press" and self.nav.page == "samples":
+                    self._grid_diagnose(e, a["action"])
+                if e.kind == "press" and not (not self.switching and
+                                              self.instrument.intercept_shared(a["action"])):
+                    self._action(a["action"])
+            elif a and not self.switching:       # the instrument's own button (2A)
+                if a["action"] in ("modifier", "shift"):
+                    self.shift_held = e.kind == "press"
+                if self.selector_open and a["action"] in ("modifier", "shift", "clear"):
+                    if a["action"] == "clear" and e.kind == "press":
+                        self._chooser_clear = not self._chooser_clear   # BG-A
+                        self.nav.changed()
+                    if e.kind == "press":
+                        return                   # on the Instruments page they are its own
+                if self.nav.page == "samples" and e.kind == "press":
+                    self._grid_diagnose(e, a["action"])
+                    if a["action"] == "clear" and self.sample_grid is not None:
+                        self._grid_clear()
+                        return
+                    if a["action"] in ("modifier", "shift", "clear"):
+                        return                   # SP-B: on the sample grid these are its own
+                self.instrument.handle_button(a["action"], e.kind == "press")
+
+    def _turn(self, pid: str, ticks: int) -> None:
+        """A relative encoder step (2C, Roy: "all knobs could be smoothed a bit"). A
+        fast turn's large steps are limited, and a continuous value glides to its new
+        position over encoder_glide_s instead of jumping; further turns during the glide
+        add to where it is heading."""
+        p = self.params[pid]
+        ticks = max(-self.max_ticks, min(self.max_ticks, int(ticks)))
+        if p.step:
+            self._turn_stepped(p, ticks)
+            return
+        glide = self._glide.get(pid) if pid in self._turning else None
+        heading = glide[1] if glide else p.normalized()      # a preset glide is ended
+        target = max(0.0, min(1.0, heading + ticks / self.ticks_full))
+        if self.encoder_glide_s <= 0:
+            self._set(pid, p.from_normalized(target))
+            return
+        self._glide[pid] = (p.normalized(), target, self.clock(), self.encoder_glide_s,
+                            p._clean(p.from_normalized(target)))
+        self._turning.add(pid)
+        self._changed[pid] = self.clock()
+
+    TICKS_PER_STEP = 6          # a stepped parameter moves one step per this many ticks
+
+    def _turn_stepped(self, p, ticks: int) -> None:
+        """Stepped parameters (key, scale, population, transpose): small turns add up
+        until they make a whole step. Without this, a step smaller than half a value
+        was rounded straight back and the knob seemed dead (Roy, 2C)."""
+        steps = max(1, round((p.maximum - p.minimum) / p.step))
+        per_full = min(self.ticks_full, steps * self.TICKS_PER_STEP)
+        pos = self._step_pos.get(p.id)
+        if pos is None or p._clean(p.from_normalized(pos)) != p.value:
+            pos = p.normalized()                 # changed elsewhere: start from its value
+        pos = max(0.0, min(1.0, pos + ticks / per_full))
+        self._step_pos[p.id] = pos
+        self._set(p.id, p.from_normalized(pos))
+
+    def _absolute(self, key: tuple, pid: str, value: float) -> None:
+        p = self.params[pid]
+        position = value / 127.0
+        if self.takeover.move(key, position, p.normalized()):
+            self._fader_hint.discard(key)
+            self._set(pid, p.from_normalized(position))
+        elif key not in self._fader_hint:
+            self._fader_hint.add(key)
+            self.log(f"{p.display()}: move the control to about {p.normalized() * 100:.0f}% "
+                     f"of its travel to take over")
+
+    ADJUST_SHOW_S = 2.5         # how long the screen shows the control last moved (2G)
+
+    def adjusting(self) -> tuple:
+        """(name, value text, species index or None, waiting for takeover) for the
+        knob or fader last moved by hand, while it is recent; else (). The picture
+        shows it, so Roy need not switch to the Controls page (2G)."""
+        if not self._adjusting:
+            return ()
+        pid, t = self._adjusting
+        if self.clock() - t > self.ADJUST_SHOW_S or pid not in self.params:
+            return ()
+        p = self.params[pid]
+        waiting = any(k[-1] == pid or (len(k) > 2 and k[2] == pid) for k in self._fader_hint)
+        return (p.name, p.value_text(), self.instrument.control_species(pid), waiting)
+
+    def _action(self, action: str) -> None:
+        if action == "mute":
+            self.toggle_mute()
+        elif action == "all_off":
+            self.all_off()
+        elif action == "selector":
+            self.open_selector(not self.selector_open)
+        elif action in ("preset_next", "preset_previous") and self.preset_step and not self.switching:
+            self.preset_step(1 if action == "preset_next" else -1)
+        elif action == "record" and self.nav.page == "samples" and self.sample_grid is not None:
+            self._grid_record()
+        elif action == "record" and self.record_toggle:
+            self.record_toggle()
+        elif action in NAV_ACTIONS or action in PAGE_ACTIONS:
+            self._navigate(action)
+
+    # Requests from the screen (via the control thread) --------------------------
+
+    def set_mute(self, muted: bool) -> None:
+        if muted != self.engine.muted:
+            self.engine.set_mute(muted)
+            self.log("MUTED" if muted else "Unmuted")
+
+    def toggle_mute(self) -> None:
+        self.set_mute(not self.engine.muted)
+
+    def all_off(self) -> None:
+        self.instrument.release_all()
+        if self.bed is not None:
+            self.bed.release_all()
+        self.log("All voices released")
+
+    def set_from_screen(self, pid: str, value: float) -> None:
+        """A parameter set on the screen. Faders on that parameter must pick it up again."""
+        self._set(pid, value)
+        self.takeover.release_parameter(pid)
+
+    def touch(self, name: str, value) -> None:
+        """A screen request for the instrument (for example "note": hold to play)."""
+        if not self.switching:
+            self.instrument.handle_touch(name, value)
+
+    # Parameters ---------------------------------------------------------------
+
+    def instrument_values(self) -> dict[str, float]:
+        """The active instrument's own parameter values (what a preset saves). A value
+        still gliding after a recall counts as already at its target."""
+        keep = getattr(self.instrument, "not_in_presets", ())
+        return {pid: self._glide[pid][4] if pid in self._glide else self.params.value(pid)
+                for pid in self.params.ids() if pid not in SHARED_PARAMETER_IDS and pid not in keep}
+
+    def apply_values(self, values: dict[str, float], glide_s: float = 0.0) -> None:
+        """Recall a preset (1C): every instrument parameter moves to its value in
+        `values`, or to its default if the preset does not mention it. Values glide over
+        `glide_s` seconds instead of jumping; stepped parameters (transpose) change at
+        once. Shared parameters (master volume) are never touched. Faders must pick the
+        new values up again (soft takeover)."""
+        now = self.clock()
+        keep = getattr(self.instrument, "not_in_presets", ())   # routing, not sound (BG-B)
+        for pid in self.params.ids():
+            if pid in SHARED_PARAMETER_IDS or pid in keep:
+                continue
+            p = self.params[pid]
+            target = p._clean(float(values.get(pid, p.default)))
+            self.takeover.release_parameter(pid)
+            self._glide.pop(pid, None)
+            self._turning.discard(pid)
+            if glide_s <= 0 or p.step or target == p.value:
+                self._set(pid, target, gliding=True)
+            else:
+                self._glide[pid] = (p.normalized(), p.normalized(target), now, glide_s, target)
+
+    def _advance_glides(self, now: float) -> None:
+        for pid, (start, target, t0, length, exact) in list(self._glide.items()):
+            f = min(1.0, (now - t0) / length)
+            p = self.params[pid]
+            if f >= 1.0:
+                del self._glide[pid]
+                self._turning.discard(pid)
+                self._set(pid, exact, gliding=True)
+            else:
+                self._set(pid, p.from_normalized(start + (target - start) * f), gliding=True)
+
+    def _set(self, pid: str, value: float, gliding: bool = False) -> None:
+        if not gliding:
+            self._glide.pop(pid, None)           # a hand on the control ends a preset glide
+            self._turning.discard(pid)
+        if not self.params[pid].set(value):
+            return
+        self._changed[pid] = self.clock()
+        if pid == "master.volume":
+            self.engine.set_master_db(self.params.value(pid))
+        elif pid in ("input.gain", "input.dry"):
+            self._apply_input()
+        elif pid == "bed.level":
+            self._apply_lanes()
+        elif pid in EFFECT_IDS:
+            self.apply_effects()
+        else:
+            self.instrument.parameter_changed(pid)
+
+    # Engine and controllers -----------------------------------------------------
+
+    def apply_effects(self) -> None:
+        """Send the active instrument's effect settings to the engine (2E); an instrument
+        without effects sets both sends to zero. A switch keeps the old instrument's
+        effects until its fade has ended, so its tail is not cut."""
+        if not hasattr(self.engine, "set_effects"):
+            return
+        values = {name: self.params.value(pid) for pid, name in EFFECT_IDS.items()
+                  if pid in self.params}
+        values = {"reverb": 0.0, "delay": 0.0, **values}
+        if self._role_fade:                       # 0.6.0a4: glide when roles change
+            self.engine.set_effects(values, glide=self._role_fade)
+        else:
+            self.engine.set_effects(values)
+
+    def engine_replaced(self, engine) -> None:
+        """The audio server restarted (or stopped): the instrument's synths are gone."""
+        self.engine = engine
+        self.apply_effects()
+        self.instrument.engine_replaced()
+        if self._leaving:
+            self._leaving[0].engine_replaced()
+        for inst in ([self.bed] if self.bed else []) + [i for i, _ in self._fading_out]:
+            inst.engine_replaced()
+        self._apply_lanes()
+
+    def _on_disconnect(self, device: str) -> None:
+        self.instrument.device_disconnected(device)
+        self.takeover.reset(device)
+        self._fader_hint = {k for k in self._fader_hint if device not in k}
+        self._led_sent.pop(device, None)
+
+    # Regular work -------------------------------------------------------------
+
+    def tick(self) -> None:
+        now = self.clock()
+        if self._leaving:
+            old, ends = self._leaving
+            if now >= ends:
+                self._finish_switch()
+            else:
+                old.update(now)                  # it may still be fading itself out
+        if self._glide and not self.switching:
+            self._advance_glides(now)
+        if not self.switching:
+            self.instrument.update(now)
+        if self.bed is not None or self._fading_out:
+            self._tick_bed(now)
+        self.update_nav()
+        self._update_preview()
+        if now - self._last_led_flush >= self.led_interval:
+            self._last_led_flush = now
+            self.flush_leds()
+        if self._changed and now - self._last_report >= 0.25:
+            self._last_report = now
+            self.log("  " + ", ".join(self.params[pid].display() for pid in self._changed))
+            self._changed.clear()
+
+    def close(self) -> None:
+        """Shutdown: the instrument fades out what it sounds and frees its resources."""
+        try:
+            if self._leaving:
+                self._leaving[0].release_resources()
+                self._leaving = None
+            if self.bed is not None:
+                self._fade_out(self.bed)
+                self.bed = None
+            while self._fading_out:
+                self._fading_out.pop()[0].release_resources()
+        finally:
+            if not self.switching:
+                try:
+                    self.instrument.deactivate()
+                finally:
+                    self.instrument.release_resources()
+            self._pending = None
+
+    # LEDs ---------------------------------------------------------------------
+
+    def desired_leds(self, device: str) -> dict[int, tuple]:
+        driver = self.midi.driver(device)
+        if driver is None:
+            return {}
+        leds: dict[int, tuple] = {}
+        if self.selector_open and device in self.selector_devices:
+            leds.update(self._selector_leds(driver))
+        elif self.switching and device in self.pad_devices:   # dark while changing over
+            leds.update({driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)})
+        elif device in self.pad_devices and self.nav.page == "samples":
+            leds.update(self._slot_leds(driver))
+        elif device in self.pad_devices:
+            leds.update(self.instrument.led_state(device, driver))
+        for (dev, row, strip), a in self.encoder_map.items():
+            if dev == device:
+                index = driver.led_index("encoder", strip, row)
+                if index is not None:
+                    colour = tuple(a.get("colour", OFF))
+                    leds[index] = tuple(self.instrument.control_colour(a["parameter"], colour))
+        for (dev, control, strip), a in self.button_map.items():
+            if dev == device:
+                index = driver.led_index(control, strip, None)
+                if index is not None:
+                    colour = tuple(a.get("colour", OFF))
+                    if (a["action"] == "mute" and not self.engine.muted) or \
+                            (a["action"] == "selector" and not self.selector_open) or \
+                            (a["action"] == "record" and not (self.recording() or self.slot_arm is not None)) or \
+                            not self._nav_button_lit(a["action"]):
+                        colour = tuple(c // 6 for c in colour)    # dim until active
+                    elif a["action"] not in SHARED_ACTIONS:
+                        colour = (OFF if self.switching
+                                  else tuple(self.instrument.button_colour(a["action"], colour)))
+                    leds[index] = colour
+        return leds
+
+    def _nav_button_lit(self, action: str) -> bool:
+        """Navigation buttons are bright when they do something now, dim otherwise."""
+        page = self.nav.page
+        if action in PAGE_ACTIONS:
+            return page == PAGE_ACTIONS[action]
+        view = self.nav.view
+        playing_nav = page is None and (view == "controls" or self.instrument.field_nav)
+        if action == "page_controls":
+            return page is None and view == "controls"
+        if action in ("nav_left", "nav_right"):
+            return page in ("instruments", "samples") or playing_nav
+        if action == "nav_up" or action == "nav_down":
+            return page == "samples" or playing_nav
+        if action == "back":
+            return page is not None or (page is None and view == "controls") or \
+                self.nav.cell is not None
+        if action == "ok":
+            return page in (None, "instruments", "samples")
+        return True
+
+    def _selector_leds(self, driver) -> dict[int, tuple]:
+        """The selector: every instrument on one pad row in its own colour, the current
+        (or the one being switched to) brightest, instruments not built yet dimmest."""
+        current = self._pending or type(self.instrument)
+        leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
+        for x, cls in enumerate(self.choices[:8]):
+            r, g, b = (c // 2 for c in cls.palette[0])       # 0-255 to 0-127
+            div = 1 if cls is current else (2 if self.bed is not None and cls is type(self.bed)
+                                            else (3 if cls.available else 6))
+            leds[driver.led_index("pad", x, self.selector_row)] = (r // div, g // div, b // div)
+        if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
+            # pulses between white and the instrument's own colour, so it stays recognisable
+            phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S
+            t = 0.5 + 0.5 * math.cos(2 * math.pi * phase)
+            own = [c // 2 for c in self.choices[self.nav.cursor].palette[0]]
+            leds[driver.led_index("pad", self.nav.cursor, self.selector_row)] = \
+                tuple(int(c + (110 - c) * t) for c in own)
+        return leds
+
+    def flush_leds(self) -> None:
+        for device in {conn.driver.name for conn in self.midi.connections.values()}:
+            driver = self.midi.driver(device)
+            desired = self.desired_leds(device)
+            sent = self._led_sent.get(device)
+            if sent:                              # LEDs nobody wants any more go dark
+                for index in sent:                # (after a switch or the selector)
+                    desired.setdefault(index, OFF)
+            if sent is None:
+                changes = desired
+            else:
+                changes = {i: c for i, c in desired.items() if sent.get(i) != c}
+            if changes and self.midi.send(device, driver.led_messages(changes)):
+                self._led_sent.setdefault(device, {}).update(changes)

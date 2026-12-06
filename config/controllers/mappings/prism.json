@@ -1,0 +1,6 @@
+{
+  "_note": "PRISM is not built yet: this placeholder mapping only names the pad controllers, so its pads can show its colour. Its real assignments arrive with the instrument. Shared controls (mute, all off, master volume, instrument selector) are in global.json.",
+  "pads": {
+    "devices": ["Launchpad Pro MK3", "Launchpad X"]
+  }
+}

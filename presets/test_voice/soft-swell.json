@@ -1,0 +1,19 @@
+{
+  "format": "biome-preset",
+  "version": 1,
+  "instrument": "test_voice",
+  "name": "Soft swell",
+  "saved": "2026-12-02T10:45:00Z",
+  "_note": "Factory example for the test voice (1C). Provisional: these show how presets work, they are not a musical design decision.",
+  "parameters": {
+    "voice.level": 0.12,
+    "voice.cutoff": 800.0,
+    "voice.rq": 0.5,
+    "voice.mod_rate": 0.08,
+    "voice.mod_depth": 0.8,
+    "voice.attack": 1.5,
+    "voice.release": 4.0,
+    "voice.pressure_depth": 1.5,
+    "voice.transpose": 0.0
+  }
+}

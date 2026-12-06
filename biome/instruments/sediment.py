@@ -1,0 +1,1022 @@
+"""SEDIMENT: audio memory and erosion (Stage 3; DESIGN_SPEC.md §7.2; ARCHITECTURE.md AD-46).
+
+Plan agreed by Roy on 2026-12-04 ("Yes and happy with you suggestions"), proposal doc
+"SEDIMENT: stage proposal". SEDIMENT keeps listening to the line input and holds the
+last two minutes as layers of earth; the Launchpad grid is a map of that past.
+
+SD-A (this milestone): the memory and the map. The audio server writes the input into
+a 120-second stereo buffer that wraps round (biome_sed_memory) and reports four times a
+second how loud and how bright the last quarter second was. Here those reports become
+the grid:
+
+- the top row is the newest stretch, each row below is older; across a row the oldest
+  pad is on the left, so sound enters at the top right and settles down the grid;
+- a pad's brightness is the loudest moment in its slice, its colour goes from earth
+  (dark, low sound) to ochre (bright sound); silence is dark.
+
+SD-B: playing. Press a pad and that moment comes back as a grain cloud (biome_sed_layer)
+on one of four layers, each with its own colour, knobs (Launch Control strips 1-4:
+speed, grain size, scatter) and fader. Velocity sets how loud it enters, pressure makes
+it denser and more present, release fades it over the Release time. A pressed pad locks
+on to its moment: the light follows that sound down the grid as it ages, and the sound
+stays the same. A fifth press takes over the quietest layer. The newest half second is
+never played, so a sound cannot instantly record itself again. Fossils, loops between
+two pads and the left column come in SD-C. Which input is
+recorded is chosen on the System page ("Sound in"), the UMC22 or the Mac's own line in.
+
+SD-C: fossils and loops (sediment_fossils.py). Shift + pad keeps that moment as a fossil
+that is never recorded over; the row under the grid holds eight, lit gold, and plays
+them like pads (Shift or Clear + a fossil forgets it). Hold one pad and press another
+in the same row: that layer loops the stretch between them. The left column: Clear
+(hold + pad stops the layer there), Latch (pads keep playing after release until pressed
+again), Reverse (the next presses play backwards), Loop length (free, 1, 2 or 4 beats at
+the Tempo) and Hold still (the map stops moving so a sound can be found; recording
+carries on underneath). Fossils are saved in presets, as files in the sample library.
+
+SD-D: shaping. Strip 5: Erosion (older moments wear: grains drop out, the sound darkens
+and crumbles, the older pad rows dim), Resample (what the layers play is written back
+into the memory, bounded) and Saturation. Layout 2 (Roy, 2026-12-05: each effect above
+its fader): strip 6 Delay time, Delay feedback, Movement; strip 7 Reverb size,
+Diffusion, Pitch drift; faders 6 and 7 the delay and reverb sends; Tempo on track ◄ ►.
+A Launch Control Shift layer (hold, or tap to latch) gives each layer strip Direction,
+Tone and Width. The upper buttons 1-4 mute a layer, the lower ones latch it.
+"""
+
+from __future__ import annotations
+
+import collections
+import math
+from types import SimpleNamespace
+
+from dataclasses import dataclass
+
+from ..core.parameters import Parameter
+from .base import Instrument
+from .sediment_fossils import (FOLDER, FOSSIL_EMPTY, FOSSIL_GOLD, FOSSILS, Fossil, Joiner,
+                               buffers, parts_folder)
+
+MEMORY_BUFFER = 98             # left; 97 right. Below the recorder's 99 and the samples
+LAYERS = 4                     # spec §7.2 minimum viable version: four playback layers
+LAYER_COLOURS = ((64, 200, 190), (236, 96, 128), (150, 120, 245), (150, 225, 90))  # 0-255
+NEWEST_S = 0.5                 # the newest stretch never played (no instant feedback)
+LAYER_AMP = 0.12               # a layer's level at full fader, velocity and pressure
+MEMORY_S = 120.0               # the memory's full length (spec §7.2: about 120 seconds)
+REPORTS_PER_S = 4              # biome_sed_memory's report_rate
+ROWS = COLS = 8
+WAVE_COLS = 48                 # SD-E: the picture's waveform columns per band
+QUIET_DB, LOUD_DB = -54.0, -6.0  # the pad brightness scale
+EARTH = (60, 34, 16)           # 0-255: dark, low sound
+OCHRE = (236, 170, 64)         # 0-255: bright sound
+MIN_LIT = 0.12                 # any sound above QUIET_DB lights at least this much
+LOOP_BEATS = (0, 1, 2, 4)      # Loop length: free (the pad's own stretch), or beats
+FOSSIL_VELOCITY = 0.8          # a fossil button has no velocity
+MAX_FOSSIL_S = 30.0            # a fossil (for example a long loop) keeps at most this much
+SOURCES = ("Input", "Other instrument", "Both")   # BG-B: Memory source
+MAX_FADING = 8                 # released layers fading out at once; more cuts the oldest short
+FLASH_S = 0.8                  # a newly kept fossil's button flashes white this long
+SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
+ERODE_EVERY_S = 1.0            # how often a playing layer's wear is brought up to date
+MIN_DIRECTION = 0.25           # Direction never quite stops (a frozen grain would hum)
+#: Launch Control Shift layer (SD-D): each knob's second meaning.
+SECOND = {"speed": "direction", "size": "tone", "scatter": "width"}   # strips 1-4 only
+TEMPO_STEP, TEMPO_STEP_SHIFT = 1.0, 10.0   # bpm per track ◄ ► press
+SHAPING = ("sediment.erosion", "sediment.resample", "sediment.movement", "sediment.drift",
+           "sediment.saturation", "sediment.diffusion")
+
+
+def level_of(peak: float) -> float:
+    """0-1 brightness for a peak amplitude, on a decibel scale."""
+    if peak <= 0:
+        return 0.0
+    db = 20 * math.log10(peak)
+    if db <= QUIET_DB:
+        return 0.0
+    return min(1.0, MIN_LIT + (1 - MIN_LIT) * (db - QUIET_DB) / (LOUD_DB - QUIET_DB))
+
+
+def colour_of(level: float, bright: float) -> tuple:
+    """RGB 0-255 for a slice: earth to ochre by brightness, scaled by level."""
+    b = max(0.0, min(1.0, bright))
+    base = [e + (o - e) * b for e, o in zip(EARTH, OCHRE)]
+    return tuple(int(round(c * level)) for c in base)
+
+
+@dataclass
+class Layer:
+    index: int                 # 0-3: colour, knobs and fader
+    node: int | None
+    pad: tuple                 # (device, x, y) that holds it
+    ago: float                 # how old the moment was when pressed (seconds)
+    at: float                  # when it was pressed (clock)
+    span_s: float              # the moment's length
+    velocity: float            # 0-1
+    pressure: float = 0.0      # 0-1
+    fossil: int | None = None  # the fossil slot it plays, or None for the memory
+    reverse: bool = False
+    end: tuple | None = None   # the second pad of a loop between two pads (SD-C)
+    latched: bool = False      # SD-D: the Launch Control's lower button keeps it playing
+
+
+class Sediment(Instrument):
+    id = "sediment"
+    name = "SEDIMENT"
+    concept = "Audio memory and erosion"
+    palette = ((184, 138, 64), (140, 128, 116))          # ochre, warm grey (spec §8)
+    sounding_word = "layer"
+    #: SD-D: the shared reverb and delay, sends at zero until turned up (faders 6 and 7).
+    effects = {"fx.reverb": 0.0, "fx.delay": 0.0, "fx.reverb_size": 0.7,
+               "fx.delay_time": 0.5, "fx.delay_feedback": 0.35}
+
+    #: BG-B: where the memory listens is a setup choice, so a preset leaves it as it is
+    not_in_presets = ("sediment.source",)
+
+    def __init__(self, host):
+        super().__init__(host)
+        self.node: int | None = None
+        self.reports: collections.deque = collections.deque(
+            maxlen=int(MEMORY_S * REPORTS_PER_S) + REPORTS_PER_S)
+        self.slices = [(0.0, 0.0)] * (ROWS * COLS)        # (level, bright), row by row
+        self.wave = ((0.0,) * WAVE_COLS,) * ROWS             # SD-E: finer, for the picture
+        self._started_at: float | None = None
+        self._active = False
+        self.layers: dict[int, Layer] = {}             # by layer index
+        self._fading: collections.deque = collections.deque()  # (node, fades until), oldest first
+        self._frame: tuple | None = None               # (write frame, clock when reported)
+        self.fossils: dict[int, Fossil] = {}           # by slot (SD-C)
+        self.modifier = False                          # Shift (Pro MK3 top-left) held
+        self.clearing = False                          # Clear held
+        self.latch = False
+        self.reverse = False
+        self.loop_beats = 0
+        self.still: float | None = None                # Hold still: when the map stopped
+        self._held: set = set()                        # pads and fossil buttons held now
+        self._joiner = Joiner()
+        self._reload = False                           # fossils to read back into the server
+        self._flash: dict[int, float] = {}             # slot: flash until (just kept)
+        self.muted: set = set()                        # SD-D: layer indices muted
+        self.shift = False                             # Launch Control Shift held
+        self.layer2 = False                            # its knob layer latched by a tap
+        self._shift_down: float | None = None
+        self._shift_used = False
+        self._eroded_at = 0.0
+
+    # Description --------------------------------------------------------------
+
+    @classmethod
+    def parameters(cls) -> list:
+        out = []
+        for n in range(1, LAYERS + 1):
+            out += [Parameter(f"sediment.speed_{n}", f"Layer {n} speed", 0.25, 2.0, 1.0,
+                              curve="exp", unit="x"),
+                    Parameter(f"sediment.size_{n}", f"Layer {n} grain size", 0.02, 1.0, 0.15,
+                              curve="exp", unit="s"),
+                    Parameter(f"sediment.scatter_{n}", f"Layer {n} scatter", 0.0, 1.0, 0.2),
+                    Parameter(f"sediment.level_{n}", f"Layer {n} level", 0.0, 1.0, 0.8),
+                    Parameter(f"sediment.direction_{n}", f"Layer {n} direction", -1.0, 1.0, 1.0),
+                    Parameter(f"sediment.tone_{n}", f"Layer {n} tone", 0.0, 1.0, 0.5),
+                    Parameter(f"sediment.width_{n}", f"Layer {n} width", 0.0, 1.0, 1.0)]
+        return out + [
+            Parameter("sediment.memory_in", "Memory in", 0.0, 1.0, 1.0),
+            # BG-B: what the memory records: the input, the other instrument playing
+            # (MYCELIUM in the background, for example), or both
+            Parameter("sediment.source", "Memory source", 0.0, 2.0, 0.0, step=1.0,
+                      labels=SOURCES),
+            Parameter("sediment.length", "Memory length", 30.0, MEMORY_S, MEMORY_S,
+                      unit="s", step=15.0),
+            Parameter("sediment.release", "Release", 0.05, 8.0, 1.5, curve="exp", unit="s"),
+            Parameter("sediment.fossil_level", "Fossil level", 0.0, 1.0, 0.8),
+            Parameter("sediment.tempo", "Tempo", 40.0, 200.0, 90.0, unit="bpm", step=1.0),
+            Parameter("sediment.erosion", "Erosion", 0.0, 1.0, 0.0),
+            Parameter("sediment.resample", "Resample", 0.0, 0.7, 0.0),
+            Parameter("sediment.movement", "Movement", 0.0, 1.0, 0.0),
+            Parameter("sediment.drift", "Pitch drift", 0.0, 1.0, 0.0),
+            Parameter("sediment.saturation", "Saturation", 0.0, 1.0, 0.0),
+            Parameter("sediment.diffusion", "Diffusion", 0.0, 1.0, 0.0),
+        ]
+
+    @classmethod
+    def describe_controls(cls, mapping: dict) -> str:
+        return ("SEDIMENT: the pads show the last two minutes of the input, newest at the "
+                "top right. Press a pad to bring that moment back; hold and press harder "
+                "for more. Shift + pad keeps a fossil; the row under the grid plays them.")
+
+    def control_groups(self) -> tuple:
+        groups = [("Memory", None, ("sediment.memory_in", "sediment.source", "sediment.length",
+                                    "sediment.release",
+                                    "sediment.fossil_level", "sediment.tempo"))]
+        groups.append(("Shaping", None, SHAPING))
+        for n in range(1, LAYERS + 1):
+            groups.append((f"Layer {n}", LAYER_COLOURS[n - 1],
+                           tuple(f"sediment.{k}_{n}" for k in ("level", "speed", "size", "scatter",
+                                                                "direction", "tone", "width"))))
+        groups.append(("Space", None, ("fx.reverb", "fx.reverb_size", "fx.delay",
+                                       "fx.delay_time", "fx.delay_feedback")))
+        return tuple(groups)
+
+    def control_species(self, pid: str) -> int | None:
+        tail = pid.rsplit("_", 1)[-1]
+        return int(tail) - 1 if pid.startswith("sediment.") and tail.isdigit() else None
+
+    # Life cycle ---------------------------------------------------------------
+
+    def activate(self) -> None:
+        self._active = True
+        self._reload = True                  # fossils freed on the last switch come back
+        self._start_memory()
+
+    def deactivate(self) -> None:
+        self._active = False
+        self.release_all()
+        self.modifier = self.clearing = False
+        self._held.clear()
+
+    def release_resources(self) -> None:
+        self._stop_memory()
+        e = self.engine
+        for fossil in self.fossils.values():
+            if e is not None and hasattr(e, "fossil_free"):
+                try:
+                    e.fossil_free(*fossil.bufs)
+                except OSError:
+                    pass
+
+    def engine_replaced(self) -> None:
+        self.node = None                     # the new server has no memory: start again
+        self.reports.clear()
+        self.layers.clear()                  # their synths went with the old server
+        self._fading.clear()                 # so did the fading ones: never cut a new node
+        self._frame = None
+        self._reload = True                  # and the fossils' buffers went too
+
+    def reset(self) -> None:
+        self.reports.clear()
+        self._refresh()
+
+    def _can_record(self) -> bool:
+        e = self.engine
+        return e is not None and hasattr(e, "memory_start") and \
+            getattr(e, "meter_node", None) is not None
+
+    def _start_memory(self) -> None:
+        if self.node is not None or not self._active or not self._can_record():
+            return
+        state, source = self._source()
+        self.node = self.engine.memory_start(MEMORY_BUFFER, MEMORY_S,
+                                             self.params.value("sediment.memory_in"),
+                                             resample=self.params.value("sediment.resample"),
+                                             **source)
+        self._source_sent = state            # (in the start: a set could arrive too early)
+        self._started_at = self.clock()
+        self.reports.clear()
+        self.log("SEDIMENT is listening: the last two minutes of the input show on the pads.")
+
+    def _other_bus(self):
+        find = getattr(self.host, "other_bus", None)
+        return find(self.host) if callable(find) else None
+
+    def _source(self) -> tuple:
+        choice = int(self.params.value("sediment.source"))
+        bus = self._other_bus() if choice else None
+        args = {"src_in": 1.0 if choice in (0, 2) else 0.0,
+                "src_other": 1.0 if choice in (1, 2) and bus is not None else 0.0}
+        if bus is not None:
+            args["other_bus"] = bus
+        return (choice, bus), args
+
+    def _send_source(self) -> None:
+        """BG-B: tell the memory what to record. Checked on every pass, because the
+        other instrument can start, stop or change place at any time."""
+        if self.node is None or self.engine is None:
+            return
+        state, args = self._source()
+        if state == getattr(self, "_source_sent", None):
+            return
+        self._source_sent = state
+        self.engine.memory_set(self.node, args)
+        choice, bus = state
+        if choice and bus is None:
+            self.log("Memory source: no other instrument is playing, so only "
+                     + ("the input is recorded." if choice == 2 else "silence is recorded."))
+
+    def _stop_memory(self) -> None:
+        if self.node is not None and self.engine is not None and hasattr(self.engine, "memory_stop"):
+            try:
+                self.engine.memory_stop(self.node, MEMORY_BUFFER)
+            except OSError:
+                pass
+        self.node = None
+
+    # Regular work -------------------------------------------------------------
+
+    def update(self, now: float) -> None:
+        if self.node is None:
+            self._start_memory()             # after an audio restart, or audio came back
+        else:
+            self._send_source()
+        if self._reload and self._active and self._can_record():
+            self._reload_fossils()
+        self._fossil_events()
+        if self.layers and now - self._eroded_at >= ERODE_EVERY_S:
+            self._eroded_at = now                # older and older: wear follows (SD-D)
+            if self.params.value("sediment.erosion") > 0:
+                for layer in self.layers.values():
+                    if layer.fossil is None:
+                        self.engine.synth_set(layer.node, {"erode": self._erode(layer)})
+        e = self.engine
+        events = getattr(e, "memory_events", None) if e is not None else None
+        fresh = False
+        while events is not None and not events.empty():
+            frame, peak, bright, _at = events.get_nowait()
+            self.reports.append((peak, bright))
+            self._frame = (frame, now)
+            fresh = True
+        if fresh and self.still is None:
+            self._refresh()
+
+    def _refresh(self) -> None:
+        """Group the reports into the 64 pads. Report i from the end is i quarter seconds
+        old; Memory length spreads the grid over 30-120 s. Not while Hold still is on."""
+        if self.still is not None:
+            return
+        length = self.params.value("sediment.length")
+        per_row = length / ROWS
+        per_pad = per_row / COLS
+        n = len(self.reports)
+        out = []
+        for y in range(ROWS):
+            for x in range(COLS):
+                newest = y * per_row + (COLS - 1 - x) * per_pad        # seconds ago
+                a = int(newest * REPORTS_PER_S)
+                b = max(a + 1, int((newest + per_pad) * REPORTS_PER_S))
+                window = [self.reports[n - 1 - i] for i in range(a, min(b, n))]
+                if not window:
+                    out.append((0.0, 0.0))
+                    continue
+                peak = max(p for p, _ in window)
+                loud = [(p, br) for p, br in window if p > 0]
+                bright = (sum(p * br for p, br in loud) / sum(p for p, _ in loud)) if loud else 0.0
+                out.append((level_of(peak), bright))
+        self.slices = out
+        # SD-E: the picture's waveform, WAVE_COLS columns a band, oldest at the left
+        per_col = per_row / WAVE_COLS
+        wave = []
+        for y in range(ROWS):
+            row = []
+            for c in range(WAVE_COLS):
+                newest = y * per_row + (WAVE_COLS - 1 - c) * per_col
+                a = int(newest * REPORTS_PER_S)
+                b = max(a + 1, int((newest + per_col) * REPORTS_PER_S))
+                peak = max((self.reports[n - 1 - i][0] for i in range(a, min(b, n))), default=0.0)
+                row.append(round(level_of(peak), 3))
+            wave.append(tuple(row))
+        self.wave = tuple(wave)
+
+    def parameter_changed(self, pid: str) -> None:
+        if pid.startswith(("sediment.speed_", "sediment.size_", "sediment.scatter_",
+                           "sediment.level_", "sediment.direction_", "sediment.tone_",
+                           "sediment.width_")):
+            n = int(pid.rsplit("_", 1)[1]) - 1
+            layer = self.layers.get(n)
+            if layer is not None:
+                self.engine.synth_set(layer.node, self._layer_args(layer))
+        elif pid == "sediment.resample" and self.node is not None and self.engine is not None:
+            self.engine.memory_set(self.node, {"resample": self.params.value(pid)})
+        elif pid in SHAPING:
+            for layer in self.layers.values():
+                self.engine.synth_set(layer.node, self._layer_args(layer))
+        elif pid == "sediment.fossil_level":
+            for layer in self.layers.values():
+                if layer.fossil is not None:
+                    self.engine.synth_set(layer.node, self._layer_args(layer))
+        elif pid == "sediment.source":
+            self._send_source()
+        elif pid == "sediment.memory_in" and self.node is not None and self.engine is not None:
+            self.engine.memory_set(self.node, {"rec": self.params.value(pid)})
+        elif pid == "sediment.length":
+            self._refresh()
+
+    # Playing (SD-B, SD-C) -------------------------------------------------------
+
+    def _pad_slice(self, x: int, y: int) -> tuple:
+        """(seconds ago of the pad's newest edge, its length) for the current length.
+        With Hold still on, the map shows the moment it stopped, so a pad is that much
+        older now."""
+        length = self.params.value("sediment.length")
+        per_pad = length / ROWS / COLS
+        ago = y * length / ROWS + (COLS - 1 - x) * per_pad
+        if self.still is not None:
+            ago += self.clock() - self.still
+        return ago, per_pad
+
+    def _sr(self) -> float:
+        e = self.engine
+        return float(e.memory_frames_per_second()) if hasattr(e, "memory_frames_per_second") else 48000.0
+
+    def _now_frame(self) -> float:
+        frame, at = self._frame
+        return frame + (self.clock() - at) * self._sr()
+
+    def _memory_frames(self) -> int:
+        return int(round(MEMORY_S * self._sr()))          # as AudioEngine.memory_start
+
+    def _loop_s(self) -> float:
+        """Loop length in seconds, or 0 for free."""
+        if not self.loop_beats:
+            return 0.0
+        return self.loop_beats * 60.0 / self.params.value("sediment.tempo")
+
+    def _layer_args(self, layer: Layer) -> dict:
+        n = layer.index + 1
+        v = self.params.value
+        p = layer.pressure
+        amp = LAYER_AMP * v(f"sediment.level_{n}") * (0.3 + 0.7 * layer.velocity) * (0.75 + 0.25 * p)
+        if layer.fossil is not None:
+            amp *= v("sediment.fossil_level")
+        if layer.index in self.muted:
+            amp = 0.0
+        d = v(f"sediment.direction_{n}")
+        d = math.copysign(max(MIN_DIRECTION, abs(d)), d if d != 0 else 1.0)
+        return {"speed": v(f"sediment.speed_{n}"), "grain": v(f"sediment.size_{n}"),
+                "scatter": v(f"sediment.scatter_{n}"), "density": 8 + 28 * p, "amp": amp,
+                "dir": -d if layer.reverse else d, "tone": v(f"sediment.tone_{n}"),
+                "width": v(f"sediment.width_{n}"), "erode": self._erode(layer),
+                "move": v("sediment.movement"), "drift": v("sediment.drift"),
+                "sat": v("sediment.saturation"), "diffuse": v("sediment.diffusion")}
+
+    def _erode(self, layer: Layer) -> float:
+        """How worn a layer's moment is: Erosion times its age over Memory length.
+        Fossils are preserved: never worn."""
+        if layer.fossil is not None:
+            return 0.0
+        age = layer.ago + (self.clock() - layer.at)
+        return self.params.value("sediment.erosion") * min(1.0, age / self.params.value("sediment.length"))
+
+    def handle_pad(self, event) -> None:
+        if event.x is None or event.y is None:
+            return
+        key = (event.device, event.x, event.y)
+        if event.kind == "press":
+            self._held.add(key)
+            velocity = max(1, event.value) / 127
+            if self.modifier:
+                self._keep_fossil(event.x, event.y)
+            elif self.clearing:
+                self._clear_pad(key, event.x, event.y)
+            elif self.latch and self._layer_at(key) is not None:
+                self._release(self._layer_at(key))          # latched: press again to stop
+            else:
+                held = [l for l in self.layers.values() if l.fossil is None and l.end is None
+                        and l.pad != key and l.pad in self._held and l.pad[0] == event.device
+                        and l.pad[2] == event.y]
+                if held:
+                    self._loop(max(held, key=lambda l: l.at), key, event.x, event.y)
+                else:
+                    self._press(key, event.x, event.y, velocity)
+        elif event.kind == "release":
+            self._held.discard(key)
+            if not self.latch:
+                for layer in list(self.layers.values()):
+                    if layer.pad == key and not layer.latched:
+                        self._release(layer)
+
+    def _layer_at(self, key) -> Layer | None:
+        return next((l for l in self.layers.values() if l.pad == key), None)
+
+    def _take_layer(self) -> int:
+        free = [i for i in range(LAYERS) if i not in self.layers]
+        if free:
+            return free[0]
+        quietest = min(self.layers.values(), key=lambda l: (   # a fifth press: the quietest
+            self.params.value(f"sediment.level_{l.index + 1}") * l.velocity, -l.at))
+        self._release(quietest, quick=True)
+        return quietest.index
+
+    def _press(self, key: tuple, x: int, y: int, velocity: float) -> None:
+        if self.node is None or self._frame is None:
+            return                            # nothing recorded yet
+        ago, span = self._pad_slice(x, y)
+        ago = max(ago, NEWEST_S)
+        filled = len(self.reports) / REPORTS_PER_S
+        if ago >= filled or ago + span > MEMORY_S:
+            return                            # nothing recorded that long ago (yet, or now)
+        loop = self._loop_s()
+        if loop:                              # Loop length: from the pad's older edge on
+            oldest = ago + span
+            span = max(0.05, min(loop, oldest - NEWEST_S))
+            ago = oldest - span
+        sr = self._sr()
+        frames = self._memory_frames()
+        start = ((self._now_frame() - (ago + span) * sr) / frames) % 1.0
+        index = self._take_layer()
+        layer = Layer(index, None, key, ago, self.clock(), span, velocity, reverse=self.reverse)
+        self._start(layer, MEMORY_BUFFER, MEMORY_BUFFER - 1, start, span * sr / frames)
+
+    def _press_fossil(self, slot: int) -> None:
+        fossil = self.fossils.get(slot)
+        if fossil is None:
+            self.log(f"Fossil {slot + 1} is empty: hold Shift and press a pad to keep a moment.")
+            return
+        loop = self._loop_s()
+        span = min(1.0, loop / fossil.seconds) if loop and fossil.seconds > 0 else 1.0
+        index = self._take_layer()
+        layer = Layer(index, None, ("fossil", slot), 0.0, self.clock(), fossil.seconds * span,
+                      FOSSIL_VELOCITY, fossil=slot, reverse=self.reverse)
+        self._start(layer, *fossil.bufs, 0.0, span)
+
+    def _start(self, layer: Layer, bufl: int, bufr: int, start: float, span: float) -> None:
+        args = self._layer_args(layer)
+        args.update({"bufl": bufl, "bufr": bufr, "start": start, "span": span,
+                     "pan": (layer.index - 1.5) * 0.25,
+                     "attack": 0.02, "release": self.params.value("sediment.release")})
+        layer.node = self.engine.synth_on("biome_sed_layer", args)
+        self.layers[layer.index] = layer
+
+    def _loop(self, layer: Layer, key: tuple, x: int, y: int) -> None:
+        """Hold one pad and press another in the same row: loop the stretch between them."""
+        now = self.clock()
+        age1 = layer.ago + (now - layer.at)               # the held moment, as old as it is now
+        ago2, span2 = self._pad_slice(x, y)
+        newer = max(NEWEST_S, min(age1, ago2))
+        older = min(MEMORY_S, max(age1 + layer.span_s, ago2 + span2))
+        if older - newer < 0.05:
+            return
+        sr, frames = self._sr(), self._memory_frames()
+        start = ((self._now_frame() - older * sr) / frames) % 1.0
+        layer.ago, layer.at, layer.span_s, layer.end = newer, now, older - newer, key
+        self.engine.synth_set(layer.node, {"start": start, "span": (older - newer) * sr / frames})
+
+    def _release(self, layer: Layer, quick: bool = False) -> None:
+        if self.layers.get(layer.index) is not layer:
+            return                            # already released (a second call must not
+        del self.layers[layer.index]          # count it twice among the fading layers)
+        if layer.node is not None and self.engine is not None:
+            if quick:
+                self.engine.synth_kill(layer.node, 0.1)
+            else:
+                release = self.params.value("sediment.release")
+                self.engine.synth_release(layer.node, release)
+                self._bound_fading(layer.node, release)
+
+    def _bound_fading(self, node: int, release: float) -> None:
+        """Fast playing with a long Release must not pile up voices (SD-F soak)."""
+        now = self.clock()
+        while self._fading and self._fading[0][1] <= now + 0.5:
+            self._fading.popleft()           # ending anyway: a cut would arrive after it is gone
+        self._fading.append((node, now + release))
+        while len(self._fading) > MAX_FADING:
+            oldest, _ = self._fading.popleft()
+            self.engine.synth_kill(oldest, 0.1)
+
+    def _clear_pad(self, key: tuple, x: int, y: int) -> None:
+        """Clear + pad: stop the layer held or latched there, or whose moment is there now."""
+        now = self.clock()
+        for layer in list(self.layers.values()):
+            if layer.pad == key or layer.end == key or (
+                    layer.fossil is None and self._layer_pad(layer, now) == (x, y)):
+                self._release(layer)
+
+    def handle_pressure(self, event) -> None:
+        value = max(0, min(127, event.value)) / 127
+        for layer in self.layers.values():
+            if event.control == "pads" or layer.pad == (event.device, event.x, event.y):
+                if abs(layer.pressure - value) > 0.02:
+                    layer.pressure = value
+                    self.engine.synth_set(layer.node, self._layer_args(layer))
+
+    def release_all(self) -> None:
+        for layer in list(self.layers.values()):
+            self._release(layer)
+
+    def handle_touch(self, name: str, value) -> None:
+        """SD-E, from the screen picture: ("pad", (x, y, pressed)) plays like a pad (at a
+        fixed velocity, no pressure); ("fossil", (slot, pressed)) like a fossil button."""
+        if name == "pad":
+            x, y, pressed = value
+            event = SimpleNamespace(device="Screen", x=int(x), y=int(y),
+                                    kind="press" if pressed else "release", value=100)
+            if 0 <= event.x < COLS and 0 <= event.y < ROWS:
+                self.handle_pad(event)
+        elif name == "fossil":
+            slot, pressed = value
+            if 0 <= int(slot) < FOSSILS:
+                self.handle_button(f"fossil_{int(slot) + 1}", bool(pressed))
+
+    def device_disconnected(self, device: str) -> None:
+        for layer in list(self.layers.values()):
+            if layer.pad[0] == device:
+                self._release(layer)
+        self._held = {k for k in self._held if k[0] != device}
+
+    @property
+    def sounding(self) -> int:
+        return len(self.layers)
+
+    # Buttons (SD-C) -------------------------------------------------------------
+
+    def handle_button(self, action: str, pressed: bool) -> None:
+        if action != "shift" and pressed:
+            self._used_with_shift()
+        if action == "shift":
+            self._shift_button(pressed)
+            return
+        if action.startswith(("mute_", "latch_")):
+            if pressed:
+                self._layer_button(action)
+            return
+        if action == "modifier":
+            if pressed and not self.modifier:
+                playing = [l for l in self.layers.values() if l.fossil is None]
+                if playing:                   # keep what is sounding (newest press)
+                    self._keep_layer(max(playing, key=lambda l: l.at))
+            self.modifier = pressed
+        elif action == "clear":
+            self.clearing = pressed
+        elif action.startswith("fossil_"):
+            slot = int(action.rsplit("_", 1)[1]) - 1
+            if not 0 <= slot < FOSSILS:
+                return
+            key = ("fossil", slot)
+            if pressed:
+                self._held.add(key)
+                if self.modifier or self.clearing:
+                    self._forget_fossil(slot)
+                elif self.latch and self._layer_at(key) is not None:
+                    self._release(self._layer_at(key))
+                else:
+                    self._press_fossil(slot)
+            else:
+                self._held.discard(key)
+                if not self.latch:
+                    for layer in list(self.layers.values()):
+                        if layer.pad == key and not layer.latched:
+                            self._release(layer)
+        elif not pressed:
+            return
+        elif action == "latch":
+            self.latch = not self.latch
+            if not self.latch:                 # let go of what no hand is holding
+                for layer in list(self.layers.values()):
+                    if layer.pad not in self._held and not layer.latched:
+                        self._release(layer)
+            self.log("Latch on: pads keep playing until pressed again." if self.latch
+                     else "Latch off.")
+        elif action == "reverse":
+            self.reverse = not self.reverse
+            self.log("Reverse: the next presses play backwards." if self.reverse
+                     else "Reverse off: the next presses play forwards.")
+        elif action == "loop_length":
+            self.loop_beats = LOOP_BEATS[(LOOP_BEATS.index(self.loop_beats) + 1) % len(LOOP_BEATS)]
+            tempo = self.params.value("sediment.tempo")
+            self.log("Loop length: free (each pad's own stretch)." if not self.loop_beats else
+                     f"Loop length: {self.loop_beats} beat{'s' if self.loop_beats > 1 else ''}"
+                     f" at {tempo:.0f} bpm.")
+        elif action in ("tempo_down", "tempo_up"):
+            # Launch Control track ◄ ► (layout 2): Tempo off the knobs; Shift held = 10 bpm
+            p = self.params["sediment.tempo"]
+            step = (TEMPO_STEP_SHIFT if self.shift else TEMPO_STEP) * (1 if action == "tempo_up" else -1)
+            value = max(p.minimum, min(p.maximum, p.value + step))
+            self.host.set_from_screen("sediment.tempo", value)
+            self.log(f"Tempo {value:.0f} bpm.")
+        elif action == "hold_still":
+            if self.still is None:
+                self.still = self.clock()
+                self.log("Hold still: the map stops moving; the memory keeps recording.")
+            else:
+                self.still = None
+                self._refresh()
+                self.log("The map moves again.")
+
+    # Launch Control (SD-D) ------------------------------------------------------------
+
+    def _shift_button(self, pressed: bool) -> None:
+        """As in MYCELIUM: held, the knobs take their second meaning; a quick tap alone
+        latches that layer until tapped again."""
+        self.shift = pressed
+        now = self.clock()
+        if pressed:
+            self._shift_down, self._shift_used = now, False
+        elif self._shift_down is not None:
+            tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
+            self._shift_down = None
+            if tap:
+                self.layer2 = not self.layer2
+                self.log("Knob layer 2: layers' direction, tone and width. "
+                         "Tap Shift to go back." if self.layer2 else "Knob layer 1")
+
+    def _used_with_shift(self) -> None:
+        if self._shift_down is not None:
+            self._shift_used = True
+
+    @property
+    def second_layer(self) -> bool:
+        return self.shift or self.layer2
+
+    def resolve(self, pid: str, touched: bool = False) -> str:
+        if touched:
+            self._used_with_shift()
+        if not self.second_layer or not pid.startswith("sediment."):
+            return pid
+        name = pid[len("sediment."):]
+        base, _, n = name.rpartition("_") if name[-1:].isdigit() else (name, "", "")
+        second = SECOND.get(base)
+        if second is None:
+            return pid
+        return f"sediment.{second}_{n}" if n else f"sediment.{second}"
+
+    def control_colour(self, pid: str, colour: tuple) -> tuple:
+        if self.second_layer and self.resolve(pid) != pid:
+            return tuple(min(127, int(c * 0.5 + 60)) for c in colour)   # paler: layer 2
+        return colour
+
+    def _layer_button(self, action: str) -> None:
+        """Upper buttons 1-4 mute a layer; lower buttons 1-4 latch the one playing (press
+        again to let it go)."""
+        kind, n = action.split("_")
+        index = int(n) - 1
+        if not 0 <= index < LAYERS:
+            return
+        layer = self.layers.get(index)
+        if kind == "mute":
+            if index in self.muted:
+                self.muted.discard(index)
+            else:
+                self.muted.add(index)
+            if layer is not None:
+                self.engine.synth_set(layer.node, self._layer_args(layer))
+            self.log(f"Layer {n} {'muted' if index in self.muted else 'on'}.")
+        elif layer is not None:
+            if layer.latched:
+                self._release(layer)
+            else:
+                layer.latched = True
+                self.log(f"Layer {n} latched: it keeps playing. Press again to let it go.")
+
+    def button_colour(self, action: str, colour: tuple) -> tuple:
+        def dim(c, k=0.22):
+            return tuple(int(v * k) for v in c)
+        if action.startswith(("mute_", "latch_")):
+            index = int(action.split("_")[1]) - 1
+            own = tuple(c // 2 for c in LAYER_COLOURS[index % LAYERS])
+            if action.startswith("mute_"):
+                return dim(own, 0.12) if index in self.muted else own
+            layer = self.layers.get(index)
+            return own if layer is not None and layer.latched else dim(own, 0.15)
+        if action == "modifier":
+            return colour if self.modifier else dim(colour)
+        if action == "clear":
+            return colour if self.clearing else dim(colour)
+        if action in ("latch", "reverse", "hold_still"):
+            on = {"latch": self.latch, "reverse": self.reverse,
+                  "hold_still": self.still is not None}[action]
+            return colour if on else dim(colour)
+        if action == "loop_length":
+            return dim(colour, (0.22, 0.5, 0.75, 1.0)[LOOP_BEATS.index(self.loop_beats)])
+        if action.startswith("fossil_"):
+            slot = int(action.rsplit("_", 1)[1]) - 1
+            if self._flash.get(slot, 0) > self.clock():
+                return (127, 127, 110)        # just kept: a white flash
+            playing = next((l for l in self.layers.values() if l.fossil == slot), None)
+            if playing is not None:
+                k = 0.65 + 0.35 * math.sin(self.clock() * 2 * math.pi * 2)
+                return tuple(int(c * k) // 2 for c in LAYER_COLOURS[playing.index])
+            return FOSSIL_GOLD if slot in self.fossils else FOSSIL_EMPTY
+        return colour
+
+    # Fossils (SD-C) ---------------------------------------------------------------
+
+    def _library(self):
+        library = getattr(self.host, "sample_library", None)
+        return library if library is not None and library.user_folder is not None else None
+
+    def _keep_fossil(self, x: int, y: int) -> None:
+        """Shift + pad (nothing playing): keep that pad's moment."""
+        ago, span = self._pad_slice(x, y)
+        self._keep_moment(max(ago, NEWEST_S), span, f"pad {x + 1}, row {y + 1}")
+
+    def _keep_layer(self, layer: Layer) -> None:
+        """Shift while a pad plays (Roy, 2026-12-05: "much better if heard something cool
+        while playing and then save it as a fossil"): keep what that layer is playing,
+        the whole loop if it loops between two pads."""
+        age = layer.ago + (self.clock() - layer.at)
+        self._keep_moment(age, layer.span_s, f"layer {layer.index + 1}")
+
+    def _moment_peak(self, ago: float, span: float) -> float:
+        """The loudest report in a stretch `ago` to `ago + span` seconds back."""
+        n = len(self.reports)
+        a = int(ago * REPORTS_PER_S)
+        b = max(a + 1, int(math.ceil((ago + span) * REPORTS_PER_S)))
+        return max((self.reports[n - 1 - i][0] for i in range(a, min(b, n))), default=0.0)
+
+    def _keep_moment(self, ago: float, span: float, what: str) -> None:
+        if self.node is None or self._frame is None or not hasattr(self.engine, "fossil_keep"):
+            self.log("Nothing to keep yet: SEDIMENT has not recorded anything.")
+            return
+        slot = next((i for i in range(FOSSILS) if i not in self.fossils), None)
+        if slot is None:
+            self.log("All 8 fossils are kept: hold Shift and press a fossil button to clear one.")
+            return
+        span = min(span, MAX_FOSSIL_S)
+        filled = len(self.reports) / REPORTS_PER_S
+        if ago >= filled or ago + span > MEMORY_S:
+            self.log("Nothing kept: that moment has not been recorded yet, or has gone.")
+            return
+        if level_of(self._moment_peak(ago, span)) == 0.0:
+            self.log(f"Nothing kept: {what} is silent there. Keep a moment that lights up.")
+            return
+        sr = self._sr()
+        start = int(round(self._now_frame() - (ago + span) * sr))
+        fossil = Fossil(slot, span)
+        library = self._library()
+        if library is not None:
+            stamp = f"{slot}-{int(self.clock() * 1000)}"
+            folder = parts_folder()
+            fossil.parts = (str(folder / f"fossil-{stamp}-L.wav"), str(folder / f"fossil-{stamp}-R.wav"))
+            fossil.state = "saving"
+        bl, br = fossil.bufs
+        self.engine.fossil_keep([(bl, MEMORY_BUFFER), (br, MEMORY_BUFFER - 1)], start,
+                                int(round(span * sr)), self._memory_frames(),
+                                fossil.parts or None)
+        self.fossils[slot] = fossil
+        self._flash[slot] = self.clock() + FLASH_S
+        self.log(f"Fossil {slot + 1} kept from {what} ({span:.1f} s): press its gold button "
+                 "under the grid to play it.")
+
+    def _forget_fossil(self, slot: int, quiet: bool = False) -> None:
+        fossil = self.fossils.pop(slot, None)
+        if fossil is None:
+            return
+        for layer in list(self.layers.values()):
+            if layer.fossil == slot:
+                self._release(layer, quick=True)
+        if self.engine is not None and hasattr(self.engine, "fossil_free"):
+            self.engine.fossil_free(*fossil.bufs)
+        if not quiet:
+            self.log(f"Fossil {slot + 1} cleared." + (f" Its file stays in the sample library "
+                                                      f"({fossil.rel})." if fossil.rel else ""))
+
+    def _load_fossil(self, slot: int, rel: str) -> bool:
+        library = getattr(self.host, "sample_library", None)
+        sample = library.find(rel) if library is not None else None
+        if sample is None:
+            self.log(f"Fossil {slot + 1} ({rel}) is not in the sample library any more.")
+            return False
+        self.fossils[slot] = Fossil(slot, sample.seconds, rel)
+        if self._can_record() and hasattr(self.engine, "fossil_load"):
+            self.engine.fossil_load(*buffers(slot), str(sample.path), sample.channels)
+        return True
+
+    def _reload_fossils(self) -> None:
+        self._reload = False
+        lost = []
+        for slot, fossil in sorted(self.fossils.items()):
+            if fossil.rel:
+                if not self._load_fossil(slot, fossil.rel):
+                    del self.fossils[slot]
+            else:
+                lost.append(slot + 1)
+                del self.fossils[slot]
+        if lost:
+            self.log(f"Fossil{'s' if len(lost) > 1 else ''} {', '.join(map(str, lost))} "
+                     "had not been saved to the sample library and could not be kept.")
+
+    def _fossil_events(self) -> None:
+        e = self.engine
+        events = getattr(e, "fossil_events", None) if e is not None else None
+        while events is not None and not events.empty():
+            event = events.get_nowait()
+            kind, command, buf = event[:3]
+            fossil = next((f for f in self.fossils.values() if buf in f.bufs), None)
+            if fossil is None:
+                continue
+            if kind == "fail":
+                why = event[3] if len(event) > 3 and event[3] else "the audio server refused it"
+                if command == "/b_write":
+                    fossil.state, fossil.parts = "ready", ()
+                    self.log(f"Fossil {fossil.slot + 1} could not be saved ({why}); it plays "
+                             "until BIOME stops.")
+                elif command == "/b_allocReadChannel":
+                    self.log(f"Fossil {fossil.slot + 1} could not be loaded ({why}).")
+                    self.fossils.pop(fossil.slot, None)
+            elif command == "/b_write" and fossil.state == "saving":
+                fossil.written.add(buf)
+                library = self._library()
+                if len(fossil.written) == 2 and library is not None:
+                    root = library.user_folder
+                    self._joiner.start(fossil.slot, fossil.parts, root / FOLDER, root)
+        for slot, parts, rel, problem in self._joiner.poll():
+            fossil = self.fossils.get(slot)
+            if fossil is None or fossil.parts != parts:
+                continue                     # cleared meanwhile
+            fossil.state, fossil.parts = "ready", ()
+            if rel:
+                fossil.rel = rel
+                library = self._library()
+                if library is not None:
+                    library.rescan()
+                self.log(f"Fossil {slot + 1} saved to the sample library: {rel}")
+            else:
+                self.log(f"Fossil {slot + 1} could not be saved ({problem}); it plays until "
+                         "BIOME stops.")
+
+    # Presets: fossils are files in the sample library, saved like chosen sounds ------
+
+    def sample_choices(self) -> dict:
+        return {f"fossil_{s + 1}": f.rel for s, f in sorted(self.fossils.items()) if f.rel}
+
+    def use_samples(self, choices: dict) -> None:
+        """A preset with fossils brings back its own set; one without leaves them as
+        they are."""
+        wanted = {}
+        for k, v in (choices or {}).items():
+            tail = str(k).rsplit("_", 1)[-1]
+            if str(k).startswith("fossil_") and tail.isdigit() and 1 <= int(tail) <= FOSSILS and v:
+                wanted[int(tail) - 1] = str(v)
+        if not wanted:
+            return
+        for slot in list(self.fossils):
+            self._forget_fossil(slot, quiet=True)
+        for slot, rel in sorted(wanted.items()):
+            self._load_fossil(slot, rel)
+
+    def _layer_pad(self, layer: Layer, now: float) -> tuple | None:
+        """Where that moment is on the grid now (it settles down as it ages). With Hold
+        still on, where it is on the stopped map."""
+        if layer.fossil is not None:
+            return None
+        length = self.params.value("sediment.length")
+        t = self.still if self.still is not None else now
+        age = layer.ago + (t - layer.at)
+        return self._age_pad(age, length)
+
+    @staticmethod
+    def _age_pad(age: float, length: float) -> tuple | None:
+        if age >= length or age < 0:
+            return None
+        per_row = length / ROWS
+        y = int(age // per_row)
+        x = COLS - 1 - int((age - y * per_row) // (per_row / COLS))
+        return max(0, min(COLS - 1, x)), y
+
+    # Output -------------------------------------------------------------------
+
+    def led_state(self, device: str, driver) -> dict:
+        leds = {}
+        wear = self.params.value("sediment.erosion") * 0.6
+        for y in range(ROWS):
+            k = 1.0 - wear * y / (ROWS - 1)           # SD-D: older rows darken with erosion
+            for x in range(COLS):
+                level, bright = self.slices[y * COLS + x]
+                r, g, b = colour_of(level * k, bright * k)
+                leds[driver.led_index("pad", x, y)] = (r // 2, g // 2, b // 2)   # 0-127
+        now = self.clock()
+        pulse = 0.65 + 0.35 * math.sin(now * 2 * math.pi * 2)   # BIOME's own pulse (R4)
+        for layer in self.layers.values():
+            where = self._layer_pad(layer, now)
+            k = pulse * (0.7 + 0.3 * layer.pressure)
+            colour = tuple(int(c * k) // 2 for c in LAYER_COLOURS[layer.index])
+            if where is not None:
+                leds[driver.led_index("pad", *where)] = colour
+            if layer.end is not None and layer.end[0] == device:    # a loop's other end
+                leds[driver.led_index("pad", layer.end[1], layer.end[2])] = tuple(
+                    c * 2 // 3 for c in colour)
+        return leds
+
+    def visual_state(self) -> dict:
+        length = self.params.value("sediment.length")
+        return {
+            "strata": tuple((round(l, 3), round(b, 3)) for l, b in self.slices),
+            "memory_length": length,
+            "memory_filled": min(MEMORY_S, len(self.reports) / REPORTS_PER_S),
+            "listening": self.node is not None,
+            "layers": tuple((l.index, self._layer_pad(l, self.clock())) for l in self.layers.values()),
+            "fossils": tuple((s, round(f.seconds, 2)) for s, f in sorted(self.fossils.items())),
+            "still": self.still is not None,
+            # SD-E: the cross-section
+            "wave": self.wave,
+            "erosion": round(self.params.value("sediment.erosion"), 3),
+            "marks": self._marks(),
+        }
+
+    def _marks(self) -> tuple:
+        """Where each playing layer reads, for the picture: (layer, band, x from, x to as
+        0-1 of the band, fossil slot or -1, pressure). A loop spans its two pads."""
+        out = []
+        now = self.clock()
+        length = self.params.value("sediment.length")
+        per_row = length / ROWS
+        t = self.still if self.still is not None else now
+        for l in self.layers.values():
+            if l.fossil is not None:
+                out.append((l.index, -1, 0.0, 1.0, l.fossil, round(l.pressure, 2)))
+                continue
+            age = l.ago + (t - l.at)
+            if age < 0 or age + l.span_s > length + per_row:
+                continue
+            y = int(age // per_row)
+            if y >= ROWS:
+                continue
+            newest = 1.0 - (age - y * per_row) / per_row          # 0-1, right = newer
+            oldest = newest - l.span_s / per_row
+            out.append((l.index, y, round(max(0.0, oldest), 3), round(min(1.0, newest), 3), -1,
+                        round(l.pressure, 2)))
+        return tuple(out)

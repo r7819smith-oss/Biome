@@ -1,0 +1,303 @@
+"""BG-A: one instrument keeps playing in the background (the "bed") while another is in
+front. Fake hardware and engine; the lane routing uses the real LaneEngine view."""
+
+import unittest
+
+from biome.core.parameters import build_parameters
+from biome.core.session import BUSY_S, PlaySession, Seat, load_mapping
+from biome.engine.engine import AudioEngine, LaneEngine
+from biome.hal.controllers import load_profiles
+from biome.hal.events import ControlEvent
+from biome.hal.midi import MidiManager
+from biome.instruments import INSTRUMENTS
+from biome.instruments.mycelium import Mycelium
+from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+from test_sediment import MemoryEngine
+from test_session import FakeEngine
+
+LPP = "Launchpad Pro MK3"
+LCX = "Launch Control XL 3"
+
+
+class LaneFake(MemoryEngine):
+    """A fake engine with lanes, like AudioEngine's (AD-49)."""
+
+    LANES = 3
+    lane = AudioEngine.lane
+
+    def __init__(self):
+        super().__init__()
+        self.mix_bus = 4
+        self.lane_buses = (10, 12, 14)
+        self.lane_amps = [1.0, 1.0, 1.0]
+        self._lane_views = {}
+        self.dsp_avg = 0.0
+        self.sources = []
+
+    def memory_start(self, buf, seconds, rec=1.0, resample=0.0, **source):
+        self.sources.append(dict(source))
+        return MemoryEngine.memory_start(self, buf, seconds, rec, resample, **source)
+
+    def memory_set(self, node, params):
+        if "src_in" in params:
+            self.sources.append(dict(params))
+        MemoryEngine.memory_set(self, node, params)
+
+    def set_lane_amp(self, index, amp, lag=0.5):
+        self.lane_amps[index] = amp
+        self.lane_lags = getattr(self, "lane_lags", {})
+        self.lane_lags[index] = lag
+
+    def synth_on(self, synthdef, params, at=0.0):
+        node = FakeEngine.synth_on(self, synthdef, params)     # (no super(): runs on views)
+        self.calls.append(("bus", node, self.mix_bus))
+        return node
+
+
+def ev(device, kind, control, value=0, x=None, y=None):
+    return ControlEvent(device, kind, control, value, x, y)
+
+
+class BedTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 100.0
+        self.midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        self.midi.poll(force=True)
+        self.engine = LaneFake()
+        self.log = []
+        self.s = PlaySession(self.engine, self.midi, build_parameters(Mycelium, -18.0),
+                             load_mapping("mycelium"), Mycelium, log=self.log.append,
+                             clock=lambda: self.now, choices=list(INSTRUMENTS.values()),
+                             switch_fade_s=1.0)
+        for e in self.midi.drain():
+            self.s.handle(e)
+
+    def advance(self, seconds, steps=10):
+        for _ in range(steps):
+            self.now += seconds / steps
+            self.s.tick()
+
+    def chooser(self):
+        self.s.handle(ev(LPP, "press", "top_8"))         # Projects: the Instruments page
+        self.assertTrue(self.s.selector_open)
+
+    def pick(self, iid):
+        x = [c.id for c in self.s.choices].index(iid)
+        self.s.handle(ev(LPP, "press", "pad", 100, x, self.s.selector_row))
+
+    def test_shift_keeps_the_current_instrument_playing(self):
+        myc = self.s.instrument
+        self.advance(2)
+        self.chooser()
+        self.s.handle(ev(LPP, "press", "corner_top_left"))   # Shift
+        self.pick("sediment")
+        self.s.handle(ev(LPP, "release", "corner_top_left"))
+        self.assertIs(self.s.bed, myc, "MYCELIUM plays on in the background")
+        self.assertEqual(type(self.s.instrument).id, "sediment")
+        self.assertFalse(self.s.switching, "no fade: the new one starts at once")
+        self.assertNotEqual(myc.host.lane, self.s.instrument.host.lane)
+        self.assertEqual(self.engine.lane_amps[self.s.instrument.host.lane], 1.0)
+        self.assertAlmostEqual(self.engine.lane_amps[myc.host.lane], 10 ** (-6 / 20))
+        ticks = []
+        myc.update = lambda now, f=myc.update: (ticks.append(now), f(now))
+        self.advance(1)
+        self.assertTrue(ticks, "the background instrument keeps living")
+        self.assertIs(myc.params, self.s.registry_for(Mycelium), "with its own parameters")
+        self.assertIsNot(myc.params, self.s.params)
+
+    def test_each_instrument_plays_into_its_own_lane(self):
+        view = self.engine.lane(1)
+        self.assertIsInstance(view, LaneEngine)
+        node = view.synth_on("biome_sed_layer", {})
+        self.assertIn(("bus", node, 12), self.engine.calls)
+        view.memory_node = 77                          # set on the view: set on the engine
+        self.assertEqual(self.engine.memory_node, 77)
+        self.assertEqual(self.engine.mix_bus, 4, "the engine's own mix bus is untouched")
+        self.assertIsInstance(self.s.instrument.host, Seat)
+        self.assertEqual(self.s.instrument.engine.mix_bus,
+                         self.engine.lane_buses[self.s.instrument.host.lane])
+
+    def test_background_level_and_shift_fader_8(self):
+        self.s.select("sediment", keep=True)
+        lane = self.s.bed.host.lane
+        self.s.set_from_screen("bed.level", -20.0)
+        self.assertAlmostEqual(self.engine.lane_amps[lane], 0.1)
+        self.s.set_from_screen("bed.level", -40.0)      # the minimum is off
+        self.assertEqual(self.engine.lane_amps[lane], 0.0)
+        self.s.set_from_screen("bed.level", -6.0)
+        master = self.s.params.value("master.volume")
+        self.s.handle(ev(LCX, "press", "shift"))
+        for v in (0, 64, 127, 127):                    # soft takeover: pick it up, then up
+            self.s.handle(ev(LCX, "position", "fader", v, 7))
+        self.s.handle(ev(LCX, "release", "shift"))
+        self.assertEqual(self.s.params.value("bed.level"), 0.0)
+        self.assertEqual(self.s.params.value("master.volume"), master, "master untouched")
+
+    def test_swapping_glides_levels_and_effects_over_the_swap_fade(self):
+        """0.6.0a4 (Roy): no volume jump when the two change places; 8 s to start."""
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        sed = self.s.instrument
+        self.assertEqual(self.engine.lane_lags[myc.host.lane], 8.0)
+        self.assertEqual(self.engine.effects_glide, 8.0, "effects glide too")
+        self.s.set_from_screen("bed.fade", 3.0)
+        self.s.select("mycelium", keep=True)             # change places
+        self.assertIs(self.s.bed, sed)
+        self.assertEqual(self.engine.lane_lags[myc.host.lane], 3.0)
+        self.assertEqual(self.engine.lane_lags[sed.host.lane], 3.0)
+        self.assertEqual(self.engine.effects_glide, 3.0)
+        self.s.set_from_screen("bed.level", -20.0)       # the level control stays quick
+        self.assertEqual(self.engine.lane_lags[sed.host.lane], 0.5)
+        self.s.set_from_screen("fx.reverb", 0.5)
+        self.assertEqual(self.engine.effects_glide, 0.3, "knobs stay quick")
+
+    def test_swap_fade_is_on_the_system_page_and_shared(self):
+        from biome.ui.system import INPUT_IDS
+        self.assertIn("bed.fade", INPUT_IDS)
+        self.s.set_from_screen("bed.fade", 12.0)
+        self.s.select("sediment", keep=True)
+        self.assertEqual(self.s.params.value("bed.fade"), 12.0, "same value in every instrument")
+
+    def test_choosing_the_background_brings_it_forward(self):
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        sed = self.s.instrument
+        self.s.select("mycelium")                       # plain: SEDIMENT fades out
+        self.assertIs(self.s.instrument, myc)
+        self.assertIsNone(self.s.bed)
+        self.assertEqual(self.engine.lane_amps[myc.host.lane], 1.0)
+        self.assertFalse(sed._active, "the old front one fades out")
+        self.advance(1.5)
+        self.assertEqual(self.s._fading_out, [])
+        self.s.select("sediment", keep=True)
+        sed2 = self.s.instrument
+        self.s.select("mycelium", keep=True)            # with Shift: they change places
+        self.assertIs(self.s.instrument, myc)
+        self.assertIs(self.s.bed, sed2)
+        self.assertTrue(sed2._active, "still playing in the background")
+
+    def test_clear_then_its_pad_stops_the_background(self):
+        self.s.select("sediment", keep=True)
+        sed = self.s.instrument
+        self.s.select("mycelium")                        # MYCELIUM forward, SEDIMENT gone
+        self.s.select("sediment", keep=True)
+        self.chooser()
+        self.s.handle(ev(LPP, "press", "left_3"))       # Clear
+        self.pick("sediment")                           # the front one: not stopped
+        self.assertIsNotNone(self.s.bed)
+        self.assertTrue(self.s.selector_open, "the page stays open")
+        self.s.handle(ev(LPP, "press", "left_3"))
+        self.pick("mycelium")
+        self.assertIsNone(self.s.bed)
+        self.assertEqual(type(self.s.instrument).id, "sediment", "the front one carries on")
+        self.advance(1.5)
+        self.assertEqual(self.s._fading_out, [])
+        del sed
+
+    def test_one_background_at_a_time(self):
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        sed = self.s.instrument
+        self.s.select("test_voice", keep=True)
+        self.assertIs(self.s.bed, sed)
+        self.assertIn(myc, [i for i, _ in self.s._fading_out])
+        lanes = {self.s.instrument.host.lane, sed.host.lane, myc.host.lane}
+        self.assertEqual(len(lanes), 3, "three lanes: front, background, fading")
+
+    def test_too_busy_fades_the_background_out(self):
+        self.s.select("sediment", keep=True)
+        self.engine.dsp_avg = 95.0
+        self.advance(BUSY_S + 0.5, steps=30)
+        self.assertIsNone(self.s.bed)
+        self.assertTrue(any("too busy" in line for line in self.log))
+        self.assertEqual(type(self.s.instrument).id, "sediment", "the front one carries on")
+
+    def test_all_off_and_audio_restart_reach_the_background(self):
+        self.s.select("sediment", keep=True)
+        bed = self.s.bed
+        calls = []
+        bed.release_all = lambda: calls.append("off")
+        bed.engine_replaced = lambda: calls.append("replaced")
+        self.s.all_off()
+        engine = LaneFake()
+        self.s.engine_replaced(engine)
+        self.assertEqual(calls, ["off", "replaced"])
+        self.assertAlmostEqual(engine.lane_amps[bed.host.lane], 10 ** (-6 / 20))
+
+    def test_selector_shows_the_background_brighter(self):
+        self.s.select("sediment", keep=True)
+        self.chooser()
+        driver = self.midi.driver(LPP)
+        leds = self.s.desired_leds(LPP)
+        row = self.s.selector_row
+        ids = [c.id for c in self.s.choices]
+        bed = leds[driver.led_index("pad", ids.index("mycelium"), row)]
+        other = leds[driver.led_index("pad", ids.index("test_voice"), row)]
+        self.assertGreater(sum(bed), sum(other))
+
+    def test_close_stops_both(self):
+        self.s.select("sediment", keep=True)
+        bed = self.s.bed
+        freed = []
+        bed.release_resources = lambda f=bed.release_resources: (freed.append(1), f())
+        self.s.close()
+        self.assertEqual(freed, [1])
+        self.assertIsNone(self.s.bed)
+
+
+class MemorySourceTests(unittest.TestCase):
+    setUp = BedTests.setUp
+    advance = BedTests.advance
+
+    def sources(self):
+        return self.engine.sources
+
+    def test_sediment_records_mycelium_in_the_background(self):
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        self.advance(0.2)
+        self.assertEqual(self.sources()[-1], {"src_in": 1.0, "src_other": 0.0},
+                         "the input, as before")
+        self.s.set_from_screen("sediment.source", 1)       # Other instrument
+        last = self.sources()[-1]
+        self.assertEqual(last["src_other"], 1.0)
+        self.assertEqual(last["src_in"], 0.0)
+        self.assertEqual(last["other_bus"], self.engine.lane_buses[myc.host.lane])
+        self.s.set_from_screen("sediment.source", 2)       # Both
+        self.assertEqual((self.sources()[-1]["src_in"], self.sources()[-1]["src_other"]), (1.0, 1.0))
+        n = len(self.sources())
+        self.advance(0.5)
+        self.assertEqual(len(self.sources()), n, "sent only when something changes")
+        self.s.stop_bed()                                   # nothing else plays now
+        self.advance(0.1)
+        self.assertEqual(self.sources()[-1], {"src_in": 1.0, "src_other": 0.0})
+        self.assertTrue(any("no other instrument" in line for line in self.log))
+
+    def test_in_the_background_it_records_the_front_one(self):
+        self.s.select("sediment")
+        self.advance(1.5)
+        sed = self.s.instrument
+        self.s.set_from_screen("sediment.source", 1)
+        self.s.select("mycelium", keep=True)                # SEDIMENT now in the background
+        self.advance(0.1)
+        myc = self.s.instrument
+        self.assertIs(self.s.bed, sed)
+        self.assertEqual(self.sources()[-1]["other_bus"], self.engine.lane_buses[myc.host.lane])
+
+    def test_a_preset_leaves_the_source_alone(self):
+        self.s.select("sediment", keep=True)
+        self.s.set_from_screen("sediment.source", 2)
+        self.assertNotIn("sediment.source", self.s.instrument_values())
+        self.s.apply_values({})                             # defaults
+        self.assertEqual(self.s.params.value("sediment.source"), 2)
+
+    def test_the_choice_is_on_the_memory_tab(self):
+        self.s.select("sediment", keep=True)
+        tabs = dict((g[0], g[2]) for g in self.s.instrument.control_groups())
+        self.assertIn("sediment.source", tabs["Memory"])
+        self.assertEqual(self.s.params["sediment.source"].labels,
+                         ("Input", "Other instrument", "Both"))
+
+
+if __name__ == "__main__":
+    unittest.main()

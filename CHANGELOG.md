@@ -1,0 +1,921 @@
+# CHANGELOG
+
+## 0.6.0a5 (ORBITAL OR-B: notes, 2026-12-06)
+
+- Roy approved 0.6.0a4 (smoother swaps and safeguards): "test passed".
+- **Objects play notes** as well as humming, each family in its own voice: **Bell**
+  (objects 1-2), **Pluck** (3-4), **Glass** (5-6) and a low, marimba-like **Low** (7-8).
+  - At its **closest pass** to the sun (orbits that swing in and out; a near circle or
+    skimming the sun plays no pass note). The closer to the sun, the higher the note.
+  - A soft note each time it **completes an orbit**: the orbit's "downbeat".
+  - A louder note when **two objects collide**; they now bounce apart. Gentle touches
+    bounce without a note. Fader 5 sets the collision level (down = silent).
+  - The pad flashes white where a note plays; on the screen a white ripple spreads.
+- **Scale and Key** (Controls, new Notes tab), as in MYCELIUM; A minor pentatonic to
+  start. The hums follow them too.
+- **Keeping it musical:** Global activity (strip 8, middle knob) is the most notes a
+  second (8 to start, 1-16). Each object waits at least 120 ms between notes, and at
+  most 16 notes ring at once. Mass (top knobs) also sets how long a note rings.
+- **Quantise** (Pro MK3 left column, fifth button; lit when on): notes snap to
+  sixteenths of the **Tempo** (90 bpm to start). The Launch Control's track ◄ ► step
+  the tempo by 1 bpm, or 10 with Shift held. Off at the start (free and ambient).
+- **Hum level** (Notes tab) turns the hums down relative to the notes.
+- **Choosing MYCELIUM's sounds on the phone and iPad** (Roy's request): on the Controls
+  page, the Spore, Wanderer and Resonator tabs (and any species that can play a sound)
+  start with a "Sound: <name> · Choose sound ›" button that opens the Sounds page for
+  that species. On the Sounds page the species that play a sound now come first, marked
+  ♪; the others are dimmed and the page says to switch their Grains on to hear one.
+- Fixed: in a long ORBITAL run the notes could push hums out of BIOME's list of playing
+  synths, so 26 hums were left sounding. Notes are now never added to that list.
+
+## 0.6.0a4 (smoother swaps and safeguards for living alongside other apps, 2026-12-06)
+
+- Roy approved ORBITAL OR-A (0.6.0a3) and SEDIMENT recording the background (0.6.0a2)
+  on 2026-12-06 ("that works and so does ... Sediment").
+- **Smoother swaps** (Roy: "a noticeable volume jump / slight glitch" when MYCELIUM and
+  SEDIMENT change places). When the front and background instruments change places, or
+  one goes to the background, their levels now glide over the **Swap fade** (8 seconds
+  to start; System page, 0.5 to 20 s), and so do the delay and reverb as they move to
+  the new front instrument's settings. The Background level control and the effect
+  knobs still respond quickly.
+- **Lights cleared on connect:** when BIOME takes the Launchpad and Launch Control it
+  sets every light, turning off any left on by another app.
+- **Audio server watchdog:** if BIOME is ever force-quit, its audio server now stops
+  within about a second instead of carrying on sounding.
+- **BIOME's own log:** everything BIOME prints also goes to `~/BIOME/logs/biome.log`
+  (kept to about 1 MB, with the 5 before it), and a hard crash leaves a trace in
+  `~/BIOME/logs/crash.log`.
+- **Status file:** `~/BIOME/run/biome.status` says whether BIOME is starting, ready,
+  has a problem or is stopping, with its version, audio, controllers and phone page
+  port. It is removed when BIOME quits; one left behind means BIOME crashed.
+- **Gig mode:** `./run_mac.sh --no-update` (this time) or `python -m biome --gig-mode on`
+  (remembered) turns off the update check at start and the update buttons.
+- On the Mac mini scripts (PR 2 branch): `stop --force` now ends only BIOME's own audio
+  server, never another app's.
+
+## 0.6.0a3 (ORBITAL OR-A: the space, the sun and humming objects, 2026-12-06)
+
+- **ORBITAL is playable** (Stage 4, first milestone). Choose it on the Instruments page.
+- **The pads are the space**, dark blue, with a glowing **sun** in the four centre pads.
+- **Press an empty pad** to add an object. It starts already orbiting the sun
+  (anticlockwise); press harder to throw it faster. Up to **eight objects**: objects
+  1-2 are Bells, 3-4 Plucks, 5-6 Glass, 7-8 Low, each family in its own colour.
+- **Press an object** to select it (it blinks). **Clear** (left column, third button),
+  then an object's pad removes it; press Clear again to cancel. The sun pads do nothing.
+- Objects leave **fading trails** on the pads and the screen. They bounce softly off
+  the edges and off the sun.
+- **Each object hums**: a soft tone that moves left and right with it, gets brighter and
+  a little louder when it moves fast, and duller when it is far from the sun.
+- **Launch Control:** strips 1-4 are the four families (Mass = register, Energy = how
+  fast they move, Brightness), faders 1-4 their levels. Strip 5: Gravity and Friction.
+  Strip 6: delay time and feedback, fader 6 the delay. Strip 7: reverb size, fader 7
+  the reverb. Strip 8: Simulation speed and Release.
+- The screen shows the space from above; tapping it works like the pads.
+- Not yet (later milestones OR-B to OR-F): notes when objects pass each other or the
+  sun, scale and key, presets, CHRONOS. For now each hum uses a fixed pentatonic note.
+
+## 0.6.0a2 (SEDIMENT records the background, BG-B, 2026-12-06)
+
+- Roy tested 0.6.0a1 on the mini: "all working well", audio load 7-12% with both
+  instruments.
+- SEDIMENT has a new **Memory source** (Controls, Memory tab): **Input** (as before),
+  **Other instrument** or **Both**. "Other instrument" is whichever other instrument
+  is playing: the background one when SEDIMENT is in front, the front one when SEDIMENT
+  is in the background. So with a MYCELIUM seed bed behind it, SEDIMENT's pads fill with
+  what MYCELIUM grows, ready to loop and keep as fossils.
+- The memory hears the other instrument before the Background level, so turning the
+  background down (or off) does not change what SEDIMENT records.
+- Presets leave Memory source as it is: it is a setup choice, not part of the sound.
+- With no other instrument playing, "Other instrument" records silence (the screen
+  says so) and "Both" records the input.
+
+## 0.6.0a1 (two instruments at once: the background bed, BG-A, 2026-12-05)
+
+- Roy: "set up a mycelium seed bed and then move to sediment to add some sampled loops
+  over what it develops". One instrument can now **keep playing in the background**
+  while you play another.
+- **On the Launchpad:** open the Instruments page (Projects), hold **Shift** (top left)
+  and press another instrument's pad (or OK). The one you were playing carries on by
+  itself, a little quieter; the new one is in front with the pads, knobs and lights.
+- **Background level:** -6 dB to start. Hold Shift and move fader 8, or use the System
+  page. At the bottom it is off.
+- **Back and forth:** on the Instruments page the background instrument's pad is
+  brighter. Press it to bring it to the front (the other fades out); with Shift the two
+  change places.
+- **Stop it:** on the Instruments page press **Clear**, then the background
+  instrument's pad. On the screen: "Stop background".
+- **On the screen:** the Instruments page has "Keep current playing" (for the next tile
+  you tap) and "Stop background"; the top button shows both names, and the background
+  tile says "Playing in the background".
+- One background instrument at a time. If the computer stays too busy (audio load over
+  85% for 5 seconds) the background fades out and a message says why. Mute and All off
+  act on both. The delay and reverb follow the instrument in front.
+- Under the hood: each instrument plays into its own audio lane, mixed in before the
+  effects, the recorder and the master safety stage (AD-49).
+
+## 0.5.0 (SEDIMENT finished, 2026-12-05)
+
+- Roy approved the release candidate on 2026-12-05 ("all approved"). No changes from
+  0.5.0rc1.
+
+## 0.5.0rc1 (SEDIMENT release candidate, 2026-12-05)
+
+- **Seven factory presets** for SEDIMENT: Clear water, Slow strata, Crumbling, Reverse
+  tide, Dust and echo, Deep layers, Short memory (Sequencer, or page up/down).
+- **Fewer voices at once:** at most 8 released layers fade out together. One more cuts the
+  oldest fade short (0.1 s), so fast playing with a long Release cannot pile up voices. A
+  fade about to end on its own is left alone. After an audio-server restart, fades from the
+  old server are forgotten, so a new layer is never cut by mistake.
+- **SEDIMENT soak test:** `soak 60 --window --sediment` plays SEDIMENT by itself for an hour
+  (pads, loops, fossils, presets, screen touches) with a changing tone on the input.
+- **Playing checklist** for the whole instrument: TESTING.md, "SEDIMENT release candidate
+  on the Mac mini (0.5.0rc1)".
+
+## 0.5.0b11 (SEDIMENT SD-E: the picture, 2026-12-05)
+
+- The screen's picture is now a **cross-section of earth**: eight bands, newest at the top,
+  laid out like the pads. Each band draws the sound's waveform in earth to ochre (brighter
+  sound is more ochre). With **Erosion** up, older bands go paler and crumble into specks.
+- **Playing layers glow** in their colours over the moment they read, with a line in the
+  middle; it settles down the bands as it ages, like the pad lights.
+- **Fossils** are gold stones down the left with their length; a playing one is ringed in
+  its layer's colour; empty slots are dark.
+- **Touch to play:** touch a band to bring that moment back (as the pad under it; hold to
+  keep it, let go to release), or a gold stone to play that fossil. Two fingers in the same
+  band loop between them if the screen passes both touches.
+- The message under the picture says when Hold still has stopped the map.
+
+## 0.5.0b10 (sample grid SP-C: trimming a sound's start and end, 2026-12-05)
+
+- Roy: "a way to slightly edit the samples ... adjustments to start and end points ...
+  clicking Fixed length and then that opening the wave as a set of boxes ... play it in
+  loop and use the boxes as a timeline".
+- On the Samples page, select a sound and press **Fixed Length** (or **Trim** on the
+  screen). The 64 pads become the sound from start (top left) to end (bottom right), lit
+  by how loud each part is; the kept part is bright. The sound loops between the start
+  (green pad) and the end (red pad) while you change them.
+- **Press a pad**: the nearer of start or end moves there. **Shift + pad** always moves
+  the end. **◄ ►** fine-tune the blinking one (an eighth of a box; with Shift a whole
+  box), **▲ ▼** switch between start and end.
+- **Session** saves a trimmed copy, "<name> trim.wav", in the sample folder's Trimmed
+  folder, and it takes the slot; the original file stays in the sample folder.
+  **Note** (or Fixed Length again) cancels and leaves everything as it was.
+- On the screen the same sound is drawn as bars with a green start and red end line to
+  drag; Save trimmed copy and Cancel underneath.
+- Sounds up to 5 minutes can be trimmed (they are loaded whole while trimming).
+
+## 0.5.0b9 (your own access code for the phone and iPad page, 2026-12-05)
+
+- Roy wants one fixed code that is easy to type on his phone. The System page button is now
+  **Choose access code**: type 4 to 8 digits and it stays until you change it (it is kept
+  in BIOME's settings on the computer, not in the code on GitHub, which anyone can read).
+  Leave it empty for a new random code. A changed code asks each phone once more.
+
+## 0.5.0b8 (SEDIMENT: Launch Control layout 2, 2026-12-05)
+
+- Roy: "Group the delay and reverb settings above the relevant sliders ... Tempo can be
+  moved ... Think about the best layout for the shaping controls." The strips now read:
+
+  | Strip | Top | Middle | Bottom | Fader |
+  |---|---|---|---|---|
+  | 1-4 | Speed | Grain size | Scatter | Layer level |
+  | 5 | Erosion | Resample | Saturation | Fossil level |
+  | 6 | Delay time | Delay feedback | Movement | Delay send |
+  | 7 | Reverb size | Diffusion | Pitch drift | Reverb send |
+  | 8 | Memory length | Memory in | Release | Master |
+
+  Top and middle of strips 6 and 7 shape the effect on that fader; the bottom row of
+  5-7 holds the sound's character (Saturation, Movement, Drift).
+- **Tempo** moved to the Launch Control's **track ◄ ►**: 1 bpm a press, 10 with Shift
+  held. Page up/down stay as presets, as in every instrument.
+- The **Shift layer** now only changes strips 1-4 (Direction, Tone, Width), so strips 5-8
+  never change meaning.
+
+## 0.5.0b7 (sample grid: hear what you are about to record, 2026-12-05)
+
+- Roy: the Record flow worked, "but there was not audio preview". While a slot is armed
+  or recording, the line input is now heard at -12 dB (or at your Dry monitoring level if
+  that is higher). It goes off again when you cancel with Note or stop recording. The Dry
+  monitoring setting itself is not changed. Use headphones if a microphone is near the
+  speakers.
+
+## 0.5.0b6 (sample grid: Record and Clear without holding, 2026-12-05)
+
+- Roy: recording still did not work with Shift + pad, and he asked for no holding. On the
+  Samples page (Custom) it now works with the selected pad and one button at a time:
+- **Record** (bottom left): the first press **arms** the selected slot. The whole grid
+  becomes an input level meter (green rising from the bottom, amber, red at the top) and
+  the slot blinks. Press a different pad to move the target. **Record** again starts
+  recording (the slot blinks fast red); a third press stops it and the take stays in that
+  slot. **Note** cancels while armed. Recording over a slot that has a sound keeps the old
+  file in the sample folder.
+- **Clear**: asks "Delete ...?" for the selected sound (the pad blinks orange). **Clear**
+  again (or Session) deletes it; **Note** cancels.
+- Shift + pad and Clear + pad no longer do anything on the grid. Shift + ◄ ► still choose
+  the voice.
+- The log now records each button that reaches the grid page (up to 30 a session), so a
+  press that does nothing can be traced.
+
+## 0.5.0b5 (sample grid SP-B: record, import and delete in slots, 2026-12-05)
+
+- Roy found Clear + pad and Shift + pad did nothing on the grid: they had not been built
+  yet. Now, on the Samples page (Custom):
+- **Shift + an empty pad** records line in into that slot at once; the pad blinks red.
+  **Press it again to stop**: the take is saved in the Recorded folder and stays in the slot.
+  Shift + a pad that holds a sound asks first (**Session** records, **Note** cancels); the
+  old sound stays in the sample folder.
+- **Clear + a pad** asks "Delete ...?": **Session** deletes it, **Note** cancels. The slot
+  blinks while it asks. Your own sounds go to the Trash as before; a demo sound only leaves
+  its slot (demo sounds stay in BIOME).
+- On the grid, Shift and Clear are the grid's own: they no longer reach the instrument.
+- **Import** (the button, or files dropped on the window) puts the first file into the
+  selected slot if it is empty, and the rest into the next empty slots. A full slot is
+  never overwritten. The screen's Record button puts the take into the next empty slot.
+- **iPad and phone:** the Sounds panel shows the same 64 tiles in their colours with names.
+  Tap a tile to hear it (again to stop), then "Use for ..." to give it to the chosen voice.
+  The full list stays underneath, for sounds not on the grid.
+
+## 0.5.0b4 (SEDIMENT SD-D: shaping, 2026-12-05)
+
+- **Strip 5:** top **Erosion** (older moments wear: grains drop out, the sound darkens and
+  crumbles, and the older pad rows dim; fossils never wear), middle **Resample** (what you
+  play is written back into the memory, so it builds up layers; it is capped well below
+  feedback and limited), bottom **Pitch drift** (a slow wander, up to a semitone).
+- **Strip 6:** **Movement** (layers drift slowly around the stereo field), **Tempo** (for
+  Loop length), **Delay time**. **Strip 7:** **Reverb size**, **Delay feedback**.
+  **Faders 6 and 7:** delay and reverb sends (at zero to start). Strip 8 as you set it.
+- **Shift layer** on the Launch Control (hold Shift, or tap it to latch, as in MYCELIUM):
+  strips 1-4 become each layer's **Direction** (forwards through slow to backwards),
+  **Tone** (dark to thin) and **Width**; strip 5 becomes **Saturation** and **Diffusion**.
+  The knob lights go paler on the second layer.
+- **Launch Control buttons 1-4:** upper mutes that layer, lower latches the one playing
+  (it keeps going when you let go of its pad; press again to let it go).
+- Controls page: new **Shaping** and **Space** tabs; each Layer tab has Direction, Tone and
+  Width. The phone and iPad page show the same.
+- While SEDIMENT's layers are loud, the input is recorded a little quieter, so speakers
+  playing into a microphone cannot build up.
+
+## 0.5.0b3 (sample grid SP-A: the grid and choosing, 2026-12-05)
+
+- Roy: the Samples page was "a mess to look at and not helpful for navigation"; he asked
+  for grid-based slots instead. **The Samples page is now a grid of 64 slots**, the same
+  on the Launchpad's pads and on the screen. Each sound has its own colour and its name
+  on its tile.
+- The first time, the grid fills itself from the sample library: demo sounds first, then
+  your recordings and imports (up to 64). Your files stay where they are; the grid is a
+  small list kept beside BIOME's settings (`sample-grid.json`).
+- **Custom** (Samples) opens it on the Launchpad: the pads show the slots in their colours
+  and the selected one pulses. Press a pad to select it and hear it, again to stop.
+  The arrows move around the grid; **Session** plays the selected slot, and pressed while
+  it plays gives it to the voice the screen names ("Use for"). **Shift + ◄ ►** choose that
+  voice. Note or Custom returns to playing; the instrument keeps sounding meanwhile.
+- On the screen: tap a tile to select and hear it, hold it to rename or delete the sound.
+  Renaming keeps its slot; deleting empties it.
+- Next (SP-B): record into a slot (Shift + pad), import into a slot, Clear + pad to delete
+  with Session/Note to confirm, and the grid on the iPad page.
+
+## 0.5.0b2 (keep what you're hearing as a fossil, 2026-12-05)
+
+- Roy: "much better if heard something cool while playing and then save it as a
+  fossil". **While a pad is playing, press Shift**: what it plays is kept as a fossil (the
+  whole loop if you are looping between two pads, up to 30 s). It keeps playing. With
+  several pads playing, the one pressed last is kept. Shift + pad still works too.
+- Roy found some fossils gave no sound. A silent moment (a dark pad) is no longer kept:
+  the message line says "Nothing kept: ... is silent there". It also says so when the
+  moment is not recorded yet.
+- A new fossil's button flashes white, and the message says where it came from and to
+  press its gold button to play it.
+
+## 0.5.0b1 (SEDIMENT SD-C: fossils and loops, 2026-12-05)
+
+- **Fossils.** Hold Shift (Launchpad Pro, top-left) and press a pad: that moment is kept
+  as a fossil and is never recorded over. The row under the grid holds eight, lit gold.
+  Press one to play it like a pad (it takes a layer and its strip); Shift or Clear +
+  a fossil button clears it. Fader 5 is the fossil level. On the Launchpad X the side
+  buttons 1-6 play fossils.
+- Each fossil is also saved as a stereo WAV in the sample library's **Fossils** folder,
+  so any instrument can use it. Presets remember the fossils: loading a preset with
+  fossils brings its set back; a preset without any leaves the current ones alone.
+- **Loops between two pads.** Hold a pad and press another in the same row: that layer
+  loops the stretch between them. Its other end glows in the layer's colour.
+- **The left column** (printed labels): **Clear** (hold + pad stops that layer),
+  **Duplicate = Latch** (pads keep playing after you let go; press again to stop),
+  **Quantise = Reverse** (the next presses play backwards), **Fixed Length = Loop length**
+  (free, 1, 2 or 4 beats at the Tempo, brighter for longer), **Play = Hold still** (the
+  map stops moving so you can find a sound; recording carries on underneath). The
+  Launch Control's Play button is Hold still too.
+- Two new settings on the Controls page's Memory tab: **Fossil level** and **Tempo**
+  (for Loop length; 90 bpm to start, a knob comes in SD-D).
+
+## 0.5.0a5 (SEDIMENT's memory knobs together on strip 8, 2026-12-05)
+
+- Roy asked whether Memory in, Release and Memory length would be better together on
+  strip 8. They now are: top **Memory length**, middle **Memory in**, bottom **Release**,
+  with master volume on fader 8 as before. This matches MYCELIUM, where strips 6-8 hold
+  the settings for the whole instrument. Strips 5-7 stay free for SD-C and SD-D.
+
+## 0.5.0a4 (audio start in the log, 2026-12-05)
+
+- Roy heard the input fuzzy on SD-B until he restarted BIOME; after the restart it was
+  clean. The cause is not known yet (the input path did not change). Every audio start
+  now logs the devices and the rate it really runs at, and warns when that is not
+  48 kHz, so if it happens again the log shows what the audio was running on.
+
+## 0.5.0a3 (SEDIMENT SD-B: playing the memory, 2026-12-05)
+
+- **The pads play.** Press a lit pad and that moment of the memory comes back as a
+  cloud of small grains, looping a short stretch around it. Hold to keep it going;
+  let go and it fades out (Release, strip 5 bottom). Press harder for a denser,
+  slightly louder cloud. A gentle press is quieter than a firm one.
+- Up to four layers at once, each with its own colour (teal, rose, violet, green). The
+  held pad pulses in its layer's colour and the light follows that moment down the grid
+  as it gets older. A fifth press takes over the quietest layer.
+- Launch Control: strips 1-4 are layers 1-4 (top: speed, middle: grain size, bottom:
+  scatter), faders 1-4 are their levels. Strip 5 bottom is Release.
+- The screen outlines each playing layer on the bands.
+- The memory is now two mono buffers (left and right), so playback can read it in grains.
+  Nothing changes in what it records.
+
+## 0.5.0a2 (changing Sound in/out can no longer leave BIOME silent, 2026-12-05)
+
+- Roy: BIOME "crashed when I changed the audio input/output settings and audio went off".
+  If the chosen input and output cannot run together (for example at different sample
+  rates, or the UMC22's input with the Mac mini's built-in output, as in Roy's log),
+  BIOME goes back to the last pair that worked (or the Mac's own setting) and says so.
+- If the sound is off, choosing a device on the System page now always tries again.
+  Before, it was ignored once the audio server had failed, so the only way back was to
+  quit.
+- Any fault while starting the audio server leaves BIOME running with the sound off,
+  instead of stopping its control thread.
+
+## 0.5.0a1 (SEDIMENT SD-A: the memory, 2026-12-04)
+
+- **SEDIMENT is no longer a placeholder.** It listens to the input and keeps the last
+  two minutes. The Launchpad shows them: the top row is the newest 15 seconds, each
+  row below is 15 seconds older, and sound enters at the top right and settles down
+  the grid. A pad lights by how loud that moment was, from dark earth for low sound to
+  ochre for bright sound. Silence is dark. Nothing plays yet (SD-B).
+- The screen shows the same map as eight bands, each labelled with the time it covers.
+- Two knobs: **Memory in** (Launch Control strip 5, middle) and **Memory length**
+  (strip 7, top: 30-120 s, the grid rescales).
+- **Sound in** on the System page: the Mac's setting, or a chosen input such as the
+  UMC22 ("USB Audio CODEC") or the Mac mini's own line in. Tap to step, as with Sound out.
+
+## 0.4.4rc1 (updates from GitHub, 2026-12-04)
+
+- On the Mac mini, the System page can update BIOME from GitHub:
+  - **Check for update**, then **Download** (copies and prepares the new version
+    beside the current one; playing is not touched).
+  - **Restart into** the new version (tap twice; it fades out first).
+  - If the new version does not start properly within about 90 seconds, the mini goes
+    back to the one that was playing by itself. **Go back** returns to the previous
+    version at any time.
+- A little after BIOME starts it checks by itself. When a newer build is waiting, the
+  System button reads **Update**.
+- Needs a read-only GitHub key once: `python -m biome --github-key` on the mini (steps
+  in TESTING.md). The MacBook deploy works as before.
+
+## 0.4.3rc1 (calmer growth and Launchpad page buttons, 2026-12-04)
+
+- Roy: "even at the slowest growth speed, the sound comes in a bit too quick". Growth now
+  goes down to 0.05 (was 0.25). At slow growth new organisms fade in more slowly (up
+  to 30 seconds), and energy and spreading slow down with it. The usual speed is unchanged.
+- **Build-up** (Field tab, 0 to 10 minutes, off by default): after a preset, the
+  defaults or an empty field, MYCELIUM starts calm. It spreads to a quarter of the
+  population at first, moves and fights less, and plays more gently. It reaches full
+  activity over the time you set. Organisms you plant yourself are never removed by it.
+- Launchpad Pro page buttons (Roy's layout):
+  - Session = OK.
+  - Note = Back.
+  - Chord = picture or controls on the main screen.
+  - Custom = Samples.
+  - Sequencer = Presets.
+  - Projects = Instruments.
+  - Each page button pressed again goes back to the instrument.
+- The arrows move whatever the screen shows:
+  - **Picture:** a white square on the field. OK taps that square (plants, or selects an
+    organism). Back clears it. It hides after 10 seconds.
+  - **Controls:** a highlighted bar. ▲ ▼ move between bars and ◄ ► change tab. OK grabs
+    the bar, then ◄ ► change its value. Back lets go.
+  - **Samples page:** ▲ ▼ move through the sounds and ◄ ► choose the voice for "Use
+    for". OK plays the sound, and OK again while it plays uses it.
+- The phone and iPad page shows the field square too.
+
+## 0.4.2rc1 (each voice its own knobs, 2026-12-04)
+
+- Roy found the strip knobs the same for every voice and "not the most inspiring". Each
+  synth voice now has six knobs of its own (tap Shift for the second three):
+  - **Drone**: Motion, Shimmer (a glow of a fifth and two octaves up), Sub (an octave
+    below) / Drift (the note wanders slowly), Width, Fade.
+  - **Mist**: Breath, Air (airy hiss above), Focus (wide wash to almost a whistle) /
+    Width, Swell, Detune.
+  - **Pluck**: Activity, Ring (how long it rings), Body (dark to bright string) / Echo
+    (a soft repeat), Width, Detune.
+  - **Pulse**: Chaos, Gate (ticks to long notes), Swing / Accent (some pulses louder and
+    brighter), Width, Tone.
+  - **Bloom**: Motion, Chord (open fifths, the glassy chord, a beating cluster), Unfold
+    (how slowly it opens) / Width, Fade, Detune.
+  - **Wanderer**: Drift, Smear (short grains to long washes), Reach (how far around its
+    point it reads) / Pitch scatter, Reverse (some grains backwards), Width.
+  - **Resonator**: Strikes, Ring, Metal (in tune, the small bar, a clanging bell) /
+    Damping (upper partials die sooner, darker), Width, Detune.
+- Tone and Octave are on each voice's Controls tab (screen and phone). Grain mode keeps
+  its knobs (Density, Size, Octave / Spray, Position, Pitch scatter).
+- At their middle or zero settings the new knobs leave each voice as it was, so presets
+  sound the same. Width, Fade or Detune a voice no longer has were at their defaults in
+  every factory preset; in your own presets they are ignored.
+
+## 0.4.1rc2 (phone and iPad page fits the screen, sounds, 2026-12-04)
+
+- Roy's test: "layout should fit to screen size" and "no sample choice options". The
+  page now fits the screen without scrolling: field on top (phone upright) or on the
+  left (iPad, phone on its side), and below or beside it three panels: **Controls**
+  (a tab's bars share the height, two columns when needed), **Presets** and **Sounds**.
+- **Sounds**: pick a species, then tap a sound from the library to use it (as "Use
+  for" on the Samples page); ▶ plays it to listen first, ■ stops.
+- Meters are now four small bars in the top line.
+
+## 0.4.1rc1 (phone and iPad page, 2026-12-04)
+
+- **Phone and iPad page.** Switch it on on the System page; it shows an address (for
+  example http://mini.local:8765) and a six-digit access code. Open the address in
+  Safari on an iPhone or iPad on the same Wi-Fi and type the code once. The page shows
+  the field (tap a square to plant, as on the screen), the species to plant, Freeze,
+  the meters, the presets (recall, defaults, save, save as new), Mute and the same
+  settings tabs as the Controls page, plus a Main tab for the volume.
+- It only answers devices on your home network, and only after the code. "New access
+  code" signs every phone out. Off until you switch it on; BIOME remembers the choice.
+- Input gain and dry monitoring stay on the screen only (feedback risk).
+
+## 0.4.0rc1 (MYCELIUM second growth release candidate, 2026-12-04)
+
+- Two more species that play your sound files. **Wanderer** (pale stone) walks slowly
+  through a recording, up to 5 minutes long; its top knob sets how fast. **Resonator**
+  (gold) strikes tuned resonators with short slices of a sound; its top knob sets how
+  often. Choose their sounds on the Samples page.
+- Two new factory presets: Field walk and Grain garden.
+- The Controls page puts the species tabs on a second row.
+- Everything from 0.3.6 to 0.3.16: Movement, Contest, the output chooser, navigation,
+  the new Launchpad layout, strip slots, Spore cloud, grain mode, Controls tabs and the
+  second knob layer.
+
+## 0.3.16 (second knob layer for every strip, 2026-12-04)
+
+- Roy found Shift + knob did nothing: the Launch Control keeps Shift + turn for its own
+  screen, so it sends BIOME nothing. Now a quick **tap** of Shift switches the knobs to
+  their second layer (lights paler) and taps back. On the second layer the upper buttons
+  switch Synth/Grains. Holding Shift + page still steps a strip's species.
+- Six controls per strip for every voice. Synth voices' second layer: **Width** (how far
+  across the stereo field), **Fade** (fade-in, and the fade-out when it dies), **Detune**
+  (each organism slightly off its note, up to a semitone, for a chorus). Grains: Spray,
+  Position, Pitch scatter as before. They are also on each species' Controls tab.
+- The log now notes what the Launch Control sends while Shift is held, and any message
+  BIOME does not recognise, once each.
+
+## 0.3.15 (grain mode on any strip, Controls page tabs, 2026-12-04)
+
+- Any MYCELIUM species can play grains: each has a Sound switch (Synth or Grains) and
+  its own sample. Hold Shift on the Launch Control and press a strip's upper button to
+  switch it, or use the species' tab on the Controls page.
+- In Grains, a strip's knobs are Density, Grain size and Octave. Hold Shift for Spray,
+  Position and Pitch scatter (the knob lights turn paler). Tone stays on the Controls
+  page. Spore cloud's "Spore spread" became its Spray.
+- Neighbours in grain mode nudge each other's grain position at random, so clouds of
+  the same sound read different parts of it.
+- The Samples page's button chooses for the strip you touched last ("Use for Mist").
+  Presets remember a sound for every species.
+- The Controls page is in tabs: Field, Moves, Sound, Strips, and one per species.
+
+## 0.3.14 (milestone SG-D, Spore cloud, 2026-12-04)
+
+- MYCELIUM has a sixth species, Spore cloud (violet). It plays tiny grains of a sound
+  from your sample library, pitched by where it grows. More energy, more grains; older
+  spores make longer grains; its knob "Spore spread" scatters them through the sound and
+  across the stereo field.
+- Choose its sound on the Samples page: tap a sound, then "Use for Spore". Presets
+  remember the choice; factory presets use the demo sound Bloom chord.wav.
+- Spore isn't on a strip by default. Put it on one with Shift + page on the Launch
+  Control, or with the "Strip N species" bars on the Controls page. The screen's Spore
+  button plants it either way.
+
+## 0.3.13 (milestone SG-C, strip slots, 2026-12-04)
+
+- Each of MYCELIUM's five strips now plays a species you choose, saved in presets. The
+  factory presets keep Drone, Mist, Pluck, Pulse, Bloom. The knobs, fader, buttons and
+  lights of a strip follow its species and take its colour.
+- To change a strip: hold a species button (row under the Launchpad grid) and press
+  another strip's seed button: the two strips swap species. Or on the Launch Control,
+  hold Shift and press page up/down to step the species on the strip you touched last.
+  Or use the "Strip 1-5 species" bars on the Controls page.
+- A species is never on two strips: choosing one that another strip has swaps them.
+
+## 0.3.12 (layout v2 follow-up, 2026-12-04)
+
+- The seed buttons on the Launchpad's bottom row are lit brighter when idle. The Bloom
+  seed button (under the fifth species button) looked empty on Roy's Launchpad; it was
+  there, but too dim. They still flash bright when they seed.
+
+## 0.3.11 (Launchpad layout v2 for MYCELIUM, 2026-12-04)
+
+Roy's layout: the species move to the row under the grid, so the left column keeps its
+printed meanings.
+- Row under the grid: buttons 1-5 choose the species to plant, button 6 fades the whole
+  field out and in. Fading single species stays on the Launch Control.
+- Left column: Clear (hold + press an organism: remove it at once), Duplicate (hold +
+  press an organism: a copy appears beside it), Quantise (step the scale; with Shift,
+  the key), Fixed Length (thin out the weakest), Play (pause or resume the field),
+  Record (record line in). ▲ ▼ stay navigation, Shift stays freeze.
+
+## 0.3.10 (SG-B follow-up, group fights and contest readout, 2026-12-04)
+
+- Contests are now group fights (Roy: "if multiple seeds are next to each other this
+  should contribute to the fight"). A fight breaks out around an organism and takes in
+  all its neighbours; each species there is one side and rolls a d20, plus a little for
+  energy, plus 3 for every extra member. Two Plucks against one Drone win more often,
+  but not always. With three species touching, all three roll: the highest wins, the
+  lowest loses and its organisms next to a winner turn, the middle one is left alone.
+
+- MYCELIUM shows its contests (Roy: "adding detail to the text readout would make it
+  clearer when a fight is happening"). Each roll is reported in the status line ("Contest:
+  Pulse 19 vs Pluck 9. 1 Pluck becomes Pulse.", or a tie). Beside the field: every
+  conversion under way with its rolls and how far it has turned, a tie for five seconds,
+  and how many contests so far and how many were won.
+
+## 0.3.9 (milestone NAV-A, controller navigation, 2026-12-04)
+
+- The Launchpad Pro's top row is now navigation in every instrument: ◄ ► move, Session
+  is OK, Note is Back, Chord opens the Instruments page, Custom the Samples page and
+  Projects the Presets page (press again to close). ▲ ▼ are the two top left-column
+  buttons. Buttons are bright when they do something.
+- Instruments page on the pads: the instruments on the top row, a pulsing cursor; move
+  with ◄ ► and press OK to switch, or press a pad. OK while playing reopens the page used
+  last. The screen follows, with a white frame on the instrument under the cursor.
+- MYCELIUM: freeze is now Shift + pad; the species buttons moved down two (Clear to
+  Play); the Record button records line in, as on the Launch Control.
+- Launchpad X: the arrows, Session = OK, Note = Back, Custom = Samples, Capture MIDI =
+  Presets.
+
+## 0.3.8 (milestone AO-A, audio output chooser, 2026-12-04)
+
+- BIOME now follows the Mac's sound output: plug in headphones or change the output in
+  the Mac's Sound settings and BIOME moves its sound there within a few seconds (a
+  short gap while the audio server restarts; the music carries on).
+- New "Sound out" button at the top of the System page: tap to step through the Mac's
+  outputs, or back to "the Mac's setting". BIOME remembers the choice. If that output
+  is unplugged, BIOME uses the Mac's setting and says so.
+
+## 0.3.7 (milestone SG-B, Contest, 2026-12-04)
+
+- MYCELIUM organisms of different species that sit next to each other now and then
+  roll dice. The loser slowly turns into the winner's species: its colour blends over
+  15 seconds and its sound crossfades into the new voice. One species may come to rule
+  the field for a while, but never predictably.
+- New Contest setting on the Controls page (how often they roll), and Off/On switches
+  for Movement and Contest. All are saved in presets.
+
+## 0.3.6 (milestone SG-A, Movement, 2026-12-03)
+
+- MYCELIUM organisms now move now and then: one glides to a free square next to it over
+  three seconds, and its sound moves across the stereo field with it. Its note changes
+  when it arrives.
+- New Movement knob on the Launch Control (strip 8, bottom), where Key was: turn it
+  down to 0 to keep everything still, up for more wandering.
+- Key is on the Controls page, and Shift + track left/right steps it.
+- Each factory preset has its own amount of movement.
+- Fix: a very short recording could occasionally come out empty.
+
+## 0.3.5 (SL-D follow-up, rename and delete sounds, 2026-12-03)
+
+- Hold a sound on the Samples page to rename it or delete it. Delete asks you to tap
+  again and moves the file to the Trash, so you can put it back. Demo sounds stay as
+  they are.
+- Starting a recording with dry monitoring off reminds you that you will not hear
+  line in.
+
+## 0.3.4 (milestone SL-D, record and import, 2026-12-03)
+
+- Record: the Record button on the Samples page, or Record on the Launch Control,
+  records what comes in on line in to a new file in `BIOME Samples/Recorded`. The
+  button shows how long; press again to stop. The recording appears in the list.
+- Import: press Import to choose WAV or AIFF files on the computer, or drag files or
+  folders onto the BIOME window. They are copied (your originals stay where they are)
+  into `BIOME Samples/Imported`.
+- Demo sounds: five short sounds made by BIOME itself, under "Demo".
+
+## 0.3.3 (milestone SL-C, Samples page, 2026-12-03)
+
+- New Samples page (button at the bottom of the screen): your sounds by category, each
+  with its length, and "mono" or "streamed" where that applies. Tap a sound to hear
+  it; tap it again or Stop to fade it out.
+- Audition level on the Samples page, from 18 dB quieter to 6 dB louder than before;
+  a playing sound follows it, and BIOME remembers it.
+- "Play next sound" has moved from the System page to the Samples page.
+
+## 0.3.2 (milestone SL-B, load, stream and audition sounds, 2026-12-03)
+
+- The System page has "Play next sound" and "Stop": BIOME plays the sounds in your
+  sample library in turn, quietly, through the master volume and safety stage. Short
+  sounds are loaded whole; long ones (over 20 seconds) stream from disk. Each sound is
+  freed from memory when it stops.
+- Sounds at any sample rate play at their right pitch; files with more than two
+  channels play their first two.
+- Fix: a controller reconnecting while BIOME listed the MIDI ports showed "Could not
+  list MIDI ports" and briefly dropped the controllers. BIOME now tries again and keeps
+  them connected.
+- The System page's diagnostics are more compact, to make room.
+
+## 0.3.1 (milestone SL-A, sample library index, 2026-12-03)
+
+- BIOME looks through your sample folder (`~/Music/BIOME Samples`, created by
+  `./setup_mac.sh`) and its own demo folder for WAV and AIFF files, in the background.
+  Subfolders become categories.
+- The System page shows how many sounds were found, their categories and total length,
+  which files cannot be used and why, and the sample memory limit (256 MB on the Mac).
+  Opening the System page looks again, so new sounds appear without restarting.
+- Nothing is loaded or played yet: that is SL-B.
+
+## 0.3.0 (Stage 2 MYCELIUM approved by Roy, 2026-12-03)
+
+- Release candidate 0.3.0rc1 approved unchanged: Roy's hour-long run on the Mac passed
+  and he reported the Stage 2 release candidate checklist "all checked and working
+  well".
+
+## 0.3.0rc1 (milestone 2F, Stage 2 release candidate, 2026-12-02)
+
+- MYCELIUM release candidate: five species, spreading and spores, neighbour reactions,
+  shared reverb and delay, the performance layout, factory presets.
+- Select an organism to see what its neighbours do to it ("Neighbours: brighter,
+  fed").
+- Stage 2 release candidate checklist in TESTING.md.
+
+## 0.2.9 (milestone 2G follow-up, Motion and neighbour reactions, 2026-12-02)
+
+- The top knob on the Drone, Mist and Bloom strips is now Motion: how much the sound
+  moves (Drone wobbles and swells, Mist breathes and sweeps, Bloom opens, closes and
+  shimmers). Pluck keeps activity, Pulse keeps chaos.
+- Neighbours of different species react subtly: Drones feed, Mists darken, Blooms
+  brighten, Plucks and Pulses excite. Faint lines on the screen show who reacts.
+
+## 0.2.8 (milestone 2G, MYCELIUM performance layout, 2026-12-02)
+
+- The Launch Control now has one strip per MYCELIUM species, lit in its colour: top
+  knob activity, middle tone, bottom octave, fader level. Under each fader, the upper
+  button fades that species out (and back in) over 4 seconds; the lower one prompts a
+  seed of it. Strips 6-8 control the ecosystem; faders 6 and 7 are delay and reverb.
+- Spare buttons: Play pauses the ecosystem; the track arrows change the scale; the
+  page arrows step through presets; under strip 6, fade the whole field or thin it
+  out. On the Launchpad Pro the row under the grid fades each species and the bottom
+  row seeds it.
+- A field left alone no longer dies out: natural deaths leave spores that regrow
+  while few organisms live (more with more resources).
+- While you move a knob or fader, the picture shows its name and value in its colour
+  and rings the organisms it affects.
+- The Controls page scrolls; MYCELIUM's controls are grouped by species.
+- New endurance test that leaves MYCELIUM growing on its own (`--autonomous`), for the
+  release candidate.
+- Fixed: the Controls page text said three species buttons; there are five.
+
+## 0.2.7 (milestone 2E, shared effects, finished picture, presets, 2026-12-02)
+
+- Shared reverb and delay with sends for each instrument, kept in presets. MYCELIUM:
+  Launch Control middle row 6-8 (reverb size, delay time, delay feedback) and bottom
+  row 7-8 (delay and reverb sends). The test voice and the input monitor stay dry.
+- The MYCELIUM field's ground follows the resources setting; a soft halo shows the
+  reverb.
+- Five MYCELIUM factory presets: Sparse dew, Dense mat, Pulse colony, Glass garden,
+  Still pond.
+
+## 0.2.6 (milestone 2D follow-up, bouncing Pulses, 2026-12-02)
+
+- Pulse chaos (Launch Control middle row, knob 4): at zero the Pulses stay in time
+  with each other; turned up they bounce like dropped balls, with shrinking gaps,
+  pauses and looser timing, so colonies make shifting patterns.
+
+## 0.2.5 (milestone 2D, two more MYCELIUM species, 2026-12-02)
+
+- New species Pulse (rose): soft rhythmic pulses of the organism's note, all in time
+  with each other; Pulse tempo on the Launch Control middle row, knob 3.
+- New species Bloom (pale teal): slowly evolving glassy harmonics.
+- The left column of the Launchpad Pro now chooses five species; faders 1-5 set their
+  levels.
+
+## 0.2.4 (milestone 2C fix, 2026-12-02)
+
+- Fixed: knobs for whole-number settings (population limit, key, scale, and the test
+  voice's transpose) did nothing when turned slowly. Since 2C each small turn was
+  rounded back to the same value; small turns now add up, one step per six clicks.
+
+## 0.2.3 (milestone 2C, MYCELIUM spreads and interacts, 2026-12-02)
+
+- Fungal spreading: grown organisms sometimes infect neighbouring squares with weaker,
+  mutated copies; some take hold, others wither. The field slowly plays and changes
+  itself; prune it by removing organisms.
+- Neighbours pull each other into tune; crowded organisms weaken.
+- New controls on the Launch Control top row: spread, mutation, resources, harmonic
+  attraction and Pluck density (Plucks are sparser by default). Key and scale on the
+  middle row.
+- All encoders are smoother: finer steps, and values glide instead of jumping.
+
+## 0.2.2 (milestone 2B, MYCELIUM's species make sound, 2026-12-02)
+
+- MYCELIUM sounds: Drone (soft growing tones), Mist (breathing filtered noise) and Pluck
+  (resonant plucks now and then). Each organism plays the note of its pad (column =
+  scale note, rows go up in register) and sits left to right in the stereo field.
+- Organisms fade in as they grow and fade out as they weaken; a dying one leaves a
+  four-second fading tail.
+- Launch Control faders 1-3 set the Drone, Mist and Pluck levels. Key and scale (minor
+  pentatonic, major pentatonic, Dorian, harmonic series) are on the screen.
+
+## 0.2.1 (milestone 2A, MYCELIUM's ecosystem without sound, 2026-12-02)
+
+- MYCELIUM is no longer a placeholder: plant organisms on the Launchpad or the screen
+  and watch them grow, age and die. No sound yet.
+- Press an empty pad to plant, press an organism to select it, hold it to remove it,
+  press harder on it to feed it. Hold the top-left side button and press an organism to
+  freeze it; the next three side buttons choose Drone, Mist or Pluck.
+- The screen shows the living field, with species and Freeze buttons.
+- Encoders: growth rate, population limit and lifespan.
+
+## 0.2.0 (Stage 1 approved by Roy, 2026-12-02)
+
+- Release candidate 0.2.0rc1 approved unchanged after Roy reported the Stage 1 release
+  candidate checklist passed on his Mac.
+
+## 0.2.0rc1 (milestone 1E, Stage 1 release candidate, 2026-12-02)
+
+- The System page explains Picture and Screen updates, and BIOME remembers both.
+- The endurance test now also switches instruments, recalls presets and uses the
+  screen controls.
+- Stage 1 release candidate checklist in TESTING.md.
+
+## 0.1.4 (milestone 1D, performance screen, System page and audio input, 2026-12-02)
+
+- The play screen now shows the instrument's picture (the test voice shows the pads you
+  hold); Controls shows the bars.
+- New System page: input gain, dry monitoring (off at first), picture on/off, screen
+  update rate and diagnostics.
+- The input meter now shows the level after the input gain.
+
+## 0.1.3 (milestone 1C, presets, 2026-12-02)
+
+- Presets: tap Presets to recall, save, save as new, rename, duplicate or delete an
+  instrument's settings, or go back to the default settings. Three factory examples for
+  the test voice. Your presets are kept outside the repository.
+- Recalling a preset glides the sound to its new settings instead of jumping. Master
+  volume is never part of a preset.
+- Fixed: the home screen could occasionally open without its tiles.
+
+## 0.1.2 (milestone 1B, home screen and instrument switching, 2026-12-02)
+
+- Home screen with six instruments: the test voice and placeholders for MYCELIUM,
+  SEDIMENT, ORBITAL, PRISM and RESONANCE (not built yet, no sound). Tap the instrument
+  name at the top of the window to open it.
+- Instrument selector on the Launchpad: the leftmost button above the Pro's grid shows
+  the instruments on the top pad row; press one to switch.
+- Switching fades the current instrument out within about a second, then starts the
+  next; each instrument keeps its own settings.
+
+## 0.1.1 (milestone 1A, instrument contract, 2026-12-02)
+
+- The Stage 0 test voice is now BIOME's first instrument module
+  (`biome/instruments/test_voice.py`). Sound and controls are unchanged.
+- New instrument contract (`biome/instruments/base.py`) that all five instruments will
+  use, and a registry of instruments.
+- Controller mappings are split: `global.json` for mute, all off and master volume, and
+  one file per instrument (`test_voice.json`, formerly `stage0.json`).
+- `./run_mac.sh play` names the active instrument.
+
+## 0.1.0 (Stage 0 approved by Roy, 2026-12-02)
+
+- Release candidate 0.1.0rc1 approved unchanged after Roy reported every line of the
+  release candidate checklist passed on his Mac.
+
+## 0.1.0rc1 (milestone 0F, Stage 0 release candidate, 2026-12-01)
+
+- Only one BIOME runs at a time; a second copy explains and stops.
+- If the audio server stops, BIOME restarts it within about 2 seconds with master volume
+  and mute kept, and offers "Retry audio" after repeated failures.
+- Faults inside the control loop are reported and no longer stop BIOME.
+- Notes fading out are limited (24 sounding in all), so fast playing cannot pile up
+  synths; found with the new soak test.
+- Fixed a stuck note after an extremely fast tap (found by the soak test).
+- The window shows the audio server's load ("DSP 3%") and late messages.
+- `./run_mac.sh play` uses the same control thread as the window.
+- Setup installs the window library separately and checks the macOS version, so older
+  Macs still get sound, MIDI and `play`; download failures give clear messages.
+- `scripts/soak_test.py` endurance test; Stage 0 release candidate checklist in TESTING.md.
+
+## 0.0.12 (milestone 0E, 2026-12-01)
+
+- BIOME's first window (`./run_mac.sh`, or `./run_mac.sh gui`; `--fullscreen`): a dark,
+  restrained layout with one drag bar per sound parameter, live values that follow the
+  controllers, input and output level meters, audio and controller status lights, a
+  large mute button, a hold-to-play test note and an all-notes-off button.
+- Touch-sized controls (at least 44 pixels high on an 800 x 480 screen) that scale with
+  the window. Bars move only by the distance dragged, so a touch never makes a jump.
+- Keyboard: M mute, F full screen, Esc leave full screen.
+- Control thread (`biome/core/control.py`): the window only reads state snapshots and
+  sends requests, so it cannot disturb sound or controllers (AD-3).
+- If the audio server cannot start, the window and controllers still run and say why.
+- `PySide6-Essentials` 6.12.1 added.
+
+## 0.0.11 (milestone 0D, 2026-12-01)
+
+- `./run_mac.sh play`: the controllers play the Stage 0 test voice.
+- Launchpad pads start one voice each: pitch from the pad position (rows in fourths),
+  level from velocity, filter from pressure; release fades out; at most 8 voices.
+- Launch Control XL 3: top-row encoders change filter cutoff, width, movement rate and
+  depth, attack, release, pressure amount and transpose; fader 1 voice level, fader 8
+  master volume, both with soft takeover; buttons for mute and all notes off.
+- RGB LED feedback on both controllers, sent as changes only, at most 30 times a second.
+- Mapping file `config/controllers/mappings/stage0.json`.
+- Unplugging a controller during play releases its notes; replugging restores its LEDs.
+- Parameter registry (`biome/core/parameters.py`).
+
+## 0.0.10 (milestone 0C fix, 2026-12-01)
+
+- macOS: unplugging and replugging a controller while BIOME ran went unnoticed (Roy's
+  test). CoreMIDI only updates a program's port list when the program lets it deliver
+  its notifications; BIOME now does this before each port check. The monitor also prints
+  a line whenever the MIDI port list changes.
+
+## 0.0.9 (milestone 0C, 2026-12-01)
+
+- Launchpad Pro MK3: all 41 buttons around the grid are now recognised, using the numbers
+  from Roy's monitor run. They are named by position (`top 1-8`, `right 1-8`, `left 1-8`,
+  `track select 1-8`, `bottom 1-8`, `corner top left`).
+- Milestone 0C documentation finalised.
+
+## 0.0.8 (milestone 0C fix, 2026-12-01)
+
+- The Launchpad Pro MK3 sends MIDI clock all the time, which flooded the monitor with
+  "unrecognised: clock" lines. BIOME now ignores MIDI clock, transport (start, stop,
+  continue) and active sensing. `./run_mac.sh midi --show-clock` shows them.
+- Confirmed on Roy's Mac with 0.0.7: the Pro MK3 connects in Programmer mode, and pads,
+  velocity, release and channel pressure all report.
+
+## 0.0.7 (milestone 0C fix, 2026-12-01)
+
+- On Roy's Mac the 0.0.6 monitor stopped after sending the Launchpad Pro set-up and
+  printed nothing more. BIOME now opens every port before sending any set-up, sends the
+  Pro only its Programmer-mode message (no layout query), and prints each connection
+  step as it happens, so a stuck step is visible.
+- `./run_mac.sh midi --debug` listens on every port of every device.
+
+## 0.0.6 (milestone 0C fix, 2026-12-01)
+
+- Launchpad Pro MK3 support (Roy's Launchpad): detection, Programmer mode, pads,
+  velocity, pressure, Live mode on exit, layout confirmation. Launchpad X kept as optional.
+- Launch Control XL 3: its echo of the DAW mode message is shown as "DAW mode confirmed"
+  instead of "unrecognised".
+- Proposed spec revision R8 (Launchpad Pro MK3 as the primary Launchpad).
+
+## 0.0.5 (milestone 0C fix, 2026-12-01)
+
+- Launchpad X: BIOME asks the Launchpad to confirm Programmer mode, resends the set-up
+  once if it does not, and warns with the output port name if it still does not.
+- The MIDI monitor shows which input and output port each controller uses, and names any
+  controller it could not find.
+
+## 0.0.4 (milestone 0C, 2026-12-01)
+
+- MIDI input foundation (`biome/hal/`): port discovery, hot-plug, normalised controller
+  events, graceful handling when MIDI is unavailable.
+- Launchpad X: Programmer mode, pads with velocity, polyphonic pressure, buttons; returns
+  to Live mode on exit.
+- Launch Control XL 3: DAW mode with relative encoders, faders, all buttons; returns to
+  standalone mode on exit.
+- Control numbering in `config/controllers/*.json`.
+- `./run_mac.sh midi` diagnostic monitor.
+- `mido` 1.3.3 and `python-rtmidi` 1.5.8 added. Spec revisions R2–R7 agreed.
+
+## 0.0.3 (milestone 0B fix, 2026-12-01)
+
+- macOS: start `scsynth` at the interface's own sample rate instead of forcing 48 kHz,
+  which failed with the UMC22 (AD-13). The sample rate in use is reported, with advice if
+  it is not 48 kHz.
+- Clearer start-up failure messages with advice for sample-rate and device problems.
+- Test voice is about 10 dB louder by default (still under the -18 dB master and limiter).
+
+## 0.0.2 (milestone 0B, 2026-12-01)
+
+- Audio engine: BIOME starts its own `scsynth` (localhost, port 57510), waits until it
+  answers, cleans up a stale server, and fades out and stops it on quit, Ctrl-C or window
+  close.
+- Safety master synth: NaN removal, DC blocking, smoothed master volume (-18 dB start),
+  10 ms emergency mute, fade-in, limiter and hard clip at -1 dBFS, output metering.
+- Stage 0 test voice: sustained stereo filtered tone with pitch, filter cutoff and width,
+  amplitude and slow filter modulation, all clamped and smoothed.
+- Input level meter (no input monitoring).
+- `./run_mac.sh audio` interactive audio check; `--device` and `--save-device` for audio
+  device choice, stored outside the repository.
+- `python-osc` 1.10.3 added. 22 unit tests plus an optional real-server integration test.
+
+## 0.0.1 (milestone 0A, 2026-12-01)
+
+- Repository foundation: `biome/` package layout, platform configuration files,
+  `setup_mac.sh`, `run_mac.sh`, `update_mac.sh`, and `python -m biome --check`.
+- Permanent documents: README, CLAUDE, DESIGN_SPEC (spec v0.1 with revision log),
+  ARCHITECTURE, DEVELOPMENT, HARDWARE, TESTING.
+- Architecture decision AD-1 agreed: Python drives `scsynth` directly.
+- No audio, MIDI or GUI functionality yet.
