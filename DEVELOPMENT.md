@@ -2,6 +2,32 @@
 
 ## Current milestone
 
+**ORBITAL OR-B: notes (0.6.0a5).** Roy approved 0.6.0a4 on 2026-12-06 ("test passed")
+and the coordinator relayed the go for OR-B (proposal doc "ORBITAL: stage proposal",
+milestone 2). New SynthDefs `biome_orb_bell`, `_pluck`, `_glass`, `_low` (one-shot,
+bounded, free themselves); `scale_hz()` (MYCELIUM's scales and keys; each family its own
+register and starting step); events found in the physics step (closest pass with a
+0.3-pad depth and hysteresis, whole turns round the sun, collisions with an equal-mass
+bounce); a token budget (Global activity), 120 ms per object, 16 ringing notes;
+Quantise uses the engine's timestamped bundles (`synth_on(..., at=)`), so quantised
+notes start exactly on the grid. Small decisions: the pitch of a pass or collision
+note rises the closer to the sun it plays; orbit notes are the family's first note
+(a "downbeat"); collisions slower than 0.3 pads/s and repeats of the same pair within
+1 s make no note; the grid is sixteenths; the hum moves an octave under the notes and
+gets a Hum level; default key A (as OR-A's fixed notes); the Notes tab holds Key,
+Scale, Global activity, Collision level, Hum level, Quantise and Tempo. In a 60 s
+simulation one object played about 0.6 notes a second, three about 1.6, eight about
+4.8. **Waiting for Roy's test** (TESTING.md "ORBITAL OR-B").
+
+| Test | Result |
+|------|--------|
+| `tests/test_orbital.py` (11 new): pass and orbit notes, four voices, collision bounce and notes, notes in Scale and Key (and the hum), closer is higher, activity limit, 120 ms and 16 voices, Quantise on the grid, Tempo buttons, white flash, Notes tab | Tested (cloud) |
+| Real audio server: each voice heard, bounded and ends; a quantised start waits | Tested (cloud), JACK dummy |
+| Full suite without the server, 595 | Tested (cloud) |
+| Soak `--orbital` 10 min with notes: first run failed (26 hums left; notes pushed hums out of the engine's synth list, fixed with a regression test); re-run passed, most synths 33 (limit 42), 6 left, worst pass 21.3 ms, 0 late | Tested (cloud), JACK dummy |
+| Phone/iPad page: "Choose sound ›" on species tabs, in-use voices first on Sounds (`test_web`, phone-size browser check) | Tested (cloud); on Roy's phone/iPad waiting |
+| On the mini: how the notes sound and feel | Waiting for Roy |
+
 **Safeguards and smoother swaps (0.6.0a4).** Roy approved OR-A and BG-B (2026-12-06
 11:17) and the coexistence hardening milestone from the review doc "BIOME and Genvolve
 Live: coexistence review" (Safeguards; coordinator relay 11:10). He then asked for the
@@ -17,7 +43,7 @@ play loop) from the control snapshot; "ready" means the audio server is running
 mini's restart helper depends on it) beside the new status file; `/run/` and `/logs/`
 added to .gitignore because ~/BIOME and ~/Biome are the same folder on macOS; a fresh
 instrument started in front also glides to full level over the Swap fade. The
-`biomectl.sh` change is committed on the PR 2 branch locally, **not pushed**: pushing to
+`biomectl.sh` change was pushed to the PR 2 branch after Roy's yes (12:05). Earlier note: pushing to
 that branch needs Roy's yes. No MIDI output exists yet; the rule stands that any clock
 or Digitone output in ORBITAL (CHRONOS) is off by default and chosen per port.
 **Approved by Roy 2026-12-06 11:39** ("test passed").

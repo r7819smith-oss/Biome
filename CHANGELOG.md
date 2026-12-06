@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 0.6.0a5 (ORBITAL OR-B: notes, 2026-12-06)
+
+- Roy approved 0.6.0a4 (smoother swaps and safeguards): "test passed".
+- **Objects play notes** as well as humming, each family in its own voice: **Bell**
+  (objects 1-2), **Pluck** (3-4), **Glass** (5-6) and a low, marimba-like **Low** (7-8).
+  - At its **closest pass** to the sun (orbits that swing in and out; a near circle or
+    skimming the sun plays no pass note). The closer to the sun, the higher the note.
+  - A soft note each time it **completes an orbit**: the orbit's "downbeat".
+  - A louder note when **two objects collide**; they now bounce apart. Gentle touches
+    bounce without a note. Fader 5 sets the collision level (down = silent).
+  - The pad flashes white where a note plays; on the screen a white ripple spreads.
+- **Scale and Key** (Controls, new Notes tab), as in MYCELIUM; A minor pentatonic to
+  start. The hums follow them too.
+- **Keeping it musical:** Global activity (strip 8, middle knob) is the most notes a
+  second (8 to start, 1-16). Each object waits at least 120 ms between notes, and at
+  most 16 notes ring at once. Mass (top knobs) also sets how long a note rings.
+- **Quantise** (Pro MK3 left column, fifth button; lit when on): notes snap to
+  sixteenths of the **Tempo** (90 bpm to start). The Launch Control's track ◄ ► step
+  the tempo by 1 bpm, or 10 with Shift held. Off at the start (free and ambient).
+- **Hum level** (Notes tab) turns the hums down relative to the notes.
+- **Choosing MYCELIUM's sounds on the phone and iPad** (Roy's request): on the Controls
+  page, the Spore, Wanderer and Resonator tabs (and any species that can play a sound)
+  start with a "Sound: <name> · Choose sound ›" button that opens the Sounds page for
+  that species. On the Sounds page the species that play a sound now come first, marked
+  ♪; the others are dimmed and the page says to switch their Grains on to hear one.
+- Fixed: in a long ORBITAL run the notes could push hums out of BIOME's list of playing
+  synths, so 26 hums were left sounding. Notes are now never added to that list.
+
 ## 0.6.0a4 (smoother swaps and safeguards for living alongside other apps, 2026-12-06)
 
 - Roy approved ORBITAL OR-A (0.6.0a3) and SEDIMENT recording the background (0.6.0a2)

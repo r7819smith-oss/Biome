@@ -655,6 +655,19 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-52 ORBITAL's notes (OR-B). Adopted 2026-12-06.
+Events are found inside the fixed physics step (AD-50), queued, and turned into notes
+once per control-loop pass under a density limit: a token budget refilled at Global
+activity notes a second, 120 ms between one object's notes, and at most 16 notes still
+ringing (by their decay times). Each family has its own one-shot SynthDef
+(`biome_orb_bell/pluck/glass/low`; freq, amp at most 0.25, pan, bright, decay at most
+8 s) that frees itself. Quantise does not delay in Python: `AudioEngine.synth_on`
+takes `at` (0-2 s), added to the timestamped bundle's latency, so scsynth starts the
+note exactly on the sixteenth (the grid is counted from the control clock).
+*Rejected:* a SuperCollider-side clock for ORBITAL (the events come from Python's
+physics anyway); note-per-pad-crossing ("regions", left until after 0.6.0 by Roy's
+agreed defaults).
+
 ### AD-51 Living alongside other apps, and smooth swaps. Adopted 2026-12-06 (0.6.0a4).
 From the coexistence review (Roy approved its Safeguards milestone) so BIOME can share
 the Mac mini with another performance app and a future launcher: (1) a status file

@@ -169,6 +169,33 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## ORBITAL OR-B: notes (0.6.0a5)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. ORBITAL, press an empty pad hard: the object swings in and out. Each time it swings
+   closest to the sun it plays a bell note (higher the closer it gets), and a softer
+   note each time round. The pad flashes white.
+2. Add objects in other slots: 3-4 pluck, 5-6 glass, 7-8 low. Each sounds different.
+3. Let two objects meet: they bounce apart with a louder note. Fader 5 down: silent
+   collisions.
+4. Controls, Notes tab: change Key and Scale; notes and hums follow.
+5. Strip 8 middle knob (Global activity): down to 1, eight objects get sparse; up to 16,
+   busier. Nothing ever floods.
+6. Quantise (left column, fifth button; lit when on): notes lock to a grid. Track ◄ ►
+   change the tempo (Shift held: 10 bpm).
+7. Mass (top knobs): heavier rings longer and lower. Hum level (Notes tab) turns the
+   hums down.
+8. Phone or iPad, MYCELIUM, Controls, Spore tab: the top button reads "Sound: …
+   Choose sound ›". Press it: the Sounds page opens on Spore cloud. Pick a sound (▶
+   listens first) and listen. Do the same for Wanderer and Resonator.
+9. Sounds page: Spore cloud, Wanderer and Resonator come first with ♪; the dimmed ones
+   (Drone and others) play their synth until their Grains are switched on.
+
 ## Safeguards and smoother swaps (0.6.0a4)
 
 Deploy from the MacBook, one command at a time:
