@@ -15,6 +15,8 @@ will get its own picture in its own stage; in Stage 1:
   setting and a soft halo round each organism shows the reverb send.
 - From the 2G follow-up, neighbours of different species that react to each other
   are joined by a faint solid line in their mixed colours.
+- ORBITAL (OR-A) shows its space: the sun in the middle, each object a dot in its
+  family colour with a fading trail, the selected one ringed. Tapping works like a pad.
 - From 2G, for every instrument: while a knob or fader is moved, a band along the
   bottom of the picture names it and shows its value, in its species' colour when it
   belongs to one species; in MYCELIUM the organisms of that species are ringed.
@@ -74,6 +76,8 @@ class InstrumentPicture(QWidget):
             self._field(p, r)
         elif "strata" in self.visual:
             self._strata(p, r)
+        elif "space" in self.visual:
+            self._space(p, r)
         elif "held" in self.visual:
             self._pads(p, r)
         else:
@@ -290,6 +294,54 @@ class InstrumentPicture(QWidget):
                     p.setBrush(QColor(theme.TRACK))
                 p.drawRoundedRect(c, cell * 0.12, cell * 0.12)
 
+    # ORBITAL (OR-A) -----------------------------------------------------------------
+
+    def _space(self, p: QPainter, r: QRectF) -> None:
+        """ORBITAL: the 8 x 8 space seen from above, the sun in the middle, each object
+        a dot in its family colour (larger when faster) with a fading trail; the
+        selected object is ringed. Tapping places, selects and (after Clear) removes,
+        like the pads."""
+        v = self.visual
+        size = v.get("space", 8)
+        colours = v.get("family_colours", ())
+        left, top, cell = self._grid(r)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(6, 10, 26))
+        p.drawRoundedRect(QRectF(left, top, cell * size, cell * size), cell * 0.2, cell * 0.2)
+        p.setPen(QPen(QColor(18, 26, 52), max(1.0, self.scale)))
+        for i in range(size + 1):
+            p.drawLine(QPointF(left + i * cell, top), QPointF(left + i * cell, top + size * cell))
+            p.drawLine(QPointF(left, top + i * cell), QPointF(left + size * cell, top + i * cell))
+        if v.get("clearing"):                   # Clear is armed: a red edge
+            p.setPen(QPen(QColor(220, 60, 60), max(2.0, 3 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(left, top, cell * size, cell * size), cell * 0.2, cell * 0.2)
+
+        def at(x, y):
+            return QPointF(left + x * cell, top + y * cell)
+
+        sx, sy = v.get("sun", (size / 2, size / 2))
+        for k, alpha in ((1.1, 40), (0.8, 90), (0.55, 255)):
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(150, 215, 225, alpha))
+            p.drawEllipse(at(sx, sy), cell * k, cell * k)
+        for family, points in v.get("trails", ()):
+            c = colours[family] if family < len(colours) else (200, 200, 200)
+            for x, y, age in points:
+                fade = max(0.0, 1.0 - age)
+                p.setBrush(QColor(c[0], c[1], c[2], int(140 * fade)))
+                p.drawEllipse(at(x, y), cell * 0.08, cell * 0.08)
+        for _slot, family, x, y, speed, selected in v.get("bodies", ()):
+            c = colours[family] if family < len(colours) else (200, 200, 200)
+            radius = cell * (0.16 + 0.12 * speed)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(c[0], c[1], c[2]))
+            p.drawEllipse(at(x, y), radius, radius)
+            if selected:
+                p.setPen(QPen(QColor(theme.TEXT), max(1.5, 2 * self.scale)))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(at(x, y), radius + cell * 0.1, radius + cell * 0.1)
+
     # MYCELIUM (2A) ------------------------------------------------------------------
 
     def _grid(self, r: QRectF) -> tuple[float, float, float]:
@@ -450,7 +502,7 @@ class InstrumentPicture(QWidget):
                 else:
                     self.touched.emit("fossil", (hit[1], True))
             return
-        if "field" not in self.visual:
+        if "field" not in self.visual and "space" not in self.visual:
             return super().mousePressEvent(e)
         pos = e.position()
         for (name, value), rect in self._chips.items():
