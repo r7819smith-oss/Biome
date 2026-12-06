@@ -43,8 +43,10 @@ class LaneFake(MemoryEngine):
             self.sources.append(dict(params))
         MemoryEngine.memory_set(self, node, params)
 
-    def set_lane_amp(self, index, amp):
+    def set_lane_amp(self, index, amp, lag=0.5):
         self.lane_amps[index] = amp
+        self.lane_lags = getattr(self, "lane_lags", {})
+        self.lane_lags[index] = lag
 
     def synth_on(self, synthdef, params):
         node = FakeEngine.synth_on(self, synthdef, params)     # (no super(): runs on views)
@@ -130,6 +132,31 @@ class BedTests(unittest.TestCase):
         self.s.handle(ev(LCX, "release", "shift"))
         self.assertEqual(self.s.params.value("bed.level"), 0.0)
         self.assertEqual(self.s.params.value("master.volume"), master, "master untouched")
+
+    def test_swapping_glides_levels_and_effects_over_the_swap_fade(self):
+        """0.6.0a4 (Roy): no volume jump when the two change places; 8 s to start."""
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        sed = self.s.instrument
+        self.assertEqual(self.engine.lane_lags[myc.host.lane], 8.0)
+        self.assertEqual(self.engine.effects_glide, 8.0, "effects glide too")
+        self.s.set_from_screen("bed.fade", 3.0)
+        self.s.select("mycelium", keep=True)             # change places
+        self.assertIs(self.s.bed, sed)
+        self.assertEqual(self.engine.lane_lags[myc.host.lane], 3.0)
+        self.assertEqual(self.engine.lane_lags[sed.host.lane], 3.0)
+        self.assertEqual(self.engine.effects_glide, 3.0)
+        self.s.set_from_screen("bed.level", -20.0)       # the level control stays quick
+        self.assertEqual(self.engine.lane_lags[sed.host.lane], 0.5)
+        self.s.set_from_screen("fx.reverb", 0.5)
+        self.assertEqual(self.engine.effects_glide, 0.3, "knobs stay quick")
+
+    def test_swap_fade_is_on_the_system_page_and_shared(self):
+        from biome.ui.system import INPUT_IDS
+        self.assertIn("bed.fade", INPUT_IDS)
+        self.s.set_from_screen("bed.fade", 12.0)
+        self.s.select("sediment", keep=True)
+        self.assertEqual(self.s.params.value("bed.fade"), 12.0, "same value in every instrument")
 
     def test_choosing_the_background_brings_it_forward(self):
         myc = self.s.instrument

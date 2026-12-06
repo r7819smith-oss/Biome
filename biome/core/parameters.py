@@ -110,7 +110,7 @@ class ParameterRegistry:
         return self._params[pid].value
 
 
-SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level")
+SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade")
 
 
 def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
@@ -121,7 +121,10 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
                       off_at_minimum=True),
             # BG-A: the instrument kept playing in the background (Shift + fader 8)
             Parameter("bed.level", "Background level", -40.0, 0.0, -6.0, "lin", "dB",
-                      off_at_minimum=True)]
+                      off_at_minimum=True),
+            # 0.6.0a4 (Roy): how long levels and effects take to change when the front
+            # and background instruments change places
+            Parameter("bed.fade", "Swap fade", 0.5, 20.0, 8.0, "lin", "s")]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets

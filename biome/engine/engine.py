@@ -168,13 +168,15 @@ class AudioEngine:
             view = self._lane_views[index] = LaneEngine(self, index)
         return view
 
-    def set_lane_amp(self, index: int, amp: float) -> None:
+    def set_lane_amp(self, index: int, amp: float, lag: float = 0.5) -> None:
+        """A lane's level; `lag` (s) is how long the change takes (the Swap fade when the
+        front and background instruments change places, 0.6.0a4)."""
         amp = clamp(float(amp), 0.0, 1.0)
         if self.lane_amps[index] == amp:
             return
         self.lane_amps[index] = amp
         if self.client and self.lane_nodes[index] is not None:
-            self.client.send("/n_set", self.lane_nodes[index], "amp", amp)
+            self.client.send("/n_set", self.lane_nodes[index], "lag", float(lag), "amp", amp)
 
     # Master ----------------------------------------------------------------
 
@@ -204,12 +206,13 @@ class AudioEngine:
             args += [name, clamp(float(value), low, high)]
         return args
 
-    def set_effects(self, values: dict) -> None:
+    def set_effects(self, values: dict, glide: float = 0.3) -> None:
         """Shared reverb and delay (2E): any of reverb, delay (send levels 0-1), size,
-        time (s) and feedback. Values are clamped; the SynthDef smooths them."""
+        time (s) and feedback. Values are clamped; the SynthDef smooths them over
+        `glide` seconds (the Swap fade when two instruments change places, 0.6.0a4)."""
         self.fx.update({k: float(v) for k, v in values.items() if k in self.FX_RANGES})
         if self.client and self.fx_node is not None:
-            self.client.send("/n_set", self.fx_node, *self._fx_args())
+            self.client.send("/n_set", self.fx_node, "glide", float(glide), *self._fx_args())
 
     def set_mute(self, muted: bool) -> None:
         self.muted = muted

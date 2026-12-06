@@ -82,6 +82,24 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4), "note did not end")
         self.assertEqual(self.engine.failures, [])
 
+    def test_a_swap_fade_glides_instead_of_jumping(self):
+        """0.6.0a4: with the Swap fade a lane's level takes seconds to change, and the
+        effects accept a glide time."""
+        self.engine.set_master_db(0)
+        lane = self.engine.lane(1)
+        node = lane.note_on({"freq": 220.0, "amp": 0.3, "cutoff": 4000})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.05), "lane not heard")
+        self.engine.set_effects({"reverb": 0.3}, glide=4.0)
+        self.engine.set_lane_amp(1, 0.0, lag=4.0)
+        time.sleep(1.0)
+        self.assertGreater(max(self.engine.output_levels), 0.02, "still fading after 1 s")
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=6), "did not fade")
+        self.engine.set_lane_amp(1, 1.0)                 # quick again
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.05, timeout=2))
+        lane.note_off(node, 0.05)
+        self.engine.set_effects({"reverb": 0.0})
+        self.assertEqual(self.engine.failures, [])
+
     def test_simulated_controllers_play_through_the_session(self):
         """0D: simulated Launchpad and Launch Control events drive the real server."""
         from biome.core.parameters import build_parameters

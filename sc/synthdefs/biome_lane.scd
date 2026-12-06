@@ -4,8 +4,10 @@
 // Bed level. Smoothed, so a change of level or role never clicks. Runs at the head of
 // the output group, before the shared effects, so both instruments reach the effects,
 // the recorder (mix) and the master safety stage.
-SynthDef(\biome_lane, { |in_bus = 0, out = 0, amp = 1|
+// 0.6.0a4 (Roy): `lag` is how long a change of level takes: 0.5 s for the Background
+// level control, the Swap fade (8 s to start) when the two instruments change places.
+SynthDef(\biome_lane, { |in_bus = 0, out = 0, amp = 1, lag = 0.5|
 	var sig = In.ar(in_bus, 2);
 	sig = Sanitize.ar(sig);
-	Out.ar(out, sig * Lag.kr(amp.clip(0, 1), 0.5));
+	Out.ar(out, sig * VarLag.kr(amp.clip(0, 1), lag.clip(0.05, 30), warp: \sin));
 })
