@@ -340,6 +340,10 @@ class AudioEngine:
     INSTRUMENT_SYNTHS["biome_orb_hum"] = {
         "freq": (30.0, 2000.0), "amp": (0.0, 0.12), "pan": (-1.0, 1.0), "cutoff": (80.0, 8000.0),
         "tone": (0.0, 1.0), "attack": (0.01, 5.0), "release": (0.05, 8.0)}
+    # ORBITAL's struck notes (OR-B): one-shot, they free themselves.
+    for _name in ("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low"):
+        INSTRUMENT_SYNTHS[_name] = {"freq": (30.0, 4000.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
+                                    "bright": (0.0, 1.0), "decay": (0.05, 8.0)}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -352,12 +356,14 @@ class AudioEngine:
             args += [name, clamp(float(value), low, high)]
         return args
 
-    def synth_on(self, synthdef: str, params: dict) -> int:
+    def synth_on(self, synthdef: str, params: dict, at: float = 0.0) -> int:
         """Start one of the instrument SynthDefs in the sources group, writing to the mix
-        bus. Returns its node id."""
+        bus. Returns its node id. `at` (OR-B): start this many seconds later than now
+        (0-2 s), exactly, by the server's clock (ORBITAL's Quantise)."""
         args = self._synth_args(synthdef, params)
         node = next(self._node_ids)
-        self._note_starts[node] = time.time() + self.latency
+        at = clamp(float(at), 0.0, 2.0)
+        self._note_starts[node] = time.time() + self.latency + at
         if len(self._note_starts) > 256:
             for old in list(self._note_starts)[:128]:
                 del self._note_starts[old]
@@ -367,7 +373,7 @@ class AudioEngine:
                 del self._synth_defs[old]
         if synthdef == "biome_sed_layer":          # SD-D: also onto the resample bus
             args += ["fb_bus", self.resample_bus]
-        self.client.send_bundle(self.latency, [
+        self.client.send_bundle(self.latency + at, [
             ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus,
              "clock_bus", self.CLOCK_BUS, *args)])
         return node

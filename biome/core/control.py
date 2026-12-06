@@ -1055,7 +1055,7 @@ class _SilentEngine:
     def note_kill(self, node):
         pass
 
-    def synth_on(self, synthdef, params):
+    def synth_on(self, synthdef, params, at=0.0):
         self._next += 1
         return self._next
 
