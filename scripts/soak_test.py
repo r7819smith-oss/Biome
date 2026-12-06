@@ -543,10 +543,11 @@ def main() -> int:
                     control.command("set", "orbital.friction", screen_rng.choice((0.0, 0.0, 0.3, 1.0)))
                 elif r < 0.95:                           # OR-B
                     pid = screen_rng.choice(("orbital.key", "orbital.scale", "orbital.activity",
-                                             "orbital.tempo"))
+                                             "orbital.tempo", "orbital.absorb"))
                     value = {"orbital.key": screen_rng.randrange(12), "orbital.scale": screen_rng.randrange(4),
                              "orbital.activity": screen_rng.choice((1, 8, 16)),
-                             "orbital.tempo": screen_rng.uniform(40, 200)}[pid]
+                             "orbital.tempo": screen_rng.uniform(40, 200),
+                             "orbital.absorb": screen_rng.choice((1, 5, 30))}[pid]
                     control.command("set", pid, value)
                 else:
                     control.command("preset_defaults")

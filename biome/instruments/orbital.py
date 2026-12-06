@@ -72,7 +72,11 @@ COLLIDE_R = 0.45               # two objects this close (pads) collide
 COLLIDE_AGAIN_S = 1.0          # the same two cannot sound a collision again sooner
 OBJECT_GAP_S = 0.12
 MAX_NOTE_VOICES = 16
-KIND_GAIN = {"pass": 1.0, "orbit": 0.55, "collision": 1.4}
+KIND_GAIN = {"pass": 1.0, "orbit": 0.55, "collision": 1.4, "absorb": 0.7}
+# 0.6.0a6 (Roy): objects that settle at the sun are absorbed after a while, freeing their slot
+ABSORB_R = 1.0                 # pads from the sun's centre: "at the sun" (the four sun pads)
+ABSORB_GLOW_S = 0.8             # the sun glows white this long when it absorbs one
+ABSORB_LEAVE = 2.0             # time near the sun drains this much faster while away
 QUANTISE_DIVISION = 4          # Quantise grid: sixteenths (4 per beat)
 TEMPO_STEP, TEMPO_STEP_SHIFT = 1.0, 10.0
 FLASH_S = 0.15                 # a pad flashes white this long when a note plays there
@@ -102,6 +106,7 @@ class Body:
     turned: float = 0.0        # radians round the sun since the last whole orbit
     angle: float | None = None
     last_note: float = -1.0
+    near: float = 0.0          # 0.6.0a6: seconds spent at the sun (drains while away)
 
     @property
     def family(self) -> int:
@@ -167,6 +172,8 @@ class Orbital(Instrument):
         self.shift = False
         self.notes_played = 0
         self.notes_dropped = 0
+        self.absorbed = 0
+        self.sun_flash = -1e9
 
     # Description --------------------------------------------------------------
 
@@ -184,6 +191,7 @@ class Orbital(Instrument):
             Parameter("orbital.friction", "Friction", 0.0, 1.0, 0.0),
             Parameter("orbital.sim_speed", "Simulation speed", 0.1, 3.0, 1.0, curve="exp"),
             Parameter("orbital.release", "Release", 0.1, 8.0, 2.0, curve="exp", unit="s"),
+            Parameter("orbital.absorb", "Sun absorbs after", 1.0, 30.0, 5.0, unit="s", step=1),
             # OR-B: notes
             Parameter("orbital.key", "Key", 0, 11, 9, step=1, labels=KEY_NAMES),
             Parameter("orbital.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
@@ -206,7 +214,7 @@ class Orbital(Instrument):
 
     def control_groups(self) -> tuple:
         groups = [("Space", None, ("orbital.gravity", "orbital.friction", "orbital.sim_speed",
-                                   "orbital.release", "fx.reverb", "fx.reverb_size",
+                                   "orbital.release", "orbital.absorb", "fx.reverb", "fx.reverb_size",
                                    "fx.delay", "fx.delay_time", "fx.delay_feedback",
                                    "master.volume")),
                   ("Notes", None, ("orbital.key", "orbital.scale", "orbital.activity",
@@ -289,7 +297,27 @@ class Orbital(Instrument):
             body.y += body.vy * hb
             self._edges(body)
             self._watch(body)
+            if body.distance() < ABSORB_R:
+                body.near += h
+            else:
+                body.near = max(0.0, body.near - ABSORB_LEAVE * h)
         self._collisions()
+        limit = self.params.value("orbital.absorb")
+        for body in [b for b in self.bodies.values() if b.near >= limit]:
+            self._absorb(body)
+
+    def _absorb(self, body: Body) -> None:
+        """0.6.0a6 (Roy): an object that has settled at the sun sinks into it with a soft,
+        low note and a flash of the sun, and its slot is free for a new object."""
+        now = self.clock()
+        if len(self._ringing) < MAX_NOTE_VOICES:
+            self._play(body, "absorb", now)
+        self.sun_flash = now
+        for pad in SUN_PADS:
+            self.flashes[pad] = now
+        self._remove(body.slot)
+        self.absorbed += 1
+        self.log(f"Object {body.slot + 1} was absorbed by the sun.")
 
     # Events (OR-B) ------------------------------------------------------------------
 
@@ -369,7 +397,9 @@ class Orbital(Instrument):
         v = self.params.value
         mass = v(f"orbital.mass_{n}")
         octave = round((0.5 - mass) * 2)                     # heavier: lower
-        if kind == "orbit":
+        if kind == "absorb":                                 # soft and low, an octave down
+            degree, octave = 0, octave - 1
+        elif kind == "orbit":
             degree = 0                                       # the orbit's "downbeat"
         else:                                                # closer to the sun: higher
             degree = round(max(0.0, min(1.0, (5.0 - body.distance()) / 4.4)) * 7)
@@ -379,8 +409,9 @@ class Orbital(Instrument):
         return {"freq": freq,
                 "amp": min(0.25, NOTE_AMP[body.family] * v(f"orbital.level_{n}") * gain),
                 "pan": (body.x / SIZE) * 2 - 1,
-                "bright": min(1.0, 0.7 * v(f"orbital.bright_{n}") + 0.3 * speed),
-                "decay": FAMILY_DECAY[body.family] * (0.5 + mass)}
+                "bright": (0.15 if kind == "absorb" else
+                           min(1.0, 0.7 * v(f"orbital.bright_{n}") + 0.3 * speed)),
+                "decay": FAMILY_DECAY[body.family] * (0.5 + mass) * (2.0 if kind == "absorb" else 1.0)}
 
     def _quantise_delay(self, now: float) -> float:
         if not int(self.params.value("orbital.quantise")):
@@ -553,8 +584,10 @@ class Orbital(Instrument):
         dark = tuple(c // 2 for c in SPACE_COLOUR)
         cells = {(x, y): dark for y in range(SIZE) for x in range(SIZE)}
         glow = 0.75 + 0.25 * math.sin(now * 2 * math.pi * 0.25)
+        swallow = max(0.0, 1 - (now - self.sun_flash) / ABSORB_GLOW_S)   # 0.6.0a6
         for pad in SUN_PADS:
-            cells[pad] = tuple(int(c * glow) // 2 for c in SUN_COLOUR)
+            base = tuple(int(c * glow) // 2 for c in SUN_COLOUR)
+            cells[pad] = tuple(int(a + (127 - a) * swallow) for a in base)
         for body in self.bodies.values():                  # trails first, dim and fading
             colour = FAMILY_COLOURS[body.family]
             for tx, ty, t in body.trail:

@@ -204,6 +204,7 @@ class OrbitalNoteTests(OrbitalTests):
         return [c for c in self.engine.of("synth_on") if c[2] in FAMILY_VOICE]
 
     def test_an_elliptical_orbit_plays_at_its_closest_pass_and_each_orbit(self):
+        self.s.set_from_screen("orbital.absorb", 30.0)  # 0.6.0a6: keep it, however it settles
         self.press(1, 3, velocity=127)                 # faster than circular: an ellipse
         self.run_for(30)
         kinds = [k for _, k in self.kinds]
@@ -316,6 +317,44 @@ class OrbitalNoteTests(OrbitalTests):
         groups = {name: ids for name, _c, ids in self.o.control_groups()}
         self.assertIn("orbital.scale", groups["Notes"])
         self.assertIn("orbital.quantise", groups["Notes"])
+
+
+class OrbitalAbsorbTests(OrbitalNoteTests):
+    """0.6.0a6 (Roy): objects that settle at the sun are absorbed after a while."""
+
+    def test_an_object_resting_at_the_sun_is_absorbed_with_a_low_note_and_a_flash(self):
+        self.o.bodies[0] = Body(0, SUN[0] + 0.7, SUN[1], 0.0, 0.0, self.now)
+        self.run_for(4.0)
+        self.assertIn(0, self.o.bodies, "not yet: 5 s to start")
+        self.run_for(1.5)
+        self.assertNotIn(0, self.o.bodies, "absorbed, slot free")
+        self.assertIn((0, "absorb"), self.kinds)
+        note = [c for c in self.notes()][-1]
+        self.assertLessEqual(note[3]["amp"], 0.25)
+        self.assertLess(note[3]["bright"], 0.3, "soft")
+        self.assertTrue(any(c[1] for c in self.engine.of("synth_release")), "its hum fades out")
+        self.assertTrue(any("absorbed" in t for t in self.logged))
+        self.run_for(0.02)
+        r, g, b = self.pads()[(3, 3)]
+        self.assertGreater(min(r, g, b), 80, "the sun flashes")
+        self.press(1, 1)
+        self.assertIn(0, self.o.bodies, "a new object can take the slot")
+
+    def test_the_time_is_a_setting(self):
+        self.s.set_from_screen("orbital.absorb", 1.0)
+        self.o.bodies[0] = Body(0, SUN[0] + 0.7, SUN[1], 0.0, 0.0, self.now)
+        self.run_for(1.5)
+        self.assertNotIn(0, self.o.bodies)
+        groups = {name: ids for name, _c, ids in self.o.control_groups()}
+        self.assertIn("orbital.absorb", groups["Space"])
+
+    def test_orbits_that_only_pass_the_sun_are_kept(self):
+        r, soft, gm = 2.0, 0.3, 5.0                    # a true circle 2 pads out
+        v = math.sqrt(gm * r * r / (r * r + soft * soft) ** 1.5)
+        self.o.bodies[0] = Body(0, SUN[0] + r, SUN[1], 0.0, v, self.now)
+        self.run_for(60)
+        self.assertEqual(set(self.o.bodies), {0})
+        self.assertNotIn("absorb", [k for _, k in self.kinds])
 
 
 if __name__ == "__main__":
