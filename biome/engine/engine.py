@@ -344,6 +344,7 @@ class AudioEngine:
     for _name in ("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low"):
         INSTRUMENT_SYNTHS[_name] = {"freq": (30.0, 4000.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
                                     "bright": (0.0, 1.0), "decay": (0.05, 8.0)}
+    ONE_SHOT_SYNTHS = frozenset(("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low"))
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -363,6 +364,14 @@ class AudioEngine:
         args = self._synth_args(synthdef, params)
         node = next(self._node_ids)
         at = clamp(float(at), 0.0, 2.0)
+        if synthdef in self.ONE_SHOT_SYNTHS:
+            # OR-B: struck notes free themselves and are never changed or released, so
+            # they are not remembered: remembering them pushed long-running synths
+            # (ORBITAL's hums) out of this bounded list, and those could then never be
+            # released (found by the --orbital soak).
+            self.client.send_bundle(self.latency + at, [
+                ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus, *args)])
+            return node
         self._note_starts[node] = time.time() + self.latency + at
         if len(self._note_starts) > 256:
             for old in list(self._note_starts)[:128]:

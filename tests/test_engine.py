@@ -101,6 +101,24 @@ class AudioEngineTests(unittest.TestCase):
         self.engine.client = FakeClient()
         self.engine.master_node = 1001
 
+    def test_many_struck_notes_never_lose_a_hum(self):
+        """OR-B soak finding: one-shot notes must not push a long-running synth out of
+        the engine's memory, or it can never be released."""
+        hum = self.engine.synth_on("biome_orb_hum", {"freq": 220.0, "amp": 0.05})
+        for _ in range(600):
+            self.engine.synth_on("biome_orb_bell", {"freq": 440.0, "amp": 0.1, "decay": 1.0})
+        self.engine.synth_release(hum, 2.0)
+        delay, msgs = self.engine.client.bundles[-1]
+        self.assertEqual(msgs[0][:2], ("/n_set", hum))
+        self.assertIn("gate", msgs[0])
+
+    def test_a_note_can_start_later_by_the_server_clock(self):
+        self.engine.synth_on("biome_orb_pluck", {"freq": 220.0}, at=0.25)
+        delay, _msgs = self.engine.client.bundles[-1]
+        self.assertAlmostEqual(delay, self.engine.latency + 0.25)
+        self.engine.synth_on("biome_orb_pluck", {"freq": 220.0}, at=9.0)
+        self.assertAlmostEqual(self.engine.client.bundles[-1][0], self.engine.latency + 2.0, msg="at most 2 s")
+
     def test_master_volume_is_clamped(self):
         self.assertEqual(self.engine.set_master_db(12), MASTER_DB_RANGE[1])
         self.assertEqual(self.engine.set_master_db(-200), MASTER_DB_RANGE[0])
