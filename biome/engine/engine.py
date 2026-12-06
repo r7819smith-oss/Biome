@@ -333,6 +333,10 @@ class AudioEngine:
         "density": (2.0, 40.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
         "attack": (0.005, 5.0), "release": (0.05, 8.0),
         **{k: (0.0, 1.0) for k in ("erode", "tone", "width", "move", "drift", "sat", "diffuse")}}
+    # ORBITAL's hum (OR-A): one per moving object.
+    INSTRUMENT_SYNTHS["biome_orb_hum"] = {
+        "freq": (30.0, 2000.0), "amp": (0.0, 0.12), "pan": (-1.0, 1.0), "cutoff": (80.0, 8000.0),
+        "tone": (0.0, 1.0), "attack": (0.01, 5.0), "release": (0.05, 8.0)}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
