@@ -2,6 +2,34 @@
 
 ## Current milestone
 
+**Safeguards and smoother swaps (0.6.0a4).** Roy approved OR-A and BG-B (2026-12-06
+11:17) and the coexistence hardening milestone from the review doc "BIOME and Genvolve
+Live: coexistence review" (Safeguards; coordinator relay 11:10). He then asked for the
+front/background swap to fade over about 8 s instead of jumping (11:20), folded in
+here. AD-51: `biome/runtime.py` (status file, own rotating log, faulthandler crash
+trace), `biome/engine/watchdog.py` (stops BIOME's scsynth by PID if BIOME's process
+disappears), `Driver.all_led_indices()` so every LED is set on connect,
+`updates.enabled` with `--no-update` and `--gig-mode on|off`, `bed.fade` (Swap fade,
+shared, System page) driving `biome_lane`'s new `lag` and `biome_fx`'s new `glide`.
+Small decisions: the status file is written from the main thread (window timer or the
+play loop) from the control snapshot; "ready" means the audio server is running
+(controllers may be unplugged); the update helper's `update-ok` stays as it is (the
+mini's restart helper depends on it) beside the new status file; `/run/` and `/logs/`
+added to .gitignore because ~/BIOME and ~/Biome are the same folder on macOS; a fresh
+instrument started in front also glides to full level over the Swap fade. The
+`biomectl.sh` change is committed on the PR 2 branch locally, **not pushed**: pushing to
+that branch needs Roy's yes. No MIDI output exists yet; the rule stands that any clock
+or Digitone output in ORBITAL (CHRONOS) is off by default and chosen per port.
+**Waiting for Roy's test** (TESTING.md "Safeguards and smoother swaps").
+
+| Test | Result |
+|------|--------|
+| `tests/test_safeguards.py` (14): status file life cycle, dead PID, log rotation, crash trace from a real segfault, watchdog stops an orphaned "scsynth" after SIGKILL and leaves it alone otherwise, every light on connect, gig mode | Tested (cloud) |
+| `tests/test_bed.py` (2 new): swaps glide over the Swap fade, the level control and knobs stay quick, setting shared and on the System page | Tested (cloud) |
+| Real audio server: a lane fading over 4 s is still heard after 1 s and silent after; effects accept a glide | Tested (cloud), JACK dummy |
+| Full suite 568 without the server; server suites (integration, bed, SEDIMENT) 125 | Tested (cloud) |
+| On the mini: the swap sounds smooth; lights; log and status files; gig mode | Waiting for Roy |
+
 **ORBITAL OR-A: the space, the sun and humming objects (0.6.0a3).** Roy said "Start
 orbital" on 2026-12-06 (plan: DESIGN_SPEC R10, proposal doc OR-A to OR-F). New
 `biome/instruments/orbital.py` (fixed 240 Hz physics steps, softened gravity to a sun

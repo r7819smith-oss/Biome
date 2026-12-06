@@ -655,6 +655,28 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-51 Living alongside other apps, and smooth swaps. Adopted 2026-12-06 (0.6.0a4).
+From the coexistence review (Roy approved its Safeguards milestone) so BIOME can share
+the Mac mini with another performance app and a future launcher: (1) a status file
+`~/BIOME/run/biome.status` (JSON: state starting/ready/problem/stopping, pid,
+version, audio, controllers, web port, last error), written atomically from the main
+thread when the snapshot changes and removed on a clean exit; (2) every controller LED
+set on connect (`Driver.all_led_indices()`, using only the documented LED messages),
+so lights left by another app go out; (3) `biome/engine/watchdog.py`, a plain script
+started beside each scsynth, which stops that scsynth by PID (TERM, then KILL after
+2 s) when it is re-parented because BIOME vanished, and ends when scsynth ends;
+(4) BIOME's own rotating log (`~/BIOME/logs/biome.log`, stdout and stderr teed) and
+`faulthandler` into `crash.log`; (5) `updates.enabled` (false with `--no-update` or
+`--gig-mode on`) turns off the start-up check and the update buttons; (6) the mini's
+`biomectl.sh` finds scsynth by BIOME's port, never by name alone. Folders in
+`runtime` (config). Rules kept: no BIOME auto-start or LaunchAgent; any MIDI output
+(clock, Digitone) off by default and per port; SIGTERM stays the stop command.
+Smooth swaps (Roy, 2026-12-06): `bed.fade` (Swap fade, 0.5-20 s, default 8, shared)
+is the lag of `biome_lane` and the glide of `biome_fx` while the front and background
+instruments change roles; other level and effect changes keep their short times.
+*Rejected:* a separate watchdog daemon or LaunchAgent (another supervisor); killing
+every scsynth.
+
 ### AD-50 ORBITAL's physics on the control thread. Adopted 2026-12-06 (OR-A).
 
 ORBITAL moves its objects in `update()` on the control thread (AD-3), in fixed steps of

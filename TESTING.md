@@ -169,6 +169,28 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## Safeguards and smoother swaps (0.6.0a4)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. Start MYCELIUM, then Projects, Shift + SEDIMENT's pad. MYCELIUM should settle to
+   the background level over about 8 seconds, with no jump.
+2. Swap back and forth (Projects, Shift + the other's pad) a few times. Levels and the
+   delay and reverb should move smoothly, no glitch.
+3. System page: Swap fade. Try 3 s and 15 s; the swap follows it.
+4. Background level (System page or Shift + fader 8) still responds straight away.
+5. Before starting BIOME, light some Launchpad pads in another app if you like; when
+   BIOME starts, only BIOME's lights should show.
+6. On the mini, in Terminal: `cat ~/BIOME/run/biome.status` while BIOME runs (state
+   "ready"), and again after quitting (the file is gone). `tail ~/BIOME/logs/biome.log`
+   shows what BIOME printed.
+7. Optional: `python -m biome --gig-mode on` (in the release folder), restart: the
+   System page shows no update buttons. `--gig-mode off` brings them back.
+
 ## ORBITAL OR-A (0.6.0a3)
 
 Deploy from the MacBook, one command at a time:

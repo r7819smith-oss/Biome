@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## 0.6.0a4 (smoother swaps and safeguards for living alongside other apps, 2026-12-06)
+
+- Roy approved ORBITAL OR-A (0.6.0a3) and SEDIMENT recording the background (0.6.0a2)
+  on 2026-12-06 ("that works and so does ... Sediment").
+- **Smoother swaps** (Roy: "a noticeable volume jump / slight glitch" when MYCELIUM and
+  SEDIMENT change places). When the front and background instruments change places, or
+  one goes to the background, their levels now glide over the **Swap fade** (8 seconds
+  to start; System page, 0.5 to 20 s), and so do the delay and reverb as they move to
+  the new front instrument's settings. The Background level control and the effect
+  knobs still respond quickly.
+- **Lights cleared on connect:** when BIOME takes the Launchpad and Launch Control it
+  sets every light, turning off any left on by another app.
+- **Audio server watchdog:** if BIOME is ever force-quit, its audio server now stops
+  within about a second instead of carrying on sounding.
+- **BIOME's own log:** everything BIOME prints also goes to `~/BIOME/logs/biome.log`
+  (kept to about 1 MB, with the 5 before it), and a hard crash leaves a trace in
+  `~/BIOME/logs/crash.log`.
+- **Status file:** `~/BIOME/run/biome.status` says whether BIOME is starting, ready,
+  has a problem or is stopping, with its version, audio, controllers and phone page
+  port. It is removed when BIOME quits; one left behind means BIOME crashed.
+- **Gig mode:** `./run_mac.sh --no-update` (this time) or `python -m biome --gig-mode on`
+  (remembered) turns off the update check at start and the update buttons.
+- On the Mac mini scripts (PR 2 branch): `stop --force` now ends only BIOME's own audio
+  server, never another app's.
+
 ## 0.6.0a3 (ORBITAL OR-A: the space, the sun and humming objects, 2026-12-06)
 
 - **ORBITAL is playable** (Stage 4, first milestone). Choose it on the Instruments page.
