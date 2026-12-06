@@ -17,6 +17,7 @@ will get its own picture in its own stage; in Stage 1:
   are joined by a faint solid line in their mixed colours.
 - ORBITAL (OR-A) shows its space: the sun in the middle, each object a dot in its
   family colour with a fading trail, the selected one ringed. Tapping works like a pad.
+  From OR-B a white ripple spreads where a note plays.
 - From 2G, for every instrument: while a knob or fader is moved, a band along the
   bottom of the picture names it and shows its value, in its species' colour when it
   belongs to one species; in MYCELIUM the organisms of that species are ringed.
@@ -331,6 +332,11 @@ class InstrumentPicture(QWidget):
                 fade = max(0.0, 1.0 - age)
                 p.setBrush(QColor(c[0], c[1], c[2], int(140 * fade)))
                 p.drawEllipse(at(x, y), cell * 0.08, cell * 0.08)
+        for fx, fy, age in v.get("flashes", ()):          # OR-B: a note plays here
+            k = max(0.0, 1.0 - age / 0.45)
+            p.setPen(QPen(QColor(255, 255, 255, int(200 * k)), max(1.5, 2 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(at(fx + 0.5, fy + 0.5), cell * (0.3 + 0.5 * (1 - k)), cell * (0.3 + 0.5 * (1 - k)))
         for _slot, family, x, y, speed, selected in v.get("bodies", ()):
             c = colours[family] if family < len(colours) else (200, 200, 200)
             radius = cell * (0.16 + 0.12 * speed)

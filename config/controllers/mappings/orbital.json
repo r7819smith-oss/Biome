@@ -1,5 +1,5 @@
 {
-  "_note": "ORBITAL mapping (Stage 4, OR-A; plan agreed by Roy 2026-12-05, DESIGN_SPEC R10). Pads: the space, the sun in the four centre pads. An empty pad adds an object (already orbiting; harder = faster), an object's pad selects it, Clear (Pro MK3 left_3) then a pad removes one. Launch Control strips 1-4: the four families (objects 1-2, 3-4, 5-6, 7-8) in their colours: top Mass (register), middle Energy (how fast they move), bottom Brightness; faders 1-4 their levels. Strip 5: top Gravity, bottom Friction (middle: Attraction in OR-C). Strip 6: Delay time, Delay feedback; fader 6 the delay. Strip 7: Reverb size; fader 7 the reverb. Strip 8: top Simulation speed, bottom Release; fader 8 master (global.json). Knobs left free here arrive with OR-B to OR-D (proposal doc 'ORBITAL: stage proposal'). Shared controls are in global.json.",
+  "_note": "ORBITAL mapping (Stage 4, OR-A; plan agreed by Roy 2026-12-05, DESIGN_SPEC R10). Pads: the space, the sun in the four centre pads. An empty pad adds an object (already orbiting; harder = faster), an object's pad selects it, Clear (Pro MK3 left_3) then a pad removes one. Launch Control strips 1-4: the four families (objects 1-2, 3-4, 5-6, 7-8) in their colours: top Mass (register), middle Energy (how fast they move), bottom Brightness; faders 1-4 their levels. Strip 5: top Gravity, bottom Friction (middle: Attraction in OR-C); fader 5 the collision note level (OR-B). Strip 6: Delay time, Delay feedback; fader 6 the delay. Strip 7: Reverb size; fader 7 the reverb. Strip 8: top Simulation speed, middle Global activity (notes a second, OR-B), bottom Release; fader 8 master (global.json). Knobs left free here arrive with OR-B to OR-D (proposal doc 'ORBITAL: stage proposal'). Shared controls are in global.json. OR-B: Quantise (Pro MK3 left_5) turns Quantise on and off; Launch Control track left/right step the Tempo (1 bpm, 10 with Shift held).",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -208,6 +208,17 @@
       },
       {
         "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 8,
+        "parameter": "orbital.activity",
+        "colour": [
+          75,
+          107,
+          112
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
         "row": 3,
         "strip": 8,
         "parameter": "orbital.release",
@@ -243,6 +254,11 @@
       },
       {
         "device": "Launch Control XL 3",
+        "strip": 5,
+        "parameter": "orbital.collision"
+      },
+      {
+        "device": "Launch Control XL 3",
         "strip": 6,
         "parameter": "fx.delay"
       },
@@ -263,6 +279,36 @@
           110,
           40,
           20
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_5",
+        "action": "quantise",
+        "colour": [
+          90,
+          60,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "track_left",
+        "action": "tempo_down",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "track_right",
+        "action": "tempo_up",
+        "colour": [
+          80,
+          80,
+          80
         ]
       }
     ]

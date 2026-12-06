@@ -5,19 +5,27 @@ A small solar system you play. The 8x8 pads are the space and a sun sits in the 
 pans with its left-right position, gets louder and brighter as it speeds up and darker
 as it drifts away from the sun.
 
-OR-A (this milestone): the physics, the sun, placing, selecting and removing objects,
-the pad lights with trails, and one hum per object. Notes at the closest pass, orbits
-and collisions come in OR-B; attractors, repulsors and pressure in OR-C.
+OR-A: the physics, the sun, placing, selecting and removing objects, the pad lights
+with trails, and one hum per object.
+OR-B: each object also plays a struck note, in its family's voice (Bell, Pluck, Glass,
+Low), when something happens: at its closest pass to the sun, softly each time it
+completes an orbit, and louder when two objects collide (they bounce apart). Pitches
+come from Scale and Key; a note's pitch rises the closer to the sun it plays. Global
+activity limits the notes per second (and each object waits 120 ms between notes, at
+most 16 notes ring at once); Quantise snaps notes to sixteenths of the Tempo. The pad
+flashes white where a note plays. Attractors, repulsors and pressure come in OR-C.
 
 Pads (single presses, Roy's preference):
 - an empty pad: a new object there, already orbiting the sun (harder = faster, wider);
 - an object's pad: selects it (it blinks);
-- Clear (Pro MK3 left column), then a pad: removes the object there.
+- Clear (Pro MK3 left column), then a pad: removes the object there;
+- Quantise (Pro MK3 left column) turns Quantise on and off; the Launch Control's track
+  left/right buttons step the Tempo (1 bpm, or 10 with Shift held).
 
 The four families (objects 1-2, 3-4, 5-6, 7-8) have their colours, knobs and faders:
 strips 1-4 top Mass (register), middle Energy (how fast they move), bottom Brightness;
-faders 1-4 their levels. Strip 5 Gravity and Friction, 6 delay, 7 reverb, 8 Simulation
-speed and Release.
+faders 1-4 their levels. Strip 5 Gravity and Friction (fader 5: collision note level),
+6 delay, 7 reverb, 8 Simulation speed, Global activity and Release.
 
 The simulation runs on the control thread (AD-3), in grid units (a pad is 1), with a
 fixed small step. Only control messages go to the audio server.
@@ -32,6 +40,7 @@ from types import SimpleNamespace
 
 from ..core.parameters import Parameter
 from .base import Instrument
+from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SCALES
 
 SIZE = 8                       # the space is 8 x 8 pads
 SUN = (4.0, 4.0)               # between the four centre pads
@@ -48,8 +57,25 @@ FAMILIES = 4
 FAMILY_NAMES = ("Bell", "Pluck", "Glass", "Low")
 FAMILY_COLOURS = ((150, 215, 235), (240, 170, 70), (205, 140, 240), (120, 215, 130))  # 0-255
 FAMILY_TONE = (0.6, 0.3, 0.9, 0.1)             # the hum's overtone for each family
-FAMILY_ROOT = (69, 57, 64, 45)                 # MIDI notes: A4, A3, E4, A2
-PENTATONIC = (0, 3, 5, 7, 10)                  # until Scale and Key arrive (OR-B)
+FAMILY_BASE = (60, 48, 60, 36)  # MIDI: each family's lowest note before Key (C4, C3, C4, C2)
+FAMILY_START = (7, 5, 9, 5)     # scale steps up from there: where each family's notes start
+FAMILY_VOICE = ("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low")
+FAMILY_DECAY = (3.0, 1.6, 2.2, 1.2)            # seconds at medium mass
+NOTE_AMP = (0.10, 0.12, 0.08, 0.16)            # a note's level at full fader, per family
+LOWEST_HZ, HIGHEST_HZ = 40.0, 3000.0
+# OR-B: events and the density limit (proposal: at most 16 notes a second, 120 ms per
+# object, 16 note voices).
+PASS_EPS = 0.05                # pads/s of radial speed: hysteresis for the closest pass
+PASS_DEPTH = 0.3               # pads it must have fallen in by: skimming the sun is no pass
+COLLIDE_SOFT = 0.3             # pads/s: gentler touches bounce without a note
+COLLIDE_R = 0.45               # two objects this close (pads) collide
+COLLIDE_AGAIN_S = 1.0          # the same two cannot sound a collision again sooner
+OBJECT_GAP_S = 0.12
+MAX_NOTE_VOICES = 16
+KIND_GAIN = {"pass": 1.0, "orbit": 0.55, "collision": 1.4}
+QUANTISE_DIVISION = 4          # Quantise grid: sixteenths (4 per beat)
+TEMPO_STEP, TEMPO_STEP_SHIFT = 1.0, 10.0
+FLASH_S = 0.15                 # a pad flashes white this long when a note plays there
 TRAIL_S = 1.0                  # trails fade over this long
 TRAIL_EVERY_S = 0.05
 HUM_AMP = 0.06                 # one hum's level at full fader and speed
@@ -70,6 +96,12 @@ class Body:
     trail: collections.deque = field(default_factory=lambda: collections.deque(maxlen=40))
     sent: dict = field(default_factory=dict)
     sent_at: float = 0.0
+    # OR-B
+    approaching: bool = False  # moving towards the sun (armed for a closest-pass note)
+    peak: float = 0.0          # furthest from the sun since it started falling in
+    turned: float = 0.0        # radians round the sun since the last whole orbit
+    angle: float | None = None
+    last_note: float = -1.0
 
     @property
     def family(self) -> int:
@@ -90,6 +122,24 @@ def midi_to_hz(note: float) -> float:
     return 440.0 * 2 ** ((note - 69) / 12)
 
 
+def scale_hz(family: int, degree: int, key: int, scale: int, octave: int = 0) -> float:
+    """The frequency of scale step `degree` (0 = the family's first note) for a family,
+    in the chosen Key and Scale, moved by whole octaves and kept in range."""
+    steps = SCALES[scale] if 0 <= scale < len(SCALES) else SCALES[0]
+    root = FAMILY_BASE[family] + key + 12 * octave
+    d = max(0, FAMILY_START[family] + degree)
+    if steps is None:                                  # harmonic series of the root
+        hz = midi_to_hz(root - 12) * (d // 2 + 2)
+    else:
+        o, i = divmod(d, len(steps))
+        hz = midi_to_hz(root - 12 + 12 * o + steps[i])
+    while hz < LOWEST_HZ:
+        hz *= 2
+    while hz > HIGHEST_HZ:
+        hz /= 2
+    return hz
+
+
 class Orbital(Instrument):
     id = "orbital"
     name = "ORBITAL"
@@ -107,6 +157,16 @@ class Orbital(Instrument):
         self._last: float | None = None
         self._acc = 0.0
         self._trail_at = 0.0
+        # OR-B
+        self._events: list = []                       # (body slot, kind) from the physics
+        self._collided: dict = {}                     # (slot, slot) -> time
+        self._tokens = 8.0                            # the notes-per-second budget
+        self._token_at: float | None = None
+        self._ringing: list = []                      # end times of notes still sounding
+        self.flashes: dict = {}                       # pad -> time it flashed
+        self.shift = False
+        self.notes_played = 0
+        self.notes_dropped = 0
 
     # Description --------------------------------------------------------------
 
@@ -124,19 +184,34 @@ class Orbital(Instrument):
             Parameter("orbital.friction", "Friction", 0.0, 1.0, 0.0),
             Parameter("orbital.sim_speed", "Simulation speed", 0.1, 3.0, 1.0, curve="exp"),
             Parameter("orbital.release", "Release", 0.1, 8.0, 2.0, curve="exp", unit="s"),
+            # OR-B: notes
+            Parameter("orbital.key", "Key", 0, 11, 9, step=1, labels=KEY_NAMES),
+            Parameter("orbital.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
+                      labels=SCALE_NAMES),
+            Parameter("orbital.activity", "Global activity", 1.0, 16.0, 8.0, step=1,
+                      unit="notes/s"),
+            Parameter("orbital.collision", "Collision level", 0.0, 1.0, 0.7),
+            Parameter("orbital.hum", "Hum level", 0.0, 1.0, 1.0),
+            Parameter("orbital.quantise", "Quantise", 0, 1, 0, step=1, labels=("Off", "On")),
+            Parameter("orbital.tempo", "Tempo", 40.0, 200.0, 90.0, unit="bpm", step=1),
         ]
 
     @classmethod
     def describe_controls(cls, mapping: dict) -> str:
         return ("ORBITAL: the pads are the space, with a sun in the middle. Press an empty "
                 "pad to add an object (it starts orbiting), press an object to select it, "
-                "Clear and then a pad to remove one.")
+                "Clear and then a pad to remove one. Objects play notes when they pass "
+                "closest to the sun, complete an orbit or collide; Quantise snaps them "
+                "to the Tempo.")
 
     def control_groups(self) -> tuple:
         groups = [("Space", None, ("orbital.gravity", "orbital.friction", "orbital.sim_speed",
                                    "orbital.release", "fx.reverb", "fx.reverb_size",
                                    "fx.delay", "fx.delay_time", "fx.delay_feedback",
-                                   "master.volume"))]
+                                   "master.volume")),
+                  ("Notes", None, ("orbital.key", "orbital.scale", "orbital.activity",
+                                   "orbital.collision", "orbital.hum", "orbital.quantise",
+                                   "orbital.tempo"))]
         for n in range(1, FAMILIES + 1):
             groups.append((FAMILY_NAMES[n - 1], FAMILY_COLOURS[n - 1],
                            tuple(f"orbital.{k}_{n}" for k in ("mass", "energy", "bright", "level"))))
@@ -154,6 +229,7 @@ class Orbital(Instrument):
     def deactivate(self) -> None:
         self.release_all()
         self.clearing = False
+        self._events.clear()
 
     def release_all(self) -> None:
         for slot in list(self.bodies):
@@ -192,6 +268,7 @@ class Orbital(Instrument):
                 self._trail_at = now
                 for body in self.bodies.values():
                     body.trail.append((body.x, body.y, now))
+        self._notes(now)
         self._send(now)
 
     def _step(self, h: float) -> None:
@@ -211,6 +288,123 @@ class Orbital(Instrument):
             body.x += body.vx * hb
             body.y += body.vy * hb
             self._edges(body)
+            self._watch(body)
+        self._collisions()
+
+    # Events (OR-B) ------------------------------------------------------------------
+
+    def _watch(self, body: Body) -> None:
+        """Closest pass: moving in, then out again (with a little hysteresis, so a near
+        circle does not chatter). An orbit: a whole turn round the sun."""
+        dx, dy = body.x - SUN[0], body.y - SUN[1]
+        r = math.hypot(dx, dy) or 1e-6
+        radial = (dx * body.vx + dy * body.vy) / r
+        if radial < -PASS_EPS:
+            if not body.approaching:
+                body.approaching, body.peak = True, r
+            body.peak = max(body.peak, r)
+        elif radial > PASS_EPS and body.approaching:
+            body.approaching = False
+            if body.peak - r >= PASS_DEPTH:
+                self._events.append((body.slot, "pass"))
+        angle = math.atan2(dy, dx)
+        if body.angle is not None:
+            body.turned += (angle - body.angle + math.pi) % (2 * math.pi) - math.pi
+            if abs(body.turned) >= 2 * math.pi:
+                body.turned -= math.copysign(2 * math.pi, body.turned)
+                self._events.append((body.slot, "orbit"))
+        body.angle = angle
+
+    def _collisions(self) -> None:
+        bodies = list(self.bodies.values())
+        for i, a in enumerate(bodies):
+            for b in bodies[i + 1:]:
+                dx, dy = b.x - a.x, b.y - a.y
+                d = math.hypot(dx, dy)
+                if d >= COLLIDE_R or d < 1e-6:
+                    continue
+                nx, ny = dx / d, dy / d
+                closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
+                if closing <= 0:                       # already moving apart
+                    continue
+                # equal masses: swap the speed along the line between them, losing a little
+                impulse = closing * (1 + BOUNCE) / 2
+                a.vx -= impulse * nx
+                a.vy -= impulse * ny
+                b.vx += impulse * nx
+                b.vy += impulse * ny
+                push = (COLLIDE_R - d) / 2
+                a.x, a.y = a.x - nx * push, a.y - ny * push
+                b.x, b.y = b.x + nx * push, b.y + ny * push
+                key = (min(a.slot, b.slot), max(a.slot, b.slot))
+                now = self.clock()
+                if closing >= COLLIDE_SOFT and now - self._collided.get(key, -1e9) >= COLLIDE_AGAIN_S:
+                    self._collided[key] = now
+                    self._events.append((a.slot, "collision"))
+                    self._events.append((b.slot, "collision"))
+
+    def _notes(self, now: float) -> None:
+        """Play the events as notes, within the density limit."""
+        rate = self.params.value("orbital.activity")
+        if self._token_at is None:
+            self._token_at = now
+        self._tokens = min(rate, self._tokens + (now - self._token_at) * rate)
+        self._token_at = now
+        self._ringing = [t for t in self._ringing if t > now]
+        events, self._events = self._events, []
+        for slot, kind in events:
+            body = self.bodies.get(slot)
+            if body is None:
+                continue
+            if (now - body.last_note < OBJECT_GAP_S or self._tokens < 1.0
+                    or len(self._ringing) >= MAX_NOTE_VOICES):
+                self.notes_dropped += 1
+                continue
+            self._tokens -= 1.0
+            body.last_note = now
+            self._play(body, kind, now)
+
+    def note_args(self, body: Body, kind: str) -> dict:
+        n = body.family + 1
+        v = self.params.value
+        mass = v(f"orbital.mass_{n}")
+        octave = round((0.5 - mass) * 2)                     # heavier: lower
+        if kind == "orbit":
+            degree = 0                                       # the orbit's "downbeat"
+        else:                                                # closer to the sun: higher
+            degree = round(max(0.0, min(1.0, (5.0 - body.distance()) / 4.4)) * 7)
+        freq = scale_hz(body.family, degree, int(v("orbital.key")), int(v("orbital.scale")), octave)
+        speed = min(1.0, body.speed() / 3.0)
+        gain = KIND_GAIN[kind] * (v("orbital.collision") if kind == "collision" else 1.0)
+        return {"freq": freq,
+                "amp": min(0.25, NOTE_AMP[body.family] * v(f"orbital.level_{n}") * gain),
+                "pan": (body.x / SIZE) * 2 - 1,
+                "bright": min(1.0, 0.7 * v(f"orbital.bright_{n}") + 0.3 * speed),
+                "decay": FAMILY_DECAY[body.family] * (0.5 + mass)}
+
+    def _quantise_delay(self, now: float) -> float:
+        if not int(self.params.value("orbital.quantise")):
+            return 0.0
+        grid = 60.0 / self.params.value("orbital.tempo") / QUANTISE_DIVISION
+        wait = (-now) % grid
+        return 0.0 if wait < 0.002 else wait
+
+    def _play(self, body: Body, kind: str, now: float) -> None:
+        args = self.note_args(body, kind)
+        if args["amp"] <= 0:
+            return
+        self.notes_played += 1
+        self.flashes[body.pad] = now
+        self._ringing.append(now + args["decay"])
+        e = self.engine
+        if e is None or not hasattr(e, "synth_on"):
+            return
+        at = self._quantise_delay(now)
+        voice = FAMILY_VOICE[body.family]
+        if at:
+            e.synth_on(voice, args, at=at)
+        else:
+            e.synth_on(voice, args)
 
     @staticmethod
     def _edges(body: Body) -> None:
@@ -236,14 +430,15 @@ class Orbital(Instrument):
     def _hum_args(self, body: Body) -> dict:
         n = body.family + 1
         v = self.params.value
-        octave = round((0.5 - v(f"orbital.mass_{n}")) * 2)          # heavier: lower
-        note = FAMILY_ROOT[body.family] + PENTATONIC[body.slot % 2 * 2 + body.family % 2] + 12 * octave
+        octave = round((0.5 - v(f"orbital.mass_{n}")) * 2) - 1      # heavier: lower; under the notes
+        freq = scale_hz(body.family, (body.slot % 2) * 2, int(v("orbital.key")),
+                        int(v("orbital.scale")), octave)
         speed = min(1.0, body.speed() / 3.0)
         far = min(1.0, body.distance() / 4.0)
         bright = v(f"orbital.bright_{n}")
         cutoff = 250 + (bright * 3000 + speed * 1500) * (1 - 0.65 * far)
-        amp = HUM_AMP * v(f"orbital.level_{n}") * (0.35 + 0.65 * speed)
-        return {"freq": midi_to_hz(note), "amp": amp, "pan": (body.x / SIZE) * 2 - 1,
+        amp = HUM_AMP * v(f"orbital.level_{n}") * v("orbital.hum") * (0.35 + 0.65 * speed)
+        return {"freq": freq, "amp": amp, "pan": (body.x / SIZE) * 2 - 1,
                 "cutoff": cutoff, "tone": FAMILY_TONE[body.family]}
 
     def _send(self, now: float) -> None:
@@ -319,12 +514,27 @@ class Orbital(Instrument):
             self.selected = None
 
     def handle_button(self, action: str, pressed: bool) -> None:
-        if action == "clear" and pressed:
+        if action == "shift":
+            self.shift = pressed
+        elif action == "clear" and pressed:
             self.clearing = not self.clearing          # press again to cancel
+        elif action == "quantise" and pressed:
+            on = 1 - int(self.params.value("orbital.quantise"))
+            self.host.set_from_screen("orbital.quantise", on)
+            self.log(f"Quantise {'on: notes snap to sixteenths of the tempo' if on else 'off'}.")
+        elif action in ("tempo_down", "tempo_up") and pressed:
+            p = self.params["orbital.tempo"]
+            step = (TEMPO_STEP_SHIFT if self.shift else TEMPO_STEP) * (1 if action == "tempo_up" else -1)
+            value = max(p.minimum, min(p.maximum, p.value + step))
+            self.host.set_from_screen("orbital.tempo", value)
+            self.log(f"Tempo {value:.0f} bpm.")
 
     def button_colour(self, action: str, colour: tuple) -> tuple:
         if action == "clear":
             return colour if self.clearing else tuple(c // 4 for c in colour)
+        if action == "quantise":
+            on = int(self.params.value("orbital.quantise"))
+            return colour if on else tuple(c // 4 for c in colour)
         return colour
 
     def handle_touch(self, name: str, value) -> None:
@@ -364,6 +574,12 @@ class Orbital(Instrument):
             else:
                 colour = FAMILY_COLOURS[body.family]
             cells[body.pad] = tuple(int(c * k) // 2 for c in colour)
+        for pad, t in list(self.flashes.items()):           # OR-B: a note flashes white
+            if now - t >= FLASH_S:
+                del self.flashes[pad]
+            elif now >= t:
+                k = 1 - (now - t) / FLASH_S
+                cells[pad] = tuple(int(a + (127 - a) * k) for a in cells[pad])
         return {driver.led_index("pad", x, y): rgb for (x, y), rgb in cells.items()}
 
     def visual_state(self) -> dict:
@@ -379,4 +595,6 @@ class Orbital(Instrument):
                             for b in self.bodies.values()),
             "family_colours": FAMILY_COLOURS,
             "clearing": self.clearing,
+            "flashes": tuple((x, y, round(now - t, 2)) for (x, y), t in self.flashes.items()
+                             if 0 <= now - t < FLASH_S * 3),
         }
