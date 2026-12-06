@@ -6,7 +6,9 @@ a previous crash is asked to quit before a new one starts.
 """
 
 import collections
+import os
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -14,6 +16,7 @@ from pathlib import Path
 from .osc import OscClient
 
 HOST = "127.0.0.1"
+WATCHDOG = Path(__file__).with_name("watchdog.py")   # AD-51
 
 
 class ServerError(RuntimeError):
@@ -95,6 +98,8 @@ class ScsynthServer:
         self.port = config["engine"]["scsynth_port"]
         self.boot_timeout = config["engine"]["boot_timeout_s"]
         self.process: subprocess.Popen | None = None
+        self.use_watchdog = bool(config["engine"].get("watchdog", True))
+        self.watchdog: subprocess.Popen | None = None
         self.client: OscClient | None = None
         self.output = collections.deque(maxlen=200)   # recent scsynth log lines
         self._reader: threading.Thread | None = None
@@ -118,6 +123,7 @@ class ScsynthServer:
             raise ServerError(f"Could not run scsynth ({exc}).") from exc
         self._reader = threading.Thread(target=self._read_output, name="scsynth-log", daemon=True)
         self._reader.start()
+        self._start_watchdog()
 
         deadline = time.monotonic() + self.boot_timeout
         while time.monotonic() < deadline:
@@ -154,6 +160,7 @@ class ScsynthServer:
                 except subprocess.TimeoutExpired:
                     self.process.kill()
                     self.process.wait()
+        self._stop_watchdog()
         self._close_client()
 
     @property
@@ -177,6 +184,28 @@ class ScsynthServer:
                 return
         raise ServerError(
             f"Another audio server is using BIOME's port {self.port} and would not quit.")
+
+    def _start_watchdog(self) -> None:
+        """AD-51: a tiny process that stops this scsynth if BIOME is force-killed."""
+        if not self.use_watchdog or self.process is None:
+            return
+        try:
+            self.watchdog = subprocess.Popen(
+                [sys.executable, str(WATCHDOG), str(os.getpid()), str(self.process.pid)],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, close_fds=True)
+        except OSError as exc:
+            self.watchdog = None
+            self.output.append(f"(BIOME could not start its scsynth watchdog: {exc})")
+
+    def _stop_watchdog(self) -> None:
+        if self.watchdog is not None:
+            if self.watchdog.poll() is None:
+                self.watchdog.terminate()
+            try:
+                self.watchdog.wait(1.0)
+            except subprocess.TimeoutExpired:
+                self.watchdog.kill()
+            self.watchdog = None
 
     def _read_output(self) -> None:
         assert self.process and self.process.stdout
