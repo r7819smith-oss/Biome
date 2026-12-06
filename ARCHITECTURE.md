@@ -682,6 +682,14 @@ bed under SEDIMENT; spec §5.8 names this as a later step, and he approved the p
 ("go ahead as described and suggested"). *Rejected:* moving each synth's output when an
 instrument changes role (many messages, and synths already started would be missed);
 any number of instruments (CPU on the Mac mini and the Pi).
+*Later (R13, Roy 2026-12-06: at least three at once, ideally all):* the design already
+allows it. The engine's lane count (`LANES`) is one constant and each `Seat` is
+independent, so more background instruments means a list of seats in the session
+instead of one `_bed` slot, one level each (`bed.level` becomes per seat), and the load
+guard fading the newest first. Rules until then, so nothing blocks it: instruments use
+only their own host and lane (never the session's front or bed directly), and anything
+that reads "the other instrument" (SEDIMENT's Memory source, `other_bus`) must be able
+to become "the others" (a sum bus) later. ORBITAL follows these rules.
 
 ### AD-48 Trimming a sound (SP-C). Adopted 2026-12-05.
 `biome/core/trim.py`. A worker thread reads a WAV or AIFF file's loudness as 64 boxes

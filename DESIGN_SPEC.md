@@ -24,6 +24,7 @@ Status values: **Proposed** (recommended, awaiting Roy), **Agreed** (Roy approve
 | R10 | 2026-12-05 | Agreed | 5.8, 7.3 | Proposal doc "ORBITAL: stage proposal" (Roy: "go ahead as described and suggested"). Two instruments at once in a simple form first: one in front, one more kept playing in the background (BG-A: Shift + instrument on the Instruments page; Clear then its pad stops it; Background level; the background fades out if the computer is too busy), then BG-B: SEDIMENT can record the background. Then ORBITAL (OR-A to OR-F, 0.6.x): the pads are the space with a sun in the middle, up to 8 objects in four families, hums plus notes at closest pass, orbit and collision; Shift + pad attractor, again repulsor; Clear then pad removes; soft bouncing edges; new objects start in orbit; Quantise off at start; regions after 0.6.0. |
 | R11 | 2026-12-05 | Agreed | 7, 10 | Roadmap after ORBITAL (review doc "BIOME roadmap review: after ORBITAL"; Roy: "I like this, please go with these as we develop", with its suggested defaults). Order stays: background bed (BG-A, BG-B), then ORBITAL (with CHRONOS's ideas inside it), then a short gig-focused stage (scenes, recording BIOME's own output, bringing back a living MYCELIUM field), then RESONANCE (RIPPLE and LATTICE folded in), then PRISM reshaped to transform sound BIOME is already making, last and after a load check on the mini. TERRAIN, ENTANGLE and WEATHER become shared features every instrument can use; GHOST and RELAY later. |
 | R12 | 2026-12-06 | Idea, to settle in the RESONANCE proposal | 7.5 | Roy's idea for RESONANCE: a percussion side that is not a conventional drum machine but can fill that role. Crisp hits, clicks, snaps and beats to contrast the washy, blurred sounds elsewhere; it takes his hits and touches on the Launchpad and grows them into complex, evolving, generative patterns (IDM: Aphex Twin, Autechre, Four Tet, Burial, Boards of Canada; ratchets, glitches, "spiders crawling across a drum skin in the rain"). Suggested fit: a Rhythm mode inside RESONANCE, not a new instrument (see 7.5 "Rhythm mode"). |
+| R13 | 2026-12-06 | Agreed requirement | 5.8, 7.5 | Roy: "It's important that Resonance can play with the other instruments, ideally all instruments could play at the same time eventually or at least three." Requirement: at least three instruments sounding at once (one in front, two or more in the background), all instruments eventually if the computer allows. RESONANCE must work in front and in the background. Planned as a later step that turns the single background slot (AD-49) into a list, each with its own level, under the load guard; new instruments must not assume there is only one other instrument. |
 
 ---
 
@@ -604,6 +605,13 @@ Mode switching should:
 Later development may introduce overlapping transitions, shared audio memory or running multiple instruments simultaneously.
 
 These are not initial requirements.
+
+Since R10 one instrument can keep playing in the background (AD-49). R13 (Roy,
+2026-12-06): at least three instruments should be able to play at once, ideally all of
+them eventually, and RESONANCE must be able to play with the others. The background
+becomes a list of instruments, each with its own level, kept in check by the load
+guard (the most recently added background instrument fades first when the computer is
+too busy). Built as its own step, after ORBITAL and before or with RESONANCE.
 
 ## 6. Controller framework
 
