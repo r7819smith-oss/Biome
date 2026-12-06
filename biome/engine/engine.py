@@ -534,9 +534,11 @@ class AudioEngine:
     # the writer starts as its completion message, so it never writes to a buffer that
     # is not there yet (Server Command Reference: /b_alloc's completion message).
 
-    MEMORY_RANGES = {"rec": (0.0, 1.0), "resample": (0.0, 0.7)}
+    MEMORY_RANGES = {"rec": (0.0, 1.0), "resample": (0.0, 0.7), "src_in": (0.0, 1.0),
+                     "src_other": (0.0, 1.0), "other_bus": (0.0, 4095.0)}   # BG-B
 
-    def memory_start(self, buf: int, seconds: float, rec: float = 1.0, resample: float = 0.0) -> int:
+    def memory_start(self, buf: int, seconds: float, rec: float = 1.0, resample: float = 0.0,
+                     **source) -> int:
         """Allocate the memory (`seconds` long, as two mono buffers: `buf` left and
         `buf - 1` right) and start writing the input into it. Returns the writer's node."""
         rate = self.server.sample_rate or self.config["audio"]["sample_rate"]
@@ -546,7 +548,9 @@ class AudioEngine:
                               "in_bus", self.input_bus, "bufl", int(buf), "bufr", int(buf) - 1,
                               "rec", clamp(float(rec), *self.MEMORY_RANGES["rec"]),
                               "fb_bus", self.resample_bus,
-                              "resample", clamp(float(resample), *self.MEMORY_RANGES["resample"]))
+                              "resample", clamp(float(resample), *self.MEMORY_RANGES["resample"]),
+                              *[x for k, v in source.items() if k in self.MEMORY_RANGES
+                                for x in (k, clamp(float(v), *self.MEMORY_RANGES[k]))])
         self.client.send("/b_alloc", int(buf) - 1, frames, 1)
         self.client.send("/b_alloc", int(buf), frames, 1, start)
         self.memory_node = node
