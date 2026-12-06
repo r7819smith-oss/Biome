@@ -25,6 +25,7 @@ Status values: **Proposed** (recommended, awaiting Roy), **Agreed** (Roy approve
 | R11 | 2026-12-05 | Agreed | 7, 10 | Roadmap after ORBITAL (review doc "BIOME roadmap review: after ORBITAL"; Roy: "I like this, please go with these as we develop", with its suggested defaults). Order stays: background bed (BG-A, BG-B), then ORBITAL (with CHRONOS's ideas inside it), then a short gig-focused stage (scenes, recording BIOME's own output, bringing back a living MYCELIUM field), then RESONANCE (RIPPLE and LATTICE folded in), then PRISM reshaped to transform sound BIOME is already making, last and after a load check on the mini. TERRAIN, ENTANGLE and WEATHER become shared features every instrument can use; GHOST and RELAY later. |
 | R12 | 2026-12-06 | Agreed (fit); details in the RESONANCE proposal | 7.5 | Roy's idea for RESONANCE: a percussion side that is not a conventional drum machine but can fill that role. Crisp hits, clicks, snaps and beats to contrast the washy, blurred sounds elsewhere; it takes his hits and touches on the Launchpad and grows them into complex, evolving, generative patterns (IDM: Aphex Twin, Autechre, Four Tet, Burial, Boards of Canada; ratchets, glitches, "spiders crawling across a drum skin in the rain"). Fit agreed by Roy 2026-12-06 ("Agree this is a mode within Resonance rather than a separate instrument"): a Rhythm mode inside RESONANCE (see 7.5 "Rhythm mode"). |
 | R13 | 2026-12-06 | Agreed requirement | 5.8, 7.5 | Roy: "It's important that Resonance can play with the other instruments, ideally all instruments could play at the same time eventually or at least three." Requirement: at least three instruments sounding at once (one in front, two or more in the background), all instruments eventually if the computer allows. RESONANCE must work in front and in the background. Planned as a later step that turns the single background slot (AD-49) into a list, each with its own level, under the load guard; new instruments must not assume there is only one other instrument. |
+| R14 | 2026-12-06 | Deferred (later item; do not build yet) | 10 (Stage 9) | Roy's brief "BIOME / FRAMED: a behavioural visual instrument" (Dec 2026, 5 pages, in the project files): a later audiovisual add-on, started only when all instruments are ready and Roy asks. A separate, optional renderer process shows a clean full-screen image on the mini's HDMI output (generative, Framed photo/video, or hybrid), driven mainly by BIOME's behavioural state and events, with audio analysis only as a supplement. BIOME publishes read-only data (versioned contract: instrument, timestamps, normalised state, discrete events; bounded rate, latest state, local OSC or similar); BIOME must run normally with no renderer, and a renderer crash must never stop audio. First step when Roy returns to it: a feasibility review, not an implementation. Until then: no visual work and no refactoring of stable audio code for it; keep instrument state and events readable from outside the control thread (as the web page already does via the snapshot). |
 
 ---
 
@@ -1890,7 +1891,8 @@ Potential additions:
 
 - Headless performance.
 
-- Export of visual performance data.
+- Export of visual performance data. Now planned as BIOME / FRAMED (R14): an optional
+  audience visualiser, after all instruments are ready and only when Roy asks.
 
 These are possibilities, not requirements for the initial release.
 
