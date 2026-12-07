@@ -1,5 +1,5 @@
 {
-  "_note": "ORBITAL mapping (Stage 4, OR-A; plan agreed by Roy 2026-12-05, DESIGN_SPEC R10). Pads: the space, the sun in the four centre pads. An empty pad adds an object (already orbiting; harder = faster), an object's pad selects it, Clear (Pro MK3 left_3) then a pad removes one. Launch Control strips 1-4: the four families (objects 1-2, 3-4, 5-6, 7-8) in their colours: top Mass (register), middle Energy (how fast they move), bottom Brightness; faders 1-4 their levels. Strip 5: top Gravity, bottom Friction (middle: Attraction in OR-C); fader 5 the collision note level (OR-B). Strip 6: Delay time, Delay feedback; fader 6 the delay. Strip 7: Reverb size; fader 7 the reverb. Strip 8: top Simulation speed, middle Global activity (notes a second, OR-B), bottom Release; fader 8 master (global.json). Knobs left free here arrive with OR-B to OR-D (proposal doc 'ORBITAL: stage proposal'). Shared controls are in global.json. OR-B: Quantise (Pro MK3 left_5) turns Quantise on and off; Launch Control track left/right step the Tempo (1 bpm, 10 with Shift held).",
+  "_note": "ORBITAL mapping (Stage 4, OR-A; plan agreed by Roy 2026-12-05, DESIGN_SPEC R10). Pads: the space, the sun in the four centre pads. An empty pad adds an object (already orbiting; harder = faster), an object's pad selects it, Clear (Pro MK3 left_3) then a pad removes one. Launch Control strips 1-4: the four families (objects 1-2, 3-4, 5-6, 7-8) in their colours: top Mass (register), middle Energy (how fast they move), bottom Brightness; faders 1-4 their levels. Strip 5: top Gravity, middle Attraction (OR-C: how strongly attractors and repulsors pull or push), bottom Friction; fader 5 the collision note level (OR-B). Strip 6: Delay time, Delay feedback; fader 6 the delay. Strip 7: Reverb size; fader 7 the reverb. Strip 8: top Simulation speed, middle Global activity (notes a second, OR-B), bottom Release; fader 8 master (global.json). Knobs left free here arrive with OR-B to OR-D (proposal doc 'ORBITAL: stage proposal'). Shared controls are in global.json. OR-B: Quantise (Pro MK3 left_5) turns Quantise on and off; Launch Control track left/right step the Tempo (1 bpm, 10 with Shift held). OR-C (Forces): Shift (Pro MK3 top left) + empty pad places an attractor, Shift + it again a repulsor; the row under the grid (track_select_1-8) holds object slots 1-8; left column Duplicate (left_4), Fixed Length = Orbit lock (left_6), Play = Freeze (left_7).",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -153,6 +153,17 @@
       },
       {
         "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 5,
+        "parameter": "orbital.attraction",
+        "colour": [
+          20,
+          35,
+          75
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
         "row": 3,
         "strip": 5,
         "parameter": "orbital.friction",
@@ -273,6 +284,16 @@
     "assign": [
       {
         "device": "Launchpad Pro MK3",
+        "control": "corner_top_left",
+        "action": "modifier",
+        "colour": [
+          110,
+          110,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
         "control": "left_3",
         "action": "clear",
         "colour": [
@@ -309,6 +330,116 @@
           80,
           80,
           80
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_4",
+        "action": "duplicate",
+        "colour": [
+          40,
+          90,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_6",
+        "action": "orbit_lock",
+        "colour": [
+          110,
+          90,
+          30
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_7",
+        "action": "freeze",
+        "colour": [
+          30,
+          110,
+          50
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_1",
+        "action": "slot_1",
+        "colour": [
+          75,
+          107,
+          117
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_2",
+        "action": "slot_2",
+        "colour": [
+          75,
+          107,
+          117
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_3",
+        "action": "slot_3",
+        "colour": [
+          120,
+          85,
+          35
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_4",
+        "action": "slot_4",
+        "colour": [
+          120,
+          85,
+          35
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_5",
+        "action": "slot_5",
+        "colour": [
+          102,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_6",
+        "action": "slot_6",
+        "colour": [
+          102,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_7",
+        "action": "slot_7",
+        "colour": [
+          60,
+          107,
+          65
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_8",
+        "action": "slot_8",
+        "colour": [
+          60,
+          107,
+          65
         ]
       }
     ]

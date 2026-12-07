@@ -13,18 +13,30 @@ completes an orbit, and louder when two objects collide (they bounce apart). Pit
 come from Scale and Key; a note's pitch rises the closer to the sun it plays. Global
 activity limits the notes per second (and each object waits 120 ms between notes, at
 most 16 notes ring at once); Quantise snaps notes to sixteenths of the Tempo. The pad
-flashes white where a note plays. Attractors, repulsors and pressure come in OR-C.
+flashes white where a note plays.
+OR-C (forces): Shift + an empty pad places an attractor (white) that pulls objects
+towards it; Shift + it again turns it into a repulsor (red) and back. Pressing harder
+on an object you hold pushes it along its path. The row under the grid holds the eight
+object slots; Fixed Length locks the selected object into a perfect circle, so it
+repeats like a loop; Play freezes the space (the hums hold); Duplicate copies the
+selected object to the next empty pad you press.
 
 Pads (single presses, Roy's preference):
 - an empty pad: a new object there, already orbiting the sun (harder = faster, wider);
 - an object's pad: selects it (it blinks);
 - Clear (Pro MK3 left column), then a pad: removes the object there;
+- Shift (Pro MK3 top left) + an empty pad: an attractor; + an attractor: a repulsor
+  (and back); Clear, then a force's pad, removes it;
+- an object's pad, then press harder: pushes it on (pressure, not a hold gesture);
+- the row under the grid: press a slot to select its object, or an empty slot to choose
+  where the next object goes;
+- Duplicate, Fixed Length (Orbit lock) and Play (Freeze) in the left column;
 - Quantise (Pro MK3 left column) turns Quantise on and off; the Launch Control's track
   left/right buttons step the Tempo (1 bpm, or 10 with Shift held).
 
 The four families (objects 1-2, 3-4, 5-6, 7-8) have their colours, knobs and faders:
 strips 1-4 top Mass (register), middle Energy (how fast they move), bottom Brightness;
-faders 1-4 their levels. Strip 5 Gravity and Friction (fader 5: collision note level),
+faders 1-4 their levels. Strip 5 Gravity, Attraction and Friction (fader 5: collision note level),
 6 delay, 7 reverb, 8 Simulation speed, Global activity and Release.
 
 The simulation runs on the control thread (AD-3), in grid units (a pad is 1), with a
@@ -75,6 +87,15 @@ MAX_NOTE_VOICES = 16
 KIND_GAIN = {"pass": 1.0, "orbit": 0.55, "collision": 1.4, "absorb": 0.7}
 # 0.6.0a6 (Roy): objects that settle at the sun are absorbed after a while, freeing their slot
 ABSORB_R = 1.0                 # pads from the sun's centre: "at the sun" (the four sun pads)
+# OR-C: forces
+MAX_FORCES = 4                 # attractors and repulsors at once
+FORCE_GM = 3.0                 # a force's pull (x Attraction), a little gentler than the sun
+FORCE_SOFT = 0.5               # keeps a force's pull finite as objects pass through it
+FORCE_COLOUR = (230, 230, 230) # attractor: white
+REPEL_COLOUR = (235, 50, 40)   # repulsor: red
+PUSH_ACCEL = 4.0               # pads/s per second at full pressure
+MAX_SPEED = 6.0                # pads/s: pushing never sends an object faster than this
+LOCK_R = (SUN_RADIUS + 0.2, SIZE / 2 - 0.2)   # a locked circle stays clear of the sun and edges
 ABSORB_GLOW_S = 0.8             # the sun glows white this long when it absorbs one
 ABSORB_LEAVE = 2.0             # time near the sun drains this much faster while away
 QUANTISE_DIVISION = 4          # Quantise grid: sixteenths (4 per beat)
@@ -107,6 +128,11 @@ class Body:
     angle: float | None = None
     last_note: float = -1.0
     near: float = 0.0          # 0.6.0a6: seconds spent at the sun (drains while away)
+    # OR-C
+    locked: bool = False       # Orbit lock: a perfect circle round the sun
+    lock_r: float = 0.0
+    lock_dir: float = 1.0      # +1 anticlockwise, -1 clockwise
+    push: float = 0.0          # 0-1: pressure on its pad pushes it on
 
     @property
     def family(self) -> int:
@@ -121,6 +147,17 @@ class Body:
 
     def speed(self) -> float:
         return math.hypot(self.vx, self.vy)
+
+
+@dataclass
+class Force:
+    x: float                   # pad centre
+    y: float
+    repel: bool = False
+
+    @property
+    def pad(self) -> tuple:
+        return (int(self.x), int(self.y))
 
 
 def midi_to_hz(note: float) -> float:
@@ -173,6 +210,13 @@ class Orbital(Instrument):
         self.notes_played = 0
         self.notes_dropped = 0
         self.absorbed = 0
+        # OR-C
+        self.forces: list[Force] = []
+        self.modifier = False                         # Shift (Pro MK3 top left) held
+        self.frozen = False                           # Play: the space stands still
+        self.duplicating = False                      # Duplicate: the next empty pad copies
+        self.next_slot: int | None = None             # slot row: where the next object goes
+        self._held: dict = {}                         # (device, x, y) -> slot pressed there
         self.sun_flash = -1e9
 
     # Description --------------------------------------------------------------
@@ -188,6 +232,7 @@ class Orbital(Instrument):
                     Parameter(f"orbital.level_{n}", f"{name} level", 0.0, 1.0, 0.8)]
         return out + [
             Parameter("orbital.gravity", "Gravity", 0.25, 3.0, 1.0, curve="exp"),
+            Parameter("orbital.attraction", "Attraction", 0.0, 2.0, 1.0),
             Parameter("orbital.friction", "Friction", 0.0, 1.0, 0.0),
             Parameter("orbital.sim_speed", "Simulation speed", 0.1, 3.0, 1.0, curve="exp"),
             Parameter("orbital.release", "Release", 0.1, 8.0, 2.0, curve="exp", unit="s"),
@@ -208,12 +253,14 @@ class Orbital(Instrument):
     def describe_controls(cls, mapping: dict) -> str:
         return ("ORBITAL: the pads are the space, with a sun in the middle. Press an empty "
                 "pad to add an object (it starts orbiting), press an object to select it, "
-                "Clear and then a pad to remove one. Objects play notes when they pass "
-                "closest to the sun, complete an orbit or collide; Quantise snaps them "
-                "to the Tempo.")
+                "Clear and then a pad to remove one. Shift + an empty pad adds an "
+                "attractor; Shift + it again makes it a repulsor. Press harder on an "
+                "object to push it. Objects play notes when they pass closest to the sun, "
+                "complete an orbit or collide; Quantise snaps them to the Tempo. "
+                "Fixed Length locks the selected orbit, Play freezes, Duplicate copies.")
 
     def control_groups(self) -> tuple:
-        groups = [("Space", None, ("orbital.gravity", "orbital.friction", "orbital.sim_speed",
+        groups = [("Space", None, ("orbital.gravity", "orbital.attraction", "orbital.friction", "orbital.sim_speed",
                                    "orbital.release", "orbital.absorb", "fx.reverb", "fx.reverb_size",
                                    "fx.delay", "fx.delay_time", "fx.delay_feedback",
                                    "master.volume")),
@@ -236,7 +283,10 @@ class Orbital(Instrument):
 
     def deactivate(self) -> None:
         self.release_all()
-        self.clearing = False
+        self.forces.clear()
+        self.clearing = self.modifier = self.frozen = self.duplicating = False
+        self.next_slot = None
+        self._held.clear()
         self._events.clear()
 
     def release_all(self) -> None:
@@ -267,7 +317,7 @@ class Orbital(Instrument):
             return
         dt = min(MAX_DT, max(0.0, now - self._last))
         self._last = now
-        if self.bodies:
+        if self.bodies and not self.frozen:
             self._acc += dt * self.params.value("orbital.sim_speed")
             while self._acc >= STEP_S:
                 self._acc -= STEP_S
@@ -282,8 +332,25 @@ class Orbital(Instrument):
     def _step(self, h: float) -> None:
         gm = GM * self.params.value("orbital.gravity")
         friction = self.params.value("orbital.friction")
+        fgm = FORCE_GM * self.params.value("orbital.attraction")
         for body in self.bodies.values():
             hb = h * self.params.value(f"orbital.energy_{body.family + 1}")
+            if body.locked:
+                self._circle(body, gm, hb)
+                self._watch(body)
+                continue
+            for f in self.forces if fgm else ():           # OR-C: attractors and repulsors
+                fx, fy = f.x - body.x, f.y - body.y
+                q2 = fx * fx + fy * fy + FORCE_SOFT * FORCE_SOFT
+                k = fgm / (q2 * math.sqrt(q2)) * (-1.0 if f.repel else 1.0)
+                body.vx += fx * k * hb
+                body.vy += fy * k * hb
+            if body.push:                                  # OR-C: pressure pushes it on
+                speed = body.speed()
+                if speed > 1e-6:
+                    new = min(MAX_SPEED, max(speed, speed + PUSH_ACCEL * body.push * hb))
+                    body.vx *= new / speed
+                    body.vy *= new / speed
             dx, dy = SUN[0] - body.x, SUN[1] - body.y
             r2 = dx * dx + dy * dy + SOFTEN * SOFTEN
             a = gm / (r2 * math.sqrt(r2))
@@ -297,7 +364,7 @@ class Orbital(Instrument):
             body.y += body.vy * hb
             self._edges(body)
             self._watch(body)
-            if body.distance() < ABSORB_R:
+            if body.distance() < ABSORB_R and not body.locked:
                 body.near += h
             else:
                 body.near = max(0.0, body.near - ABSORB_LEAVE * h)
@@ -305,6 +372,29 @@ class Orbital(Instrument):
         limit = self.params.value("orbital.absorb")
         for body in [b for b in self.bodies.values() if b.near >= limit]:
             self._absorb(body)
+
+    @staticmethod
+    def circular_speed(gm: float, r: float) -> float:
+        """The speed of a circular orbit r pads out (the sun's pull is softened)."""
+        return math.sqrt(gm * r * r / (r * r + SOFTEN * SOFTEN) ** 1.5)
+
+    def _circle(self, body: Body, gm: float, hb: float) -> None:
+        """OR-C Orbit lock: move round a perfect circle at the speed gravity gives it, so
+        it repeats like a loop (Gravity, Energy and Simulation speed still set its pace)."""
+        r = body.lock_r
+        w = body.lock_dir * self.circular_speed(gm, r) / r
+        angle = math.atan2(body.y - SUN[1], body.x - SUN[0]) + w * hb
+        c, s = math.cos(angle), math.sin(angle)
+        body.x, body.y = SUN[0] + r * c, SUN[1] + r * s
+        body.vx, body.vy = -s * r * w, c * r * w
+
+    def _lock(self, body: Body, on: bool) -> None:
+        body.locked = on
+        if on:
+            dx, dy = body.x - SUN[0], body.y - SUN[1]
+            body.lock_r = min(LOCK_R[1], max(LOCK_R[0], math.hypot(dx, dy)))
+            body.lock_dir = 1.0 if dx * body.vy - dy * body.vx >= 0 else -1.0
+            body.near = 0.0
 
     def _absorb(self, body: Body) -> None:
         """0.6.0a6 (Roy): an object that has settled at the sun sinks into it with a soft,
@@ -355,15 +445,20 @@ class Orbital(Instrument):
                 closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
                 if closing <= 0:                       # already moving apart
                     continue
-                # equal masses: swap the speed along the line between them, losing a little
-                impulse = closing * (1 + BOUNCE) / 2
-                a.vx -= impulse * nx
-                a.vy -= impulse * ny
-                b.vx += impulse * nx
-                b.vy += impulse * ny
-                push = (COLLIDE_R - d) / 2
-                a.x, a.y = a.x - nx * push, a.y - ny * push
-                b.x, b.y = b.x + nx * push, b.y + ny * push
+                # equal masses: swap the speed along the line between them, losing a little.
+                # OR-C: a locked object holds its circle, and the other bounces off it.
+                if a.locked and b.locked:
+                    continue
+                wa = 0.0 if a.locked else (1.0 if b.locked else 0.5)
+                wb = 1.0 - wa
+                impulse = closing * (1 + BOUNCE)
+                a.vx -= wa * impulse * nx
+                a.vy -= wa * impulse * ny
+                b.vx += wb * impulse * nx
+                b.vy += wb * impulse * ny
+                gap = COLLIDE_R - d
+                a.x, a.y = a.x - nx * gap * wa, a.y - ny * gap * wa
+                b.x, b.y = b.x + nx * gap * wb, b.y + ny * gap * wb
                 key = (min(a.slot, b.slot), max(a.slot, b.slot))
                 now = self.clock()
                 if closing >= COLLIDE_SOFT and now - self._collided.get(key, -1e9) >= COLLIDE_AGAIN_S:
@@ -502,27 +597,107 @@ class Orbital(Instrument):
         return min(near, key=lambda b: math.hypot(b.x - (x + 0.5), b.y - (y + 0.5)),
                    default=None)
 
+    def _force_at(self, x: int, y: int) -> Force | None:
+        return next((f for f in self.forces if f.pad == (x, y)), None)
+
     def handle_pad(self, event) -> None:
-        if event.kind != "press" or event.x is None or event.y is None:
+        if event.x is None or event.y is None:
             return
         x, y = int(event.x), int(event.y)
+        key = (getattr(event, "device", "Screen"), x, y)
+        if event.kind == "release":
+            slot = self._held.pop(key, None)
+            if slot in self.bodies:
+                self.bodies[slot].push = 0.0
+            return
+        if event.kind != "press":
+            return
         body = self._body_at(x, y)
+        force = self._force_at(x, y)
         if self.clearing:
             self.clearing = False
             if body is not None:
                 self._remove(body.slot)
                 self.log(f"Object {body.slot + 1} removed.")
+            elif force is not None:
+                self.forces.remove(force)
+                self.log(f"{'Repulsor' if force.repel else 'Attractor'} removed.")
+            return
+        if self.modifier and force is not None:                # OR-C: attractor <-> repulsor
+            force.repel = not force.repel
+            self.log("Repulsor: it pushes objects away." if force.repel else
+                     "Attractor: it pulls objects in.")
             return
         if body is not None:
             self.selected = body.slot
+            self._held[key] = body.slot
             return
         if (x, y) in SUN_PADS:
             self.log("That is the sun: place objects around it.")
             return
+        if self.modifier:                                      # OR-C: a new attractor
+            if len(self.forces) >= MAX_FORCES:
+                self.log(f"There are already {MAX_FORCES} attractors and repulsors: Clear one first.")
+                return
+            self.forces.append(Force(x + 0.5, y + 0.5))
+            self.log("Attractor placed: Shift + it again makes it a repulsor.")
+            return
+        if self.duplicating:
+            self.duplicating = False
+            self._duplicate(x, y)
+            return
         self._place(x, y, max(1, int(event.value or 100)))
 
+    def handle_pressure(self, event) -> None:
+        """OR-C: pressing harder on a held object pushes it along its path. The Pro MK3
+        sends pressure per pad; a Launchpad X in channel-pressure mode sends one value
+        for all held pads ("pads")."""
+        value = max(0, min(127, int(event.value or 0))) / 127
+        if event.control == "pads":
+            slots = set(self._held.values())
+        else:
+            slots = {self._held.get((getattr(event, "device", "Screen"), event.x, event.y))}
+        for slot in slots:
+            if slot in self.bodies:
+                self.bodies[slot].push = value
+
+    def _free_slot(self, prefer: tuple = ()) -> int | None:
+        if self.next_slot is not None and self.next_slot not in self.bodies:
+            slot, self.next_slot = self.next_slot, None
+            return slot
+        self.next_slot = None
+        for s in tuple(prefer) + tuple(range(MAX_OBJECTS)):
+            if s not in self.bodies:
+                return s
+        return None
+
+    def _duplicate(self, x: int, y: int) -> None:
+        """OR-C: copy the selected object to (x, y): the same family where a slot is
+        free, moving the same way round the sun at the speed that suits the new place."""
+        src = self.bodies.get(self.selected) if self.selected is not None else None
+        if src is None:
+            self.log("Select an object first, then Duplicate and an empty pad.")
+            return
+        fam = src.family
+        slot = self._free_slot(prefer=(fam * 2, fam * 2 + 1))
+        if slot is None:
+            self.log("All eight objects are in the space: Clear one first.")
+            return
+        px, py = x + 0.5, y + 0.5
+        a0 = math.atan2(src.y - SUN[1], src.x - SUN[0])
+        a1 = math.atan2(py - SUN[1], px - SUN[0])
+        c, s_ = math.cos(a1 - a0), math.sin(a1 - a0)
+        k = math.sqrt(max(src.distance(), SUN_RADIUS) / max(math.hypot(px - SUN[0], py - SUN[1]), SUN_RADIUS))
+        body = Body(slot, px, py, (src.vx * c - src.vy * s_) * k, (src.vx * s_ + src.vy * c) * k,
+                    self.clock())
+        self.bodies[slot] = body
+        if src.locked:
+            self._lock(body, True)
+        self.selected = slot
+        self.log(f"Object {src.slot + 1} copied as object {slot + 1}.")
+
     def _place(self, x: int, y: int, velocity: int) -> None:
-        slot = next((s for s in range(MAX_OBJECTS) if s not in self.bodies), None)
+        slot = self._free_slot()
         if slot is None:
             self.log("All eight objects are in the space: Clear one first.")
             return
@@ -543,12 +718,47 @@ class Orbital(Instrument):
             self.engine.synth_release(body.node, self.params.value("orbital.release"))
         if self.selected == slot:
             self.selected = None
+        for key in [k for k, s in self._held.items() if s == slot]:
+            del self._held[key]
 
     def handle_button(self, action: str, pressed: bool) -> None:
         if action == "shift":
             self.shift = pressed
+        elif action == "modifier":
+            self.modifier = pressed
         elif action == "clear" and pressed:
             self.clearing = not self.clearing          # press again to cancel
+        elif action == "freeze" and pressed:
+            self.frozen = not self.frozen
+            self.log("Frozen: the space stands still (Play again to go on)." if self.frozen
+                     else "The space moves again.")
+        elif action == "duplicate" and pressed:
+            if self.duplicating:
+                self.duplicating = False
+            elif self.selected not in self.bodies:
+                self.log("Select an object first, then Duplicate and an empty pad.")
+            else:
+                self.duplicating = True
+                self.log(f"Duplicate: press an empty pad for a copy of object {self.selected + 1}.")
+        elif action == "orbit_lock" and pressed:
+            body = self.bodies.get(self.selected) if self.selected is not None else None
+            if body is None:
+                self.log("Select an object first, then Fixed Length locks its orbit.")
+            else:
+                self._lock(body, not body.locked)
+                self.log(f"Object {body.slot + 1}: " + ("orbit locked, a perfect circle." if body.locked
+                                                        else "orbit free again."))
+        elif action.startswith("slot_") and pressed:
+            slot = int(action.rsplit("_", 1)[1]) - 1
+            if not 0 <= slot < MAX_OBJECTS:
+                return
+            if slot in self.bodies:
+                self.selected = slot
+                self.next_slot = None
+            else:
+                self.next_slot = None if self.next_slot == slot else slot
+                if self.next_slot is not None:
+                    self.log(f"The next object goes in slot {slot + 1} ({FAMILY_NAMES[slot // 2]}).")
         elif action == "quantise" and pressed:
             on = 1 - int(self.params.value("orbital.quantise"))
             self.host.set_from_screen("orbital.quantise", on)
@@ -561,8 +771,29 @@ class Orbital(Instrument):
             self.log(f"Tempo {value:.0f} bpm.")
 
     def button_colour(self, action: str, colour: tuple) -> tuple:
+        dim = tuple(c // 4 for c in colour)
         if action == "clear":
-            return colour if self.clearing else tuple(c // 4 for c in colour)
+            return colour if self.clearing else dim
+        if action == "modifier":
+            return colour if self.modifier else dim
+        if action == "freeze":
+            return colour if self.frozen else dim
+        if action == "duplicate":
+            return colour if self.duplicating else dim
+        if action == "orbit_lock":
+            body = self.bodies.get(self.selected) if self.selected is not None else None
+            return colour if body is not None and body.locked else dim
+        if action.startswith("slot_"):
+            slot = int(action.rsplit("_", 1)[1]) - 1
+            if not 0 <= slot < MAX_OBJECTS:
+                return colour
+            fam = tuple(c // 2 for c in FAMILY_COLOURS[slot // 2])
+            blink = (self.clock() * 3) % 1 < 0.5
+            if slot == self.selected and slot in self.bodies:
+                return (127, 127, 127) if blink else fam
+            if slot == self.next_slot:
+                return fam if blink else tuple(c // 6 for c in fam)
+            return fam if slot in self.bodies else tuple(c // 6 for c in fam)
         if action == "quantise":
             on = int(self.params.value("orbital.quantise"))
             return colour if on else tuple(c // 4 for c in colour)
@@ -588,6 +819,10 @@ class Orbital(Instrument):
         for pad in SUN_PADS:
             base = tuple(int(c * glow) // 2 for c in SUN_COLOUR)
             cells[pad] = tuple(int(a + (127 - a) * swallow) for a in base)
+        for f in self.forces:                                # OR-C: attractors and repulsors
+            pulse = 0.6 + 0.4 * math.sin(now * 2 * math.pi * 0.5)
+            colour = REPEL_COLOUR if f.repel else FORCE_COLOUR
+            cells[f.pad] = tuple(int(c * pulse) // 2 for c in colour)
         for body in self.bodies.values():                  # trails first, dim and fading
             colour = FAMILY_COLOURS[body.family]
             for tx, ty, t in body.trail:
@@ -628,6 +863,9 @@ class Orbital(Instrument):
                             for b in self.bodies.values()),
             "family_colours": FAMILY_COLOURS,
             "clearing": self.clearing,
+            "forces": tuple((f.x, f.y, f.repel) for f in self.forces),        # OR-C
+            "locked": tuple((b.slot, round(b.lock_r, 3)) for b in self.bodies.values() if b.locked),
+            "frozen": self.frozen,
             "flashes": tuple((x, y, round(now - t, 2)) for (x, y), t in self.flashes.items()
                              if 0 <= now - t < FLASH_S * 3),
         }

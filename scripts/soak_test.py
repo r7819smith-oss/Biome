@@ -220,6 +220,23 @@ def orbital_player(backend, stop, rng):
         elif r < 0.53:                                   # OR-B: Quantise (left_5 = CC 40)
             lpp.callback(mido.Message("control_change", control=40, value=127))
             lpp.callback(mido.Message("control_change", control=40, value=0))
+        elif r < 0.6:                                    # OR-C: Shift (CC 90) + pad: forces
+            note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+            lpp.callback(mido.Message("control_change", control=90, value=127))
+            lpp.callback(mido.Message("note_on", note=note, velocity=100))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+            lpp.callback(mido.Message("control_change", control=90, value=0))
+        elif r < 0.66:                                   # OR-C: press harder (poly pressure)
+            note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+            lpp.callback(mido.Message("note_on", note=note, velocity=90))
+            for value in (40, 90, 127, 60):
+                lpp.callback(mido.Message("polytouch", note=note, value=value))
+                time.sleep(0.05)
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.72:                                   # OR-C: slot row, Duplicate, Orbit
+            control = rng.choice((101, 102, 103, 104, 105, 106, 107, 108, 50, 30, 20))  # lock, Play
+            lpp.callback(mido.Message("control_change", control=control, value=127))
+            lpp.callback(mido.Message("control_change", control=control, value=0))
         elif r < 0.85:                                   # any of the 24 knobs
             lcx.callback(mido.Message("control_change", channel=15, control=77 + rng.randrange(24),
                                       value=64 + rng.choice((-4, -1, 1, 4))))

@@ -11,7 +11,7 @@ from biome.hal.controllers import load_profiles
 from biome.hal.midi import ControlEvent, MidiManager
 from biome.instruments import INSTRUMENTS
 from biome.instruments.mycelium_sound import SCALES
-from biome.instruments.orbital import (EDGE, FAMILY_VOICE, MAX_NOTE_VOICES, MAX_OBJECTS, SIZE,
+from biome.instruments.orbital import (EDGE, FAMILY_VOICE, MAX_FORCES, MAX_SPEED, MAX_NOTE_VOICES, MAX_OBJECTS, SIZE,
                                        SPACE_COLOUR, SUN, SUN_PADS, Body, Orbital, scale_hz)
 from biome.instruments.placeholders import PLACEHOLDERS
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
@@ -355,6 +355,148 @@ class OrbitalAbsorbTests(OrbitalNoteTests):
         self.run_for(60)
         self.assertEqual(set(self.o.bodies), {0})
         self.assertNotIn("absorb", [k for _, k in self.kinds])
+
+
+class OrbitalForceTests(OrbitalTests):
+    """OR-C: attractors and repulsors, pressure pushes, the slot row, Orbit lock,
+    Freeze and Duplicate (proposal doc "ORBITAL: stage proposal")."""
+
+    def button(self, control, device=LPP):
+        self.s.handle(ev(device, "press", control, 127))
+        self.s.handle(ev(device, "release", control, 0))
+
+    def shift_press(self, x, y):
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.press(x, y)
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+
+    def still(self, slot, x, y):
+        self.o.bodies[slot] = Body(slot, x, y, 0.0, 0.0, self.now)
+        return self.o.bodies[slot]
+
+    def test_shift_and_a_pad_places_an_attractor_that_pulls(self):
+        self.s.set_from_screen("orbital.gravity", 0.25)
+        self.shift_press(0, 0)
+        self.assertEqual([(f.x, f.y, f.repel) for f in self.o.forces], [(0.5, 0.5, False)])
+        self.assertEqual(self.o.bodies, {}, "no object placed")
+        b = self.still(0, 2.0, 0.5)
+        self.run_for(0.3)
+        self.assertLess(b.x, 2.0, "pulled towards the attractor at the left")
+        r, g, bl = self.pads()[(0, 0)]
+        self.assertGreater(min(r, g, bl), 20, "lit white")
+        self.assertLess(abs(r - bl), 10)
+
+    def test_shift_on_an_attractor_makes_it_a_repulsor_and_back(self):
+        self.s.set_from_screen("orbital.gravity", 0.25)
+        self.shift_press(0, 0)
+        self.shift_press(0, 0)
+        self.assertTrue(self.o.forces[0].repel)
+        r, g, bl = self.pads()[(0, 0)]
+        self.assertGreater(r, 3 * g, "lit red")
+        b = self.still(0, 1.5, 0.5)
+        self.run_for(0.3)
+        self.assertGreater(b.x, 1.5, "pushed away")
+        self.shift_press(0, 0)
+        self.assertFalse(self.o.forces[0].repel)
+
+    def test_clear_removes_a_force_and_there_is_a_limit(self):
+        for x in range(MAX_FORCES + 1):
+            self.shift_press(x, 0)
+        self.assertEqual(len(self.o.forces), MAX_FORCES)
+        self.clear()
+        self.press(0, 0)
+        self.assertEqual(len(self.o.forces), MAX_FORCES - 1)
+
+    def test_attraction_zero_switches_forces_off(self):
+        self.s.set_from_screen("orbital.gravity", 0.25)
+        self.s.set_from_screen("orbital.attraction", 0.0)
+        self.shift_press(0, 0)
+        b = self.still(0, 1.5, 0.5)
+        self.run_for(0.2)
+        self.assertGreaterEqual(b.x, 1.5 - 1e-9)
+
+    def test_attraction_knob_is_strip_5_middle(self):
+        self.s.handle(ev(LCX, "turn", "encoder", 10, 4, 1))
+        self.run_for(0.5)                              # knobs glide
+        self.assertGreater(self.s.params.value("orbital.attraction"), 1.0)
+
+    def test_pressing_harder_on_a_held_object_pushes_it(self):
+        self.press(6, 3)
+        b = self.o.bodies[0]
+        x, y = b.pad
+        self.s.handle(ev(LPP, "press", "pad", 100, x, y))
+        before = b.speed()
+        self.s.handle(ev(LPP, "pressure", "pad", 127, x, y))
+        self.run_for(0.2)
+        self.assertGreater(b.speed(), before + 0.3)
+        self.s.handle(ev(LPP, "release", "pad", 0, x, y))
+        self.assertEqual(b.push, 0.0)
+        self.s.handle(ev(LPP, "press", "pad", 100, *b.pad))
+        self.s.handle(ev(LPP, "pressure", "pad", 127, *b.pad))
+        self.run_for(10)
+        self.assertLessEqual(b.speed(), MAX_SPEED + 0.5, "never wild")
+
+    def test_slot_row_selects_and_chooses_the_next_slot(self):
+        self.button("track_select_6")
+        self.press(1, 1)
+        self.assertEqual(set(self.o.bodies), {5}, "the chosen slot: a Glass object")
+        self.press(6, 6)
+        self.assertEqual(set(self.o.bodies), {0, 5})
+        self.button("track_select_6")
+        self.assertEqual(self.o.selected, 5)
+        colours = {a: self.o.button_colour(a, (100, 100, 100)) for a in ("slot_1", "slot_2")}
+        self.assertGreater(sum(colours["slot_1"]), sum(colours["slot_2"]), "occupied slots are bright")
+
+    def test_orbit_lock_keeps_a_perfect_circle(self):
+        self.press(1, 3, velocity=127)                 # an ellipse
+        b = self.o.bodies[0]
+        self.button("left_6")
+        self.assertTrue(b.locked)
+        r = b.distance()
+        self.run_for(40)
+        self.assertIn(0, self.o.bodies, "a locked orbit is never absorbed")
+        self.assertAlmostEqual(b.distance(), r, places=6)
+        self.button("left_6")
+        self.assertFalse(b.locked)
+
+    def test_a_locked_object_holds_its_circle_when_hit(self):
+        self.press(6, 3)
+        a = self.o.bodies[0]
+        self.button("left_6")
+        r = a.distance()
+        self.o.bodies[1] = Body(1, a.x - 0.3, a.y, 0.5, 0.0, self.now)
+        self.run_for(0.5)
+        self.assertAlmostEqual(a.distance(), r, places=6)
+
+    def test_play_freezes_the_space_and_the_hums_hold(self):
+        self.press(6, 3)
+        self.run_for(0.2)
+        b = self.o.bodies[0]
+        self.button("left_7")
+        x, y = b.x, b.y
+        self.run_for(2)
+        self.assertEqual((b.x, b.y), (x, y))
+        self.assertTrue(self.hums(), "still humming")
+        self.assertEqual(self.engine.of("synth_release"), [])
+        self.button("left_7")
+        self.run_for(0.2)
+        self.assertNotEqual((b.x, b.y), (x, y))
+
+    def test_duplicate_copies_the_selected_object_to_the_next_empty_pad(self):
+        self.press(6, 3)
+        self.button("left_6")                          # locked: the copy is locked too
+        self.button("left_4")
+        self.press(1, 4)
+        self.assertEqual(set(self.o.bodies), {0, 1}, "same family (Bell) where free")
+        copy = self.o.bodies[1]
+        self.assertTrue(copy.locked)
+        self.assertGreater(copy.speed(), 0.5)
+        self.assertFalse(self.o.duplicating)
+
+    def test_duplicate_without_a_selection_says_so(self):
+        self.button("left_4")
+        self.assertFalse(self.o.duplicating)
+        self.assertTrue(any("Select an object" in t for t in self.logged))
 
 
 if __name__ == "__main__":

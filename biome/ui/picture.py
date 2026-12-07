@@ -326,6 +326,23 @@ class InstrumentPicture(QWidget):
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(150, 215, 225, alpha))
             p.drawEllipse(at(sx, sy), cell * k, cell * k)
+        for slot, radius in v.get("locked", ()):          # OR-C: a locked orbit's circle
+            family = slot // 2
+            c = colours[family] if family < len(colours) else (200, 200, 200)
+            pen = QPen(QColor(c[0], c[1], c[2], 70), max(1.0, self.scale))
+            pen.setStyle(Qt.DashLine)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(at(sx, sy), cell * radius, cell * radius)
+        for fx, fy, repel in v.get("forces", ()):        # OR-C: attractors white, repulsors red
+            colour = QColor(235, 60, 50) if repel else QColor(235, 235, 235)
+            p.setPen(QPen(colour, max(1.5, 2.5 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(at(fx, fy), cell * 0.32, cell * 0.32)
+            colour.setAlpha(60)
+            p.setPen(QPen(colour, max(1.0, self.scale)))
+            p.drawEllipse(at(fx, fy), cell * 0.55, cell * 0.55)
+        p.setPen(Qt.NoPen)
         for family, points in v.get("trails", ()):
             c = colours[family] if family < len(colours) else (200, 200, 200)
             for x, y, age in points:
