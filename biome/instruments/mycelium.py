@@ -802,6 +802,10 @@ class Mycelium(Instrument):
     def nav_cancel(self) -> None:
         self.selected = None
 
+    def set_sample_focus(self, slot: str) -> None:
+        if slot in SPECIES:
+            self.sample_focus_species = SPECIES.index(slot)
+
     def step_sample_focus(self, step: int) -> None:
         self.sample_focus_species = (self.sample_focus_species + step) % len(SPECIES)
 

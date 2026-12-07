@@ -102,6 +102,25 @@ class SamplesPageTests(unittest.TestCase):
         self.assertTrue(self.until(lambda: "Slot 11 (row 2, pad 3) is empty" in page.status.text()))
         self.assertTrue((self.tmp / "s" / "sample-grid.json").exists(), "kept beside the settings")
 
+    def test_voice_buttons_choose_which_voice_a_sound_is_for(self):
+        """0.6.0a9 (Roy): on the Samples page a button for each voice shows its sound;
+        the lit one is the voice "Use for" chooses for, and tapping another changes it."""
+        page = self.window.samples
+        self.control.command("select_instrument", "orbital")
+        self.window._show_page("samples")
+        self.assertTrue(self.until(lambda: list(page.voice_buttons) == ["bell", "pluck", "glass", "low"]))
+        self.assertTrue(page.voice_box.isVisible())
+        self.assertTrue(page.voice_buttons["bell"].checked)
+        self.assertIn("Bell: Pulse", page.voice_buttons["bell"].text)
+        page.voice_buttons["glass"].clicked.emit()
+        self.assertTrue(self.until(lambda: self.control.snapshot().sample_focus == "glass"))
+        self.assertTrue(self.until(lambda: page.voice_buttons["glass"].checked))
+        self.assertFalse(page.voice_buttons["bell"].checked)
+        page.grid.tapped.emit(0)
+        self.assertTrue(self.until(lambda: page.use_button.text == "Use for Glass"))
+        page.use_button.clicked.emit()
+        self.assertTrue(self.until(lambda: "Glass: bird" in page.voice_buttons["glass"].text))
+
     def test_tap_plays(self):
         page = self.window.samples
         self.window._show_page("samples")

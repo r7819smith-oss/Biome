@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.6.0a9 (choosing a sound for each voice, 2026-12-07)
+
+- Roy: switching families to their sample works, but it was not clear how to give each
+  voice its own sound.
+- **Samples page, new "Sound for:" row:** one button per voice (Bell, Pluck, Glass, Low
+  in ORBITAL; the species in MYCELIUM), each showing the sound it plays (♪ when it
+  plays it now). The lit one is where "Use for" sends a sound. Tap another to change.
+- **Launchpad:** in ORBITAL the row under the grid now chooses the family too, even an
+  empty slot and on the Samples page, where only that family's two buttons stay lit.
+  Then press a sound's pad and OK (or Use for on the screen) to give it to that family.
+
 ## 0.6.0a8 (ORBITAL OR-D: shaping, 2026-12-07)
 
 - Roy approved 0.6.0a7 (forces): "Force works well".

@@ -206,6 +206,10 @@ class Instrument:
     def step_sample_focus(self, step: int) -> None:
         """◄ ► on the Samples page: which sound slot "Use for" chooses for."""
 
+    def set_sample_focus(self, slot: str) -> None:
+        """A voice button on the Samples page (0.6.0a9, Roy): "Use for" chooses for
+        that sound slot from now on."""
+
     def handle_touch(self, name: str, value) -> None:
         """A request from the screen meant for the instrument (for example the test
         voice's "hold to play" note)."""

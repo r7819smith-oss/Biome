@@ -169,6 +169,24 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## Choosing a sound for each voice (0.6.0a9)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. ORBITAL, Samples page on the screen. Under the grid, "Sound for:" shows Bell, Pluck,
+   Glass and Low, each with its sound. Tap Glass: it lights.
+2. Tap a sound in the grid (it plays), then Use for Glass. The Glass button now shows
+   that sound. Do the same for the other families.
+3. On the Launchpad, open the Samples page (Custom). Press the row under the grid: the
+   buttons 5-6 light for Glass, 7-8 for Low, and so on. Press a sound's pad, then OK
+   twice (listen, then use): that family gets it.
+4. Back to playing: with each family set to Sample (Shift + upper button), each plays
+   its own sound.
+
 ## ORBITAL OR-D: shaping (0.6.0a8)
 
 Deploy from the MacBook, one command at a time:

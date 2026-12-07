@@ -299,6 +299,17 @@ class SamplesPage(QWidget):
         self._focus = None               # (slot, label, chosen) "Use for" chooses for
         self.status = QLabel("")
         self.status.setWordWrap(True)
+        # 0.6.0a9 (Roy: "it is not clear how to assign samples to each voice"): one button
+        # per voice that uses sounds, with the sound it plays; the lit one is the voice
+        # "Use for" (and OK on the Launchpad) chooses for. Tap another to change it.
+        self.voice_label = QLabel("Sound for:")
+        self.voice_row = QHBoxLayout()
+        self.voice_row.setContentsMargins(0, 0, 0, 0)
+        self.voice_row.addWidget(self.voice_label)
+        self.voice_box = QWidget()
+        self.voice_box.setLayout(self.voice_row)
+        self.voice_box.hide()
+        self.voice_buttons: dict = {}    # slot -> TouchButton
         controls = QHBoxLayout()
         controls.addWidget(self.level, 3)
         controls.addWidget(self.stop, 1)
@@ -341,6 +352,7 @@ class SamplesPage(QWidget):
         outer.addLayout(head)
         outer.addWidget(self.empty)
         outer.addLayout(body, 1)
+        outer.addWidget(self.voice_box)
         outer.addWidget(self.controls_box)
         outer.addWidget(self.edit_box)
         outer.addWidget(self.trim_box)
@@ -371,9 +383,12 @@ class SamplesPage(QWidget):
             layout.setSpacing(gap)
         self.heading.setFont(_font(theme.BASE_FONT * 1.2 * scale))
         self.heading.setStyleSheet(f"color: {theme.TEXT_DIM};")
-        for label in (self.status, self.empty):
+        for label in (self.status, self.empty, self.voice_label):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
+        self.voice_row.setSpacing(gap)
+        for b in self.voice_buttons.values():
+            b.set_scale(scale)
         self.back_button.set_scale(scale)
         self.back_button.setFixedWidth(int(120 * scale))
         self.level.set_scale(scale)
@@ -422,6 +437,7 @@ class SamplesPage(QWidget):
         self._focus = next((s for s in self._slots if s[0] == snap.sample_focus),
                            self._slots[0] if self._slots else None)
         self._tapped = self._selected
+        self._show_voices(snap)
         if self._focus:                  # the species of the strip touched last (SG-D2)
             slot, label, chosen = self._focus
             self.use_button.text = self.use_button.on_text = \
@@ -524,6 +540,34 @@ class SamplesPage(QWidget):
             return
         self.control.command("sample_delete", self.editing)
         self.close_edit()
+
+    def _show_voices(self, snap) -> None:
+        """The voice buttons (0.6.0a9): rebuilt when the instrument's voices change,
+        otherwise only their text and which one is lit."""
+        slots = tuple(snap.sample_slots)
+        ids = [s[0] for s in slots]
+        if ids != list(self.voice_buttons):
+            for b in self.voice_buttons.values():
+                self.voice_row.removeWidget(b)
+                b.deleteLater()
+            self.voice_buttons = {}
+            for slot in ids:
+                b = TouchButton(slot, theme.ACCENT)
+                b.font_factor = 0.85
+                b.set_scale(self.scale)
+                b.clicked.connect(lambda slot=slot: self.control.command("sample_focus", slot))
+                self.voice_row.addWidget(b, 1)
+                self.voice_buttons[slot] = b
+        in_use = set(getattr(snap, "sample_in_use", ()) or ())
+        focus = self._focus[0] if self._focus else ""
+        for slot, label, chosen in slots:
+            b = self.voice_buttons[slot]
+            name = (chosen or "").rsplit("/", 1)[-1].rsplit(".", 1)[0] or "its demo sound"
+            text = f"{'♪ ' if slot in in_use else ''}{label.split()[0]}: {name}"
+            if (b.text, b.checked) != (text, slot == focus):
+                b.text = b.on_text = text
+                b.set_checked(slot == focus)
+        self.voice_box.setVisible(bool(slots) and not self.editing)
 
     def _use(self) -> None:
         if self._focus and self._tapped:

@@ -2,7 +2,31 @@
 
 ## Current milestone
 
-**ORBITAL OR-D: shaping (0.6.0a8).** Roy approved OR-C (0.6.0a7) on 2026-12-07 15:16
+**Choosing a sound for each voice (0.6.0a9).** Roy tested 0.6.0a8 on 2026-12-07 16:12:
+setting families to Sample works, but "it is not clear how to assign samples to each
+voice ... it just has use for and a voice", and he expected the Launchpad's Track Select
+row to choose the voice, which did nothing. Cause: "Use for" followed the selected
+object, so an empty slot changed nothing, and on the screen only Shift + ◄ ► changed
+it. Fix: ORBITAL keeps `sound_focus`, set by any slot button (Track Select, on any
+page, also an empty slot), by selecting an object, by touching a family's knob, or
+by Shift + ◄ ►; on the Samples page the Track Select row lights only that family's two
+slots and the message line says "Sounds now go to <family>". The Samples page on the
+screen has a new **Sound for:** row, one button per voice showing the sound it plays
+(♪ when it plays it now), the lit one being the voice "Use for" chooses for; tapping
+one chooses it (new control command `sample_focus`, `Instrument.set_sample_focus`, also
+for MYCELIUM's voices). OR-E waits until Roy has tested this.
+**Waiting for Roy's test** (TESTING.md "Choosing a sound for each voice").
+
+| Test | Result |
+|------|--------|
+| `tests/test_orbital.py` (3 new): the slot row chooses the family even when empty and on the Samples page (its lights show it), selecting an object and touching its knob follow, set and step | Tested (cloud) |
+| `tests/test_samples_page.py` (1 new): the Sound for row, tapping a voice, Use for then shows that voice's new sound | Tested (cloud) |
+| Full suite without the server, 714 | Tested (cloud) |
+| Soak | Not re-run: no change to sound or timing since 0.6.0a8's passed soak |
+| On the mini | Waiting for Roy |
+
+**ORBITAL OR-D: shaping (0.6.0a8).** Roy tested it 2026-12-07 16:12: Sample works; the
+sound choice was unclear (above). Roy approved OR-C (0.6.0a7) on 2026-12-07 15:16
 ("Force works well"), the go for milestone 4 of the agreed plan (proposal doc "ORBITAL:
 stage proposal"). Built: the full Launch Control layout from the proposal. Knob layer 2
 (tap Shift to latch, or hold it), strips 1-4: Eccentricity (`orbital.ecc_n`, how far
@@ -24,7 +48,6 @@ Glass), because the other demo sounds fade in and a struck note hears only their
 start; the hums stay synths; a sound not yet loaded plays the synth instead; the
 Samples page's "Use for" follows the selected object's family; the new controls are on
 the Space, Notes and family tabs of the screen and phone page.
-**Waiting for Roy's test** (TESTING.md "ORBITAL OR-D").
 
 | Test | Result |
 |------|--------|

@@ -660,6 +660,8 @@ class ControlThread:
                     if session.nav.page != "samples":
                         session.open_page("samples")
                     session._on_slot_pad(int(args[0]) % 64)
+                elif name == "sample_focus":            # 0.6.0a9: a voice button, Samples page
+                    session.instrument.set_sample_focus(str(args[0]))
                 elif name == "use_sample":              # slot, path under the sample folder
                     session.instrument.choose_sample(str(args[0]), str(args[1]))
                 elif name == "trim_open":               # SP-C: a slot, from the screen

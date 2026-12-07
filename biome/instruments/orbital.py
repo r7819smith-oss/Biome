@@ -245,6 +245,7 @@ class Orbital(Instrument):
         self._shift_down: float | None = None
         self._shift_used = False
         self._rng = random.Random(7)
+        self.sound_focus = 0                          # 0.6.0a9: the family "Use for" chooses for
         self.sounds = [GrainSound(self, f"{FAMILY_NAMES[f]} sample", SAMPLE_DEFAULTS[f], SAMPLE_MAX_S)
                        for f in range(FAMILIES)]
         self.sun_flash = -1e9
@@ -719,6 +720,7 @@ class Orbital(Instrument):
         if body is not None:
             self.selected = body.slot
             self._held[key] = body.slot
+            self._focus_family(body.family)
             return
         if (x, y) in SUN_PADS:
             self.log("That is the sun: place objects around it.")
@@ -849,6 +851,7 @@ class Orbital(Instrument):
             slot = int(action.rsplit("_", 1)[1]) - 1
             if not 0 <= slot < MAX_OBJECTS:
                 return
+            self._focus_family(slot // 2)                # 0.6.0a9: its family's sound
             if slot in self.bodies:
                 self.selected = slot
                 self.next_slot = None
@@ -891,6 +894,10 @@ class Orbital(Instrument):
     def resolve(self, pid: str, touched: bool = False) -> str:
         if touched and self._shift_down is not None:
             self._shift_used = True
+        if touched:
+            family = self.control_species(pid)
+            if family is not None:
+                self._focus_family(family)
         if not self.second_layer or not pid.startswith("orbital."):
             return pid
         base, _, n = pid[len("orbital."):].rpartition("_")
@@ -958,9 +965,29 @@ class Orbital(Instrument):
                      "(Launch Control: Shift + its upper button).")
 
     def sample_focus(self) -> str:
-        if self.selected is not None:
-            return SAMPLE_SLOTS[self.selected // 2]
-        return SAMPLE_SLOTS[0]
+        """The family the Samples page's "Use for" (and OK on the Launchpad) chooses a
+        sound for (0.6.0a9, Roy): the family of the slot button pressed last (on any
+        page), the object selected last, a family knob touched last or the voice button
+        tapped on the Samples page."""
+        return SAMPLE_SLOTS[self.sound_focus]
+
+    def _focus_family(self, family: int) -> None:
+        if 0 <= family < FAMILIES and family != self.sound_focus:
+            self.sound_focus = family
+            if self.nav_page() == "samples":
+                self.log(f"Sounds now go to {FAMILY_NAMES[family]} "
+                         f"(it plays {self.sounds[family].rel}).")
+
+    def nav_page(self) -> str:
+        nav = getattr(self.host, "nav", None)
+        return getattr(nav, "page", "") or ""
+
+    def set_sample_focus(self, slot: str) -> None:
+        if slot in SAMPLE_SLOTS:
+            self._focus_family(SAMPLE_SLOTS.index(slot))
+
+    def step_sample_focus(self, step: int) -> None:
+        self._focus_family((self.sound_focus + step) % FAMILIES)
 
     def sample_slot_in_use(self, slot: str) -> bool:
         return slot in SAMPLE_SLOTS and int(
@@ -994,6 +1021,8 @@ class Orbital(Instrument):
             if not 0 <= slot < MAX_OBJECTS:
                 return colour
             fam = tuple(c // 2 for c in FAMILY_COLOURS[slot // 2])
+            if self.nav_page() == "samples":            # 0.6.0a9: the family sounds go to
+                return fam if slot // 2 == self.sound_focus else tuple(c // 8 for c in fam)
             blink = (self.clock() * 3) % 1 < 0.5
             if slot == self.selected and slot in self.bodies:
                 return (127, 127, 127) if blink else fam

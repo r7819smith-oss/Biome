@@ -646,5 +646,41 @@ class OrbitalShapingTests(OrbitalNoteTests):
         self.assertEqual(self.o.sample_choices()["low"], "Pulse.wav")
 
 
+class OrbitalSoundChoiceTests(OrbitalTests):
+    """0.6.0a9 (Roy): which family a sound goes to, from the Launchpad's slot row."""
+
+    def button(self, control):
+        self.s.handle(ev(LPP, "press", control, 127))
+        self.s.handle(ev(LPP, "release", control, 0))
+
+    def test_the_slot_row_chooses_the_family_even_when_empty(self):
+        self.assertEqual(self.o.sample_focus(), "bell")
+        self.button("track_select_5")                  # an empty Glass slot
+        self.assertEqual(self.o.sample_focus(), "glass")
+        self.s.open_page("samples")
+        self.button("track_select_8")                  # on the Samples page too
+        self.assertEqual(self.o.sample_focus(), "low")
+        self.assertTrue(any("Sounds now go to Low" in t for t in self.logged))
+        lit = {n: sum(self.o.button_colour(f"slot_{n}", (100, 100, 100))) for n in (1, 7, 8)}
+        self.assertGreater(lit[7], 3 * lit[1], "the Low slots are lit, the others dim")
+        self.assertEqual(lit[7], lit[8])
+
+    def test_selecting_an_object_or_touching_its_knob_follows(self):
+        self.press(6, 3)
+        self.button("track_select_3")                  # empty Pluck slot
+        self.press(*self.o.bodies[0].pad)              # select the Bell object again
+        self.assertEqual(self.o.sample_focus(), "bell")
+        self.s.handle(ev(LCX, "turn", "encoder", 1, 3, 0))   # strip 4: Low's mass
+        self.assertEqual(self.o.sample_focus(), "low")
+
+    def test_set_and_step_the_focus(self):
+        self.o.set_sample_focus("pluck")
+        self.assertEqual(self.o.sample_focus(), "pluck")
+        self.o.step_sample_focus(-1)
+        self.assertEqual(self.o.sample_focus(), "bell")
+        self.o.step_sample_focus(-1)
+        self.assertEqual(self.o.sample_focus(), "low")
+
+
 if __name__ == "__main__":
     unittest.main()
