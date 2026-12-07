@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 0.6.0a7 (ORBITAL OR-C: forces, 2026-12-07)
+
+- Roy approved 0.6.0a6 (the sun absorbs): "Orbit updates working".
+- **Attractors and repulsors:** hold Shift (Pro MK3, top left) and press an empty pad
+  for an attractor (white) that pulls objects towards it. Shift + it again makes it a
+  repulsor (red) that pushes them away, and again back. Clear, then its pad, removes
+  it. Up to four. Strip 5's middle knob (Attraction) sets how strong they are.
+- **Push:** press an object's pad and press harder: it speeds up along its path.
+- **Slot row** (the row under the grid): the eight objects in their family colours.
+  Press one to select its object; press an empty one to choose the slot (and so the
+  sound family) of the next object you place.
+- **Fixed Length = Orbit lock:** the selected object moves round a perfect circle, so it
+  repeats like a loop (great with Quantise). Press again to free it.
+- **Play = Freeze:** the space stands still and the hums hold. Press again to go on.
+- **Duplicate,** then an empty pad: a copy of the selected object there.
+- On the screen, attractors and repulsors are white and red rings, and a locked orbit
+  shows as a faint dashed circle.
+
 ## 0.6.0a6 (ORBITAL: the sun absorbs settled objects, 2026-12-06)
 
 - Roy approved 0.6.0a5 (notes): "ok that is working, collisions are great".

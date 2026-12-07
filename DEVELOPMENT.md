@@ -2,7 +2,38 @@
 
 ## Current milestone
 
-**ORBITAL: the sun absorbs settled objects (0.6.0a6).** Roy approved OR-B (0.6.0a5)
+**ORBITAL OR-C: forces (0.6.0a7).** Roy approved 0.6.0a6 (the sun absorbs) on
+2026-12-07 14:07 ("Orbit updates working"), the go for the next step of the agreed plan
+(proposal doc "ORBITAL: stage proposal", milestone 3). Built: attractors and repulsors
+(`Force`: Shift (Pro MK3 top left, "modifier") + an empty pad places an attractor,
+Shift + it again turns it into a repulsor and back, Clear + its pad removes it; at most
+4; softened inverse-square pull `FORCE_GM` 3 x Attraction, new `orbital.attraction`
+0-2 on strip 5's middle knob); pressure on a held object's pad pushes it along its path
+(up to 4 pads/s per second, never past 6 pads/s; Pro MK3 per pad, Launchpad X channel
+pressure for all held); the row under the grid (`track_select_1-8`) as object slots
+(an occupied slot selects its object, an empty one chooses where the next object goes;
+lit in family colours, bright when occupied, the selected one blinks white);
+Fixed Length = Orbit lock (`left_6`: the selected object moves round a perfect circle
+at the speed gravity gives that radius, so it repeats like a loop; locked objects are
+never absorbed and others bounce off them); Play = Freeze (`left_7`: the physics stops,
+hums hold); Duplicate (`left_4`, then an empty pad: a copy in the same family where a
+slot is free, moving the same way round the sun at the speed that suits its new
+distance, locked if the original is). Picture: white and red rings for forces, a faint
+dashed circle for a locked orbit. Small decisions: forces do not collide or absorb
+(objects pass through them); a locked circle stays between 0.8 pads from the sun and
+0.2 from the edges; Shift + an object's pad selects it as usual; the upper/lower Launch
+Control buttons (family mute and lock) stay for OR-D with the rest of that layout.
+**Waiting for Roy's test** (TESTING.md "ORBITAL OR-C").
+
+| Test | Result |
+|------|--------|
+| `tests/test_orbital.py` (13 new): attractor pulls and is lit white, repulsor pushes and is lit red, toggling, Clear and the limit of 4, Attraction 0 is off, strip 5 middle knob, pressure push and its limit, slot row, Orbit lock keeps a perfect circle (and is not absorbed or knocked off), Freeze holds and hums stay, Duplicate (same family, locked copy), Duplicate without a selection | Tested (cloud) |
+| Picture with forces and a locked orbit (off-screen render) | Checked (cloud) |
+| Full suite without the server, 655 | Tested (cloud) |
+| Soak `--orbital` 10 min with Shift + pads, pressure, slot row, Duplicate, Orbit lock and Play among the simulated presses: passed, most synths 33 (limit 42), 6 left, worst pass 49.5 ms, 0 late, no server errors | Tested (cloud), JACK dummy |
+| On the mini: how forces, push and lock feel | Waiting for Roy |
+
+**ORBITAL: the sun absorbs settled objects (0.6.0a6).** **Approved by Roy 2026-12-07 14:07.** Roy approved OR-B (0.6.0a5)
 on 2026-12-06 17:20 ("ok that is working, collisions are great") and asked: "all balls
 end up in the middle though and then get stuck. Perhaps after a short while they
 should be absorbed or cleared so that more can be added." Cause, found in a
@@ -17,7 +48,6 @@ setting **Sun absorbs after** (`orbital.absorb`, Space tab, 1-30 s, default 5 s)
 Small decisions: time at the sun drains twice as fast while away, so ellipses that only
 swing past the sun are kept; the absorb note is not limited by Global activity (only by
 the 16 ringing notes) so it is always heard; no knob for it yet (screen and phone).
-**Waiting for Roy's test** (TESTING.md "ORBITAL: the sun absorbs").
 
 | Test | Result |
 |------|--------|

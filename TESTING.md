@@ -169,6 +169,27 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## ORBITAL OR-C: forces (0.6.0a7)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. ORBITAL. Hold Shift (top left) and press an empty pad: a white attractor. Objects
+   bend towards it. Strip 5 middle knob (Attraction): weaker or stronger.
+2. Shift + the attractor: it turns red (repulsor) and pushes objects away. Again: white.
+   Clear, then its pad: it is gone.
+3. Press an object's pad and press harder: it speeds up.
+4. The row under the grid shows the eight slots in family colours. Press a lit one: that
+   object blinks (selected). Press an unlit one, then an empty pad: the new object takes
+   that slot (and its sound).
+5. Select an object, press Fixed Length: it moves in a perfect circle and repeats. Try
+   Quantise on. Fixed Length again frees it.
+6. Play: everything stops, the hums hold. Play again: it moves on.
+7. Select an object, press Duplicate, then an empty pad: a copy appears there.
+
 ## ORBITAL: the sun absorbs (0.6.0a6)
 
 Deploy from the MacBook, one command at a time:
