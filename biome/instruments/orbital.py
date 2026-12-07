@@ -20,6 +20,15 @@ on an object you hold pushes it along its path. The row under the grid holds the
 object slots; Fixed Length locks the selected object into a perfect circle, so it
 repeats like a loop; Play freezes the space (the hums hold); Duplicate copies the
 selected object to the next empty pad you press.
+OR-D (shaping): the full Launch Control layout. Tap Shift to latch knob layer 2:
+strips 1-4 become Eccentricity (round or stretched orbits for new objects), Drift (a
+slow wander) and Envelope (short or long notes). Strip 5 Gravity, Attraction,
+Friction; strip 6 Delay time, feedback and Spatial movement (how far objects move
+across the stereo field); strip 7 Reverb size, Diffusion (notes smear into soft
+clusters) and Pitch range (how far notes rise near the sun). Upper buttons 1-4 mute a
+family (Shift + upper: its Sound, Synth or Sample); lower buttons 1-4 lock or free a
+family's orbits; Play freezes. A family set to Sample plays its sound from the sample
+library (Samples page) as its notes; the hums stay synths.
 
 Pads (single presses, Roy's preference):
 - an empty pad: a new object there, already orbiting the sun (harder = faster, wider);
@@ -47,11 +56,13 @@ from __future__ import annotations
 
 import collections
 import math
+import random
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
 from ..core.parameters import Parameter
 from .base import Instrument
+from .mycelium_grains import GrainSound
 from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SCALES
 
 SIZE = 8                       # the space is 8 x 8 pads
@@ -95,7 +106,17 @@ FORCE_COLOUR = (230, 230, 230) # attractor: white
 REPEL_COLOUR = (235, 50, 40)   # repulsor: red
 PUSH_ACCEL = 4.0               # pads/s per second at full pressure
 MAX_SPEED = 6.0                # pads/s: pushing never sends an object faster than this
-LOCK_R = (SUN_RADIUS + 0.2, SIZE / 2 - 0.2)   # a locked circle stays clear of the sun and edges
+LOCK_R = (SUN_RADIUS + 0.2, SIZE / 2 - 0.2)
+# OR-D: shaping
+SECOND = {"mass": "ecc", "energy": "drift", "bright": "env"}   # knob layer 2, strips 1-4
+SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
+DRIFT_ACCEL = 0.8              # pads/s per second at full Drift: a slow wander
+DIFFUSE_SPREAD_S = 0.12        # at full Diffusion a note's copies spread over this long
+DIFFUSE_CENTS = 9.0            # and are this far out of tune, either way
+SAMPLE_SLOTS = ("bell", "pluck", "glass", "low")
+SAMPLE_DEFAULTS = ("Pulse.wav", "Pluck rain.wav", "Pluck rain.wav", "Pulse.wav")   # sounds that start at once
+SAMPLE_MAX_S = 60.0            # a family's sound is loaded whole: at most a minute
+SOUND_NAMES = ("Synth", "Sample")   # a locked circle stays clear of the sun and edges
 ABSORB_GLOW_S = 0.8             # the sun glows white this long when it absorbs one
 ABSORB_LEAVE = 2.0             # time near the sun drains this much faster while away
 QUANTISE_DIVISION = 4          # Quantise grid: sixteenths (4 per beat)
@@ -133,6 +154,7 @@ class Body:
     lock_r: float = 0.0
     lock_dir: float = 1.0      # +1 anticlockwise, -1 clockwise
     push: float = 0.0          # 0-1: pressure on its pad pushes it on
+    drift_a: float = 0.0       # OR-D: the direction it is wandering (radians)
 
     @property
     def family(self) -> int:
@@ -217,6 +239,14 @@ class Orbital(Instrument):
         self.duplicating = False                      # Duplicate: the next empty pad copies
         self.next_slot: int | None = None             # slot row: where the next object goes
         self._held: dict = {}                         # (device, x, y) -> slot pressed there
+        # OR-D
+        self.muted: set = set()                       # families muted (upper buttons)
+        self.layer2 = False                           # knob layer 2 latched by a Shift tap
+        self._shift_down: float | None = None
+        self._shift_used = False
+        self._rng = random.Random(7)
+        self.sounds = [GrainSound(self, f"{FAMILY_NAMES[f]} sample", SAMPLE_DEFAULTS[f], SAMPLE_MAX_S)
+                       for f in range(FAMILIES)]
         self.sun_flash = -1e9
 
     # Description --------------------------------------------------------------
@@ -229,7 +259,13 @@ class Orbital(Instrument):
             out += [Parameter(f"orbital.mass_{n}", f"{name} mass", 0.0, 1.0, 0.5),
                     Parameter(f"orbital.energy_{n}", f"{name} energy", 0.25, 2.0, 1.0, curve="exp"),
                     Parameter(f"orbital.bright_{n}", f"{name} brightness", 0.0, 1.0, 0.5),
-                    Parameter(f"orbital.level_{n}", f"{name} level", 0.0, 1.0, 0.8)]
+                    Parameter(f"orbital.level_{n}", f"{name} level", 0.0, 1.0, 0.8),
+                    # OR-D: knob layer 2, and the Sound switch
+                    Parameter(f"orbital.ecc_{n}", f"{name} eccentricity", 0.0, 1.0, 0.3),
+                    Parameter(f"orbital.drift_{n}", f"{name} drift", 0.0, 1.0, 0.0),
+                    Parameter(f"orbital.env_{n}", f"{name} envelope", 0.0, 1.0, 0.5),
+                    Parameter(f"orbital.sound_{n}", f"{name} sound", 0, 1, 0, step=1,
+                              labels=SOUND_NAMES)]
         return out + [
             Parameter("orbital.gravity", "Gravity", 0.25, 3.0, 1.0, curve="exp"),
             Parameter("orbital.attraction", "Attraction", 0.0, 2.0, 1.0),
@@ -247,6 +283,10 @@ class Orbital(Instrument):
             Parameter("orbital.hum", "Hum level", 0.0, 1.0, 1.0),
             Parameter("orbital.quantise", "Quantise", 0, 1, 0, step=1, labels=("Off", "On")),
             Parameter("orbital.tempo", "Tempo", 40.0, 200.0, 90.0, unit="bpm", step=1),
+            # OR-D
+            Parameter("orbital.space", "Spatial movement", 0.0, 1.0, 1.0),
+            Parameter("orbital.diffusion", "Diffusion", 0.0, 1.0, 0.0),
+            Parameter("orbital.range", "Pitch range", 0.0, 1.0, 0.5),
         ]
 
     @classmethod
@@ -261,15 +301,16 @@ class Orbital(Instrument):
 
     def control_groups(self) -> tuple:
         groups = [("Space", None, ("orbital.gravity", "orbital.attraction", "orbital.friction", "orbital.sim_speed",
-                                   "orbital.release", "orbital.absorb", "fx.reverb", "fx.reverb_size",
+                                   "orbital.release", "orbital.absorb", "orbital.space", "fx.reverb", "fx.reverb_size",
                                    "fx.delay", "fx.delay_time", "fx.delay_feedback",
                                    "master.volume")),
                   ("Notes", None, ("orbital.key", "orbital.scale", "orbital.activity",
                                    "orbital.collision", "orbital.hum", "orbital.quantise",
-                                   "orbital.tempo"))]
+                                   "orbital.tempo", "orbital.diffusion", "orbital.range"))]
         for n in range(1, FAMILIES + 1):
             groups.append((FAMILY_NAMES[n - 1], FAMILY_COLOURS[n - 1],
-                           tuple(f"orbital.{k}_{n}" for k in ("mass", "energy", "bright", "level"))))
+                           tuple(f"orbital.{k}_{n}" for k in ("mass", "energy", "bright", "level",
+                                                               "ecc", "drift", "env", "sound"))))
         return tuple(groups)
 
     def control_species(self, pid: str) -> int | None:
@@ -288,12 +329,16 @@ class Orbital(Instrument):
         self.next_slot = None
         self._held.clear()
         self._events.clear()
+        self.shift = self.layer2 = False
+        self._shift_down = None
 
     def release_all(self) -> None:
         for slot in list(self.bodies):
             self._remove(slot)
 
     def release_resources(self) -> None:
+        for sound in self.sounds:
+            sound.release()
         for body in self.bodies.values():
             if body.node is not None and self.engine is not None:
                 self.engine.synth_kill(body.node, 0.1)
@@ -301,6 +346,8 @@ class Orbital(Instrument):
         self.bodies.clear()
 
     def engine_replaced(self) -> None:
+        for sound in self.sounds:
+            sound.forget()
         for body in self.bodies.values():
             body.node = None                          # update() starts them again
             body.sent = {}
@@ -328,6 +375,9 @@ class Orbital(Instrument):
                     body.trail.append((body.x, body.y, now))
         self._notes(now)
         self._send(now)
+        for sound in self.sounds:
+            if sound.old:
+                sound.free_old(now)
 
     def _step(self, h: float) -> None:
         gm = GM * self.params.value("orbital.gravity")
@@ -345,6 +395,11 @@ class Orbital(Instrument):
                 k = fgm / (q2 * math.sqrt(q2)) * (-1.0 if f.repel else 1.0)
                 body.vx += fx * k * hb
                 body.vy += fy * k * hb
+            drift = self.params.value(f"orbital.drift_{body.family + 1}")
+            if drift:                                      # OR-D: a slow wander
+                body.drift_a += self._rng.gauss(0.0, 1.0) * math.sqrt(hb) * 1.5
+                body.vx += math.cos(body.drift_a) * DRIFT_ACCEL * drift * hb
+                body.vy += math.sin(body.drift_a) * DRIFT_ACCEL * drift * hb
             if body.push:                                  # OR-C: pressure pushes it on
                 speed = body.speed()
                 if speed > 1e-6:
@@ -497,16 +552,18 @@ class Orbital(Instrument):
         elif kind == "orbit":
             degree = 0                                       # the orbit's "downbeat"
         else:                                                # closer to the sun: higher
-            degree = round(max(0.0, min(1.0, (5.0 - body.distance()) / 4.4)) * 7)
+            span = 1 + 12 * v("orbital.range")             # OR-D: Pitch range (7 at the start)
+            degree = round(max(0.0, min(1.0, (5.0 - body.distance()) / 4.4)) * span)
         freq = scale_hz(body.family, degree, int(v("orbital.key")), int(v("orbital.scale")), octave)
         speed = min(1.0, body.speed() / 3.0)
         gain = KIND_GAIN[kind] * (v("orbital.collision") if kind == "collision" else 1.0)
         return {"freq": freq,
                 "amp": min(0.25, NOTE_AMP[body.family] * v(f"orbital.level_{n}") * gain),
-                "pan": (body.x / SIZE) * 2 - 1,
+                "pan": ((body.x / SIZE) * 2 - 1) * v("orbital.space"),
                 "bright": (0.15 if kind == "absorb" else
                            min(1.0, 0.7 * v(f"orbital.bright_{n}") + 0.3 * speed)),
-                "decay": FAMILY_DECAY[body.family] * (0.5 + mass) * (2.0 if kind == "absorb" else 1.0)}
+                "decay": (FAMILY_DECAY[body.family] * (0.5 + mass) * (2.0 if kind == "absorb" else 1.0)
+                          * 3.0 ** ((v(f"orbital.env_{n}") - 0.5) * 2))}   # OR-D: Envelope
 
     def _quantise_delay(self, now: float) -> float:
         if not int(self.params.value("orbital.quantise")):
@@ -517,7 +574,7 @@ class Orbital(Instrument):
 
     def _play(self, body: Body, kind: str, now: float) -> None:
         args = self.note_args(body, kind)
-        if args["amp"] <= 0:
+        if args["amp"] <= 0 or body.family in self.muted:
             return
         self.notes_played += 1
         self.flashes[body.pad] = now
@@ -526,11 +583,40 @@ class Orbital(Instrument):
         if e is None or not hasattr(e, "synth_on"):
             return
         at = self._quantise_delay(now)
-        voice = FAMILY_VOICE[body.family]
+        voice, args = self._voice(body.family, args)
+        self._start(voice, args, at)
+        diffusion = self.params.value("orbital.diffusion")       # OR-D: soft clusters
+        copies = 0 if diffusion < 0.05 else (1 if diffusion < 0.5 else 2)
+        for i in range(copies):
+            if len(self._ringing) >= MAX_NOTE_VOICES:
+                break
+            side = -1 if i % 2 else 1
+            copy = dict(args, amp=args["amp"] * (0.35 + 0.25 * diffusion),
+                        pan=max(-1.0, min(1.0, args["pan"] + side * 0.35 * diffusion)))
+            cents = side * DIFFUSE_CENTS * diffusion * (i + 1) / 2
+            key = "rate" if "rate" in copy else "freq"
+            copy[key] = copy[key] * 2 ** (cents / 1200)
+            self._ringing.append(now + args["decay"])
+            self._start(voice, copy, at + DIFFUSE_SPREAD_S * diffusion * (i + 1) / copies)
+
+    def _start(self, voice: str, args: dict, at: float) -> None:
         if at:
-            e.synth_on(voice, args, at=at)
+            self.engine.synth_on(voice, args, at=at)
         else:
-            e.synth_on(voice, args)
+            self.engine.synth_on(voice, args)
+
+    def _voice(self, family: int, args: dict) -> tuple:
+        """OR-D: the family's own synth, or its sound from the sample library (pitched so
+        the family's first note plays it as recorded). Until the sound is loaded, or if
+        it cannot be, the synth plays instead."""
+        if int(self.params.value(f"orbital.sound_{family + 1}")):
+            buf = self.sounds[family].buffer()
+            if buf is not None:
+                v = self.params.value
+                root = scale_hz(family, 0, int(v("orbital.key")), int(v("orbital.scale")), 0)
+                out = {k: args[k] for k in ("amp", "pan", "bright", "decay")}
+                return "biome_orb_sample", dict(out, buf=buf, rate=args["freq"] / root)
+        return FAMILY_VOICE[family], args
 
     @staticmethod
     def _edges(body: Body) -> None:
@@ -564,7 +650,9 @@ class Orbital(Instrument):
         bright = v(f"orbital.bright_{n}")
         cutoff = 250 + (bright * 3000 + speed * 1500) * (1 - 0.65 * far)
         amp = HUM_AMP * v(f"orbital.level_{n}") * v("orbital.hum") * (0.35 + 0.65 * speed)
-        return {"freq": freq, "amp": amp, "pan": (body.x / SIZE) * 2 - 1,
+        if body.family in self.muted:                                  # OR-D
+            amp = 0.0
+        return {"freq": freq, "amp": amp, "pan": ((body.x / SIZE) * 2 - 1) * v("orbital.space"),
                 "cutoff": cutoff, "tone": FAMILY_TONE[body.family]}
 
     def _send(self, now: float) -> None:
@@ -705,7 +793,12 @@ class Orbital(Instrument):
         dx, dy = px - SUN[0], py - SUN[1]
         r = math.hypot(dx, dy)
         gm = GM * self.params.value("orbital.gravity")
-        v = math.sqrt(gm / max(r, SUN_RADIUS)) * (0.8 + 0.4 * velocity / 127)   # harder: faster
+        # OR-D: Eccentricity scales how far from a circle the launch is: 0 a perfect
+        # circle, the default 0.3 as in OR-A (harder = faster and wider, softer = falls
+        # in), 1 strongly stretched (never fast enough to escape)
+        ecc = self.params.value(f"orbital.ecc_{slot // 2 + 1}")
+        off = (0.8 + 0.4 * velocity / 127 - 1.0) * ecc / 0.3
+        v = self.circular_speed(gm, max(r, SUN_RADIUS)) * min(1.38, max(0.5, 1.0 + off))
         body = Body(slot, px, py, -dy / r * v, dx / r * v, self.clock())   # anticlockwise
         self.bodies[slot] = body
         self.selected = slot
@@ -722,8 +815,12 @@ class Orbital(Instrument):
             del self._held[key]
 
     def handle_button(self, action: str, pressed: bool) -> None:
+        if action != "shift" and pressed and self._shift_down is not None:
+            self._shift_used = True
         if action == "shift":
-            self.shift = pressed
+            self._shift_button(pressed)
+        elif action.startswith(("mute_", "lock_")) and pressed:
+            self._family_button(action)
         elif action == "modifier":
             self.modifier = pressed
         elif action == "clear" and pressed:
@@ -770,8 +867,117 @@ class Orbital(Instrument):
             self.host.set_from_screen("orbital.tempo", value)
             self.log(f"Tempo {value:.0f} bpm.")
 
+    # Launch Control (OR-D) --------------------------------------------------------
+
+    def _shift_button(self, pressed: bool) -> None:
+        """As in MYCELIUM and SEDIMENT: held, the knobs take their second meaning; a quick
+        tap alone latches that layer until tapped again."""
+        self.shift = pressed
+        now = self.clock()
+        if pressed:
+            self._shift_down, self._shift_used = now, False
+        elif self._shift_down is not None:
+            tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
+            self._shift_down = None
+            if tap:
+                self.layer2 = not self.layer2
+                self.log("Knob layer 2: eccentricity, drift and envelope. Tap Shift to go back."
+                         if self.layer2 else "Knob layer 1")
+
+    @property
+    def second_layer(self) -> bool:
+        return self.shift or self.layer2
+
+    def resolve(self, pid: str, touched: bool = False) -> str:
+        if touched and self._shift_down is not None:
+            self._shift_used = True
+        if not self.second_layer or not pid.startswith("orbital."):
+            return pid
+        base, _, n = pid[len("orbital."):].rpartition("_")
+        second = SECOND.get(base)
+        return f"orbital.{second}_{n}" if second and n.isdigit() else pid
+
+    def control_colour(self, pid: str, colour: tuple) -> tuple:
+        if self.second_layer and self.resolve(pid) != pid:
+            return tuple(min(127, int(c * 0.5 + 60)) for c in colour)   # paler: layer 2
+        return colour
+
+    def _family_button(self, action: str) -> None:
+        """Upper buttons 1-4 mute a family (with Shift: its Sound, Synth or Sample);
+        lower buttons 1-4 lock all its orbits, or free them if all are locked."""
+        kind, n = action.split("_")
+        family = int(n) - 1
+        if not 0 <= family < FAMILIES:
+            return
+        name = FAMILY_NAMES[family]
+        if kind == "mute" and self.shift:
+            on = 1 - int(self.params.value(f"orbital.sound_{family + 1}"))
+            self.host.set_from_screen(f"orbital.sound_{family + 1}", on)
+            self.log(f"{name} plays its sample: {self.sounds[family].rel} (Samples page to change)."
+                     if on else f"{name} plays its synth.")
+        elif kind == "mute":
+            if family in self.muted:
+                self.muted.discard(family)
+                self.log(f"{name} sounds again.")
+            else:
+                self.muted.add(family)
+                self.log(f"{name} muted (it still moves).")
+            for body in self.bodies.values():
+                body.sent_at = 0.0
+        else:
+            bodies = [b for b in self.bodies.values() if b.family == family]
+            if not bodies:
+                self.log(f"No {name} objects in the space.")
+                return
+            lock = not all(b.locked for b in bodies)
+            for b in bodies:
+                self._lock(b, lock)
+            self.log(f"{name} orbits {'locked' if lock else 'free again'}.")
+
+    # Sounds from the sample library (OR-D) ---------------------------------------------
+
+    sample_slots = dict(zip(SAMPLE_SLOTS, FAMILY_NAMES))
+
+    def sample_choices(self) -> dict:
+        return {s: sound.rel for s, sound in zip(SAMPLE_SLOTS, self.sounds)}
+
+    def use_samples(self, choices: dict) -> None:
+        for s, sound in zip(SAMPLE_SLOTS, self.sounds):
+            sound.choose(str(choices.get(s) or sound.default))
+
+    def choose_sample(self, slot: str, rel: str) -> None:
+        if slot not in SAMPLE_SLOTS:
+            return
+        family = SAMPLE_SLOTS.index(slot)
+        self.sounds[family].choose(rel)
+        name = FAMILY_NAMES[family]
+        if int(self.params.value(f"orbital.sound_{family + 1}")):
+            self.log(f"{name} plays {rel}")
+        else:
+            self.log(f"{name} will play {rel} once its Sound is Sample "
+                     "(Launch Control: Shift + its upper button).")
+
+    def sample_focus(self) -> str:
+        if self.selected is not None:
+            return SAMPLE_SLOTS[self.selected // 2]
+        return SAMPLE_SLOTS[0]
+
+    def sample_slot_in_use(self, slot: str) -> bool:
+        return slot in SAMPLE_SLOTS and int(
+            self.params.value(f"orbital.sound_{SAMPLE_SLOTS.index(slot) + 1}")) == 1
+
     def button_colour(self, action: str, colour: tuple) -> tuple:
         dim = tuple(c // 4 for c in colour)
+        if action.startswith(("mute_", "lock_")):
+            family = int(action.rsplit("_", 1)[1]) - 1
+            if not 0 <= family < FAMILIES:
+                return colour
+            if action.startswith("mute_"):
+                return dim if family in self.muted else colour
+            bodies = [b for b in self.bodies.values() if b.family == family]
+            return colour if bodies and all(b.locked for b in bodies) else dim
+        if action == "shift":
+            return colour if self.second_layer else dim
         if action == "clear":
             return colour if self.clearing else dim
         if action == "modifier":
@@ -841,6 +1047,8 @@ class Orbital(Instrument):
                 colour = (255, 255, 255)
             else:
                 colour = FAMILY_COLOURS[body.family]
+            if body.family in self.muted:                      # OR-D: muted, dim
+                k *= 0.3
             cells[body.pad] = tuple(int(c * k) // 2 for c in colour)
         for pad, t in list(self.flashes.items()):           # OR-B: a note flashes white
             if now - t >= FLASH_S:

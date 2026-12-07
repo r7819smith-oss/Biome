@@ -552,19 +552,27 @@ def main() -> int:
                     x, y = screen_rng.randrange(8), screen_rng.randrange(8)
                     control.command("touch", "pad", (x, y, True))
                     control.command("touch", "pad", (x, y, False))
-                elif r < 0.7:
+                elif r < 0.6:
                     control.command("set", "orbital.gravity", screen_rng.uniform(0.25, 3.0))
-                elif r < 0.85:
+                elif r < 0.68:
                     control.command("set", "orbital.sim_speed", screen_rng.uniform(0.1, 3.0))
-                elif r < 0.9:
+                elif r < 0.72:
                     control.command("set", "orbital.friction", screen_rng.choice((0.0, 0.0, 0.3, 1.0)))
-                elif r < 0.95:                           # OR-B
+                elif r < 0.97:                           # OR-B, OR-D
                     pid = screen_rng.choice(("orbital.key", "orbital.scale", "orbital.activity",
-                                             "orbital.tempo", "orbital.absorb"))
+                                             "orbital.tempo", "orbital.absorb", "orbital.sound_1",
+                                             "orbital.sound_3", "orbital.diffusion", "orbital.drift_2",
+                                             "orbital.env_4", "orbital.range"))
                     value = {"orbital.key": screen_rng.randrange(12), "orbital.scale": screen_rng.randrange(4),
                              "orbital.activity": screen_rng.choice((1, 8, 16)),
                              "orbital.tempo": screen_rng.uniform(40, 200),
-                             "orbital.absorb": screen_rng.choice((1, 5, 30))}[pid]
+                             "orbital.absorb": screen_rng.choice((1, 5, 30)),
+                             "orbital.sound_1": screen_rng.randrange(2),     # OR-D: Sample voices
+                             "orbital.sound_3": screen_rng.randrange(2),
+                             "orbital.diffusion": screen_rng.choice((0.0, 0.4, 1.0)),
+                             "orbital.drift_2": screen_rng.choice((0.0, 1.0)),
+                             "orbital.env_4": screen_rng.random(),
+                             "orbital.range": screen_rng.random()}[pid]
                     control.command("set", pid, value)
                 else:
                     control.command("preset_defaults")

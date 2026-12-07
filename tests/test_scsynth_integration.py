@@ -174,6 +174,23 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=4))
         self.assertEqual(self.engine.failures, [])
 
+    def test_orbital_sample_voice_sounds_and_frees_itself(self):
+        """OR-D: a family set to Sample plays its library sound as a struck note,
+        bounded, and frees itself (even from a long sound) when its envelope ends."""
+        from pathlib import Path
+        path = Path(__file__).resolve().parent.parent / "samples" / "demo" / "Pluck rain.wav"
+        self.engine.set_master_db(0)
+        self.engine.buffer_load(800, str(path), [0])
+        time.sleep(0.5)
+        self.engine.synth_on("biome_orb_sample", {"buf": 800, "rate": 1.5, "amp": 0.25,
+                                                  "pan": 0.0, "bright": 1.0, "decay": 0.5})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.003), "sample note not heard")
+        self.assertLess(max(self.engine.output_levels), 0.9)
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=4),
+                        "sample note did not end")
+        self.engine.client.send("/b_free", 800)
+        self.assertEqual(self.engine.failures, [])
+
     def test_input_stage_takes_gain_and_dry_level(self):
         """1D: biome_input runs in the output group and accepts its controls."""
         self.engine.set_input(12, -6)

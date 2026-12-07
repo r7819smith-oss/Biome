@@ -499,5 +499,152 @@ class OrbitalForceTests(OrbitalTests):
         self.assertTrue(any("Select an object" in t for t in self.logged))
 
 
+class OrbitalShapingTests(OrbitalNoteTests):
+    """OR-D: the full Launch Control layout, the Shift layer, family buttons, Diffusion,
+    Pitch range, Spatial movement and sample-library voices."""
+
+    def lcx(self, control, pressed=True, x=None):
+        self.s.handle(ev(LCX, "press" if pressed else "release", control, 127 if pressed else 0, x))
+
+    def tap_shift(self):
+        self.lcx("shift")
+        self.lcx("shift", False)
+
+    def turn(self, strip, row, ticks=10):
+        self.s.handle(ev(LCX, "turn", "encoder", ticks, strip - 1, row - 1))
+        self.run_for(0.5)
+
+    def test_a_shift_tap_latches_layer_two_on_strips_1_to_4(self):
+        self.tap_shift()
+        self.assertTrue(self.o.layer2)
+        self.turn(1, 1)
+        self.turn(1, 2)
+        self.turn(1, 3)
+        v = self.s.params.value
+        self.assertGreater(v("orbital.ecc_1"), 0.3)
+        self.assertGreater(v("orbital.drift_1"), 0.0)
+        self.assertGreater(v("orbital.env_1"), 0.5)
+        self.assertEqual(v("orbital.mass_1"), 0.5, "layer 1 untouched")
+        self.turn(5, 1)
+        self.assertGreater(v("orbital.gravity"), 1.0, "strips 5-8 keep their meaning")
+        self.tap_shift()
+        self.assertFalse(self.o.layer2)
+
+    def test_strips_6_and_7_bottom_and_middle(self):
+        self.turn(6, 3, -10)
+        self.turn(7, 2)
+        self.turn(7, 3)
+        v = self.s.params.value
+        self.assertLess(v("orbital.space"), 1.0)
+        self.assertGreater(v("orbital.diffusion"), 0.0)
+        self.assertGreater(v("orbital.range"), 0.5)
+
+    def test_eccentricity_zero_starts_a_perfect_circle(self):
+        self.s.set_from_screen("orbital.ecc_1", 0.0)
+        self.press(6, 3, velocity=127)
+        b = self.o.bodies[0]
+        r = b.distance()
+        self.run_for(6)
+        self.assertAlmostEqual(b.distance(), r, delta=0.05)
+
+    def test_drift_makes_objects_wander(self):
+        r, soft, gm = 2.0, 0.3, 5.0
+        v = math.sqrt(gm * r * r / (r * r + soft * soft) ** 1.5)
+        self.o.bodies[0] = Body(0, SUN[0] + r, SUN[1], 0.0, v, self.now)
+        self.s.set_from_screen("orbital.drift_1", 1.0)
+        self.run_for(10)
+        self.assertGreater(abs(self.o.bodies[0].distance() - r), 0.05)
+
+    def test_envelope_sets_how_long_notes_ring(self):
+        b = Body(0, 1.5, 1.5, 0.0, 0.0, self.now)
+        mid = self.o.note_args(b, "pass")["decay"]
+        self.s.set_from_screen("orbital.env_1", 1.0)
+        self.assertAlmostEqual(self.o.note_args(b, "pass")["decay"], mid * 3, places=5)
+
+    def test_pitch_range_and_spatial_movement(self):
+        b = Body(0, 0.5, SUN[1], 0.0, 0.0, self.now)
+        b.x = SUN[0] + 0.7                              # near the sun
+        high = self.o.note_args(b, "pass")["freq"]
+        self.s.set_from_screen("orbital.range", 1.0)
+        self.assertGreater(self.o.note_args(b, "pass")["freq"], high)
+        b.x = 0.5
+        self.assertLess(self.o.note_args(b, "pass")["pan"], -0.5)
+        self.s.set_from_screen("orbital.space", 0.0)
+        self.assertEqual(self.o.note_args(b, "pass")["pan"], 0.0)
+
+    def test_diffusion_plays_a_soft_cluster(self):
+        self.o.bodies[0] = Body(0, 1.5, 1.5, 0.0, 0.0, self.now)
+        self.o._events.append((0, "pass"))
+        self.run_for(0.02)
+        self.assertEqual(len(self.notes()), 1)
+        self.s.set_from_screen("orbital.diffusion", 1.0)
+        self.o.bodies[0].last_note = -1
+        self.o._events.append((0, "pass"))
+        self.run_for(0.02)
+        cluster = self.notes()[1:]
+        self.assertEqual(len(cluster), 3)
+        self.assertEqual(len({round(c[3]["freq"], 3) for c in cluster}), 3, "detuned")
+        self.assertLess(max(c[3]["amp"] for c in cluster[1:]), cluster[0][3]["amp"], "copies softer")
+
+    def test_upper_button_mutes_a_family_and_lower_locks_it(self):
+        self.press(6, 3)
+        self.press(1, 4)                                # both Bell (slots 0, 1)
+        self.run_for(0.2)
+        self.lcx("button_upper", x=0)
+        self.assertIn(0, self.o.muted)
+        self.o._events.append((0, "pass"))
+        self.run_for(0.2)
+        self.assertEqual(self.notes(), [], "muted: no notes")
+        self.assertEqual(self.o._hum_args(self.o.bodies[0])["amp"], 0.0)
+        self.lcx("button_upper", x=0)
+        self.assertNotIn(0, self.o.muted)
+        self.lcx("button_lower", x=0)
+        self.assertTrue(all(b.locked for b in self.o.bodies.values()))
+        self.lcx("button_lower", x=0)
+        self.assertFalse(any(b.locked for b in self.o.bodies.values()))
+
+    def test_launch_control_play_freezes(self):
+        self.lcx("play")
+        self.assertTrue(self.o.frozen)
+
+    def test_shift_and_upper_switches_a_family_to_its_sample(self):
+        self.lcx("shift")
+        self.lcx("button_upper", x=2)
+        self.lcx("shift", False)
+        self.assertEqual(self.s.params.value("orbital.sound_3"), 1)
+        self.assertFalse(self.o.layer2, "a Shift used with a button is not a tap")
+        self.assertTrue(self.o.sample_slot_in_use("glass"))
+        self.assertFalse(self.o.sample_slot_in_use("bell"))
+        self.assertEqual(set(self.o.sample_slots), {"bell", "pluck", "glass", "low"})
+
+    def test_a_sample_family_plays_its_sound_pitched_by_the_note(self):
+        self.s.set_from_screen("orbital.sound_1", 1)
+        self.o.sounds[0].buffer = lambda: 123           # as if loaded by the sample bank
+        b = Body(0, 1.5, 1.5, 0.0, 0.0, self.now)
+        self.o.bodies[0] = b
+        self.o._events.append((0, "orbit"))             # degree 0: the sound as recorded
+        self.run_for(0.02)
+        plays = [c for c in self.engine.of("synth_on") if c[2] == "biome_orb_sample"]
+        self.assertEqual(len(plays), 1)
+        args = plays[0][3]
+        self.assertEqual(args["buf"], 123)
+        self.assertLessEqual(args["amp"], 0.25)
+        self.assertGreater(args["rate"], 0.2)
+
+    def test_a_sample_not_loaded_falls_back_to_the_synth(self):
+        self.s.set_from_screen("orbital.sound_1", 1)
+        self.o.sounds[0].buffer = lambda: None
+        self.o.bodies[0] = Body(0, 1.5, 1.5, 0.0, 0.0, self.now)
+        self.o._events.append((0, "pass"))
+        self.run_for(0.02)
+        self.assertEqual([c[2] for c in self.notes()], ["biome_orb_bell"])
+
+    def test_choosing_a_sound_on_the_samples_page(self):
+        self.o.choose_sample("low", "Mist.wav")
+        self.assertEqual(self.o.sample_choices()["low"], "Mist.wav")
+        self.o.use_samples({})
+        self.assertEqual(self.o.sample_choices()["low"], "Pulse.wav")
+
+
 if __name__ == "__main__":
     unittest.main()
