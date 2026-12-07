@@ -344,7 +344,12 @@ class AudioEngine:
     for _name in ("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low"):
         INSTRUMENT_SYNTHS[_name] = {"freq": (30.0, 4000.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
                                     "bright": (0.0, 1.0), "decay": (0.05, 8.0)}
-    ONE_SHOT_SYNTHS = frozenset(("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low"))
+    # OR-D: a family's note from the sample library (mono buffer from the sample bank).
+    INSTRUMENT_SYNTHS["biome_orb_sample"] = {"buf": (100, 899), "rate": (0.25, 4.0),
+                                             "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
+                                             "bright": (0.0, 1.0), "decay": (0.05, 8.0)}
+    ONE_SHOT_SYNTHS = frozenset(("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low",
+                                 "biome_orb_sample"))
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
