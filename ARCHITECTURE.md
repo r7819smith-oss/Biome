@@ -667,6 +667,14 @@ note exactly on the sixteenth (the grid is counted from the control clock).
 *Rejected:* a SuperCollider-side clock for ORBITAL (the events come from Python's
 physics anyway); note-per-pad-crossing ("regions", left until after 0.6.0 by Roy's
 agreed defaults).
+*OR-D addition (2026-12-07):* a family whose Sound is Sample plays
+`biome_orb_sample` instead (PlayBuf of a mono buffer from the sample bank, rate 0.25-4
+so the family's first note plays it as recorded, a struck envelope, a low-pass opened
+by bright; one-shot like the others and in `ONE_SHOT_SYNTHS`). Its sound is a
+`GrainSound` (MYCELIUM's loader, at most 60 s, freed after a change once old notes
+have faded); until it is loaded, or if it cannot be, the family's synth plays.
+Diffusion's soft clusters are extra copies of the same one-shot note (up to two, later
+by up to 0.12 s, a few cents apart, softer), counted against the 16 ringing notes.
 
 ### AD-51 Living alongside other apps, and smooth swaps. Adopted 2026-12-06 (0.6.0a4).
 From the coexistence review (Roy approved its Safeguards milestone) so BIOME can share

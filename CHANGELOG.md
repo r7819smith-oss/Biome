@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 0.6.0a8 (ORBITAL OR-D: shaping, 2026-12-07)
+
+- Roy approved 0.6.0a7 (forces): "Force works well".
+- **Second knob layer** (tap Shift on the Launch Control; tap again to go back),
+  strips 1-4 for each family: **Eccentricity** (round or stretched orbits for new
+  objects; 0 is a perfect circle), **Drift** (objects wander slowly) and **Envelope**
+  (short or long notes).
+- Strip 6 bottom: **Spatial movement** (how far objects move across left and right).
+  Strip 7 middle: **Diffusion** (each note becomes a soft, slightly detuned cluster);
+  bottom: **Pitch range** (how far notes rise near the sun).
+- **Upper buttons 1-4** mute a family (it keeps moving, silently); **Shift + upper**
+  switches the family between its synth and its **sample**. **Lower buttons 1-4** lock
+  all of a family's orbits, or free them. The Launch Control's **Play** freezes.
+- **Samples as notes:** the Samples page now has Bell, Pluck, Glass and Low. Choose a
+  sound for a family and switch it to Sample: its notes play that sound, pitched to the
+  scale. Sounds that start straight away work best (Pulse and Pluck rain to start).
+
 ## 0.6.0a7 (ORBITAL OR-C: forces, 2026-12-07)
 
 - Roy approved 0.6.0a6 (the sun absorbs): "Orbit updates working".

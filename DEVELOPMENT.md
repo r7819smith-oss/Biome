@@ -2,7 +2,39 @@
 
 ## Current milestone
 
-**ORBITAL OR-C: forces (0.6.0a7).** Roy approved 0.6.0a6 (the sun absorbs) on
+**ORBITAL OR-D: shaping (0.6.0a8).** Roy approved OR-C (0.6.0a7) on 2026-12-07 15:16
+("Force works well"), the go for milestone 4 of the agreed plan (proposal doc "ORBITAL:
+stage proposal"). Built: the full Launch Control layout from the proposal. Knob layer 2
+(tap Shift to latch, or hold it), strips 1-4: Eccentricity (`orbital.ecc_n`, how far
+from a circle a new object starts: 0 a perfect circle, the default 0.3 exactly OR-A's
+launch, 1 strongly stretched, capped below escape), Drift (`orbital.drift_n`, a slow
+random wander, up to 0.8 pads/s per second) and Envelope (`orbital.env_n`, notes a
+third as long to three times as long). Strip 6 bottom Spatial movement
+(`orbital.space`, how far position moves hums and notes across the stereo field);
+strip 7 middle Diffusion (`orbital.diffusion`: each note becomes a soft cluster of up
+to three slightly detuned, staggered copies) and bottom Pitch range (`orbital.range`,
+how many scale steps the notes rise near the sun, 1-13, 7 at the start as before).
+Upper buttons 1-4 mute a family (it still moves; hums and notes silent, its pads dim);
+Shift + upper switches its Sound between Synth and Sample; lower buttons 1-4 lock all
+the family's orbits, or free them when all are locked; Launch Control Play = Freeze.
+Sample voices: the Samples page now lists Bell, Pluck, Glass and Low; a family set to
+Sample plays its sound as its notes through the new one-shot `biome_orb_sample`
+(AD-52 addition). Small decisions: defaults Pulse (Bell, Low) and Pluck rain (Pluck,
+Glass), because the other demo sounds fade in and a struck note hears only their
+start; the hums stay synths; a sound not yet loaded plays the synth instead; the
+Samples page's "Use for" follows the selected object's family; the new controls are on
+the Space, Notes and family tabs of the screen and phone page.
+**Waiting for Roy's test** (TESTING.md "ORBITAL OR-D").
+
+| Test | Result |
+|------|--------|
+| `tests/test_orbital.py` (13 new): Shift tap latches layer 2 (strips 1-4 only), strips 6 and 7 knobs, Eccentricity 0 a circle, Drift wanders, Envelope, Pitch range, Spatial movement, Diffusion cluster, mute and family lock, Launch Control Play, Shift + upper to Sample, a sample note pitched and bounded, fallback to the synth, choosing a sound | Tested (cloud) |
+| Real audio server: `biome_orb_sample` plays a library sound, bounded, and frees itself | Tested (cloud), JACK dummy |
+| Full suite without the server, 695 | Tested (cloud) |
+| Soak `--orbital` 10 min, with Sample voices, Diffusion, Drift, Envelope and Pitch range among the screen changes: passed, most synths 32 (limit 42), 6 left, worst pass 33.0 ms, 0 late, no server errors | Tested (cloud), JACK dummy |
+| On the mini: how the Shift layer, buttons and sample voices feel and sound | Waiting for Roy |
+
+**ORBITAL OR-C: forces (0.6.0a7).** **Approved by Roy 2026-12-07 15:16.** Roy approved 0.6.0a6 (the sun absorbs) on
 2026-12-07 14:07 ("Orbit updates working"), the go for the next step of the agreed plan
 (proposal doc "ORBITAL: stage proposal", milestone 3). Built: attractors and repulsors
 (`Force`: Shift (Pro MK3 top left, "modifier") + an empty pad places an attractor,
@@ -23,7 +55,6 @@ dashed circle for a locked orbit. Small decisions: forces do not collide or abso
 (objects pass through them); a locked circle stays between 0.8 pads from the sun and
 0.2 from the edges; Shift + an object's pad selects it as usual; the upper/lower Launch
 Control buttons (family mute and lock) stay for OR-D with the rest of that layout.
-**Waiting for Roy's test** (TESTING.md "ORBITAL OR-C").
 
 | Test | Result |
 |------|--------|

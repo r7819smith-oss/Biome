@@ -169,6 +169,28 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## ORBITAL OR-D: shaping (0.6.0a8)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. ORBITAL. Tap Shift on the Launch Control (its knobs turn paler): strips 1-4 are now
+   Eccentricity, Drift and Envelope. Eccentricity right down, then add a Bell object:
+   it circles perfectly. Up: stretched orbits. Drift up: objects wander. Envelope:
+   short or long notes. Tap Shift again to go back.
+2. Strip 6 bottom (Spatial movement) down: everything moves to the middle.
+   Strip 7 middle (Diffusion) up: notes become soft clusters. Strip 7 bottom (Pitch
+   range): notes near the sun rise further, or stay close together.
+3. Upper button 1: Bell objects go silent (they still move, their pads dim). Again:
+   back. Lower button 1: all Bell orbits lock into circles. Again: free.
+4. Samples page: choose a sound for Pluck. Then hold Shift and press upper button 2:
+   Pluck notes now play that sound, in the scale. Shift + upper 2 again: back to the
+   synth.
+5. Launch Control Play: freeze, as on the Launchpad.
+
 ## ORBITAL OR-C: forces (0.6.0a7)
 
 Deploy from the MacBook, one command at a time:
