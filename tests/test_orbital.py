@@ -682,5 +682,91 @@ class OrbitalSoundChoiceTests(OrbitalTests):
         self.assertEqual(self.o.sample_focus(), "low")
 
 
+class OrbitalTouchTests(OrbitalNoteTests):
+    """OR-E: the screen picture and touch."""
+
+    def touch(self, name, value):
+        self.o.handle_touch(name, value)
+
+    def test_a_drag_throws_an_object(self):
+        self.touch("pad", (6, 3, True))
+        b = self.o.bodies[0]
+        x0, y0 = b.x, b.y
+        self.touch("throw", (x0, y0, x0, y0 - 2.0))      # dragged two pads up
+        self.assertAlmostEqual(b.vx, 0.0)
+        self.assertAlmostEqual(b.vy, -3.0)
+        self.touch("throw", (x0, y0, x0 + 20, y0))       # never wild
+        self.assertLessEqual(b.speed(), MAX_SPEED + 1e-9)
+        self.touch("throw", (0.2, 0.2, 3.0, 3.0))        # no object there: nothing
+        self.assertLessEqual(b.speed(), MAX_SPEED + 1e-9)
+
+    def test_attractor_button_works_like_shift_for_one_tap(self):
+        self.touch("force", True)
+        self.assertTrue(self.o.visual_state()["armed"])
+        self.touch("pad", (0, 0, True))
+        self.assertEqual(len(self.o.forces), 1)
+        self.assertEqual(self.o.bodies, {})
+        self.assertFalse(self.o.force_armed)
+        self.touch("pad", (2, 0, True))
+        self.assertEqual(len(self.o.bodies), 1, "the next tap places an object again")
+        self.touch("force", True)
+        self.touch("pad", (0, 0, True))
+        self.assertTrue(self.o.forces[0].repel)
+
+    def test_side_buttons(self):
+        self.touch("pad", (6, 3, True))
+        self.touch("lock", True)
+        self.assertTrue(self.o.bodies[0].locked)
+        self.touch("freeze", True)
+        self.assertTrue(self.o.frozen)
+        self.touch("duplicate", True)
+        self.touch("pad", (1, 1, True))
+        self.assertEqual(len(self.o.bodies), 2)
+        self.touch("clear", True)
+        self.touch("pad", (1, 1, True))
+        self.assertEqual(len(self.o.bodies), 1)
+
+    def test_the_picture_shows_passes_and_information(self):
+        self.s.set_from_screen("orbital.absorb", 30.0)
+        self.press(1, 3, velocity=127)
+        self.run_for(20)
+        v = self.o.visual_state()
+        self.assertTrue(v["passes"], "a ring where it passed closest")
+        self.assertIn("1 of 8 objects", v["info"])
+        self.assertTrue(any(line.startswith("Object 1: Bell") for line in v["info"]))
+
+    def test_the_picture_draws_and_a_drag_sends_a_throw(self):
+        from PySide6.QtCore import QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtCore import QEvent
+        from PySide6.QtWidgets import QApplication
+        from biome.ui.picture import InstrumentPicture
+        app = QApplication.instance() or QApplication([])
+        self.press(6, 3)
+        self.o.handle_touch("force", True)
+        self.run_for(1)
+        w = InstrumentPicture()
+        w.resize(900, 500)
+        w.show_state("ORBITAL", (100, 100, 200), self.o.visual_state())
+        self.assertFalse(w.grab().toImage().isNull())
+        self.assertIn(("force", True), w._chips)
+        sent = []
+        w.touched.connect(lambda n, v: sent.append((n, v)))
+        from PySide6.QtCore import QRectF
+        left, top, cell = w._grid(QRectF(w.rect()).adjusted(1, 1, -1, -1))
+
+        def mouse(kind, gx, gy):
+            pos = QPointF(left + gx * cell, top + gy * cell)
+            buttons = Qt.NoButton if kind == QEvent.MouseButtonRelease else Qt.LeftButton
+            return QMouseEvent(kind, pos, pos, Qt.LeftButton, buttons, Qt.NoModifier)
+        w.mousePressEvent(mouse(QEvent.MouseButtonPress, 6.5, 3.5))
+        w.mouseMoveEvent(mouse(QEvent.MouseMove, 6.5, 1.5))
+        w.mouseReleaseEvent(mouse(QEvent.MouseButtonRelease, 6.5, 1.5))
+        names = [n for n, _ in sent]
+        self.assertEqual(names, ["pad", "pad", "throw"])
+        x0, y0, x1, y1 = sent[-1][1]
+        self.assertAlmostEqual(y1 - y0, -2.0, places=3)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,6 +29,10 @@ clusters) and Pitch range (how far notes rise near the sun). Upper buttons 1-4 m
 family (Shift + upper: its Sound, Synth or Sample); lower buttons 1-4 lock or free a
 family's orbits; Play freezes. A family set to Sample plays its sound from the sample
 library (Samples page) as its notes; the hums stay synths.
+OR-E (picture and touch): on the screen, tap places and selects like a pad; drag from
+an object (or from where you place one) and let go to throw it that way. Side buttons:
+Attractor (the next tap places or turns one, like Shift), Clear, Freeze, Lock and
+Duplicate. A faint ring stays where each object last passed closest to the sun.
 
 Pads (single presses, Roy's preference):
 - an empty pad: a new object there, already orbiting the sun (harder = faster, wider);
@@ -117,6 +121,8 @@ SAMPLE_SLOTS = ("bell", "pluck", "glass", "low")
 SAMPLE_DEFAULTS = ("Pulse.wav", "Pluck rain.wav", "Pluck rain.wav", "Pulse.wav")   # sounds that start at once
 SAMPLE_MAX_S = 60.0            # a family's sound is loaded whole: at most a minute
 SOUND_NAMES = ("Synth", "Sample")   # a locked circle stays clear of the sun and edges
+THROW_PER_PAD = 1.5            # OR-E: pads/s of speed per pad dragged on the screen
+PASS_MARK_S = 6.0              # OR-E: a closest-pass ring fades over this long
 ABSORB_GLOW_S = 0.8             # the sun glows white this long when it absorbs one
 ABSORB_LEAVE = 2.0             # time near the sun drains this much faster while away
 QUANTISE_DIVISION = 4          # Quantise grid: sixteenths (4 per beat)
@@ -155,6 +161,7 @@ class Body:
     lock_dir: float = 1.0      # +1 anticlockwise, -1 clockwise
     push: float = 0.0          # 0-1: pressure on its pad pushes it on
     drift_a: float = 0.0       # OR-D: the direction it is wandering (radians)
+    pass_at: tuple | None = None   # OR-E: (x, y, time) of its last closest pass
 
     @property
     def family(self) -> int:
@@ -245,6 +252,7 @@ class Orbital(Instrument):
         self._shift_down: float | None = None
         self._shift_used = False
         self._rng = random.Random(7)
+        self.force_armed = False                      # OR-E: screen Attractor button
         self.sound_focus = 0                          # 0.6.0a9: the family "Use for" chooses for
         self.sounds = [GrainSound(self, f"{FAMILY_NAMES[f]} sample", SAMPLE_DEFAULTS[f], SAMPLE_MAX_S)
                        for f in range(FAMILIES)]
@@ -326,7 +334,7 @@ class Orbital(Instrument):
     def deactivate(self) -> None:
         self.release_all()
         self.forces.clear()
-        self.clearing = self.modifier = self.frozen = self.duplicating = False
+        self.clearing = self.modifier = self.frozen = self.duplicating = self.force_armed = False
         self.next_slot = None
         self._held.clear()
         self._events.clear()
@@ -481,6 +489,7 @@ class Orbital(Instrument):
             body.approaching = False
             if body.peak - r >= PASS_DEPTH:
                 self._events.append((body.slot, "pass"))
+                body.pass_at = (body.x, body.y, self.clock())
         angle = math.atan2(dy, dx)
         if body.angle is not None:
             body.turned += (angle - body.angle + math.pi) % (2 * math.pi) - math.pi
@@ -1035,10 +1044,49 @@ class Orbital(Instrument):
         return colour
 
     def handle_touch(self, name: str, value) -> None:
+        """From the screen picture (OR-E): ("pad", (x, y, pressed)) like a pad at medium
+        velocity; ("throw", (x0, y0, x1, y1)) in pads, a drag from an object; and the
+        side buttons ("force", "clear", "freeze", "lock", "duplicate")."""
         if name == "pad":
             x, y, pressed = value
             if pressed and 0 <= int(x) < SIZE and 0 <= int(y) < SIZE:
-                self.handle_pad(SimpleNamespace(kind="press", x=int(x), y=int(y), value=100))
+                event = SimpleNamespace(kind="press", x=int(x), y=int(y), value=100, device="Screen")
+                if self.force_armed:                    # Attractor button: like Shift
+                    self.force_armed, held = False, self.modifier
+                    self.modifier = True
+                    try:
+                        self.handle_pad(event)
+                    finally:
+                        self.modifier = held
+                else:
+                    self.handle_pad(event)
+        elif name == "throw":
+            self._throw(*(float(v) for v in value))
+        elif name == "force":
+            self.force_armed = not self.force_armed
+            if self.force_armed:
+                self.log("Tap empty space for an attractor, or an attractor to turn it into a repulsor.")
+        elif name in ("clear", "freeze", "duplicate"):
+            self.handle_button(name, True)
+        elif name == "lock":
+            self.handle_button("orbit_lock", True)
+
+    def _throw(self, x0: float, y0: float, x1: float, y1: float) -> None:
+        near = [b for b in self.bodies.values() if math.hypot(b.x - x0, b.y - y0) < 1.0]
+        if not near:
+            return
+        body = min(near, key=lambda b: math.hypot(b.x - x0, b.y - y0))
+        vx, vy = (x1 - x0) * THROW_PER_PAD, (y1 - y0) * THROW_PER_PAD
+        speed = math.hypot(vx, vy)
+        if speed < 0.2:
+            return
+        k = min(1.0, MAX_SPEED / speed)
+        if body.locked:
+            self._lock(body, False)
+        body.vx, body.vy = vx * k, vy * k
+        body.near = 0.0
+        self.selected = body.slot
+        self.log(f"Object {body.slot + 1} thrown.")
 
     def device_disconnected(self, device: str) -> None:
         pass                                           # nothing is held
@@ -1087,6 +1135,30 @@ class Orbital(Instrument):
                 cells[pad] = tuple(int(a + (127 - a) * k) for a in cells[pad])
         return {driver.led_index("pad", x, y): rgb for (x, y), rgb in cells.items()}
 
+    def _info(self) -> tuple:
+        """Lines for the picture's side (OR-E)."""
+        lines = [f"{len(self.bodies)} of {MAX_OBJECTS} objects"]
+        if self.forces:
+            n = sum(1 for f in self.forces if f.repel)
+            lines.append(f"{len(self.forces) - n} attractor(s), {n} repulsor(s)")
+        if self.frozen:
+            lines.append("Frozen")
+        if int(self.params.value("orbital.quantise")):
+            lines.append(f"Quantise on, {self.params.value('orbital.tempo'):.0f} bpm")
+        body = self.bodies.get(self.selected) if self.selected is not None else None
+        if body is not None:
+            fam = body.family
+            sound = (self.sounds[fam].rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+                     if int(self.params.value(f"orbital.sound_{fam + 1}")) else "synth")
+            lines += ["", f"Object {body.slot + 1}: {FAMILY_NAMES[fam]}",
+                      f"Speed {body.speed():.1f} pads/s, {body.distance():.1f} from the sun",
+                      f"Sound: {sound}"]
+            if body.locked:
+                lines.append("Orbit locked")
+            if fam in self.muted:
+                lines.append("Muted")
+        return tuple(lines)
+
     def visual_state(self) -> dict:
         now = self.clock()
         return {
@@ -1103,6 +1175,14 @@ class Orbital(Instrument):
             "forces": tuple((f.x, f.y, f.repel) for f in self.forces),        # OR-C
             "locked": tuple((b.slot, round(b.lock_r, 3)) for b in self.bodies.values() if b.locked),
             "frozen": self.frozen,
+            # OR-E
+            "passes": tuple((b.family, round(b.pass_at[0], 2), round(b.pass_at[1], 2),
+                             round(now - b.pass_at[2], 2))
+                            for b in self.bodies.values()
+                            if b.pass_at is not None and now - b.pass_at[2] < PASS_MARK_S),
+            "armed": self.force_armed,
+            "duplicating": self.duplicating,
+            "info": self._info(),
             "flashes": tuple((x, y, round(now - t, 2)) for (x, y), t in self.flashes.items()
                              if 0 <= now - t < FLASH_S * 3),
         }

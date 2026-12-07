@@ -548,10 +548,20 @@ def main() -> int:
                 next_screen = now + screen_rng.uniform(2, 8)
                 screen_actions += 1
                 r = screen_rng.random()
-                if r < 0.5:
+                if r < 0.4:
                     x, y = screen_rng.randrange(8), screen_rng.randrange(8)
                     control.command("touch", "pad", (x, y, True))
                     control.command("touch", "pad", (x, y, False))
+                elif r < 0.5:                            # OR-E: a throw, or a side button
+                    x, y = screen_rng.randrange(8), screen_rng.randrange(8)
+                    control.command("touch", "pad", (x, y, True))
+                    control.command("touch", "pad", (x, y, False))
+                    if screen_rng.random() < 0.6:
+                        control.command("touch", "throw", (x + 0.5, y + 0.5, screen_rng.uniform(0, 8),
+                                                           screen_rng.uniform(0, 8)))
+                    else:
+                        control.command("touch", screen_rng.choice(("force", "clear", "freeze", "lock",
+                                                                    "duplicate")), True)
                 elif r < 0.6:
                     control.command("set", "orbital.gravity", screen_rng.uniform(0.25, 3.0))
                 elif r < 0.68:

@@ -51,6 +51,7 @@ class InstrumentPicture(QWidget):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMinimumHeight(int(theme.MIN_TOUCH * 3))
         self._pressed_cell = None
+        self._drag = None                   # OR-E: ((x0, y0), (x1, y1)) in grid units
         self._chips: dict = {}              # name -> QRectF, from the last drawing
 
     def set_scale(self, scale: float) -> None:
@@ -349,6 +350,12 @@ class InstrumentPicture(QWidget):
                 fade = max(0.0, 1.0 - age)
                 p.setBrush(QColor(c[0], c[1], c[2], int(140 * fade)))
                 p.drawEllipse(at(x, y), cell * 0.08, cell * 0.08)
+        for family, px, py, age in v.get("passes", ()):   # OR-E: where it last passed closest
+            c = colours[family] if family < len(colours) else (200, 200, 200)
+            k = max(0.0, 1.0 - age / 6.0)
+            p.setPen(QPen(QColor(c[0], c[1], c[2], int(110 * k)), max(1.0, self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(at(px, py), cell * 0.22, cell * 0.22)
         for fx, fy, age in v.get("flashes", ()):          # OR-B: a note plays here
             k = max(0.0, 1.0 - age / 0.45)
             p.setPen(QPen(QColor(255, 255, 255, int(200 * k)), max(1.5, 2 * self.scale)))
@@ -364,6 +371,44 @@ class InstrumentPicture(QWidget):
                 p.setPen(QPen(QColor(theme.TEXT), max(1.5, 2 * self.scale)))
                 p.setBrush(Qt.NoBrush)
                 p.drawEllipse(at(x, y), radius + cell * 0.1, radius + cell * 0.1)
+        if self._drag is not None:                        # OR-E: the throw, as you drag
+            (x0, y0), (x1, y1) = self._drag
+            p.setPen(QPen(QColor(255, 255, 255, 170), max(1.5, 2 * self.scale), Qt.DashLine))
+            p.drawLine(at(x0, y0), at(x1, y1))
+        self._space_side(p, r, left, top, cell)
+
+    def _space_side(self, p: QPainter, r: QRectF, left: float, top: float, cell: float) -> None:
+        """OR-E: buttons on the left (Attractor, Clear, Freeze, Lock, Duplicate) and the
+        selected object's details on the right, where the screen has room."""
+        v = self.visual
+        self._chips = {}
+        width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
+        if width > 60 * self.scale:
+            sel = [b[0] for b in v.get("bodies", ()) if b[5]]
+            body = bool(sel)
+            locked = body and sel[0] in {slot for slot, _r in v.get("locked", ())}
+            chips = (("Attractor", "force", v.get("armed"), True),
+                     ("Clear", "clear", v.get("clearing"), True),
+                     ("Unfreeze" if v.get("frozen") else "Freeze", "freeze", v.get("frozen"), True),
+                     ("Unlock orbit" if locked else "Lock orbit", "lock", locked, body),
+                     ("Duplicate", "duplicate", v.get("duplicating"), body))
+            height = min(cell * 1.1, 52 * self.scale)
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            for i, (label, name, on, enabled) in enumerate(chips):
+                rect = QRectF(r.left() + 8 * self.scale, top + i * (height + 6 * self.scale), width, height)
+                p.setPen(QPen(QColor(theme.TEXT if enabled else theme.BORDER), max(1.0, 2 * self.scale)))
+                p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))
+                p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
+                p.setPen(QColor(theme.PANEL) if on else QColor(theme.TEXT if enabled else theme.TEXT_DIM))
+                p.drawText(rect, Qt.AlignCenter, label)
+                if enabled:
+                    self._chips[(name, True)] = rect
+        info_left = left + 8 * cell + 12 * self.scale
+        if r.right() - info_left > 60 * self.scale and v.get("info"):
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            p.drawText(QRectF(info_left, top, r.right() - info_left - 8 * self.scale, cell * 8),
+                       Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, "\n".join(v["info"]))
 
     # MYCELIUM (2A) ------------------------------------------------------------------
 
@@ -536,6 +581,23 @@ class InstrumentPicture(QWidget):
         if cell is not None:
             self._pressed_cell = cell
             self.touched.emit("pad", (cell[0], cell[1], True))
+            if "space" in self.visual:                # OR-E: a drag may follow (a throw)
+                g = self._grid_pos(pos)
+                self._drag_start, self._drag = g, None
+
+    def _grid_pos(self, pos) -> tuple:
+        left, top, cell = self._grid(QRectF(self.rect()).adjusted(1, 1, -1, -1))
+        return ((pos.x() - left) / cell, (pos.y() - top) / cell)
+
+    def mouseMoveEvent(self, e):
+        start = getattr(self, "_drag_start", None)
+        if start is not None and "space" in self.visual:
+            end = self._grid_pos(e.position())
+            moved = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
+            self._drag = (start, end) if moved > 0.4 else None
+            self.update()
+            return
+        super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):
         if self._pressed_cell is not None and self._pressed_cell[0] in ("pad", "fossil"):
@@ -548,5 +610,10 @@ class InstrumentPicture(QWidget):
             x, y = self._pressed_cell
             self._pressed_cell = None
             self.touched.emit("pad", (x, y, False))
+            drag, self._drag, self._drag_start = self._drag, None, None
+            if drag is not None:                      # OR-E: throw it that way
+                (x0, y0), (x1, y1) = drag
+                self.touched.emit("throw", (x0, y0, x1, y1))
+                self.update()
         else:
             super().mouseReleaseEvent(e)
