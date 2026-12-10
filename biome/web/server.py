@@ -292,7 +292,7 @@ class WebRemote:
             "audio": snap.audio, "audio_detail": snap.audio_detail,
             "muted": snap.muted,
             "rec": [bool(snap.master_rec[0]), int(snap.master_rec[1])],
-            "scenes": [[v.name, v.front, v.bed] for v in snap.scenes],
+            "scenes": [[v.name, v.front, v.bed, v.alive] for v in snap.scenes],
             "scene_now": snap.scene_now, "scene_busy": snap.scene_busy,
             "instrument": snap.instrument, "instrument_id": snap.instrument_id,
             "switching": snap.switching,

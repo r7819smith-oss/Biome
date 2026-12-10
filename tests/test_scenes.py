@@ -202,6 +202,81 @@ class RecallTests(unittest.TestCase):
         self.assertEqual(white, (127, 127, 127))
         self.assertGreater(sum(saved), sum(empty))
 
+    def _press(self, x, y):
+        from biome.hal.events import ControlEvent
+        self.s.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 100, x, y))
+        self.s.handle(ControlEvent("Launchpad Pro MK3", "release", "pad", 0, x, y))
+
+    def test_living_state_comes_back_only_when_kept(self):
+        """GIG-C: ORBITAL's objects and MYCELIUM's organisms, per scene, off by default."""
+        eco = self.s.instrument.eco
+        eco.plant((2, 2), 0, 0.8, 600.0)
+        eco.plant((5, 5), 1, 0.6, 600.0)
+        self.s.select("orbital", keep=True)
+        self.settle(3)
+        self.assertEqual(self.roles(), ("orbital", "mycelium"))
+        for pad in ((1, 1), (6, 2), (2, 6)):
+            self._press(*pad)
+        self.settle(1)
+        orb = self.s.instrument
+        self.assertEqual(len(orb.bodies), 3)
+        scene = capture(self.s, "Alive")
+        self.assertFalse(scene.keep_alive, "off by default")
+        self.assertEqual(len(scene.front_state["bodies"]), 3)
+        self.assertEqual(len(scene.bed_state["organisms"]), 2)
+        json.dumps(scene.to_json())                               # plain JSON values
+        # a different rig: no objects, no organisms
+        orb.release_all()
+        self.s.bed.eco.clear(residue=False)
+        self.settle(2)
+        # off: only the settings return, nothing alive comes back
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.settle(1)
+        self.assertEqual((len(self.s.instrument.bodies), len(self.s.bed.eco.organisms)), (0, 0))
+        # on: both come back
+        scene.keep_alive = True
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.settle(1)
+        self.assertEqual(len(self.s.instrument.bodies), 3)
+        self.assertEqual(len(self.s.bed.eco.organisms), 2)
+        self.assertEqual(sorted(self.s.instrument.bodies),
+                         sorted(b["slot"] for b in scene.front_state["bodies"]))
+        # and the very state comes back exactly when restored on its own
+        self.s.instrument.restore_state(scene.front_state)
+        got = sorted((b.slot, round(b.x, 3), round(b.y, 3)) for b in self.s.instrument.bodies.values())
+        want = sorted((b["slot"], round(b["x"], 3), round(b["y"], 3)) for b in scene.front_state["bodies"])
+        self.assertEqual(got, want)
+
+    def test_restoring_bad_state_never_breaks_the_instrument(self):
+        orb = Scene("x", "orbital")
+        self.s.select("orbital")
+        self.settle(3)
+        self.s.instrument.restore_state({"bodies": [{"slot": 99}, {"slot": "a"}, "junk",
+                                                    {"slot": 1, "x": 3, "y": 3, "vx": 0.1, "vy": 0.1}],
+                                         "forces": [{"x": "no"}, {"x": 1, "y": 1, "repel": True}],
+                                         "muted": [9, "z", 1]})
+        self.assertEqual(list(self.s.instrument.bodies), [1])
+        self.assertEqual(len(self.s.instrument.forces), 1)
+        self.assertEqual(self.s.instrument.muted, {1})
+        self.s.instrument.restore_state({})
+        self.assertEqual(self.s.instrument.bodies, {})
+
+    def test_the_switch_is_stored_and_old_files_still_load(self):
+        path = Path(tempfile.mkdtemp()) / "scenes.json"
+        store = SceneStore(path)
+        store.put(0, Scene("A", "orbital", front_state={"bodies": []}))
+        store.set_alive(0, True)
+        self.assertTrue(SceneStore(path).get(0).keep_alive)
+        self.assertEqual(SceneStore(path).get(0).front_state, {"bodies": []})
+        path.write_text(json.dumps({"format": "biome-scenes", "version": 1,
+                                    "scenes": [{"name": "old", "front": "orbital"}]}))
+        old = SceneStore(path).get(0)
+        self.assertEqual((old.keep_alive, old.front_state, old.bed_state), (False, {}, {}))
+        with self.assertRaises(SceneError):
+            store.set_alive(3, True)                           # empty slot
+
     def test_an_unknown_instrument_is_refused_with_a_message(self):
         self.assertFalse(self.player.start(0, Scene("Ghost", "ghost")))
         self.assertIn("does not have", self.log[-1])

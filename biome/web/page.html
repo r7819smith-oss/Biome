@@ -525,9 +525,9 @@ function scenes() {
   const key = list.map((x) => x.join("/")).join("|");
   if (box.dataset.key !== key) {
     box.dataset.key = key; box.innerHTML = "";
-    list.forEach(([name, front, bed], i) => {
+    list.forEach(([name, front, bed, alive], i) => {
       const b = document.createElement("button");
-      b.textContent = name ? `${i + 1}  ${name}` : `${i + 1}  (empty)`;
+      b.textContent = name ? `${i + 1}  ${name}${alive ? " (alive)" : ""}` : `${i + 1}  (empty)`;
       b.classList.toggle("empty", !name);
       b.disabled = !name;
       b.onclick = () => send("scene_recall", i);

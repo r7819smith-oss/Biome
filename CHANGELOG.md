@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 0.7.0a3 (Performance stage GIG-C: what is alive, 2026-12-10)
+
+- Roy approved GIG-B (0.7.0a2) and asked that keeping what is alive be an optional
+  scene behaviour, switched on and off in the Scenes screen.
+- **Keep what's alive**, per scene, **off by default**: a button on the Scenes page
+  (and "(alive)" on the row). Every scene now records what is alive when it is saved;
+  the switch decides whether recalling it brings that back. Turning it on or off needs
+  no new save.
+- MYCELIUM: the organisms (species, place, energy, age, tuning) come back; the old
+  ones fade out as the new ones start. ORBITAL: the objects (place, speed, locked
+  orbits), the attractors and repulsors, the pause and the muted families come back.
+  Not kept: the fading trails and residues, note history, SEDIMENT's sound memory
+  (it is audio, not settings), and anything on instruments with no living state.
+- Older scene files load as before, with the switch off.
+- `scripts/soak_test.py --scenes` plants things first and turns the switch on for three
+  of the four scenes.
+
 ## 0.7.0a2 (Performance stage GIG-B: scenes, and a tidy, 2026-12-10)
 
 - Roy approved GIG-A (0.7.0a1): "approved", files land in Music. He also reported

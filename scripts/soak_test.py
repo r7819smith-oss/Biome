@@ -494,8 +494,16 @@ def main() -> int:
                 control.command("select_instrument", front, True)
                 time.sleep(1.0)
             control.command("set", "bed.level", -6.0 - 3 * slot)
+            if front in ("orbital", "mycelium"):         # something alive to keep (GIG-C)
+                for pad in ((1, 1), (6, 2), (2, 6), (5, 5)):
+                    control.command("touch", "pad", [pad[0], pad[1], True])
+                    time.sleep(0.05)
+                    control.command("touch", "pad", [pad[0], pad[1], False])
+                time.sleep(1.0)
             control.command("scene_save_now", slot, f"Soak {slot + 1}")
             time.sleep(0.5)
+            if slot != 1:                                # scenes 1, 3 and 4 keep what is alive
+                control.command("scene_alive", slot, True)
         print("Scenes saved:", [v.name for v in control.snapshot().scenes if v.name])
 
     def screen_action():

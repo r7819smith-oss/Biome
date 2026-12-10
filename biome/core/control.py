@@ -48,6 +48,8 @@ class SceneView:
     name: str = ""                       # empty: nothing saved here
     front: str = ""                      # instrument names
     bed: str = ""
+    alive: bool = False                  # GIG-C: "keep what's alive" is on for this scene
+    has_state: bool = False              # it holds something alive to bring back
 
 
 SCENE_CONFIRM_S = 4.0                    # a second save within this replaces a saved scene
@@ -694,7 +696,8 @@ class ControlThread:
     def _scene_view(self) -> tuple:
         names = {c.id: c.name for c in self._choices}
         return tuple(SceneView(s.name, names.get(s.front, s.front),
-                               names.get(s.bed, s.bed) if s.bed else "") if s else SceneView()
+                               names.get(s.bed, s.bed) if s.bed else "", s.keep_alive,
+                               bool(s.front_state or s.bed_state)) if s else SceneView()
                      for s in self.scenes.slots)
 
     def _internal_error(self, exc: Exception) -> None:
@@ -742,6 +745,14 @@ class ControlThread:
                         self.scenes.clear(int(args[0]))
                         self._scene_now = -1 if self._scene_now == int(args[0]) else self._scene_now
                         self.log(f"Scene {int(args[0]) + 1} cleared.")
+                    except SceneError as exc:
+                        self.log(str(exc))
+                elif name == "scene_alive":             # slot, on (GIG-C)
+                    try:
+                        self.scenes.set_alive(int(args[0]), bool(args[1]))
+                        self.log(f"Scene {int(args[0]) + 1}: " + (
+                            "what is alive comes back with it." if args[1]
+                            else "only the settings come back."))
                     except SceneError as exc:
                         self.log(str(exc))
                 elif name == "scene_rename":            # slot, name

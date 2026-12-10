@@ -667,6 +667,10 @@ the player (its registry is not the session's), and `bed.level` through the sess
 own glide list. No new audio path: everything uses messages the instruments already
 handle. `scenes.json` sits beside the settings and is replaced atomically. Launchpad
 buttons are shared actions (`scene_1`-`scene_6`) so they work on every instrument.
+GIG-C: a scene also stores each instrument's `save_state()` (plain JSON, at most 200 KB;
+instruments without living state return {}), always, and brings it back with
+`restore_state()` only when the scene's `keep_alive` is on (default off). SEDIMENT's
+memory is audio and is not part of it.
 
 ### AD-53 Master recording. Adopted 2026-12-10 (GIG-A).
 BIOME's own output is recorded by the same DiskOut path as line-in recording (AD-34):

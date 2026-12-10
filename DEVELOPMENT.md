@@ -2,7 +2,32 @@
 
 ## Current milestone
 
-**Performance stage GIG-B: scenes (0.7.0a2).** **GIG-A (0.7.0a1) approved by Roy
+**Performance stage GIG-C: what is alive (0.7.0a3).** **GIG-B (0.7.0a2) approved by Roy
+2026-12-10 20:09** ("yes, approve"; scenes save and recall settings and swap gradually).
+Roy's brief for GIG-C: an optional scene behaviour, turned on and off in the Scenes
+screen. Built: the instrument contract already had `save_state` / `restore_state`
+(MYCELIUM implemented them from the start, via `Ecosystem.save/restore`); ORBITAL now
+implements them (bodies with place, speed and orbit lock; forces; frozen; muted
+families; bad entries skipped, never fatal). `Scene` gained `keep_alive` (default off)
+and `front_state` / `bed_state`, which `capture` always stores (a state over 200 KB is
+dropped); `ScenePlayer._apply` restores them when `keep_alive` is on, after the roles are
+in place and before the settings glide. Command `scene_alive` (slot, on); the Scenes
+page has a "Keep what's alive" button and "(alive)" on the row; the phone page marks
+it. Small decisions: the state is always captured, so the switch can be changed on an
+old scene without saving again; the swap of a living population is a cut, not a
+crossfade (the old organisms and objects fade by their own release times, the new ones
+start at once); SEDIMENT's memory is audio and stays out (a scene with SEDIMENT keeps its
+settings only).
+
+| Test | Result |
+|------|--------|
+| `tests/test_scenes.py` (3 new): objects and organisms come back only with the switch on and exactly as saved; bad state never breaks ORBITAL; the switch is stored and old files load | Tested (cloud) |
+| `tests/test_gui.py`: the switch through the control thread, refused on an empty slot | Tested (cloud) |
+| Full suite without the server, 790 | Tested (cloud) |
+| Soak `--scenes --record --window` 8 min: 101 recalls with living state in three of four scenes, PASSED, 6 synths left, worst pass 9.1 ms, 0 late, no errors | Tested (cloud), JACK dummy |
+| On the mini: planting things, saving, changing, recalling with the switch on and off | Waiting for Roy |
+
+**(Previous) Performance stage GIG-B: scenes (0.7.0a2).** **Approved by Roy 2026-12-10 20:09.** **GIG-A (0.7.0a1) approved by Roy
 2026-12-10 18:47** ("approved"; recording works, files land in Music). With it he
 reported the System page "very crowded" and the status lights overlapping, which was a
 small fix done first (below), then GIG-B per the approved plan. Built: `biome/core/scenes.py`

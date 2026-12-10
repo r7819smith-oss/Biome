@@ -825,6 +825,59 @@ class Orbital(Instrument):
         for key in [k for k, s in self._held.items() if s == slot]:
             del self._held[key]
 
+    # Living state (GIG-C) -----------------------------------------------------------
+
+    def save_state(self) -> dict:
+        """The objects, forces and the pause, for a scene that keeps what is alive. The
+        sun's absorb timers, trails and note history are not kept."""
+        return {"bodies": [{"slot": b.slot, "x": round(b.x, 4), "y": round(b.y, 4),
+                            "vx": round(b.vx, 4), "vy": round(b.vy, 4), "locked": b.locked,
+                            "lock_r": round(b.lock_r, 4), "lock_dir": b.lock_dir,
+                            "drift_a": round(b.drift_a, 4)} for b in self.bodies.values()],
+                "forces": [{"x": f.x, "y": f.y, "repel": f.repel} for f in self.forces],
+                "frozen": bool(self.frozen), "muted": sorted(self.muted)}
+
+    def restore_state(self, state: dict) -> None:
+        """Replace the objects and forces with a saved set (the old objects fade out
+        with their release time; the new ones start at once). Bad entries are skipped."""
+        self.release_all()
+        self.forces = []
+        now = self.clock()
+        low, high = 0.0, float(SIZE)
+        for item in list((state or {}).get("bodies", []))[:MAX_OBJECTS]:
+            try:
+                slot = int(item["slot"])
+                if not 0 <= slot < MAX_OBJECTS or slot in self.bodies:
+                    continue
+                body = Body(slot, min(high, max(low, float(item["x"]))),
+                            min(high, max(low, float(item["y"]))),
+                            max(-9.0, min(9.0, float(item["vx"]))),
+                            max(-9.0, min(9.0, float(item["vy"]))), now)
+                body.drift_a = float(item.get("drift_a", 0.0))
+            except (KeyError, TypeError, ValueError):
+                continue
+            self.bodies[slot] = body
+            if item.get("locked"):
+                self._lock(body, True)
+                try:
+                    body.lock_r = min(LOCK_R[1], max(LOCK_R[0], float(item.get("lock_r", body.lock_r))))
+                    body.lock_dir = 1.0 if float(item.get("lock_dir", 1.0)) >= 0 else -1.0
+                except (TypeError, ValueError):
+                    pass
+        for item in list((state or {}).get("forces", []))[:MAX_FORCES]:
+            try:
+                self.forces.append(Force(min(high, max(low, float(item["x"]))),
+                                         min(high, max(low, float(item["y"]))),
+                                         bool(item.get("repel", False))))
+            except (KeyError, TypeError, ValueError):
+                continue
+        self.frozen = bool((state or {}).get("frozen", False))
+        self.muted = {int(f) for f in (state or {}).get("muted", []) if isinstance(f, int)
+                      and 0 <= f < FAMILIES}
+        self.selected = None
+        self._events.clear()
+        self._held.clear()
+
     def handle_button(self, action: str, pressed: bool) -> None:
         if action != "shift" and pressed and self._shift_down is not None:
             self._shift_used = True

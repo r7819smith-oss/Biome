@@ -4,9 +4,11 @@ A scene is a whole-rig setting for a gig: which instrument is in front, which (i
 plays in the background, every parameter of both, their chosen sounds and the
 background level. Recalling one changes the rig over the Swap fade (System page):
 levels and settings glide, instruments change places the way the Instruments page
-does. A scene is settings, not a recording and not a living state (objects, organisms
-and the sound memory are not kept; that is GIG-C). Master volume and Mute are never in
-a scene: they are safety controls.
+does. A scene is settings, not a recording. GIG-C: it also holds what is alive in each
+instrument (MYCELIUM's organisms, ORBITAL's objects and forces; SEDIMENT's sound memory
+is audio and is not kept), and brings it back only while the scene's "keep what's alive"
+switch is on (off by default). Master volume and Mute are never in a scene: they are
+safety controls.
 
 - `SceneStore` keeps eight slots in one small JSON file beside the settings.
 - `plan_roles` finds the shortest list of the session's own role changes that turns
@@ -48,12 +50,19 @@ class Scene:
     bed_samples: dict = field(default_factory=dict)
     bed_level: float = -6.0                     # dB
     saved: str = ""
+    # GIG-C: what is alive in each instrument (its save_state()), always captured; it is
+    # brought back on recall only while `keep_alive` is on (off by default, per scene).
+    keep_alive: bool = False
+    front_state: dict = field(default_factory=dict)
+    bed_state: dict = field(default_factory=dict)
 
     def to_json(self) -> dict:
         return {"name": self.name, "front": self.front, "front_values": self.front_values,
                 "front_samples": self.front_samples, "bed": self.bed,
                 "bed_values": self.bed_values, "bed_samples": self.bed_samples,
-                "bed_level": self.bed_level, "saved": self.saved}
+                "bed_level": self.bed_level, "saved": self.saved,
+                "keep_alive": self.keep_alive, "front_state": self.front_state,
+                "bed_state": self.bed_state}
 
     @staticmethod
     def from_json(data) -> "Scene | None":
@@ -79,7 +88,10 @@ class Scene:
                      bed_values=numbers(data.get("bed_values")),
                      bed_samples=sounds(data.get("bed_samples")),
                      bed_level=float(level) if isinstance(level, (int, float)) else -6.0,
-                     saved=str(data.get("saved", "")))
+                     saved=str(data.get("saved", "")),
+                     keep_alive=data.get("keep_alive") is True,
+                     front_state=data["front_state"] if isinstance(data.get("front_state"), dict) else {},
+                     bed_state=data["bed_state"] if isinstance(data.get("bed_state"), dict) else {})
 
 
 def clean_name(name, fallback: bool = False) -> str:
@@ -169,6 +181,18 @@ class SceneStore:
             scene.name = old
             raise SceneError(f"Scene not renamed: {exc.strerror or exc}.") from exc
 
+    def set_alive(self, i: int, on: bool) -> None:
+        i = self._index(i)
+        scene = self.slots[i]
+        if scene is None:
+            raise SceneError(f"Scene {i + 1} is empty.")
+        old, scene.keep_alive = scene.keep_alive, bool(on)
+        try:
+            self._write()
+        except OSError as exc:
+            scene.keep_alive = old
+            raise SceneError(f"Scene not changed: {exc.strerror or exc}.") from exc
+
     def get(self, i: int) -> Scene | None:
         return self.slots[self._index(i)]
 
@@ -185,12 +209,28 @@ def capture(session, name: str) -> Scene:
     scene = Scene(name=clean_name(name), front=type(front).id,
                   front_values=session.instrument_values(),
                   front_samples=dict(front.sample_choices() or {}))
+    scene.front_state = _state(front)
     if bed is not None:
+        scene.bed_state = _state(bed)
         scene.bed = type(bed).id
         scene.bed_values = _registry_values(session, bed)
         scene.bed_samples = dict(bed.sample_choices() or {})
         scene.bed_level = float(session.params.value("bed.level"))
     return scene
+
+
+MAX_STATE_BYTES = 200_000
+
+
+def _state(instrument) -> dict:
+    """The instrument's living state as plain JSON values; {} if it has none, or if it
+    is oddly large (a scene file must stay small)."""
+    try:
+        state = instrument.save_state() or {}
+        text = json.dumps(state)
+    except (TypeError, ValueError):
+        return {}
+    return state if len(text) <= MAX_STATE_BYTES else {}
 
 
 def _registry_values(session, instrument) -> dict:
@@ -315,6 +355,11 @@ class ScenePlayer:
             self.log("The instruments changed during the scene; the scene stopped.")
             self.cancel()
             return
+        if scene.keep_alive:                       # GIG-C: what was alive comes back
+            if scene.front_state:
+                s.instrument.restore_state(scene.front_state)
+            if scene.bed_state and s.bed is not None:
+                s.bed.restore_state(scene.bed_state)
         s.apply_values(scene.front_values, self.fade)
         s.instrument.use_samples(scene.front_samples)
         if s.bed is not None:

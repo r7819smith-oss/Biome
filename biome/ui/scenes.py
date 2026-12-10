@@ -59,12 +59,17 @@ class ScenesPage(QWidget):
         self.save = TouchButton("Save what is playing here", theme.ACCENT)
         self.rename = TouchButton("Rename", theme.ACCENT)
         self.clear = TouchButton("Clear", theme.BAD)
+        # GIG-C: per scene; off by default.
+        self.alive = TouchButton("Keep what's alive: off", theme.ACCENT, checkable=True,
+                                 on_text="Keep what's alive: on")
+        self.alive.clicked.connect(self._alive)
         self.status = QLabel("")
         self.status.setWordWrap(True)
         self.help = QLabel("Tap a saved scene to bring it in over the Swap fade (System "
                            "page). A scene keeps the front and background instruments, "
-                           "their settings and sounds; not master volume, Mute, or what "
-                           "is alive in them. On the Launchpad Pro: right buttons 1 to 6 "
+                           "their settings and sounds, and (if 'Keep what\'s alive' is on for it) "
+                           "MYCELIUM's organisms and ORBITAL's objects; never master volume or "
+                           "Mute. On the Launchpad Pro: right buttons 1 to 6 "
                            "tap = recall, Shift + tap = save.")
         self.help.setWordWrap(True)
         self.save.clicked.connect(self._save)
@@ -74,11 +79,12 @@ class ScenesPage(QWidget):
         actions = QGridLayout()
         actions.addWidget(self.name_field, 0, 0, 1, 2)
         actions.addWidget(self.save, 1, 0, 1, 2)
-        actions.addWidget(self.rename, 2, 0)
-        actions.addWidget(self.clear, 2, 1)
-        actions.addWidget(self.status, 3, 0, 1, 2)
-        actions.addWidget(self.help, 4, 0, 1, 2)
-        actions.setRowStretch(5, 1)
+        actions.addWidget(self.alive, 2, 0, 1, 2)
+        actions.addWidget(self.rename, 3, 0)
+        actions.addWidget(self.clear, 3, 1)
+        actions.addWidget(self.status, 4, 0, 1, 2)
+        actions.addWidget(self.help, 5, 0, 1, 2)
+        actions.setRowStretch(6, 1)
 
         body = QHBoxLayout()
         body.addWidget(self.scroll, 1)
@@ -119,6 +125,13 @@ class ScenesPage(QWidget):
             self.control.command("scene_save_now", self.selected, typed)
         else:
             self.control.command("scene_save_now", self.selected)
+
+    def _alive(self) -> None:
+        """On or off for the selected scene (the toggle already flipped itself)."""
+        if self._filled():
+            self.control.command("scene_alive", self.selected, self.alive.checked)
+        else:
+            self.alive.set_checked(False)
 
     def _rename(self) -> None:
         typed = self.name_field.text().strip()
@@ -163,7 +176,7 @@ class ScenesPage(QWidget):
             f" border-radius: {int(6 * scale)}px; padding: 0 {int(8 * scale)}px;")
         self.back_button.set_scale(scale)
         self.back_button.setFixedWidth(int(120 * scale))
-        for b in (self.save, self.rename, self.clear, *self.rows):
+        for b in (self.save, self.rename, self.clear, self.alive, *self.rows):
             b.set_scale(scale)
 
     # Feedback -----------------------------------------------------------------
@@ -173,7 +186,7 @@ class ScenesPage(QWidget):
             view = self._views[i] if i < len(self._views) else None
             if view is not None and view.name:
                 pair = view.front + (f" + {view.bed}" if view.bed else "")
-                label = f"{i + 1}  {view.name}: {pair}"
+                label = f"{i + 1}  {view.name}: {pair}" + ("  (alive)" if view.alive else "")
             else:
                 label = f"{i + 1}  (empty)"
             if row.text != label:
@@ -190,6 +203,9 @@ class ScenesPage(QWidget):
                 if not self.name_field.hasFocus() and snap.scene_now < len(self._views):
                     self.name_field.setText(self._views[snap.scene_now].name)
         self._refresh_rows()
+        view = self._views[self.selected] if self.selected < len(self._views) else None
+        self.alive.set_checked(bool(view and view.name and view.alive))
+        self.alive.setEnabled(bool(view and view.name))
         busy = "Changing the rig over the Swap fade... " if snap.scene_busy else ""
         playing = f"Now: {snap.instrument}" + (f" in front, {snap.bed} behind." if snap.bed else ".")
         state = (f"Scene {snap.scene_now + 1} was the last recalled or saved. "

@@ -169,6 +169,30 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## GIG-C: keeping what is alive in a scene on the Mac mini (0.7.0a3)
+
+Deploy from the MacBook, one command at a time, naming the branch:
+
+    cd ~/Biome
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+`status` and the System page should say 0.7.0a3. Your scenes from GIG-B stay as they are (the switch is off for them).
+
+1. MYCELIUM in front: plant a handful of organisms. Open **Scenes**, pick an empty slot, **Save what is playing here**. Select it again: the button reads **Keep what's alive: off**.
+2. Clear the field (Clear, or All notes off), or plant something different. Tap the scene: the settings come back over the Swap fade, the field stays as you left it (the switch is off).
+3. Tap **Keep what's alive** so it reads **on** (the row now ends "(alive)"). Tap the scene again: the organisms you saved are back where they were, the others fade out. Does it feel like a cut or acceptable?
+4. ORBITAL in front with MYCELIUM behind: place a few objects and an attractor, plant a few organisms, save into another slot, switch Keep what's alive on. Change everything, then recall: objects, forces, the pause and the muted families come back, and the background's organisms too.
+5. Saving over a scene keeps its switch as it was; Clear removes it.
+6. Quit and start BIOME: the scenes and their switches are still there, and recalling an "alive" scene still brings its things back.
+7. Anything odd: whether the cut when the living things swap is too abrupt (a crossfade is possible), whether you want the switch on the Launchpad too, and SEDIMENT (its sound memory is not kept; only its settings).
+
+Tested in the cloud only: save, recall and switch logic, bad data, and an eight-minute random soak.
+
 ## GIG-B: scenes on the Mac mini (0.7.0a2)
 
 Deploy from the MacBook, one command at a time, naming the branch:
