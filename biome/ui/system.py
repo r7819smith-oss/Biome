@@ -20,8 +20,9 @@ from pathlib import Path
 
 import time
 
-from PySide6.QtCore import QTimer, Signal
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QScrollArea,
+                               QSizePolicy, QVBoxLayout, QWidget)
 
 from .. import __version__
 from . import theme
@@ -65,7 +66,7 @@ class SystemPage(QWidget):
         self.picture.toggled.connect(self.picture_changed.emit)
         self.picture_note = QLabel("The picture is the large instrument display on the play "
                                    "screen. Off shows the bars instead and saves processing.")
-        self.rate = TouchButton("Screen updates: 30 a second", theme.ACCENT)
+        self.rate = TouchButton("Screen: 30 a second", theme.ACCENT)
         self._rate = 30
         self.rate.clicked.connect(self._toggle_rate)
         self.rate_note = QLabel("How often the screen redraws. 15 a second uses less "
@@ -97,16 +98,27 @@ class SystemPage(QWidget):
         self._input_timer.setSingleShot(True)
         self._input_timer.timeout.connect(self._send_input)
 
-        left = QVBoxLayout()
-        left.addWidget(self.output)
-        left.addWidget(self.input_dev)
-        for slider in self.sliders.values():
-            left.addWidget(slider)
-        left.addWidget(self.input_note)
-        left.addWidget(self.picture)
-        left.addWidget(self.picture_note)
-        left.addWidget(self.rate)
-        left.addWidget(self.rate_note)
+        # 0.7.0a2 tidy (Roy, 2026-12-10: "the system page is very crowded"): the two
+        # sound devices keep a full row each, the sliders and the two screen buttons sit
+        # two to a row, and the notes follow below them.
+        left = QGridLayout()
+        left.addWidget(self.output, 0, 0, 1, 2)
+        left.addWidget(self.input_dev, 1, 0, 1, 2)
+        sliders = list(self.sliders.values())
+        for i, slider in enumerate(sliders):
+            left.addWidget(slider, 2 + i // 2, i % 2)
+        row = 2 + (len(sliders) + 1) // 2
+        left.addWidget(self.input_note, row, 0, 1, 2)
+        left.addWidget(self.picture, row + 1, 0)
+        left.addWidget(self.rate, row + 1, 1)
+        left.addWidget(self.picture_note, row + 2, 0)
+        left.addWidget(self.rate_note, row + 2, 1)
+        left.setColumnStretch(0, 1)
+        left.setColumnStretch(1, 1)
+        left.setRowStretch(row + 3, 1)
+        self.picture_note.setText("The large instrument display on the play screen. Off "
+                                  "shows bars and saves processing.")
+        self.rate_note.setText("15 a second uses less processing; the sound is not affected.")
         # The phone and iPad page (WEB-A, AD-42).
         self.web = TouchButton("Phone and iPad page: off", theme.ACCENT, checkable=True,
                                on_text="Phone and iPad page: on")
@@ -141,12 +153,16 @@ class SystemPage(QWidget):
         if updater is None or not updater.available or not updater.enabled:
             for w in (self.update, self.go_back, self.update_note):
                 w.hide()
-        left.addStretch(1)
-
+        # Long wrapped text must not set a column's width: both columns share the page
+        # evenly, and the text wraps to whatever it gets.
+        for label in (self.input_note, self.picture_note, self.rate_note, self.samples):
+            label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.info = QLabel("")
         self.info.setWordWrap(True)
         self.log = QLabel("")
         self.log.setWordWrap(True)
+        for label in (self.info, self.log, self.web_note, self.update_note):
+            label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         right = QVBoxLayout()
         right.addWidget(self.info)
         right.addLayout(self.web_row)
@@ -157,15 +173,30 @@ class SystemPage(QWidget):
         right.addWidget(self.log)
         right.addStretch(1)
 
-        body = QGridLayout()
-        body.addLayout(left, 0, 0)
-        body.addLayout(right, 0, 1)
-        body.setColumnStretch(0, 1)
-        body.setColumnStretch(1, 1)
+        # Two equal columns. Each sits in a widget that ignores its contents' preferred
+        # width, so a long line in one column cannot squeeze the other.
+        left_box, right_box = QWidget(), QWidget()
+        left_box.setLayout(left)
+        right_box.setLayout(right)
+        for box in (left_box, right_box):
+            box.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+            box.layout().setContentsMargins(0, 0, 0, 0)
+        body = QHBoxLayout()
+        body.addWidget(left_box, 1)
+        body.addWidget(right_box, 1)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addLayout(head)
-        outer.addLayout(body, 1)
+        # Scrolls (with a bar, as the Controls page does) when the page is taller than the
+        # window, so rows never draw over each other.
+        inner = QWidget()
+        inner.setLayout(body)
+        self.scroll = QScrollArea()
+        self.scroll.setWidget(inner)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QScrollArea.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        outer.addWidget(self.scroll, 1)
         self.head, self.left, self.right, self.body, self.outer = head, left, right, body, outer
 
     def _web_switched(self, on: bool) -> None:
@@ -215,12 +246,12 @@ class SystemPage(QWidget):
         """Show the settings the window started with (without emitting changes)."""
         self.picture.set_checked(bool(picture))
         self._rate = 15 if fps <= 15 else 30
-        self.rate.text = self.rate.on_text = f"Screen updates: {self._rate} a second"
+        self.rate.text = self.rate.on_text = f"Screen: {self._rate} a second"
         self.rate.update()
 
     def _toggle_rate(self) -> None:
         self._rate = 15 if self._rate == 30 else 30
-        self.rate.text = self.rate.on_text = f"Screen updates: {self._rate} a second"
+        self.rate.text = self.rate.on_text = f"Screen: {self._rate} a second"
         self.rate.update()
         self.rate_changed.emit(self._rate)
 

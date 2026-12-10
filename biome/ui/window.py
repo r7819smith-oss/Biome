@@ -28,7 +28,7 @@ LAYOUT = [
     ("voice.transpose", 3, 1), ("master.volume", 4, 1),
 ]
 
-SHORT_NAMES = {"Launch Control XL 3": "Launch Control", "Launchpad Pro MK3": "Launchpad",
+SHORT_NAMES = {"Launch Control XL 3": "Control", "Launchpad Pro MK3": "Launchpad",
                "Launchpad X": "Launchpad X"}
 
 
@@ -399,10 +399,10 @@ class MainWindow(QWidget):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.mute.set_scale(scale, 1.1)
-        self.mute.setFixedWidth(int(150 * scale))
+        self.mute.setFixedWidth(int(100 * scale))
         self.rec.set_scale(scale, 1.1)
         self.rec.font_factor = 0.95
-        self.rec.setFixedWidth(int(112 * scale))
+        self.rec.setFixedWidth(int(76 * scale))
         for b in self.tab_buttons.values():
             b.set_scale(scale, self.TAB_HEIGHT)
         self.tab_row.setSpacing(int(4 * scale))
@@ -561,3 +561,5 @@ class MainWindow(QWidget):
             else:
                 colour = theme.OK if connected else theme.TEXT_DIM
             self.midi_lights[name].set_state(short, colour)
+        self.top.invalidate()              # lights changed width: lay the top bar out again
+        self.midi_box.invalidate()

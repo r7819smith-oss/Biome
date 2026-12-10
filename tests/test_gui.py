@@ -207,5 +207,33 @@ class WindowTests(unittest.TestCase):
         self.assertNotEqual(self.window.sliders["voice.cutoff"].text, "1200 Hz")
 
 
+@unittest.skipUnless(HAVE_QT, "PySide6 not installed")
+class TopBarFitTests(unittest.TestCase):
+    """0.7.0a2: the top bar (title, lights, REC, MUTE) must fit its window, or the status
+    lights are drawn over each other (Roy's mini, 2026-12-10)."""
+
+    def test_the_top_bar_fits_at_the_mini_and_the_small_screen(self):
+        app = QApplication.instance() or QApplication([])
+        control = ControlThread(load_config(), engine=FakeEngine(),
+                                midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                                 profiles=load_profiles()))
+        control.start()
+        try:
+            from biome.ui.window import MainWindow
+            window = MainWindow(control)
+            for width, height in ((1340, 735), (800, 480)):
+                window.resize(width, height)
+                window.show()
+                end = time.time() + 0.8
+                while time.time() < end:
+                    app.processEvents()
+                    time.sleep(0.02)
+                need = window.top.minimumSize().width()
+                have = window.outer.contentsRect().width()
+                self.assertLessEqual(need, have, f"{width}x{height}: top bar needs {need}, has {have}")
+        finally:
+            control.stop()
+
+
 if __name__ == "__main__":
     unittest.main()

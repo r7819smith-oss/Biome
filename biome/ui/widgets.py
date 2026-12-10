@@ -168,7 +168,8 @@ class StatusLight(QWidget):
         self.scale = scale
         self.setFixedHeight(int(theme.BASE_FONT * 2 * scale))
         text_width = QFontMetrics(_font(theme.BASE_FONT * scale)).horizontalAdvance(self.text)
-        self.setFixedWidth(int(text_width + theme.BASE_FONT * 1.6 * scale))
+        self.setFixedWidth(int(text_width + theme.BASE_FONT * 1.6 * scale + 4))
+        self.updateGeometry()           # the layout must notice a new width, or lights overlap
         self.update()
 
     def set_state(self, text: str, colour: str) -> None:
