@@ -56,6 +56,10 @@ class SystemPage(QWidget):
             slider = ParamSlider(pid, names.get(pid, pid))
             slider.moved.connect(lambda p, pos: self.control.command("set_position", p, pos))
             self.sliders[pid] = slider
+        # 0.7.0a5 (Roy): one switch for every scene, next to the Swap fade it uses.
+        self.keep_alive = TouchButton("Scenes keep what's alive: off", theme.ACCENT,
+                                      checkable=True, on_text="Scenes keep what's alive: on")
+        self.keep_alive.toggled.connect(lambda on: self.control.command("scene_keep_alive", on))
         self.input_note = QLabel("Dry monitoring sends the inputs straight to the outputs. "
                                  "With speakers this can feed back: use headphones.")
         self.input_note.setWordWrap(True)
@@ -108,6 +112,8 @@ class SystemPage(QWidget):
         for i, slider in enumerate(sliders):
             left.addWidget(slider, 2 + i // 2, i % 2)
         row = 2 + (len(sliders) + 1) // 2
+        left.addWidget(self.keep_alive, row, 0, 1, 2)
+        row += 1
         left.addWidget(self.input_note, row, 0, 1, 2)
         left.addWidget(self.picture, row + 1, 0)
         left.addWidget(self.rate, row + 1, 1)
@@ -275,6 +281,7 @@ class SystemPage(QWidget):
         for w in (*self.sliders.values(),):
             w.set_scale(scale)
         self.picture.set_scale(scale)
+        self.keep_alive.set_scale(scale)
         self.rate.set_scale(scale)
         self.output.set_scale(scale)
         self.input_dev.set_scale(scale)
@@ -401,6 +408,7 @@ class SystemPage(QWidget):
     def show_snapshot(self, snap) -> None:
         self._show_web()
         self.show_update()
+        self.keep_alive.set_checked(bool(getattr(snap, "scene_keep_alive", False)))
         self._outputs = tuple(getattr(snap, "outputs", ()))
         if not self._output_timer.isActive():        # not in the middle of choosing
             self._output_pick = getattr(snap, "output_choice", None)

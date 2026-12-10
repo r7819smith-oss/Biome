@@ -169,6 +169,23 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## GIG-C fade and global switch on the Mac mini (0.7.0a5)
+
+Deploy naming the branch (each command on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.7.0a5. **Run these on the MacBook** (the script lives there, not on the mini).
+
+1. System page: tick **Scenes keep what's alive** (under Swap fade). Leave and come back: still ticked. Restart BIOME: still ticked.
+2. Plant seeds / objects, Shift + scene button to save (twice to replace a saved one), change everything, then tap the scene on the Launchpad alone: the old things should fade out over about half the Swap fade, the saved ones fade in over the other half. Try Swap fade at 4 s and at 12 s.
+3. Switch off: only settings come back, as before. Scenes you saved earlier still work; ones from before 0.7.0a3 say "(alive: save again)".
+4. If it still jumps, say which instrument and the Swap fade, and run `.worktrees/macmini/deploy/macmini/macmini.sh logs 200`.
+
 ## GIG-C fixes on the Mac mini (0.7.0a4)
 
 Deploy as for GIG-C (below), naming the branch; the System page should say 0.7.0a4. Scenes saved before GIG-C hold nothing alive: save them again (their row says "(alive: save again)" if the switch is on). Saving again now keeps the switch.

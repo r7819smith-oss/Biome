@@ -669,8 +669,12 @@ handle. `scenes.json` sits beside the settings and is replaced atomically. Launc
 buttons are shared actions (`scene_1`-`scene_6`) so they work on every instrument.
 GIG-C: a scene also stores each instrument's `save_state()` (plain JSON, at most 200 KB;
 instruments without living state return {}), always, and brings it back with
-`restore_state()` only when the scene's `keep_alive` is on (default off). SEDIMENT's
-memory is audio and is not part of it.
+`restore_state()` only when the System-page switch "Scenes keep what's alive" is on
+(0.7.0a5: one global switch, setting `scenes.keep_alive`, default off; the per-scene
+`keep_alive` field is legacy and ignored). SEDIMENT's memory is audio and is not part of
+it. The swap is faded: an instrument that stays in its role has its lane dipped to 0
+over half the Swap fade, its state replaced while quiet, and the lane raised again over
+the other half (engine `set_lane_amp` lag; no audio in Python).
 
 ### AD-53 Master recording. Adopted 2026-12-10 (GIG-A).
 BIOME's own output is recorded by the same DiskOut path as line-in recording (AD-34):

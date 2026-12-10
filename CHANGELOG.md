@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.7.0a5 (GIG-C: fade the living things, one global switch, 2026-12-10)
+
+- Roy tested 0.7.0a4: keeping what is alive works ("this is great"), but the swap of
+  seeds and objects was nearly a jump, and he asked for one switch on the System page
+  instead of one per scene.
+- **Fade:** when a recall brings living things back into an instrument that stays in its
+  role, that instrument's lane fades down over half the Swap fade, the things are swapped
+  while it is quiet (its settings jump then too), and it fades back up over the other half.
+  An instrument that has just arrived is already fading in with the Swap fade. A newer
+  recall, or a stopped one, lets a silent lane come straight back.
+- **One switch:** "Scenes keep what's alive" on the System page, under the Swap fade. It
+  applies to every scene, including recalls from the Launchpad (Shift + scene button save,
+  scene button recall). It is kept between runs (`scenes.keep_alive` in the user settings,
+  off by default). The per-scene switch is gone from the Scenes page.
+- Old scenes still load: the per-scene `keep_alive` field is kept in the file but ignored;
+  every scene already stores what was alive when it was saved (scenes saved before
+  0.7.0a3 say "(alive: save again)" while the switch is on).
+- Not hearing-tested: only the lane levels and timings are checked (fake engine).
+
 ## 0.7.0a4 (GIG-C fixes: living things not reliably coming back, 2026-12-10)
 
 - Roy tested 0.7.0a3: the living things did not come back consistently, sometimes not at

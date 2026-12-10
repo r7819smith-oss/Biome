@@ -122,14 +122,15 @@ class ControlThreadTests(unittest.TestCase):
         self.control.command("scene_recall", 1)
         self.control.command("scene_recall", 4)                  # empty
         self.assertTrue(wait_for(lambda: "Scene 5 is empty" in " ".join(self.control.snapshot().messages)))
-        self.assertFalse(self.control.snapshot().scenes[1].alive)
-        self.control.command("scene_alive", 1, True)
-        self.assertTrue(wait_for(lambda: self.control.snapshot().scenes[1].alive))
-        self.control.command("scene_alive", 5, True)             # empty slot: refused
-        self.assertTrue(wait_for(lambda: "Scene 6 is empty" in " ".join(self.control.snapshot().messages)))
-        self.control.command("scene_save_now", 1)                # saved again: the switch stays on
-        self.assertTrue(wait_for(lambda: "Saved scene 2" in " ".join(self.control.snapshot().messages)))
+        self.assertFalse(self.control.snapshot().scene_keep_alive)
+        self.control.command("scene_keep_alive", True)           # the System-page switch
+        self.assertTrue(wait_for(lambda: self.control.snapshot().scene_keep_alive))
         self.assertTrue(self.control.snapshot().scenes[1].alive)
+        self.control.command("scene_save_now", 1)                # saving again: the switch is global
+        self.assertTrue(wait_for(lambda: "Saved scene 2" in " ".join(self.control.snapshot().messages)))
+        self.assertTrue(self.control.snapshot().scene_keep_alive)
+        self.control.command("scene_keep_alive", False)
+        self.assertTrue(wait_for(lambda: not self.control.snapshot().scene_keep_alive))
         self.control.command("scene_clear", 1)
         self.assertTrue(wait_for(lambda: not self.control.snapshot().scenes[1].name))
         self.assertEqual(self.control.snapshot().scene_now, -1)

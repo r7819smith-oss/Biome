@@ -48,7 +48,7 @@ class SceneView:
     name: str = ""                       # empty: nothing saved here
     front: str = ""                      # instrument names
     bed: str = ""
-    alive: bool = False                  # GIG-C: "keep what's alive" is on for this scene
+    alive: bool = False                  # GIG-C: the System-page "keep what's alive" switch is on
     has_state: bool = False              # it holds something alive to bring back
 
 
@@ -142,6 +142,7 @@ class Snapshot:
     scenes: tuple = ()                   # (GIG-B) eight SceneView, saved or empty
     scene_now: int = -1                  # the scene last recalled (0-7), or -1
     scene_busy: bool = False             # a scene is still changing the rig
+    scene_keep_alive: bool = False       # recalls bring back what was alive (System page)
     importing: bool = False              # files are being copied into the library (SL-D)
     outputs: tuple = ()                  # (AO-A) the computer's output devices, by name
     output_choice: str | None = None     # the chosen output, or None: follow the Mac's setting
@@ -228,6 +229,8 @@ class ControlThread:
                                on_saved=self._trimmed)          # SP-C
         self.audition.set_level(config.get("samples", {}).get("audition_db", self.audition.level_db))
         self._audition_index = -1
+        # 0.7.0a5 (Roy): one switch for all scenes (System page), kept between runs.
+        self.scene_keep_alive = bool(config.get("scenes", {}).get("keep_alive", False))
         # Recording and importing (SL-D): new sounds appear once the library looks again.
         self._record_slot: int | None = None     # SP-B: the slot a recording goes into
         self._import_slot: int | None = None     # SP-B: where the next import starts
@@ -671,6 +674,7 @@ class ControlThread:
         if scene is None:
             self.log(f"Scene {index + 1} is empty: Shift + tap saves what is playing into it.")
             return
+        self.scene_player.keep_alive = self.scene_keep_alive
         if self.scene_player.start(index, scene):
             self._scene_now = index
 
@@ -687,8 +691,6 @@ class ControlThread:
                 return
             self._scene_confirm = (-1, 0.0)
             scene = capture(self.session, name or (old.name if old else f"Scene {index + 1}"))
-            if old is not None:
-                scene.keep_alive = old.keep_alive        # saving again keeps its switch (0.7.0a4)
             self.scenes.put(index, scene)
             self._scene_now = index
             self.log(f"Saved scene {index + 1}: {scene.name}.")
@@ -698,7 +700,7 @@ class ControlThread:
     def _scene_view(self) -> tuple:
         names = {c.id: c.name for c in self._choices}
         return tuple(SceneView(s.name, names.get(s.front, s.front),
-                               names.get(s.bed, s.bed) if s.bed else "", s.keep_alive,
+                               names.get(s.bed, s.bed) if s.bed else "", self.scene_keep_alive,
                                bool(s.front_state or s.bed_state)) if s else SceneView()
                      for s in self.scenes.slots)
 
@@ -749,14 +751,11 @@ class ControlThread:
                         self.log(f"Scene {int(args[0]) + 1} cleared.")
                     except SceneError as exc:
                         self.log(str(exc))
-                elif name == "scene_alive":             # slot, on (GIG-C)
-                    try:
-                        self.scenes.set_alive(int(args[0]), bool(args[1]))
-                        self.log(f"Scene {int(args[0]) + 1}: " + (
-                            "what is alive comes back with it." if args[1]
-                            else "only the settings come back."))
-                    except SceneError as exc:
-                        self.log(str(exc))
+                elif name == "scene_keep_alive":        # on (0.7.0a5: one switch for all)
+                    self.scene_keep_alive = bool(args[0])
+                    self._save_settings({"scenes": {"keep_alive": self.scene_keep_alive}})
+                    self.log("Scenes bring back what was alive, fading it in." if
+                             self.scene_keep_alive else "Scenes bring back settings only.")
                 elif name == "scene_rename":            # slot, name
                     try:
                         self.scenes.rename(int(args[0]), str(args[1]))
@@ -1132,6 +1131,7 @@ class ControlThread:
             master_rec=self.master_recorder.view(),
             scenes=self._scene_view(), scene_now=self._scene_now,
             scene_busy=bool(self.scene_player and self.scene_player.busy),
+            scene_keep_alive=self.scene_keep_alive,
             importing=self.importer.busy,
             inputs=self._inputs, input_choice=self.input_choice,
             input_now=self._input_now if self.engine is not None else "",

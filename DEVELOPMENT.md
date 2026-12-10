@@ -2,6 +2,13 @@
 
 ## Current milestone
 
+**GIG-C fade and global switch (0.7.0a5).** Roy tested 0.7.0a4: keeping what is alive works;
+asked for a fade instead of a jump, and one switch on the System page (next to the fades)
+instead of one per scene, so Launchpad-only recalls bring things back. Built: lane fade
+down/up around the swap (`ScenePlayer._begin_dip`), `scene_keep_alive` command and
+snapshot field, System-page button, per-scene button removed, old files load. Cloud: 793
+tests OK; no hearing test. WAITING FOR ROY'S LISTENING TEST (TESTING.md "GIG-C fade").
+
 **GIG-C fixes (0.7.0a4).** Roy tested 0.7.0a3 (2026-12-10 22:41): "it doesn't seem to
 consistently bring them back, sometimes not at all"; both instruments; "sometimes seemed
 to have recalled when on the scenes screen, but then when switching from picture it

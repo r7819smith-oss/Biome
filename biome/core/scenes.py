@@ -297,7 +297,11 @@ class ScenePlayer:
         self.glides: dict = {}              # bed parameter id -> (param, start, target, exact)
         self.t0 = 0.0
         self.fade = 0.0
-        self.phase = "idle"                 # idle, roles, gliding
+        self.phase = "idle"                 # idle, roles, dip, gliding
+        self.keep_alive = False             # 0.7.0a5: the System-page switch, not per scene
+        self.before: tuple = (None, None)   # the instruments playing when the recall began
+        self.dipped: list = []              # lanes held silent while their things are swapped
+        self.dip_until = 0.0
         self.expect: dict = {}              # how many living things the scene brought back
         self.checks: list = []              # when to look again
 
@@ -310,7 +314,17 @@ class ScenePlayer:
         self.cancel()
 
     def cancel(self) -> None:
+        self._undip()
         self.phase, self.scene, self.ops, self.glides = "idle", None, [], {}
+
+    def _undip(self) -> None:
+        """Let any lane held silent for a fade come back (a recall was replaced or ended)."""
+        if self.dipped:
+            self.dipped = []
+            try:
+                self.session._apply_lanes()
+            except Exception:
+                pass
 
     def start(self, index: int, scene: Scene) -> bool:
         s = self.session
@@ -321,6 +335,8 @@ class ScenePlayer:
         except SceneError as exc:
             self.log(str(exc))
             return False
+        self._undip()
+        self.before = (s.instrument, s.bed)
         self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
         self.fade = max(0.5, float(s.swap_fade()))
         self.phase = "roles"
@@ -344,7 +360,13 @@ class ScenePlayer:
                     self.cancel()
                     return False
                 return True
+            if self._begin_dip(now):
+                return True
             self._apply(now)
+            return self.phase != "idle"
+        if self.phase == "dip":
+            if now >= self.dip_until:
+                self._apply(now)
             return self.phase != "idle"
         if self.phase == "gliding":
             self._advance(now)
@@ -353,6 +375,41 @@ class ScenePlayer:
                 self._report(self.scene, "later")
         return self.phase != "idle"
 
+    # 0.7.0a5 (Roy): living things fade instead of jumping. An instrument that stays in
+    # its role and has things to bring back fades down over half the fade, the things are
+    # swapped while it is quiet, and it fades back up over the other half. (An instrument
+    # that has just arrived is already fading in with the Swap fade.)
+
+    def _begin_dip(self, now: float) -> bool:
+        s, scene = self.session, self.scene
+        e = s.engine
+        if not self.keep_alive or not hasattr(e, "set_lane_amp"):
+            return False
+        todo = []
+        if scene.front_state and s.instrument is self.before[0]:
+            todo.append(s.instrument)
+        if scene.bed_state and s.bed is not None and s.bed is self.before[1]:
+            todo.append(s.bed)
+        lanes = [i.host.lane for i in todo if hasattr(i.host, "lane")]
+        if not lanes:
+            return False
+        for lane in lanes:
+            e.set_lane_amp(lane, 0.0, lag=self.fade / 2)
+        self.dipped = lanes
+        self.dip_until = now + self.fade / 2
+        self.phase = "dip"
+        return True
+
+    def _lanes_back(self) -> None:
+        s = self.session
+        if self.dipped:
+            s._role_fade = self.fade / 2
+            try:
+                s._apply_lanes()
+            finally:
+                s._role_fade = None
+            self.dipped = []
+
     def _apply(self, now: float) -> None:
         s, scene = self.session, self.scene
         if type(s.instrument).id != scene.front or \
@@ -360,11 +417,11 @@ class ScenePlayer:
             self.log("The instruments changed during the scene; the scene stopped.")
             self.cancel()
             return
-        if scene.keep_alive and not (scene.front_state or scene.bed_state):
+        if self.keep_alive and not (scene.front_state or scene.bed_state):
             self.log(f"Scene {self.index + 1} was saved before 'Keep what's alive' existed, so "
                      "nothing alive is stored in it: save it again to capture what is alive now.")
-        front_alive = bool(scene.keep_alive and scene.front_state)
-        bed_alive = bool(scene.keep_alive and scene.bed_state and s.bed is not None)
+        front_alive = bool(self.keep_alive and scene.front_state)
+        bed_alive = bool(self.keep_alive and scene.bed_state and s.bed is not None)
         # GIG-C (0.7.0a4): what comes back lives in the world it was saved in, so the
         # settings of an instrument whose living things return are set at once, before
         # they return; gliding them let the old settings (a low population limit, a
@@ -395,8 +452,12 @@ class ScenePlayer:
             lvl = s.params["bed.level"]
             target = lvl._clean(scene.bed_level)
             if target != lvl.value:
-                s._glide["bed.level"] = (lvl.normalized(), lvl.normalized(target), now,
-                                         self.fade, target)
+                if getattr(s.bed.host, "lane", None) in self.dipped:
+                    lvl.set(target)          # the lane rises to it with the fade back up
+                else:
+                    s._glide["bed.level"] = (lvl.normalized(), lvl.normalized(target), now,
+                                             self.fade, target)
+        self._lanes_back()
         self.t0 = now
         self.phase = "gliding"
         self.checks = [now + 2.0, now + max(3.0, self.fade - 0.5)]

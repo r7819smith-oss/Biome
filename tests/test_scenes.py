@@ -221,7 +221,7 @@ class RecallTests(unittest.TestCase):
         orb = self.s.instrument
         self.assertEqual(len(orb.bodies), 3)
         scene = capture(self.s, "Alive")
-        self.assertFalse(scene.keep_alive, "off by default")
+        self.assertFalse(self.player.keep_alive, "off by default")
         self.assertEqual(len(scene.front_state["bodies"]), 3)
         self.assertEqual(len(scene.bed_state["organisms"]), 2)
         json.dumps(scene.to_json())                               # plain JSON values
@@ -235,7 +235,7 @@ class RecallTests(unittest.TestCase):
         self.settle(1)
         self.assertEqual((len(self.s.instrument.bodies), len(self.s.bed.eco.organisms)), (0, 0))
         # on: both come back
-        scene.keep_alive = True
+        self.player.keep_alive = True
         self.assertTrue(self.player.start(0, scene))
         self.run_until_done()
         self.settle(1)
@@ -258,7 +258,7 @@ class RecallTests(unittest.TestCase):
             self._press(*pad)
         self.settle(1)
         scene = capture(self.s, "Safe")
-        scene.keep_alive = True
+        self.player.keep_alive = True
         self.s.instrument.release_all()
         self.s.set_from_screen("orbital.absorb", 1.0)           # hostile settings now
         self.s.set_from_screen("orbital.friction", 1.0)
@@ -275,9 +275,61 @@ class RecallTests(unittest.TestCase):
     def test_saving_again_keeps_the_switch_and_old_scenes_say_why_nothing_returns(self):
         from biome.core.control import ControlThread
         old = Scene("Old", "orbital", {}, {}, None, {}, {}, -6.0, keep_alive=True)    # no state
+        self.player.keep_alive = True
         self.assertTrue(self.player.start(0, old))
         self.run_until_done()
         self.assertTrue(any("save it again" in m for m in self.log), self.log[-3:])
+
+    def test_living_things_fade_down_and_up_instead_of_jumping(self):
+        """0.7.0a5 (Roy): the instrument that stays in its role fades down over half the
+        fade, the things are swapped while it is quiet, and it fades back over the rest."""
+        self.s.select("orbital")
+        self.settle(3)
+        for pad in ((1, 1), (6, 2)):
+            self._press(*pad)
+        self.settle(1)
+        scene = capture(self.s, "Fade")
+        self.s.instrument.release_all()
+        self.settle(1)
+        e, lane = self.s.engine, self.s.instrument.host.lane
+        self.player.keep_alive = True
+        self.assertTrue(self.player.start(0, scene))
+        fade = self.player.fade
+        for _ in range(3):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+        self.assertEqual(e.lane_amps[lane], 0.0, "held silent first")
+        self.assertAlmostEqual(e.lane_lags[lane], fade / 2)
+        self.assertEqual(len(self.s.instrument.bodies), 0, "nothing swapped while it is loud")
+        self.run_until_done()
+        self.assertEqual(e.lane_amps[lane], 1.0, "and back up")
+        self.assertAlmostEqual(e.lane_lags[lane], fade / 2)
+        self.assertEqual(len(self.s.instrument.bodies), 2)
+        # without the switch there is no dip
+        self.player.keep_alive = False
+        e.lane_amps[lane] = 1.0
+        self.assertTrue(self.player.start(0, scene))
+        self.now += 0.1
+        self.s.tick()
+        self.player.tick(self.now)
+        self.assertEqual(e.lane_amps[lane], 1.0)
+
+    def test_a_replaced_recall_never_leaves_a_lane_silent(self):
+        self.s.select("orbital")
+        self.settle(3)
+        self._press(1, 1)
+        self.settle(1)
+        scene = capture(self.s, "Fade")
+        lane = self.s.instrument.host.lane
+        self.player.keep_alive = True
+        self.player.start(0, scene)
+        for _ in range(3):
+            self.now += 0.1
+            self.player.tick(self.now)
+        self.assertEqual(self.s.engine.lane_amps[lane], 0.0)
+        self.player.cancel()
+        self.assertEqual(self.s.engine.lane_amps[lane], 1.0)
 
     def test_restoring_bad_state_never_breaks_the_instrument(self):
         orb = Scene("x", "orbital")
