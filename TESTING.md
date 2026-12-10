@@ -169,6 +169,24 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## ORBITAL OR-E: picture and touch (0.6.0a10)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+1. ORBITAL, on the mini's screen. Tap empty space: an object appears, as with a pad.
+   Tap an object: it is selected and the details on the right show it.
+2. Press an object, drag a little way and let go: it flies off in that direction (a
+   longer drag is faster). Press empty space and drag: a new object is thrown.
+3. Left-hand buttons: Attractor, then tap empty space (an attractor); Attractor, then
+   tap it (a repulsor). Clear, then tap an object. Freeze. Lock orbit and Duplicate with
+   an object selected.
+4. Watch an object swing past the sun: a faint ring in its colour marks where its note
+   played, and fades.
+
 ## Choosing a sound for each voice (0.6.0a9)
 
 Deploy from the MacBook, one command at a time:

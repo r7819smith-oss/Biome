@@ -2,7 +2,32 @@
 
 ## Current milestone
 
-**Choosing a sound for each voice (0.6.0a9).** Roy tested 0.6.0a8 on 2026-12-07 16:12:
+**ORBITAL OR-E: picture and touch (0.6.0a10).** Roy approved 0.6.0a9 (choosing a sound
+for each voice) on 2026-12-07 16:46 ("Go"), the go for milestone 5 of the agreed plan
+(proposal doc "ORBITAL: stage proposal"). Most of the picture came with OR-A to OR-C
+(sun, objects, trails, note ripples, force rings, locked circles). Added: a faint ring
+in the family colour where each object last passed closest to the sun (fades over 6 s);
+drag to throw (press an object, or press empty space to place one, drag at least 0.4
+of a pad and let go: it moves that way at 1.5 pads/s per pad dragged, at most 6, and an
+Orbit lock is let go); a dashed guide line while dragging; side buttons where the
+screen has room: Attractor (the next tap acts as Shift + pad), Clear, Freeze/Unfreeze,
+Lock/Unlock orbit and Duplicate (the last two need a selected object); and the
+details on the right: objects, forces, Frozen, Quantise and tempo, and the selected
+object's family, speed, distance from the sun, sound (synth or its sample), locked and
+muted. Small decisions: one tap of Attractor arms one tap only; the phone and iPad page
+get the picture later, as with SEDIMENT (proposal). Next: OR-F, 0.6.0rc1 (factory
+presets, the hour soak and Roy's playing checklist).
+**Waiting for Roy's test** (TESTING.md "ORBITAL OR-E").
+
+| Test | Result |
+|------|--------|
+| `tests/test_orbital.py` (5 new): a drag throws (and is limited; nothing without an object), Attractor button for one tap (and repulsor), side buttons, closest-pass rings and details, the picture draws and a drag sends press, release and throw | Tested (cloud) |
+| Picture with forces, a locked orbit, a pass ring and details (off-screen render) | Checked (cloud) |
+| Full suite without the server, 745 | Tested (cloud) |
+| Soak `--orbital` 10 min with throws and side buttons among the screen actions: passed, most synths 33 (limit 42), 6 left, worst pass 64.4 ms, 0 late, no server errors | Tested (cloud), JACK dummy |
+| On the mini: touch and the picture | Waiting for Roy |
+
+**Choosing a sound for each voice (0.6.0a9).** **Approved by Roy 2026-12-07 16:46.** Roy tested 0.6.0a8 on 2026-12-07 16:12:
 setting families to Sample works, but "it is not clear how to assign samples to each
 voice ... it just has use for and a voice", and he expected the Launchpad's Track Select
 row to choose the voice, which did nothing. Cause: "Use for" followed the selected
@@ -15,7 +40,6 @@ screen has a new **Sound for:** row, one button per voice showing the sound it p
 (♪ when it plays it now), the lit one being the voice "Use for" chooses for; tapping
 one chooses it (new control command `sample_focus`, `Instrument.set_sample_focus`, also
 for MYCELIUM's voices). OR-E waits until Roy has tested this.
-**Waiting for Roy's test** (TESTING.md "Choosing a sound for each voice").
 
 | Test | Result |
 |------|--------|

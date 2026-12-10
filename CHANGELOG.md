@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.6.0a10 (ORBITAL OR-E: picture and touch, 2026-12-07)
+
+- Roy approved 0.6.0a9 (a sound for each voice): "Go".
+- **Throw by touch:** on the screen, press an object (or empty space to place one), drag
+  and let go: it flies off that way, faster the longer the drag. A dashed line shows
+  the throw while you drag.
+- **Buttons beside the picture:** Attractor (the next tap places an attractor, or turns
+  one into a repulsor, as Shift does on the Launchpad), Clear, Freeze, Lock orbit and
+  Duplicate.
+- **Details beside the picture:** how many objects and forces, Frozen, Quantise and
+  tempo, and the selected object's family, speed, distance from the sun and sound.
+- A faint ring in the object's colour stays for a few seconds where it last passed
+  closest to the sun (where its note played).
+
 ## 0.6.0a9 (choosing a sound for each voice, 2026-12-07)
 
 - Roy: switching families to their sample works, but it was not clear how to give each
