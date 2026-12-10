@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.7.0a1 (Performance stage GIG-A: master recording, 2026-12-10)
+
+- Roy approved ORBITAL 0.6.0rc1 on the mini and the four-milestone gig plan (GIG-A
+  recording, GIG-B scenes, GIG-C living state, GIG-D iPad second player).
+- **REC button** beside MUTE on the main window and on the phone and iPad page: records
+  what BIOME sends to the speakers, as a 24-bit stereo WAV, with the running time on the
+  button. Press again to stop. Files go to `~/Music/BIOME Recordings` (config
+  `recordings.folder`), named `BIOME 2026-12-10 21-04-42.wav`, apart from the sample
+  library. Stops by itself after 2 hours, or when the disk is nearly full; it refuses
+  to start below 500 MB free.
+- The take is made after the safety master, so it holds exactly what is heard,
+  including the master volume and Mute.
+- The line-in recorder on the Samples page is unchanged.
+- `scripts/soak_test.py --record` records the whole soak and checks the file.
+
 ## 0.6.0rc1 (ORBITAL release candidate, 2026-12-10)
 
 - Roy approved 0.6.0a10 (picture and touch): "yes all working".

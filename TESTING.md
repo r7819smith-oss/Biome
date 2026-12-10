@@ -169,6 +169,28 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## GIG-A: master recording on the Mac mini (0.7.0a1)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+Headphones or speakers.
+
+1. A red-when-on **REC** button sits left of MUTE. Play a little (any instrument), press REC: it turns red and counts the time (REC 0:07). The message line names the file.
+2. Press REC again. The message line says "Recording stopped ... (0:xx)".
+3. In Finder open Music > BIOME Recordings. The file "BIOME <date time>.wav" is there. Play it: it should sound as you heard it, with no clicks at the start or end.
+4. Record again with MUTE pressed for a few seconds in the middle: the take is silent while muted (it records what is heard). Tell me if you would rather it kept playing.
+5. Move master volume down and up while recording: the take follows it. Tell me if you would rather it ignored the volume.
+6. Record a minute of ORBITAL or MYCELIUM with the bed running: listen for dropouts or crackle in the file, and watch the DSP light while recording (should rise very little).
+7. Phone or iPad page (System page, access code): a **Rec** button beside Mute starts and stops the same recording; the time shows on it.
+8. Samples page > Record (line in) still records a line-in sound into the sample library, not into BIOME Recordings.
+9. Optional: record for 30 minutes during a normal play session and check the file plays to the end.
+
+Tested in the cloud only: files written, length right, a played note is in the file, no extra synths left behind.
+
 ## ORBITAL release candidate on the Mac mini (0.6.0rc1)
 
 Deploy from the MacBook, one command at a time:

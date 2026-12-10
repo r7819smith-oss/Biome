@@ -655,6 +655,16 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-53 Master recording. Adopted 2026-12-10 (GIG-A).
+BIOME's own output is recorded by the same DiskOut path as line-in recording (AD-34):
+`AudioEngine.record_start(..., source="master")` adds `biome_record2` directly after
+the master synth and reads hardware output bus 0, so the file holds the safety chain's
+result (limiter, ceiling, volume, Mute) and no audio passes through Python. A second
+`Recorder` instance on the control thread owns it (buffer 96, folder
+`recordings.folder`, default `~/Music/BIOME Recordings`, 2-hour limit, 500 MB free-disk
+guard). The file is closed by /b_close as for line in; a server restart ends the take
+and says so.
+
 ### AD-52 ORBITAL's notes (OR-B). Adopted 2026-12-06.
 Events are found inside the fixed physics step (AD-50), queued, and turned into notes
 once per control-loop pass under a density limit: a token budget refilled at Global

@@ -2,7 +2,31 @@
 
 ## Current milestone
 
-**ORBITAL OR-F: release candidate 0.6.0rc1.** Roy approved OR-E (0.6.0a10) on
+**Performance stage GIG-A: master recording (0.7.0a1).** Roy approved ORBITAL 0.6.0rc1
+on the mini and said "start gig" (2026-12-10); he approved the four-milestone plan on
+the decision card (14:59): GIG-A master recording, GIG-B scenes, GIG-C living state,
+GIG-D iPad second player. Built (GIG-A only): `Recorder` takes a source, buffer, folder
+and name, so a second instance records `source="master"`: `AudioEngine.record_start`
+adds the existing `biome_record2` DiskOut synth right after the master synth (addAction
+3) reading hardware bus 0, so the file holds what is heard (master volume and Mute
+included; no new SynthDef). Own buffer 96, own folder `~/Music/BIOME Recordings`
+(config `recordings.folder`), limit 2 hours (about 2 GB), refuses below 500 MB free. The
+control command is `master_record` (toggle); the snapshot carries `master_rec`. A REC
+button sits beside MUTE on the window and the phone page (time shown while recording).
+Small decisions: no new Launch Control or Launchpad assignment yet (the LCXL3 Record
+button stays line-in; a pad or button for master Record is a GIG-B question); no
+keyboard shortcut (an accidental key must not start a take); a take stops if the audio
+server restarts, and says so.
+
+| Test | Result |
+|------|--------|
+| `tests/test_recorder.py` (2 new, 1 real-server): the master recorder's buffer, folder, name, 2-hour limit; with a real scsynth a played note is in the file | Tested (cloud) |
+| `tests/test_engine.py`, `test_gui.py`, `test_web.py` (1 each): engine message after the master, REC command and snapshot, page state and command | Tested (cloud) |
+| Full suite without the server, 767 | Tested (cloud) |
+| Soak `--orbital --record --window` 8 min (new `--record` flag): PASSED, file 139.0 MB for 485 s (expected 139.7), most synths 32 (limit 42), 6 left, worst pass 16.2 ms, 0 late, no server errors | Tested (cloud), JACK dummy |
+| On the mini: REC, the file and its sound | Waiting for Roy |
+
+**(Previous) ORBITAL OR-F: release candidate 0.6.0rc1.** **Approved by Roy 2026-12-10 (on the mini).** Roy approved OR-E (0.6.0a10) on
 2026-12-10 10:00 ("yes all working") and the go for OR-F. Seven factory presets
 (`presets/orbital/`, each naming every parameter, written by a small script from the
 defaults and checked in range by `test_orbital_factory_presets`): Still orbit (the
