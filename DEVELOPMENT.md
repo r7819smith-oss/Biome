@@ -25,6 +25,7 @@ server restarts, and says so.
 | Full suite without the server, 767 | Tested (cloud) |
 | Soak `--orbital --record --window` 8 min (new `--record` flag): PASSED, file 139.0 MB for 485 s (expected 139.7), most synths 32 (limit 42), 6 left, worst pass 16.2 ms, 0 late, no server errors | Tested (cloud), JACK dummy |
 | On the mini: REC, the file and its sound | Waiting for Roy |
+| First deploy to the mini (2026-12-10 18:36): Roy saw a crash while loading; after a relaunch 0.7.0a1 ran. Not reproduced, no log kept; if it recurs, run `macmini.sh logs 150` straight away | Unexplained, watch |
 
 **ORBITAL finished: 0.6.0 (final), approved by Roy 2026-12-10 14:38 ("yes working well approved") after testing 0.6.0rc1 on the mini. 0.6.0 is rc1 with only the version number changed. No milestone is authorised now: next candidates are the gig/Performance stage, RESONANCE, PRISM (DESIGN_SPEC R11), waiting for Roy.**
 
