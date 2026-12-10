@@ -171,7 +171,11 @@ input (the UMC22 or the mini's own line in).
 
 ## GIG-A: master recording on the Mac mini (0.7.0a1)
 
-Deploy from the MacBook, one command at a time:
+Deploy from the MacBook, one command at a time (this build is on its own branch, one step ahead of the ORBITAL line, so first bring it in):
+
+    cd ~/Biome && git fetch origin claude/project-thread-7bx2rk
+
+    git merge --ff-only FETCH_HEAD
 
     cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
 
