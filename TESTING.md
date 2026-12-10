@@ -169,6 +169,58 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## ORBITAL release candidate on the Mac mini (0.6.0rc1)
+
+Deploy from the MacBook, one command at a time:
+
+    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+Headphones or speakers. One list for ORBITAL as a whole: note anything odd; nothing needs doing in order.
+
+**A. The space**
+1. Choose ORBITAL. Press empty pads (harder = faster): objects orbit the sun, each
+   humming, with trails on the pads and the screen. Up to eight, in four colour families.
+2. Select an object (press it); the details show on the screen. Clear, then its pad,
+   removes it.
+3. Objects that settle at the sun sink in after about 5 s (Sun absorbs after, Space tab).
+
+**B. Notes**
+4. Notes at the closest pass, each orbit and each collision; Scale and Key (Notes tab);
+   Global activity (strip 8 middle); Quantise (left column, fifth button) and Tempo
+   (Launch Control track ◄ ►).
+
+**C. Forces and the Launchpad**
+5. Shift + empty pad: attractor; Shift + it: repulsor; Clear + pad removes it. Press an
+   object's pad harder to push it. Slot row: choose a family or select an object.
+6. Fixed Length locks an orbit into a circle; Play freezes; Duplicate copies.
+
+**D. Shaping (Launch Control)**
+7. Tap Shift: strips 1-4 become Eccentricity, Drift and Envelope. Strip 6 bottom Spatial
+   movement; strip 7 Diffusion and Pitch range. Upper buttons mute a family, Shift +
+   upper switches it to its sample, lower buttons lock a family's orbits.
+8. Samples page: "Sound for:" row; choose Bell, Pluck, Glass or Low, then a sound.
+
+**E. Screen and touch**
+9. Tap to place or select, drag to throw; the side buttons; the closest-pass rings.
+
+**F. Presets (new in rc1)**
+10. Seven factory presets (Sequencer, or page up/down): Still orbit, Slow bells, Pluck
+    lattice, Glass storm, Deep marimba, Drift fog, Sample walk. Add a few objects in each:
+    does each have its own character? Any too loud, too quiet or too busy?
+
+**G. With another instrument**
+11. Shift + MYCELIUM or SEDIMENT in the Projects chooser keeps ORBITAL going in the
+    background (or the other way round). Swap a few times: no jumps.
+
+**H. Endurance**
+12. If you have time: the hour-long soak from the MacBook, BIOME stopped first
+    (`.worktrees/macmini/deploy/macmini/macmini.sh soak 60 --window --orbital`). It plays
+    ORBITAL by itself and prints PASSED or FAILED.
+13. Play for a while as you would: anything that sounds wrong, clicks, or that you would
+    change before calling ORBITAL finished?
+
 ## ORBITAL OR-E: picture and touch (0.6.0a10)
 
 Deploy from the MacBook, one command at a time:

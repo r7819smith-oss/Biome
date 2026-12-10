@@ -2,7 +2,27 @@
 
 ## Current milestone
 
-**ORBITAL OR-E: picture and touch (0.6.0a10).** Roy approved 0.6.0a9 (choosing a sound
+**ORBITAL OR-F: release candidate 0.6.0rc1.** Roy approved OR-E (0.6.0a10) on
+2026-12-10 10:00 ("yes all working") and the go for OR-F. Seven factory presets
+(`presets/orbital/`, each naming every parameter, written by a small script from the
+defaults and checked in range by `test_orbital_factory_presets`): Still orbit (the
+defaults), Slow bells, Pluck lattice (circles, Quantise on, 110 bpm), Glass storm,
+Deep marimba, Drift fog and Sample walk (all families Sample: Pulse and Pluck rain).
+Small decisions: presets keep the hum and note levels conservative (every note at most
+0.25 by the SynthDefs); Quantise and Tempo are saved in presets, objects and forces are
+not (a preset is a character, not a snapshot); a recalled preset keeps the objects
+already in the space. **Waiting for the one-hour soak, then Roy's playing checklist**
+(TESTING.md "ORBITAL release candidate").
+
+| Test | Result |
+|------|--------|
+| `tests/test_presets.py` (1 new): seven presets, each parameter named and in range, the sample preset's sounds exist | Tested (cloud) |
+| `tests/test_orbital.py` (2 new): every preset recalls and runs 15 s with eight objects, notes bounded; Sample walk sets every family to Sample | Tested (cloud) |
+| Full suite without the server, 763 | Tested (cloud) |
+| Soak `--orbital` 60 min (cloud) | PASSED: 8 objects max, 34 synths max (limit 42), 0 late messages, 0 internal errors, worst control pass 97.8 ms, no leaked synths |
+| Roy's playing checklist on the mini | Waiting for Roy |
+
+**ORBITAL OR-E: picture and touch (0.6.0a10).** **Approved by Roy 2026-12-10 10:00.** Roy approved 0.6.0a9 (choosing a sound
 for each voice) on 2026-12-07 16:46 ("Go"), the go for milestone 5 of the agreed plan
 (proposal doc "ORBITAL: stage proposal"). Most of the picture came with OR-A to OR-C
 (sun, objects, trails, note ripples, force rings, locked circles). Added: a faint ring
@@ -17,7 +37,6 @@ object's family, speed, distance from the sun, sound (synth or its sample), lock
 muted. Small decisions: one tap of Attractor arms one tap only; the phone and iPad page
 get the picture later, as with SEDIMENT (proposal). Next: OR-F, 0.6.0rc1 (factory
 presets, the hour soak and Roy's playing checklist).
-**Waiting for Roy's test** (TESTING.md "ORBITAL OR-E").
 
 | Test | Result |
 |------|--------|

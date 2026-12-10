@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.6.0rc1 (ORBITAL release candidate, 2026-12-10)
+
+- Roy approved 0.6.0a10 (picture and touch): "yes all working".
+- **Seven factory presets** for ORBITAL: Still orbit, Slow bells, Pluck lattice, Glass
+  storm, Deep marimba, Drift fog and Sample walk (every family plays a sample).
+- The one-hour ORBITAL soak ran in the cloud and passed (0 late messages, 0 errors, no leaked synths). This is not a hearing test.
+- Playing checklist for the Mac mini in TESTING.md "ORBITAL release candidate".
+
 ## 0.6.0a10 (ORBITAL OR-E: picture and touch, 2026-12-07)
 
 - Roy approved 0.6.0a9 (a sound for each voice): "Go".
