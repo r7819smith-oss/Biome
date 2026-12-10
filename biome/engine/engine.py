@@ -520,14 +520,19 @@ class AudioEngine:
     def record_start(self, buf: int, path: str, sample_format: str = "int24",
                      source: str = "input") -> int:
         """Record two channels to a new WAV file. `source` is "input" (line in, after the
-        input gain) or "mix" (everything BIOME plays, before the master). Returns the
-        recorder's node id."""
+        input gain), "mix" (everything BIOME plays, before the master) or "master" (what
+        leaves BIOME for the speakers: after the safety master, its volume and mute;
+        GIG-A). Returns the recorder's node id."""
         if sample_format not in ("int16", "int24", "float"):
             raise ValueError(sample_format)
+        if source not in ("input", "mix", "master"):
+            raise ValueError(source)
         node = next(self._node_ids)
-        bus = self.input_bus if source == "input" else self.mix_bus
-        start = build_message("/s_new", "biome_record2", node, 3, int(self.fx_node if source == "mix"
-                                                                        else self.meter_node),
+        # "master" reads the hardware output bus the master wrote, so its recorder runs
+        # right after the master synth (addAction 3 = after); the others keep their place.
+        bus = {"input": self.input_bus, "mix": self.mix_bus, "master": 0}[source]
+        after = {"input": self.meter_node, "mix": self.fx_node, "master": self.master_node}[source]
+        start = build_message("/s_new", "biome_record2", node, 3, int(after),
                               "in_bus", bus, "buf", int(buf))
         self.client.send("/b_alloc", int(buf), self.RECORD_FRAMES, 2)
         self.client.send("/b_write", int(buf), str(path), "wav", sample_format, 0, 0, 1, start)

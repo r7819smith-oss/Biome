@@ -39,6 +39,10 @@
     "max_files": 5000,
     "max_depth": 6
   },
+  "recordings": {
+    "_note": "Master recording (GIG-A): where recordings of BIOME's own output are written.",
+    "folder": "~/Music/BIOME Recordings"
+  },
   "ui": {
     "fullscreen": false,
     "max_fps": 30,

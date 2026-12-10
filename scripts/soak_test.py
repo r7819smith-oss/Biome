@@ -397,6 +397,8 @@ def main() -> int:
                     help="--sediment with MYCELIUM playing in the background (BG-A)")
     ap.add_argument("--orbital", action="store_true",
                     help="simulated playing of ORBITAL (OR-A)")
+    ap.add_argument("--record", action="store_true",
+                    help="record the master output for the whole run and check the file (GIG-A)")
     args = ap.parse_args()
     args.sediment = args.sediment or args.bed
     if args.sediment:                   # keep fossils and settings out of the real folders
@@ -411,6 +413,11 @@ def main() -> int:
 
     config = load_config()
     config["audio"]["initial_master_db"] = -30.0
+    rec_dir = None
+    if args.record:
+        import tempfile
+        rec_dir = Path(tempfile.mkdtemp(prefix="biome-soak-rec-"))
+        config["recordings"] = {"folder": str(rec_dir)}
     backend = SimulatedBackend()
     control = ControlThread(config, midi=MidiManager(backend=backend, profiles=load_profiles()))
     control.start()
@@ -421,6 +428,11 @@ def main() -> int:
         control.stop()
         return 1
 
+    if args.record:
+        control.command("master_record")
+        time.sleep(0.5)
+        print("Master recording started:", control.snapshot().master_rec)
+    started_at = time.monotonic()
     stop = threading.Event()
     tone = None
     if args.autonomous:
@@ -614,6 +626,18 @@ def main() -> int:
 
     stop.set()
     time.sleep(0.3)
+    record_ok = True
+    if args.record:
+        control.command("master_record")
+        time.sleep(2.0)
+        files = sorted(rec_dir.glob("*.wav"))
+        seconds = time.monotonic() - started_at
+        size = files[0].stat().st_size if files else 0
+        expected = seconds * 48000 * 2 * 3
+        record_ok = len(files) == 1 and not control.snapshot().master_rec[0] \
+            and 0.9 * expected <= size <= 1.1 * expected
+        print(f"Master recording: {len(files)} file, {size / 1e6:.1f} MB for {seconds:.0f} s "
+              f"(expected about {expected / 1e6:.1f} MB): {'ok' if record_ok else 'WRONG'}.")
     if tone is not None and control.engine is not None:
         control.engine.client.send("/n_set", tone, "gate", 0)
         time.sleep(3.5)
@@ -642,7 +666,7 @@ def main() -> int:
           f"late messages {s.late_messages}, internal errors {s.internal_errors}.")
     # Every played synth must have freed itself: only the output group's own synths
     # remain (shared effects, input stage and master since 2E, so 3 is the clean figure).
-    ok = synths == OUTPUT_SYNTHS and not failures and s.internal_errors == 0
+    ok = synths == OUTPUT_SYNTHS and not failures and s.internal_errors == 0 and record_ok
     if sed:
         ok = sed.report() and ok
     if orb:

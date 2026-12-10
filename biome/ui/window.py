@@ -65,6 +65,9 @@ class MainWindow(QWidget):
         self.midi_box = QHBoxLayout()
         self.mute = TouchButton("MUTE", theme.MUTE, checkable=True, on_text="MUTED")
         self.mute.toggled.connect(lambda on: self.control.command("mute", on))
+        # GIG-A: records what BIOME sends to the speakers; shows the time while it runs.
+        self.rec = TouchButton("REC", theme.MUTE, checkable=True, on_text="REC")
+        self.rec.toggled.connect(lambda on: self.control.command("master_record"))
         top = QHBoxLayout()
         top.addWidget(self.title)
         top.addWidget(self.home_button)
@@ -74,6 +77,7 @@ class MainWindow(QWidget):
         top.addLayout(self.midi_box)
         top.addWidget(self.load_light)
         top.addStretch(1)
+        top.addWidget(self.rec, 0)
         top.addWidget(self.mute, 0)
         self.top = top
 
@@ -396,6 +400,9 @@ class MainWindow(QWidget):
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.mute.set_scale(scale, 1.1)
         self.mute.setFixedWidth(int(150 * scale))
+        self.rec.set_scale(scale, 1.1)
+        self.rec.font_factor = 0.95
+        self.rec.setFixedWidth(int(112 * scale))
         for b in self.tab_buttons.values():
             b.set_scale(scale, self.TAB_HEIGHT)
         self.tab_row.setSpacing(int(4 * scale))
@@ -470,6 +477,16 @@ class MainWindow(QWidget):
                 slider.set_focus("" if view.id != snap.nav_control else
                                  "grabbed" if snap.nav_grab else "selected")
         self.mute.set_checked(snap.muted)
+        on, seconds, _name = snap.master_rec
+        if on:
+            m, sec = divmod(int(seconds), 60)
+            text = f"REC {m}:{sec:02d}"
+            if self.rec.on_text != text:
+                self.rec.on_text = text
+                self.rec.update()
+        elif self.rec.on_text != "REC":
+            self.rec.on_text = "REC"
+        self.rec.set_checked(on)
         if not self.note.pressed:
             self.note.set_checked(snap.screen_note)
         levels = list(snap.input_levels) + list(snap.output_levels)

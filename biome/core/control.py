@@ -37,6 +37,9 @@ from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
 from .session import PlaySession, load_mapping
 
+MASTER_BUFFER = 96             # the master recording's buffer (80-95 fossils, 97-98 memory, 99 line in)
+MASTER_MAX_MINUTES = 120.0     # 24-bit 48 kHz stereo: about 2 GB, far below WAV's 4 GB limit
+
 
 @dataclass(frozen=True)
 class ParamView:
@@ -121,6 +124,7 @@ class Snapshot:
     audition: tuple = ("idle", "", "")   # (state, relative path, how) of the sound playing (SL-B)
     audition_db: float = -12.0           # audition level before the master (SL-C)
     recording: tuple = (False, 0.0, "")  # (recording, seconds, file name) (SL-D)
+    master_rec: tuple = (False, 0.0, "")  # the same for the master recording (GIG-A)
     importing: bool = False              # files are being copied into the library (SL-D)
     outputs: tuple = ()                  # (AO-A) the computer's output devices, by name
     output_choice: str | None = None     # the chosen output, or None: follow the Mac's setting
@@ -210,6 +214,12 @@ class ControlThread:
                                  monitoring=lambda: self.params.value("input.dry") > -59.0
                                  or self._record_slot is not None)   # grid: preview on
         self.bank.listeners.append(self.recorder.on_event)
+        # GIG-A: the master recording takes what leaves BIOME for the speakers. Its own
+        # folder (not the sample library), its own buffer (96).
+        self.master_recorder = Recorder(
+            self._recordings_folder(config), log=self.log, source="master", buffer=MASTER_BUFFER,
+            subfolder="", prefix="BIOME", what="BIOME's output", max_minutes=MASTER_MAX_MINUTES)
+        self.bank.listeners.append(self.master_recorder.on_event)
         self.importer = Importer(self.samples.user_folder, log=self.log,
                                  on_saved=self._imported)
         self.files = FileEditor(log=self.log, on_done=self.samples.rescan)   # rename, delete
@@ -285,6 +295,13 @@ class ControlThread:
             return self._snapshot
 
     # Control thread -----------------------------------------------------------
+
+    @staticmethod
+    def _recordings_folder(config) -> Path:
+        """Where master recordings go (GIG-A): config recordings.folder, default
+        ~/Music/BIOME Recordings. Not the sample library, so a take is never mistaken for
+        a sound."""
+        return Path(config.get("recordings", {}).get("folder") or "~/Music/BIOME Recordings")
 
     def log(self, text: str) -> None:
         self._messages = (self._messages + [text])[-6:]
@@ -480,6 +497,7 @@ class ControlThread:
         self.audition.reset()
         self.trimmer.reset()
         self.bank.attach(engine)
+        self.master_recorder.attach(engine)
         self.recorder.attach(engine)              # sounds loaded before went with the old server
         # Old notes died with the old server (or there is no server): the instrument
         # forgets them.
@@ -590,6 +608,7 @@ class ControlThread:
         self.audition.tick()
         self.trimmer.tick()
         self.recorder.tick()
+        self.master_recorder.tick()
         self.importer.poll()
         self.files.poll()
         line = self.samples.poll()
@@ -682,6 +701,8 @@ class ControlThread:
                     self.recorder.toggle()
                 elif name == "record_stop":
                     self.recorder.stop()
+                elif name == "master_record":            # GIG-A: start or stop recording BIOME's output
+                    self.master_recorder.toggle()
                 elif name == "samples_import":          # list of file or folder paths
                     # SP-B: into the slot selected on the Samples page, then the next empty
                     self._import_slot = session.nav.sample
@@ -999,6 +1020,7 @@ class ControlThread:
             audition=self.audition.view(),
             audition_db=self.audition.level_db,
             recording=self.recorder.view(),
+            master_rec=self.master_recorder.view(),
             importing=self.importer.busy,
             inputs=self._inputs, input_choice=self.input_choice,
             input_now=self._input_now if self.engine is not None else "",

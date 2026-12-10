@@ -291,6 +291,7 @@ class WebRemote:
             "version": __version__,
             "audio": snap.audio, "audio_detail": snap.audio_detail,
             "muted": snap.muted,
+            "rec": [bool(snap.master_rec[0]), int(snap.master_rec[1])],
             "instrument": snap.instrument, "instrument_id": snap.instrument_id,
             "switching": snap.switching,
             "params": params, "groups": groups,
@@ -350,7 +351,7 @@ class WebRemote:
             self.control.command(name, args[0], float(args[1]))
         elif name == "mute" and len(args) == 1 and isinstance(args[0], bool):
             self.control.command(name, args[0])
-        elif name in ("toggle_mute", "all_off", "preset_defaults", "preset_save") and not args:
+        elif name in ("toggle_mute", "master_record", "all_off", "preset_defaults", "preset_save") and not args:
             self.control.command(name)
         elif name == "preset_save_new" and len(args) <= 1 and \
                 all(isinstance(a, str) and len(a) <= 60 for a in args):

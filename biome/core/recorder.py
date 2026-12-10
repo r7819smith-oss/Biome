@@ -55,8 +55,17 @@ def _free_mb(folder: Path) -> float:
 
 
 class Recorder:
-    def __init__(self, folder: Path | None, log=None, on_saved=None, monitoring=None):
-        self.folder = Path(folder).expanduser() / RECORDED if folder else None
+    def __init__(self, folder: Path | None, log=None, on_saved=None, monitoring=None, *,
+                 source: str = "input", buffer: int = RECORD_BUFFER, subfolder: str = RECORDED,
+                 prefix: str = "Recording", what: str = "line in",
+                 max_minutes: float = MAX_MINUTES):
+        # GIG-A: the same recorder also takes BIOME's own output (source "master"), with
+        # its own buffer, folder and name.
+        self.source, self.buffer, self.prefix, self.what = source, buffer, prefix, what
+        self.max_minutes = max_minutes
+        self.subfolder = subfolder
+        self.folder = (Path(folder).expanduser() / subfolder if subfolder else Path(folder).expanduser()) \
+            if folder else None
         # True if line in can be heard (dry monitoring up); else a reminder on start
         # (Roy, 2026-12-03). Not switched on by itself: a microphone could feed back.
         self.monitoring = monitoring or (lambda: True)
@@ -99,7 +108,7 @@ class Recorder:
             self.log("Cannot record: the audio server is not running.")
             return False
         if self.folder is None:
-            self.log("Cannot record: no sample folder is set.")
+            self.log(f"Cannot record: no folder is set for {self.what}.")
             return False
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
@@ -109,11 +118,11 @@ class Recorder:
         if _free_mb(self.folder) < MIN_FREE_MB:
             self.log(f"Cannot record: less than {MIN_FREE_MB:.0f} MB free on the disk.")
             return False
-        self.path = free_name(self.folder, time.strftime("Recording %Y-%m-%d %H-%M-%S.wav"))
-        self.node = self.engine.record_start(RECORD_BUFFER, str(self.path))
+        self.path = free_name(self.folder, time.strftime(f"{self.prefix} %Y-%m-%d %H-%M-%S.wav"))
+        self.node = self.engine.record_start(self.buffer, str(self.path), source=self.source)
         self.started = time.monotonic()
-        self.log(f"Recording line in to {RECORDED}/{self.path.name}.")
-        if not self.monitoring():
+        self.log(f"Recording {self.what} to {self.subfolder or self.folder.name}/{self.path.name}.")
+        if self.source == "input" and not self.monitoring():
             self.log("Dry monitoring is off, so you will not hear line in while it records "
                      "(turn it up on the System page).")
         return True
@@ -121,7 +130,7 @@ class Recorder:
     def stop(self, reason: str = "") -> None:
         if not self.recording:
             return
-        self.engine.record_stop(self.node, RECORD_BUFFER)
+        self.engine.record_stop(self.node, self.buffer)
         seconds = self.seconds()
         self.node, self.closing = None, self.path
         m, s = divmod(int(seconds), 60)
@@ -129,15 +138,15 @@ class Recorder:
 
     def tick(self) -> None:
         if self.recording:
-            if self.seconds() >= MAX_MINUTES * 60:
-                self.stop(f" after {MAX_MINUTES:.0f} minutes, the most in one take")
+            if self.seconds() >= self.max_minutes * 60:
+                self.stop(f" after {self.max_minutes:.0f} minutes, the most in one take")
             elif int(self.seconds()) % 10 == 0 and _free_mb(self.folder) < MIN_FREE_MB / 2:
                 self.stop(", the disk is nearly full")
 
     def on_event(self, event) -> bool:
         """An engine event; True if it was the recorder's. The file is complete once
         /b_close is done."""
-        ours = len(event) >= 3 and (event[2] == RECORD_BUFFER or (
+        ours = len(event) >= 3 and (event[2] == self.buffer or (
             event[0] == "fail" and event[1] == "/b_write" and event[2] == -1
             and self.recording))           # scsynth does not always name the buffer
         if ours:
@@ -149,7 +158,7 @@ class Recorder:
                 if self.recording or self.closing is not None:
                     self.log(f"Recording failed: {why}.")
                 if self.recording and self.engine is not None:
-                    self.engine.record_stop(self.node, RECORD_BUFFER)   # tidy the server side
+                    self.engine.record_stop(self.node, self.buffer)   # tidy the server side
                 self.node, self.closing = None, None
             return True
         return False

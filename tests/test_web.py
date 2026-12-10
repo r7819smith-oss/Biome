@@ -113,6 +113,14 @@ class Served(unittest.TestCase):
         self.assertIn("SameSite=Strict", cookie)
         self.assertIn("HttpOnly", cookie)
 
+    def test_state_carries_the_recording_and_accepts_the_record_command(self):
+        """GIG-A: the page's Rec button sends master_record; the state says if it runs."""
+        s = json.loads(self.call("/state")[2])
+        self.assertEqual(s["rec"], [False, 0])
+        status, _, _ = self.call("/command", {"name": "master_record", "args": []})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.call("/command", {"name": "master_record", "args": [1]})[0], 400)
+
     def test_commands_must_be_json(self):
         """A form posted from another web site cannot be JSON without asking first."""
         status, _, _ = self.call("/command", {"name": "toggle_mute", "args": []}, kind="text/plain")

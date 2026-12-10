@@ -57,6 +57,8 @@
   .meter i.hot { background: var(--warn); }
   .meter i.clip { background: var(--bad); }
   #mute { min-width: 72px; }
+  #rec { min-width: 72px; }
+  #rec.on { background: var(--bad); border-color: var(--bad); color: var(--text); }
   #mute.on { background: var(--bad); border-color: var(--bad); color: var(--text); }
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
   #left { flex: none; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
@@ -139,6 +141,7 @@
       <div class="meter"><i></i></div><div class="meter"><i></i></div>
       <div class="meter"><i></i></div><div class="meter"><i></i></div>
     </div>
+    <button id="rec">Rec</button>
     <button id="mute">Mute</button>
   </header>
   <main>
@@ -397,6 +400,9 @@ function render() {
   $("status").title = `Audio ${s.audio}${s.audio_detail ? ": " + s.audio_detail : ""}`;
   $("mute").classList.toggle("on", s.muted);
   $("mute").textContent = s.muted ? "Muted" : "Mute";
+  const rec = s.rec || [false, 0];
+  $("rec").classList.toggle("on", rec[0]);
+  $("rec").textContent = rec[0] ? `Rec ${Math.floor(rec[1] / 60)}:${String(rec[1] % 60).padStart(2, "0")}` : "Rec";
   draw();
   chips();
   info();
@@ -506,6 +512,7 @@ function presets() {
 $("p_defaults").onclick = () => send("preset_defaults");
 $("p_save").onclick = () => send("preset_save");
 $("p_new").onclick = () => send("preset_save_new");
+$("rec").onclick = () => send("master_record");
 $("mute").onclick = () => send("mute", !(state && state.muted));
 
 function controls() {

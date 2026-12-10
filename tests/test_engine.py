@@ -119,6 +119,17 @@ class AudioEngineTests(unittest.TestCase):
         self.engine.synth_on("biome_orb_pluck", {"freq": 220.0}, at=9.0)
         self.assertAlmostEqual(self.engine.client.bundles[-1][0], self.engine.latency + 2.0, msg="at most 2 s")
 
+    def test_master_recording_follows_the_master_synth_on_the_output_bus(self):
+        """GIG-A: source "master" reads hardware bus 0, right after the master synth."""
+        from biome.engine.osc import build_message
+        self.engine.fx_node, self.engine.meter_node = 1002, 1003
+        node = self.engine.record_start(96, "/tmp/x.wav", source="master")
+        start = self.engine.client.sent[-1][-1]
+        self.assertEqual(start, build_message("/s_new", "biome_record2", node, 3, 1001,
+                                              "in_bus", 0, "buf", 96))
+        with self.assertRaises(ValueError):
+            self.engine.record_start(96, "/tmp/x.wav", source="elsewhere")
+
     def test_master_volume_is_clamped(self):
         self.assertEqual(self.engine.set_master_db(12), MASTER_DB_RANGE[1])
         self.assertEqual(self.engine.set_master_db(-200), MASTER_DB_RANGE[0])

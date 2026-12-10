@@ -70,6 +70,32 @@ class ControlThreadTests(unittest.TestCase):
         self.control.command("toggle_mute")
         self.assertTrue(wait_for(lambda: not self.control.snapshot().muted))
 
+    def test_master_recording_from_the_screen_is_separate_from_line_in(self):
+        """GIG-A: the REC button records BIOME's output; line in's recorder stays idle."""
+        import tempfile
+        self.control.stop()
+        folder = tempfile.mkdtemp()
+        config = load_config()
+        config["recordings"] = {"folder": folder}
+        engine = FakeEngine()
+        taken = []
+        engine.record_start = lambda buf, path, sample_format="int24", source="input": \
+            taken.append((buf, path, source)) or 7001
+        engine.record_stop = lambda node, buf: taken.append(("stop", node, buf))
+        self.control = ControlThread(config, engine=engine,
+                                     midi=MidiManager(backend=self.backend, profiles=load_profiles()))
+        self.control.start()
+        self.assertTrue(wait_for(lambda: self.control.snapshot().audio == "running"))
+        self.control.command("master_record")
+        self.assertTrue(wait_for(lambda: self.control.snapshot().master_rec[0]))
+        self.assertFalse(self.control.snapshot().recording[0])
+        buf, path, source = taken[0]
+        self.assertEqual((buf, source), (96, "master"))
+        self.assertEqual(os.path.dirname(path), folder)
+        self.control.command("master_record")
+        self.assertTrue(wait_for(lambda: not self.control.snapshot().master_rec[0]))
+        self.assertEqual(taken[1], ("stop", 7001, 96))
+
     def test_malformed_requests_are_ignored(self):
         self.control.command("set", "no.such.parameter", 1)
         self.control.command("set_position")

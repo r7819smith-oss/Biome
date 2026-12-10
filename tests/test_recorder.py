@@ -81,7 +81,7 @@ class RecorderTests(unittest.TestCase):
         r = Recorder(None, log=self.messages.append)
         r.attach(self.engine)
         self.assertFalse(r.start())
-        self.assertIn("no sample folder", self.messages[-1])
+        self.assertIn("no folder is set", self.messages[-1])
 
     def test_refuses_when_the_disk_is_nearly_full(self):
         with mock.patch.object(rec, "_free_mb", return_value=100.0):
@@ -174,6 +174,89 @@ class DemoFolderTests(unittest.TestCase):
             h = read_header(path)
             self.assertEqual(h["channels"], 2, path.name)
             self.assertTrue(3.0 < h["frames"] / h["sample_rate"] < 8.0, path.name)
+
+
+class MasterRecorderTests(unittest.TestCase):
+    """GIG-A: the master recording uses its own buffer, folder and name, apart from line in."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp()) / "BIOME Recordings"
+        self.messages, self.saved = [], []
+        self.engine = FakeRecordEngine()
+        self.sources = []
+        original = self.engine.record_start
+
+        def start(buf, path, sample_format="int24", source="input"):
+            self.sources.append(source)
+            return original(buf, path, sample_format, source)
+        self.engine.record_start = start
+        self.r = Recorder(self.root, log=self.messages.append, on_saved=self.saved.append,
+                          source="master", buffer=96, subfolder="", prefix="BIOME",
+                          what="BIOME's output", max_minutes=120.0)
+        self.r.attach(self.engine)
+
+    def test_records_the_master_into_its_own_folder(self):
+        self.assertTrue(self.r.start())
+        self.assertEqual(self.sources, ["master"])
+        kind, buf, path = self.engine.calls[0]
+        self.assertEqual(buf, 96)
+        self.assertEqual(Path(path).parent, self.root)          # no sub-folder
+        self.assertTrue(Path(path).name.startswith("BIOME 20"))
+        self.assertNotIn("Dry monitoring", " ".join(self.messages))
+        self.r.toggle()
+        self.assertEqual(self.engine.calls[1], ("stop", 7000, 96))
+        self.assertFalse(self.r.on_event(("done", "/b_close", RECORD_BUFFER)))   # line in's
+        self.assertTrue(self.r.on_event(("done", "/b_close", 96)))
+        self.assertEqual(self.saved, [Path(path)])
+
+    def test_has_a_two_hour_limit_and_line_in_keeps_thirty_minutes(self):
+        self.r.start()
+        self.r.started -= 119 * 60
+        self.r.tick()
+        self.assertTrue(self.r.recording)
+        self.r.started -= 2 * 60
+        self.r.tick()
+        self.assertFalse(self.r.recording)
+        self.assertIn("120 minutes", self.messages[-1])
+        self.assertEqual(rec.MAX_MINUTES, 30.0)
+
+
+@unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run against a real scsynth")
+class RealMasterRecordTests(unittest.TestCase):
+    """Plays a note and records the master with a real scsynth: the file is not silent."""
+
+    def test_master_recording_holds_what_was_played(self):
+        import struct
+        from biome.config import find_scsynth, load_config
+        from biome.engine.engine import AudioEngine
+        from biome.engine.server import ScsynthServer
+        config = load_config()
+        engine = AudioEngine(ScsynthServer(find_scsynth(config), config), config)
+        engine.start()
+        try:
+            root = Path(tempfile.mkdtemp()) / "BIOME Recordings"
+            saved = []
+            r = Recorder(root, on_saved=saved.append, source="master", buffer=96, subfolder="",
+                         prefix="BIOME")
+            r.attach(engine)
+            self.assertTrue(r.start())
+            engine.synth_on("biome_orb_hum", {"freq": 220.0, "amp": 0.1})
+            time.sleep(2.0)
+            r.stop()
+            end = time.monotonic() + 5
+            while not saved and time.monotonic() < end:
+                while not engine.sample_events.empty():
+                    r.on_event(engine.sample_events.get())
+                time.sleep(0.02)
+            self.assertEqual(len(saved), 1)
+            data = saved[0].read_bytes()
+            body = data[data.index(b"data") + 8:]
+            peak = max(abs(int.from_bytes(body[i:i + 3], "big", signed=True))
+                       for i in range(0, min(len(body), 600000) - 2, 3 * 7))
+            self.assertGreater(peak, 100000)          # 24-bit: full scale is 8388608
+            self.assertEqual(engine.failures, [])
+        finally:
+            engine.stop(fade_s=0.1)
 
 
 @unittest.skipUnless(ENABLED, "set BIOME_SCSYNTH_TESTS=1 to run against a real scsynth")
