@@ -298,6 +298,8 @@ class ScenePlayer:
         self.t0 = 0.0
         self.fade = 0.0
         self.phase = "idle"                 # idle, roles, gliding
+        self.expect: dict = {}              # how many living things the scene brought back
+        self.checks: list = []              # when to look again
 
     @property
     def busy(self) -> bool:
@@ -346,6 +348,9 @@ class ScenePlayer:
             return self.phase != "idle"
         if self.phase == "gliding":
             self._advance(now)
+            while self.checks and now >= self.checks[0] and self.scene is not None:
+                self.checks.pop(0)
+                self._report(self.scene, "later")
         return self.phase != "idle"
 
     def _apply(self, now: float) -> None:
@@ -355,13 +360,21 @@ class ScenePlayer:
             self.log("The instruments changed during the scene; the scene stopped.")
             self.cancel()
             return
-        if scene.keep_alive:                       # GIG-C: what was alive comes back
-            if scene.front_state:
-                s.instrument.restore_state(scene.front_state)
-            if scene.bed_state and s.bed is not None:
-                s.bed.restore_state(scene.bed_state)
-        s.apply_values(scene.front_values, self.fade)
+        if scene.keep_alive and not (scene.front_state or scene.bed_state):
+            self.log(f"Scene {self.index + 1} was saved before 'Keep what's alive' existed, so "
+                     "nothing alive is stored in it: save it again to capture what is alive now.")
+        front_alive = bool(scene.keep_alive and scene.front_state)
+        bed_alive = bool(scene.keep_alive and scene.bed_state and s.bed is not None)
+        # GIG-C (0.7.0a4): what comes back lives in the world it was saved in, so the
+        # settings of an instrument whose living things return are set at once, before
+        # they return; gliding them let the old settings (a low population limit, a
+        # short "sun absorbs after") act on the returning things first.
+        s.apply_values(scene.front_values, 0.0 if front_alive else self.fade)
         s.instrument.use_samples(scene.front_samples)
+        if front_alive:
+            s.instrument.restore_state(scene.front_state)
+        self.expect = {"front": self._alive_count(s.instrument) if front_alive else None,
+                       "bed": None}
         if s.bed is not None:
             reg = s.registry_for(type(s.bed))
             keep = getattr(s.bed, "not_in_presets", ())
@@ -370,12 +383,15 @@ class ScenePlayer:
                     continue
                 p = reg[pid]
                 target = p._clean(float(scene.bed_values.get(pid, p.default)))
-                if p.step or target == p.value:
+                if p.step or target == p.value or bed_alive:
                     if p.set(target):
                         s.bed.parameter_changed(pid)
                 else:
                     self.glides[pid] = (p, p.normalized(), p.normalized(target), target)
             s.bed.use_samples(scene.bed_samples)
+            if bed_alive:
+                s.bed.restore_state(scene.bed_state)
+                self.expect["bed"] = self._alive_count(s.bed)
             lvl = s.params["bed.level"]
             target = lvl._clean(scene.bed_level)
             if target != lvl.value:
@@ -383,6 +399,42 @@ class ScenePlayer:
                                          self.fade, target)
         self.t0 = now
         self.phase = "gliding"
+        self.checks = [now + 2.0, now + max(3.0, self.fade - 0.5)]
+        self._report(scene, "back")
+
+    # What came back, said out loud (GIG-C): a scene that should bring things back and
+    # then has none is a bug worth seeing in the message line and the log.
+
+    @staticmethod
+    def _alive_count(instrument) -> int | None:
+        if hasattr(instrument, "eco"):
+            return len(instrument.eco.organisms)
+        if hasattr(instrument, "bodies"):
+            return len(instrument.bodies)
+        return None
+
+    @staticmethod
+    def _noun(instrument, n) -> str:
+        return ("organism" if hasattr(instrument, "eco") else "object") + ("" if n == 1 else "s")
+
+    def _report(self, scene, when: str) -> None:
+        s = self.session
+        parts = []
+        for role, inst in (("front", s.instrument), ("bed", s.bed)):
+            want = (self.expect or {}).get(role)
+            if want is None or inst is None:
+                continue
+            now_n = self._alive_count(inst)
+            parts.append((f"{type(inst).name}: {now_n} {self._noun(inst, now_n)}", want, now_n))
+        if not parts:
+            return
+        if when == "back":
+            self.log(f"Scene {self.index + 1} brought back " + ", ".join(p[0] for p in parts) + ".")
+        else:
+            lost = [p[0] for p in parts if p[2] < p[1]]
+            if lost:
+                self.log(f"After the scene: fewer alive than saved ({', '.join(lost)}; saved "
+                         + ", ".join(str(p[1]) for p in parts) + ").")
 
     def _advance(self, now: float) -> None:
         s = self.session

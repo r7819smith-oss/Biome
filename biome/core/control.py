@@ -687,6 +687,8 @@ class ControlThread:
                 return
             self._scene_confirm = (-1, 0.0)
             scene = capture(self.session, name or (old.name if old else f"Scene {index + 1}"))
+            if old is not None:
+                scene.keep_alive = old.keep_alive        # saving again keeps its switch (0.7.0a4)
             self.scenes.put(index, scene)
             self._scene_now = index
             self.log(f"Saved scene {index + 1}: {scene.name}.")

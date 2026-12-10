@@ -2,6 +2,28 @@
 
 ## Current milestone
 
+**GIG-C fixes (0.7.0a4).** Roy tested 0.7.0a3 (2026-12-10 22:41): "it doesn't seem to
+consistently bring them back, sometimes not at all"; both instruments; "sometimes seemed
+to have recalled when on the scenes screen, but then when switching from picture it
+lost them all even when keep what's alive is ticked". Reproduced in the cloud? Not as
+described: every pair of starting rig and scene (MYCELIUM, ORBITAL, SEDIMENT, test voice,
+front and background) restored correctly, also through the real window with page and
+picture/controls switches. Three real faults were found and fixed: (1) saving a scene
+again built a new scene with the switch off; (2) scenes saved before 0.7.0a3 contain no
+living state and said nothing; (3) settings glided while the state was already back, so
+old settings could kill returning things. Added: a message of what came back and an
+after-check (the log `macmini.sh logs` has it). **Not proven to be the whole cause**:
+if it still fails on the mini, the message line and `macmini.sh logs` now say what was
+restored and whether it dropped. Suspects left: the "too busy for two instruments" guard
+fading the background out on the 2014 mini; objects falling into the sun.
+
+| Test | Result |
+|------|--------|
+| `tests/test_scenes.py` (2 new), `test_gui.py`: settings meet returning things; saving again keeps the switch; old scenes explain | Tested (cloud) |
+| Every rig pair x scene pair (81) with living things in MYCELIUM and ORBITAL, and the real window flow with page switches (scripts, not kept) | Tested (cloud) |
+| Full suite without the server, 791 | Tested (cloud) |
+| On the mini | Waiting for Roy |
+
 **Performance stage GIG-C: what is alive (0.7.0a3).** **GIG-B (0.7.0a2) approved by Roy
 2026-12-10 20:09** ("yes, approve"; scenes save and recall settings and swap gradually).
 Roy's brief for GIG-C: an optional scene behaviour, turned on and off in the Scenes

@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 0.7.0a4 (GIG-C fixes: living things not reliably coming back, 2026-12-10)
+
+- Roy tested 0.7.0a3: the living things did not come back consistently, sometimes not at
+  all, and once lost after leaving the Scenes screen even with the switch on.
+- **Saving a scene again no longer turns its switch off** (it did: a new save started
+  with the switch off). Name and switch are kept.
+- **Scenes saved before 0.7.0a3 hold nothing alive**, so turning the switch on for them
+  did nothing, silently. Their row now says "(alive: save again)", and recalling one
+  says so in the message line.
+- **Settings first:** when a scene brings living things back, that instrument's
+  settings are now set at once and the things return afterwards. Before, the settings
+  glided over the Swap fade while the things were already back, so the old settings
+  (a short "sun absorbs after", heavy friction, a low population limit) acted on them
+  first.
+- **It says what happened:** "Scene 2 brought back ORBITAL: 3 objects, MYCELIUM: 4
+  organisms." appears when the scene is recalled, and "After the scene: fewer alive
+  than saved ..." if the number has dropped two seconds and again near the end of the
+  fade. These messages are also in `macmini.sh logs`.
+- Not changed: ORBITAL objects that are about to fall into the sun are absorbed after
+  the recall, as they would have been anyway.
+
 ## 0.7.0a3 (Performance stage GIG-C: what is alive, 2026-12-10)
 
 - Roy approved GIG-B (0.7.0a2) and asked that keeping what is alive be an optional

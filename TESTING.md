@@ -169,6 +169,14 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## GIG-C fixes on the Mac mini (0.7.0a4)
+
+Deploy as for GIG-C (below), naming the branch; the System page should say 0.7.0a4. Scenes saved before GIG-C hold nothing alive: save them again (their row says "(alive: save again)" if the switch is on). Saving again now keeps the switch.
+
+1. Plant things, **Save** into a free scene, tick **Keep what's alive**, change everything, tap the scene. The message line says "Scene N brought back MYCELIUM: 4 organisms ..." and the things are there.
+2. Leave the Scenes page (Back), swap Picture and Controls a few times: they stay.
+3. If anything is missing at any point, note the exact steps and run `.worktrees/macmini/deploy/macmini/macmini.sh logs 200` straight after: the log now says what was brought back and whether it dropped ("After the scene: fewer alive than saved ...", "too busy for two instruments ...").
+
 ## GIG-C: keeping what is alive in a scene on the Mac mini (0.7.0a3)
 
 Deploy from the MacBook, one command at a time, naming the branch:

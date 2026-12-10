@@ -249,6 +249,36 @@ class RecallTests(unittest.TestCase):
         want = sorted((b["slot"], round(b["x"], 3), round(b["y"], 3)) for b in scene.front_state["bodies"])
         self.assertEqual(got, want)
 
+    def test_returning_things_meet_the_settings_they_were_saved_with(self):
+        """0.7.0a4: with the old settings gliding, a short 'sun absorbs after' and heavy
+        friction ate the returning objects; the settings now come first, at once."""
+        self.s.select("orbital")
+        self.settle(3)
+        for pad in ((1, 1), (6, 2), (2, 6)):
+            self._press(*pad)
+        self.settle(1)
+        scene = capture(self.s, "Safe")
+        scene.keep_alive = True
+        self.s.instrument.release_all()
+        self.s.set_from_screen("orbital.absorb", 1.0)           # hostile settings now
+        self.s.set_from_screen("orbital.friction", 1.0)
+        self.s.set_from_screen("orbital.gravity", 3.0)
+        self.settle(1)
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.assertAlmostEqual(self.s.params.value("orbital.friction"),
+                               scene.front_values["orbital.friction"], places=3)   # at once
+        self.settle(3)
+        self.assertEqual(len(self.s.instrument.bodies), 3, self.log[-3:])
+        self.assertTrue(any("brought back" in m for m in self.log))
+
+    def test_saving_again_keeps_the_switch_and_old_scenes_say_why_nothing_returns(self):
+        from biome.core.control import ControlThread
+        old = Scene("Old", "orbital", {}, {}, None, {}, {}, -6.0, keep_alive=True)    # no state
+        self.assertTrue(self.player.start(0, old))
+        self.run_until_done()
+        self.assertTrue(any("save it again" in m for m in self.log), self.log[-3:])
+
     def test_restoring_bad_state_never_breaks_the_instrument(self):
         orb = Scene("x", "orbital")
         self.s.select("orbital")

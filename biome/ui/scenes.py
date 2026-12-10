@@ -186,7 +186,8 @@ class ScenesPage(QWidget):
             view = self._views[i] if i < len(self._views) else None
             if view is not None and view.name:
                 pair = view.front + (f" + {view.bed}" if view.bed else "")
-                label = f"{i + 1}  {view.name}: {pair}" + ("  (alive)" if view.alive else "")
+                label = f"{i + 1}  {view.name}: {pair}" + (
+                    ("  (alive)" if view.has_state else "  (alive: save again)") if view.alive else "")
             else:
                 label = f"{i + 1}  (empty)"
             if row.text != label:
