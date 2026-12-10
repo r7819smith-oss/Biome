@@ -51,6 +51,30 @@ class StoreTests(unittest.TestCase):
         for path in FACTORY_DIR.rglob("*.json"):
             self.assertEqual(json.loads(path.read_text())["instrument"], path.parent.name)
 
+    def test_orbital_factory_presets(self):
+        """OR-F: seven ORBITAL presets, each naming every parameter, all in range and at
+        conservative levels; the sample preset names sounds that exist."""
+        from biome.core.parameters import build_parameters
+        from biome.instruments.orbital import Orbital
+        reg = build_parameters(Orbital)
+        own = [pid for pid in reg.ids() if not pid.startswith(("master.", "bed."))]
+        factory = [p for p in self.store.list("orbital") if p.kind == "factory"]
+        self.assertEqual(len(factory), 7)
+        for info in factory:
+            self.assertEqual(info.problem, "", info.name)
+            values = self.store.load(info, "orbital")
+            self.assertEqual(set(values), set(own), info.name)
+            for pid, v in values.items():
+                self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
+            self.assertLessEqual(values["orbital.activity"], 16)
+            for n in range(1, 5):
+                self.assertLessEqual(values[f"orbital.level_{n}"], 1.0)
+        walk = next(p for p in factory if p.name == "Sample walk")
+        sounds = self.store.load_samples(walk, "orbital")
+        self.assertEqual(set(sounds), {"bell", "pluck", "glass", "low"})
+        for rel in sounds.values():
+            self.assertTrue((FACTORY_DIR.parent / "samples" / "demo" / rel).exists(), rel)
+
     def test_mycelium_factory_presets(self):
         """2E (five) and SG-F (two) MYCELIUM presets, each naming every parameter, all in range."""
         from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters

@@ -768,5 +768,39 @@ class OrbitalTouchTests(OrbitalNoteTests):
         self.assertAlmostEqual(y1 - y0, -2.0, places=3)
 
 
+class OrbitalPresetTests(OrbitalTests):
+    """OR-F: the factory presets recall and play."""
+
+    def recall(self, name):
+        import tempfile
+        from pathlib import Path
+        from biome.core.presets import PresetStore
+        store = PresetStore(Path(tempfile.mkdtemp()))
+        info = store.find("orbital", name, "factory")
+        for pid, v in store.load(info, "orbital").items():
+            self.s.set_from_screen(pid, v)
+        self.o.use_samples(store.load_samples(info, "orbital"))
+
+    def test_every_factory_preset_recalls_and_runs_safely(self):
+        for name in ("Still orbit", "Slow bells", "Pluck lattice", "Glass storm", "Deep marimba",
+                     "Drift fog", "Sample walk"):
+            self.recall(name)
+            self.o.release_all()
+            for x, y in ((6, 3), (1, 4), (4, 6), (3, 1), (6, 6), (1, 1), (5, 1), (2, 6)):
+                self.press(x, y, velocity=110)
+            self.run_for(15)
+            self.assertLessEqual(len(self.o.bodies), 8)
+            for c in self.engine.of("synth_on"):
+                if c[2] in FAMILY_VOICE or c[2] == "biome_orb_hum":
+                    self.assertLessEqual(c[3]["amp"], 0.25, name)
+
+    def test_sample_walk_sets_every_family_to_sample_with_its_sounds(self):
+        self.recall("Sample walk")
+        self.assertEqual([self.s.params.value(f"orbital.sound_{n}") for n in range(1, 5)], [1] * 4)
+        self.assertEqual(self.o.sample_choices(),
+                         {"bell": "Pulse.wav", "pluck": "Pluck rain.wav", "glass": "Pluck rain.wav",
+                          "low": "Pulse.wav"})
+
+
 if __name__ == "__main__":
     unittest.main()
