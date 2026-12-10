@@ -1,0 +1,212 @@
+"""Scenes (milestone GIG-B): the store, the role planner, capture and recall."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from biome.core.parameters import build_parameters
+from biome.core.session import PlaySession, load_mapping
+from biome.hal.controllers import load_profiles
+from biome.hal.midi import MidiManager
+from biome.instruments import INSTRUMENTS
+from biome.instruments.mycelium import Mycelium
+from test_bed import LaneFake
+from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+
+from biome.core.scenes import (SLOTS, Scene, SceneError, ScenePlayer, SceneStore, capture,
+                               plan_roles)
+
+IDS = ["test_voice", "mycelium", "sediment", "orbital", "resonance"]
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(tempfile.mkdtemp()) / "settings" / "scenes.json"
+
+    def test_saves_and_reads_back_and_is_atomic(self):
+        store = SceneStore(self.path)
+        self.assertEqual(store.slots, [None] * SLOTS)
+        store.put(2, Scene("Dusk", "orbital", {"a": 1.0}, {"x": "A/b.wav"}, "mycelium", {"b": 2.0}, {}, -9.0))
+        again = SceneStore(self.path)
+        scene = again.get(2)
+        self.assertEqual((scene.name, scene.front, scene.bed, scene.bed_level), ("Dusk", "orbital", "mycelium", -9.0))
+        self.assertEqual(scene.front_samples, {"x": "A/b.wav"})
+        self.assertIsNone(again.get(0))
+        self.assertEqual([p.name for p in self.path.parent.iterdir()], ["scenes.json"], "no temp files left")
+
+    def test_rename_clear_and_bounds(self):
+        store = SceneStore(self.path)
+        store.put(0, Scene("A", "orbital"))
+        store.rename(0, "  New   name ")
+        self.assertEqual(store.get(0).name, "New name")
+        store.clear(0)
+        self.assertIsNone(store.get(0))
+        with self.assertRaises(SceneError):
+            store.rename(0, "x")                         # empty slot
+        with self.assertRaises(SceneError):
+            store.get(8)
+
+    def test_a_damaged_or_newer_file_is_left_alone(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text("{ not json")
+        store = SceneStore(self.path)
+        self.assertEqual(store.slots, [None] * SLOTS)
+        self.assertIn("could not be read", store.problem)
+        self.path.write_text(json.dumps({"format": "biome-scenes", "version": 99, "scenes": []}))
+        self.assertIn("could not be read", SceneStore(self.path).problem)
+
+    def test_unusable_entries_are_skipped_and_values_checked(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps({"format": "biome-scenes", "version": 1, "scenes": [
+            {"name": "ok", "front": "orbital", "front_values": {"a": 1, "b": "x", "c": True},
+             "bed": "orbital"}, "junk", {"front": 5}, None]}))
+        store = SceneStore(self.path)
+        self.assertEqual(store.get(0).front_values, {"a": 1.0})
+        self.assertIsNone(store.get(0).bed, "a scene cannot hold the same instrument twice")
+        self.assertEqual(store.slots[1:4], [None, None, None])
+
+    def test_a_failed_write_keeps_the_old_scene(self):
+        store = SceneStore(self.path)
+        store.put(0, Scene("A", "orbital"))
+        self.path.unlink()
+        self.path.mkdir()                                # a folder where the file should go
+        with self.assertRaises(SceneError):
+            store.put(0, Scene("B", "orbital"))
+        self.assertEqual(store.get(0).name, "A")
+
+
+class PlannerTests(unittest.TestCase):
+    def test_every_pair_is_reachable_from_every_pair(self):
+        states = [(f, b) for f in IDS for b in [None] + [i for i in IDS if i != f]]
+        for start in states:
+            for goal in states:
+                ops = plan_roles(start, goal, IDS)
+                self.assertLessEqual(len(ops), 4, (start, goal, ops))
+
+    def test_known_plans(self):
+        self.assertEqual(plan_roles(("orbital", None), ("orbital", None), IDS), [])
+        self.assertEqual(plan_roles(("orbital", "mycelium"), ("mycelium", "orbital"), IDS),
+                         [("select", "mycelium", True)])
+        self.assertEqual(plan_roles(("orbital", "mycelium"), ("orbital", None), IDS), [("stop",)])
+        self.assertEqual(plan_roles(("orbital", None), ("orbital", "mycelium"), IDS),
+                         [("select", "mycelium", True), ("select", "orbital", True)])
+
+    def test_unknown_instrument(self):
+        with self.assertRaises(SceneError):
+            plan_roles(("orbital", None), ("ghost", None), IDS)
+
+
+class RecallTests(unittest.TestCase):
+    """A real PlaySession with two lanes, fake hardware."""
+
+    def setUp(self):
+        self.now = 100.0
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        self.log = []
+        self.s = PlaySession(LaneFake(), midi, build_parameters(Mycelium, -18.0),
+                             load_mapping("mycelium"), Mycelium, log=self.log.append,
+                             clock=lambda: self.now, choices=list(INSTRUMENTS.values()),
+                             switch_fade_s=1.0)
+        for e in midi.drain():
+            self.s.handle(e)
+        self.player = ScenePlayer(self.s, log=self.log.append)
+
+    def run_until_done(self, limit=60.0):
+        end = self.now + limit
+        while self.player.busy and self.now < end:
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+        self.assertFalse(self.player.busy, "the scene finished")
+
+    def settle(self, seconds=2.0):
+        for _ in range(int(seconds / 0.1)):
+            self.now += 0.1
+            self.s.tick()
+
+    def roles(self):
+        return type(self.s.instrument).id, type(self.s.bed).id if self.s.bed else None
+
+    def test_capture_then_recall_restores_pair_values_and_level(self):
+        self.s.set_from_screen("mycelium.density", 0.2) if "mycelium.density" in self.s.params else None
+        self.s.select("orbital", keep=True)
+        self.settle(3)
+        self.assertEqual(self.roles(), ("orbital", "mycelium"))
+        front_pid = next(p for p in self.s.instrument_values() if p.startswith("orbital."))
+        low = self.s.params[front_pid]
+        self.s.set_from_screen(front_pid, low.from_normalized(0.25))
+        self.s.set_from_screen("bed.level", -20.0)
+        scene = capture(self.s, "Test")
+        self.assertEqual((scene.front, scene.bed, scene.bed_level), ("orbital", "mycelium", -20.0))
+        self.assertIn(front_pid, scene.front_values)
+        self.assertTrue(scene.bed_values and all(k.startswith("mycelium.") or "." in k
+                                                 for k in scene.bed_values))
+        # change everything, then recall
+        self.s.set_from_screen(front_pid, low.from_normalized(0.9))
+        self.s.set_from_screen("bed.level", -3.0)
+        self.s.select("mycelium", keep=True)          # swap: front is mycelium now
+        self.settle(3)
+        self.assertEqual(self.roles(), ("mycelium", "orbital"))
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.settle(1)
+        self.assertEqual(self.roles(), ("orbital", "mycelium"))
+        self.assertAlmostEqual(self.s.params.value(front_pid), scene.front_values[front_pid], places=3)
+        self.assertAlmostEqual(self.s.params.value("bed.level"), -20.0, places=3)
+        bed_reg = self.s.registry_for(type(self.s.bed))
+        for pid, value in scene.bed_values.items():
+            self.assertAlmostEqual(bed_reg.value(pid), value, places=3, msg=pid)
+
+    def test_a_scene_without_a_background_stops_it(self):
+        self.s.select("orbital", keep=True)
+        self.settle(3)
+        scene = Scene("Solo", "orbital", dict(self.s.instrument_values()))
+        self.assertTrue(self.player.start(1, scene))
+        self.run_until_done()
+        self.settle(2)
+        self.assertEqual(self.roles(), ("orbital", None))
+
+    def test_a_scene_can_bring_in_a_new_pair(self):
+        scene = Scene("Pair", "sediment", {}, {}, "orbital", {}, {}, -12.0)
+        self.assertTrue(self.player.start(2, scene))
+        self.run_until_done()
+        self.settle(2)
+        self.assertEqual(self.roles(), ("sediment", "orbital"))
+        self.assertAlmostEqual(self.s.params.value("bed.level"), -12.0, places=3)
+
+    def test_capture_refuses_in_the_middle_of_a_switch(self):
+        self.s.select("orbital")                     # a plain switch: fading
+        self.assertTrue(self.s.switching)
+        with self.assertRaises(SceneError):
+            capture(self.s, "x")
+
+    def test_launchpad_scene_buttons_tap_and_shift_tap(self):
+        from biome.hal.events import ControlEvent
+        taps = []
+        self.s.scene_tap = lambda i, shift: taps.append((i, shift))
+        self.s.scene_led = lambda i: (2 if i == 0 else 1 if i == 1 else 0)
+        LPP = "Launchpad Pro MK3"
+        self.s.handle(ControlEvent(LPP, "press", "right_1", 127))
+        self.s.handle(ControlEvent(LPP, "release", "right_1", 0))
+        self.s.handle(ControlEvent(LPP, "press", "corner_top_left", 127))     # Shift
+        self.s.handle(ControlEvent(LPP, "press", "right_6", 127))
+        self.s.handle(ControlEvent(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(taps, [(0, False), (5, True)])
+        leds = self.s.desired_leds(LPP)
+        driver = self.s.midi.driver(LPP)
+        white = leds[driver.led_index("right_1", None, None)]
+        saved = leds[driver.led_index("right_2", None, None)]
+        empty = leds[driver.led_index("right_3", None, None)]
+        self.assertEqual(white, (127, 127, 127))
+        self.assertGreater(sum(saved), sum(empty))
+
+    def test_an_unknown_instrument_is_refused_with_a_message(self):
+        self.assertFalse(self.player.start(0, Scene("Ghost", "ghost")))
+        self.assertIn("does not have", self.log[-1])
+        self.assertFalse(self.player.busy)
+
+
+if __name__ == "__main__":
+    unittest.main()

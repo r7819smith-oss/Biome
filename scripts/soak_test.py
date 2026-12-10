@@ -397,10 +397,16 @@ def main() -> int:
                     help="--sediment with MYCELIUM playing in the background (BG-A)")
     ap.add_argument("--orbital", action="store_true",
                     help="simulated playing of ORBITAL (OR-A)")
+    ap.add_argument("--scenes", action="store_true",
+                    help="four saved scenes (different pairs of instruments), recalled at random (GIG-B)")
     ap.add_argument("--record", action="store_true",
                     help="record the master output for the whole run and check the file (GIG-A)")
     args = ap.parse_args()
     args.sediment = args.sediment or args.bed
+    if args.scenes:                     # scenes and settings in a temporary folder
+        import os
+        import tempfile
+        os.environ["BIOME_SETTINGS"] = str(Path(tempfile.mkdtemp(prefix="biome-soak-")) / "settings.json")
     if args.sediment:                   # keep fossils and settings out of the real folders
         import os
         import tempfile
@@ -476,8 +482,35 @@ def main() -> int:
     next_screen = time.monotonic() + 3
     screen_actions = 0
 
+    scene_count = 0
+    if args.scenes:
+        for slot, (front, bed) in enumerate((("orbital", "mycelium"), ("sediment", "orbital"),
+                                              ("mycelium", None), ("test_voice", "sediment"))):
+            control.command("stop_bed")
+            time.sleep(0.3)
+            control.command("select_instrument", bed or front)
+            time.sleep(2.5)
+            if bed:
+                control.command("select_instrument", front, True)
+                time.sleep(1.0)
+            control.command("set", "bed.level", -6.0 - 3 * slot)
+            control.command("scene_save_now", slot, f"Soak {slot + 1}")
+            time.sleep(0.5)
+        print("Scenes saved:", [v.name for v in control.snapshot().scenes if v.name])
+
     def screen_action():
+        nonlocal scene_count
         r = screen_rng.random()
+        if args.scenes:
+            if r < 0.85:
+                control.command("scene_recall", screen_rng.randrange(4))
+                scene_count += 1
+            elif r < 0.93:
+                control.command("screen_note", True)
+                control.command("screen_note", False)
+            else:
+                control.command("all_off")
+            return
         if r < 0.45:
             control.command("preset_recall", screen_rng.choice(factory), "factory")
         elif r < 0.55:
@@ -641,6 +674,10 @@ def main() -> int:
     if tone is not None and control.engine is not None:
         control.engine.client.send("/n_set", tone, "gate", 0)
         time.sleep(3.5)
+    if args.scenes:
+        print(f"Scene recalls: {scene_count}. In the end: {control.snapshot().instrument}"
+              f" + {control.snapshot().bed or 'nothing'}.")
+        control.command("stop_bed")
     if args.bed:
         bed_seen = control.snapshot().bed
         print(f"In the background at the end: {bed_seen or 'nothing'}.")

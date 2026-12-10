@@ -16,6 +16,7 @@ from .home import HomePage
 from .picture import InstrumentPicture
 from .presets import PresetPage
 from .samples import SamplesPage
+from .scenes import ScenesPage
 from .system import INPUT_IDS, SystemPage
 from .widgets import LevelMeter, ParamSlider, StatusLight, TouchButton, _font
 
@@ -117,6 +118,9 @@ class MainWindow(QWidget):
         side.addWidget(self.voices)
         side.addWidget(self.preset_label)
         side.addWidget(self.presets_button)
+        self.scenes_button = TouchButton("Scenes", theme.ACCENT)
+        self.scenes_button.clicked.connect(lambda: self._show_page("scenes"))
+        side.addWidget(self.scenes_button)
         side.addWidget(self.note)
         side.addWidget(self.all_off)
         self.side = side
@@ -164,6 +168,8 @@ class MainWindow(QWidget):
         self.system.back.connect(lambda: self._show_page(None))
         self.system.picture_changed.connect(self._picture_chosen)
         self.system.rate_changed.connect(self._rate_chosen)
+        self.scenes = ScenesPage(control)        # GIG-B
+        self.scenes.back.connect(lambda: self._show_page(None))
         self.samples = SamplesPage(control)      # SL-C
         self.samples.back.connect(lambda: self._show_page(None))
         self.setAcceptDrops(True)                # drop sound files on the window (SL-D)
@@ -179,6 +185,7 @@ class MainWindow(QWidget):
         self.pages.addWidget(self.presets)
         self.pages.addWidget(self.system)
         self.pages.addWidget(self.samples)
+        self.pages.addWidget(self.scenes)
 
         self.message = QLabel("")
         self.message.setTextInteractionFlags(Qt.NoTextInteraction)
@@ -270,7 +277,7 @@ class MainWindow(QWidget):
             self._show_page(None)
         elif self.pages.currentWidget() is self.samples and self.samples.editing:
             self.samples.close_edit()                 # Esc cancels renaming first
-        elif self.pages.currentWidget() in (self.presets, self.system, self.samples):
+        elif self.pages.currentWidget() in (self.presets, self.system, self.samples, self.scenes):
             self._show_page(None)
         elif self.isFullScreen():
             self.showNormal()
@@ -384,7 +391,7 @@ class MainWindow(QWidget):
         self.title.setFont(_font(theme.BASE_FONT * 1.6 * scale, bold=True))
         self.title.setStyleSheet(f"color: {theme.ACCENT}; letter-spacing: {int(3 * scale)}px;")
         self.home_button.set_scale(scale, 0.8)
-        self.home_button.setFixedWidth(int((270 if self._bed else 130) * scale))
+        self.home_button.setFixedWidth(int((200 if self._bed else 130) * scale))
         self.notice.setFont(_font(theme.BASE_FONT * 1.1 * scale))
         self.notice.setStyleSheet(f"color: {theme.TEXT_DIM};")
         self.home.set_scale(scale)
@@ -395,6 +402,7 @@ class MainWindow(QWidget):
         self.picture.set_scale(scale)
         self.system.set_scale(scale)
         self.samples.set_scale(scale)
+        self.scenes.set_scale(scale)
         for label in (self.voices, self.message, self.preset_label):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -417,6 +425,8 @@ class MainWindow(QWidget):
         self.all_off.set_scale(scale)
         self.presets_button.set_scale(scale)
         self.presets_button.setFixedWidth(int(170 * scale))
+        self.scenes_button.set_scale(scale)
+        self.scenes_button.setFixedWidth(int(170 * scale))
         self.presets.set_scale(scale)
         side_width = int(170 * scale)
         self.note.setFixedWidth(side_width)
@@ -443,7 +453,7 @@ class MainWindow(QWidget):
             name = snap.instrument or "Instruments"
             self.home_button.text = self.home_button.on_text = \
                 f"{name} + {snap.bed}" if snap.bed else name
-            self.home_button.setFixedWidth(int((270 if snap.bed_id else 130) * self.scale))
+            self.home_button.setFixedWidth(int((200 if snap.bed_id else 130) * self.scale))
             self.home_button.update()
         if snap.control_groups != self._groups:     # an instrument or Sound switch changed
             self._build_tabs(snap)
@@ -453,7 +463,7 @@ class MainWindow(QWidget):
             self._follow_nav(snap)
         self.home.set_cursor(snap.nav_cursor)
         page = {"instruments": self.home, "presets": self.presets, "system": self.system,
-                "samples": self.samples}.get(self._page, self.play_page)
+                "samples": self.samples, "scenes": self.scenes}.get(self._page, self.play_page)
         if self.pages.currentWidget() is not page:
             self.pages.setCurrentWidget(page)
         if page is self.presets:
@@ -462,6 +472,8 @@ class MainWindow(QWidget):
             self.system.show_snapshot(snap)
         elif page is self.samples:
             self.samples.show_snapshot(snap)
+        elif page is self.scenes:
+            self.scenes.show_snapshot(snap)
         elif self.view.currentWidget() is self.picture:
             colour = next((v.colour for v in snap.instruments if v.id == snap.instrument_id),
                           (120, 120, 120))

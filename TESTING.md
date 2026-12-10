@@ -169,6 +169,39 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## GIG-B: scenes on the Mac mini (0.7.0a2)
+
+Deploy from the MacBook, one command at a time, naming the branch:
+
+    cd ~/Biome
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+`status` and the System page should say 0.7.0a2. Headphones or speakers.
+
+First the tidy (your screenshot):
+
+1. The top bar: the lights (Audio, Control, Launchpad, DSP) are separate, with no overlap, also with a background instrument playing.
+2. System page: sound out and sound in on their own rows, the four sliders two to a row, "Picture" and "Screen" side by side, the notes below; the page scrolls (drag the bar) if it is taller than the window. Nothing is drawn over anything else.
+
+Scenes:
+
+3. Play ORBITAL with a MYCELIUM background (Instruments page, Shift + pick). Set a few things you like, then open **Scenes** (button under Presets). Tap row 1, type a name, press "Save what is playing here". The row now reads "1 name: ORBITAL + MYCELIUM".
+4. Change things a lot (move controls, swap the instruments, even stop the background). Tap row 1: over the Swap fade the instruments change places, and the settings and levels glide back. Listen for clicks or jumps; the fade length is the System page's Swap fade.
+5. Save a second scene with different instruments (for example SEDIMENT in front, ORBITAL behind) in row 2. Tap between 1 and 2 a few times, also quickly: the second tap takes over from the first.
+6. Saving over a saved scene needs a second tap ("Tap again to replace"). Clear needs a second tap too.
+7. Launchpad Pro, right-hand buttons 1 to 6: dim when empty, blue when saved, white for the one last recalled. Tap recalls. Shift + tap saves what is playing into it (Shift + tap again within 4 seconds to replace a saved one). The message line says what happened.
+8. Master volume and Mute are not part of a scene: a recall does not change them.
+9. Phone or iPad page: the **Scenes** tab recalls scenes (saving is on the screen or Launchpad for now).
+10. Quit BIOME, start it again: the scenes are still there.
+11. Anything odd: the message line wording, how long the change takes, whether Cut would be better than a fade, whether you want scenes on the Launchpad X or Launch Control too.
+
+Tested in the cloud only: saving, recalling, role changes between every pair of instruments, and a nine-minute random soak (110 recalls) with no leaked synths.
+
 ## GIG-A: master recording on the Mac mini (0.7.0a1)
 
 Deploy from the MacBook, one command at a time. `deploy` sends the branch named in `deploy/macmini/deploy.env` (the ORBITAL line, 0.6.0) unless you name a branch, and it ignores what ~/Biome has checked out, so name this build's branch:

@@ -1,0 +1,357 @@
+"""Scenes (Performance stage, milestone GIG-B; DESIGN_SPEC.md R15, AD-54).
+
+A scene is a whole-rig setting for a gig: which instrument is in front, which (if any)
+plays in the background, every parameter of both, their chosen sounds and the
+background level. Recalling one changes the rig over the Swap fade (System page):
+levels and settings glide, instruments change places the way the Instruments page
+does. A scene is settings, not a recording and not a living state (objects, organisms
+and the sound memory are not kept; that is GIG-C). Master volume and Mute are never in
+a scene: they are safety controls.
+
+- `SceneStore` keeps eight slots in one small JSON file beside the settings.
+- `plan_roles` finds the shortest list of the session's own role changes that turns
+  the instruments now playing into the scene's pair.
+- `ScenePlayer` runs a recall on the control thread, a little each pass, so it never
+  blocks the audio or a controller.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import time
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .parameters import SHARED_PARAMETER_IDS
+
+FORMAT = "biome-scenes"
+VERSION = 1
+SLOTS = 8
+MAX_NAME = 30
+
+
+class SceneError(Exception):
+    """A scene operation that cannot be done; the message is for the player."""
+
+
+@dataclass
+class Scene:
+    name: str
+    front: str                                  # instrument id
+    front_values: dict = field(default_factory=dict)
+    front_samples: dict = field(default_factory=dict)
+    bed: str | None = None                      # instrument id, or None: no background
+    bed_values: dict = field(default_factory=dict)
+    bed_samples: dict = field(default_factory=dict)
+    bed_level: float = -6.0                     # dB
+    saved: str = ""
+
+    def to_json(self) -> dict:
+        return {"name": self.name, "front": self.front, "front_values": self.front_values,
+                "front_samples": self.front_samples, "bed": self.bed,
+                "bed_values": self.bed_values, "bed_samples": self.bed_samples,
+                "bed_level": self.bed_level, "saved": self.saved}
+
+    @staticmethod
+    def from_json(data) -> "Scene | None":
+        """A scene from the file, or None if it is not usable (damaged entries are
+        skipped, never fatal)."""
+        if not isinstance(data, dict) or not isinstance(data.get("front"), str):
+            return None
+
+        def numbers(d) -> dict:
+            return {str(k): float(v) for k, v in (d if isinstance(d, dict) else {}).items()
+                    if isinstance(v, (int, float)) and not isinstance(v, bool)}
+
+        def sounds(d) -> dict:
+            return {str(k): v for k, v in (d if isinstance(d, dict) else {}).items()
+                    if isinstance(v, str) and v}
+
+        bed = data.get("bed")
+        level = data.get("bed_level", -6.0)
+        return Scene(name=clean_name(data.get("name", "Scene"), fallback=True),
+                     front=data["front"], front_values=numbers(data.get("front_values")),
+                     front_samples=sounds(data.get("front_samples")),
+                     bed=bed if isinstance(bed, str) and bed and bed != data["front"] else None,
+                     bed_values=numbers(data.get("bed_values")),
+                     bed_samples=sounds(data.get("bed_samples")),
+                     bed_level=float(level) if isinstance(level, (int, float)) else -6.0,
+                     saved=str(data.get("saved", "")))
+
+
+def clean_name(name, fallback: bool = False) -> str:
+    name = " ".join(str(name).split())[:MAX_NAME]
+    if not name:
+        if fallback:
+            return "Scene"
+        raise SceneError("A scene needs a name.")
+    return name
+
+
+class SceneStore:
+    """Eight slots, each a Scene or None, in `scenes.json`. Written whole, to a temporary
+    file first, so a crash never leaves half a file. A damaged or newer file is left
+    alone and the slots start empty (the next save then replaces it)."""
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.slots: list[Scene | None] = [None] * SLOTS
+        self.problem = ""
+        self.load()
+
+    def load(self) -> None:
+        self.slots, self.problem = [None] * SLOTS, ""
+        if not self.path.exists():
+            return
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+            if data.get("format") != FORMAT or int(data.get("version", 0)) > VERSION:
+                raise ValueError("not a scenes file this BIOME can read")
+            for i, item in enumerate(list(data.get("scenes", []))[:SLOTS]):
+                self.slots[i] = Scene.from_json(item)
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            self.slots = [None] * SLOTS
+            self.problem = f"The scenes file could not be read ({exc}); starting empty."
+
+    def _write(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        data = {"format": FORMAT, "version": VERSION,
+                "scenes": [s.to_json() if s else None for s in self.slots]}
+        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".scenes-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=1)
+            os.replace(tmp, self.path)
+        except OSError:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    @staticmethod
+    def _index(i: int) -> int:
+        if not 0 <= int(i) < SLOTS:
+            raise SceneError(f"There is no scene {int(i) + 1}.")
+        return int(i)
+
+    def put(self, i: int, scene: Scene) -> None:
+        i = self._index(i)
+        scene.saved = time.strftime("%Y-%m-%dT%H:%M:%S")
+        old, self.slots[i] = self.slots[i], scene
+        try:
+            self._write()
+        except OSError as exc:
+            self.slots[i] = old
+            raise SceneError(f"Scene not saved: {exc.strerror or exc}.") from exc
+
+    def clear(self, i: int) -> None:
+        i = self._index(i)
+        old, self.slots[i] = self.slots[i], None
+        try:
+            self._write()
+        except OSError as exc:
+            self.slots[i] = old
+            raise SceneError(f"Scene not cleared: {exc.strerror or exc}.") from exc
+
+    def rename(self, i: int, name: str) -> None:
+        i = self._index(i)
+        scene = self.slots[i]
+        if scene is None:
+            raise SceneError(f"Scene {i + 1} is empty.")
+        old, scene.name = scene.name, clean_name(name)
+        try:
+            self._write()
+        except OSError as exc:
+            scene.name = old
+            raise SceneError(f"Scene not renamed: {exc.strerror or exc}.") from exc
+
+    def get(self, i: int) -> Scene | None:
+        return self.slots[self._index(i)]
+
+
+# Capture -----------------------------------------------------------------------------
+
+def capture(session, name: str) -> Scene:
+    """The rig as it is now. Refuses while instruments are changing over, because the
+    pair is not settled."""
+    if session.switching:
+        raise SceneError("Wait for the instrument change to finish, then save the scene.")
+    front = session.instrument
+    bed = session.bed
+    scene = Scene(name=clean_name(name), front=type(front).id,
+                  front_values=session.instrument_values(),
+                  front_samples=dict(front.sample_choices() or {}))
+    if bed is not None:
+        scene.bed = type(bed).id
+        scene.bed_values = _registry_values(session, bed)
+        scene.bed_samples = dict(bed.sample_choices() or {})
+        scene.bed_level = float(session.params.value("bed.level"))
+    return scene
+
+
+def _registry_values(session, instrument) -> dict:
+    reg = session.registry_for(type(instrument))
+    keep = getattr(instrument, "not_in_presets", ())
+    return {pid: reg.value(pid) for pid in reg.ids()
+            if pid not in SHARED_PARAMETER_IDS and pid not in keep}
+
+
+# Changing the rig --------------------------------------------------------------------
+
+def _step(state: tuple, op: tuple) -> tuple:
+    """What one of the session's role changes does to (front, bed) (Session.select with
+    and without keep, and stop_bed)."""
+    front, bed = state
+    kind = op[0]
+    if kind == "stop":
+        return (front, None)
+    target, keep = op[1], op[2]
+    if target == front:
+        return state
+    if keep:
+        return (target, front)                     # swap, or start it with the front behind
+    if target == bed:
+        return (target, None)                      # the background comes forward
+    return (target, bed)                           # a plain switch: the background stays
+
+
+def plan_roles(current: tuple, target: tuple, ids: list) -> list:
+    """The shortest list of role changes, [("select", id, keep) | ("stop",)], from
+    `current` = (front id, bed id or None) to `target`. Raises SceneError if the scene
+    needs an instrument this BIOME does not have."""
+    for needed in target:
+        if needed is not None and needed not in ids:
+            raise SceneError(f"This scene uses {needed}, which BIOME does not have.")
+    if current == target:
+        return []
+    ops = [("stop",)] + [("select", i, k) for i in ids for k in (True, False)]
+    seen = {current: []}
+    queue = deque([current])
+    while queue:
+        state = queue.popleft()
+        for op in ops:
+            nxt = _step(state, op)
+            if nxt not in seen:
+                seen[nxt] = seen[state] + [op]
+                if nxt == target:
+                    return seen[nxt]
+                queue.append(nxt)
+    raise SceneError("This scene cannot be reached from the instruments playing now.")
+
+
+class ScenePlayer:
+    """Runs one recall. `tick(now)` is called every control pass; it returns True while
+    a recall is under way. Order: change roles (waiting for each to finish), then apply
+    the settings over `fade` seconds. A newer recall replaces an older one."""
+
+    def __init__(self, session, log=None):
+        self.session = session
+        self.log = log or (lambda text: None)
+        self.scene: Scene | None = None
+        self.index = -1
+        self.ops: list = []
+        self.glides: dict = {}              # bed parameter id -> (param, start, target, exact)
+        self.t0 = 0.0
+        self.fade = 0.0
+        self.phase = "idle"                 # idle, roles, gliding
+
+    @property
+    def busy(self) -> bool:
+        return self.phase != "idle"
+
+    def set_session(self, session) -> None:
+        self.session = session
+        self.cancel()
+
+    def cancel(self) -> None:
+        self.phase, self.scene, self.ops, self.glides = "idle", None, [], {}
+
+    def start(self, index: int, scene: Scene) -> bool:
+        s = self.session
+        ids = [c.id for c in s.choices]
+        current = (type(s.instrument).id, type(s.bed).id if s.bed is not None else None)
+        try:
+            ops = plan_roles(current, (scene.front, scene.bed), ids)
+        except SceneError as exc:
+            self.log(str(exc))
+            return False
+        self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
+        self.fade = max(0.5, float(s.swap_fade()))
+        self.phase = "roles"
+        self.log(f"Scene {index + 1}: {scene.name}" + (f" (over {self.fade:g} s)" if
+                                                       ops or scene.front_values else ""))
+        return True
+
+    def tick(self, now: float) -> bool:
+        if self.phase == "idle":
+            return False
+        s = self.session
+        if self.phase == "roles":
+            if s.switching:
+                return True                          # a role change is still fading
+            if self.ops:
+                op = self.ops.pop(0)
+                if op[0] == "stop":
+                    s.stop_bed()
+                elif not s.select(op[1], keep=op[2]):
+                    self.log("The scene could not change the instruments.")
+                    self.cancel()
+                    return False
+                return True
+            self._apply(now)
+            return self.phase != "idle"
+        if self.phase == "gliding":
+            self._advance(now)
+        return self.phase != "idle"
+
+    def _apply(self, now: float) -> None:
+        s, scene = self.session, self.scene
+        if type(s.instrument).id != scene.front or \
+                (type(s.bed).id if s.bed is not None else None) != scene.bed:
+            self.log("The instruments changed during the scene; the scene stopped.")
+            self.cancel()
+            return
+        s.apply_values(scene.front_values, self.fade)
+        s.instrument.use_samples(scene.front_samples)
+        if s.bed is not None:
+            reg = s.registry_for(type(s.bed))
+            keep = getattr(s.bed, "not_in_presets", ())
+            for pid in reg.ids():
+                if pid in SHARED_PARAMETER_IDS or pid in keep:
+                    continue
+                p = reg[pid]
+                target = p._clean(float(scene.bed_values.get(pid, p.default)))
+                if p.step or target == p.value:
+                    if p.set(target):
+                        s.bed.parameter_changed(pid)
+                else:
+                    self.glides[pid] = (p, p.normalized(), p.normalized(target), target)
+            s.bed.use_samples(scene.bed_samples)
+            lvl = s.params["bed.level"]
+            target = lvl._clean(scene.bed_level)
+            if target != lvl.value:
+                s._glide["bed.level"] = (lvl.normalized(), lvl.normalized(target), now,
+                                         self.fade, target)
+        self.t0 = now
+        self.phase = "gliding"
+
+    def _advance(self, now: float) -> None:
+        s = self.session
+        if s.bed is None or type(s.bed).id != self.scene.bed:
+            self.glides = {}                         # the background changed: leave it be
+        f = min(1.0, (now - self.t0) / self.fade)
+        for pid, (p, start, target, exact) in list(self.glides.items()):
+            if f >= 1.0:
+                value = exact
+                del self.glides[pid]
+            else:
+                value = p.from_normalized(start + (target - start) * f)
+            if p.set(value) and s.bed is not None:
+                s.bed.parameter_changed(pid)
+        if f >= 1.0 and not self.glides and "bed.level" not in s._glide:
+            self.phase = "idle"
+            self.scene = None

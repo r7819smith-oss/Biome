@@ -292,6 +292,8 @@ class WebRemote:
             "audio": snap.audio, "audio_detail": snap.audio_detail,
             "muted": snap.muted,
             "rec": [bool(snap.master_rec[0]), int(snap.master_rec[1])],
+            "scenes": [[v.name, v.front, v.bed] for v in snap.scenes],
+            "scene_now": snap.scene_now, "scene_busy": snap.scene_busy,
             "instrument": snap.instrument, "instrument_id": snap.instrument_id,
             "switching": snap.switching,
             "params": params, "groups": groups,
@@ -353,6 +355,10 @@ class WebRemote:
             self.control.command(name, args[0])
         elif name in ("toggle_mute", "master_record", "all_off", "preset_defaults", "preset_save") and not args:
             self.control.command(name)
+        elif name == "scene_recall" and len(args) == 1 and isinstance(args[0], int) and \
+                not isinstance(args[0], bool) and 0 <= args[0] < len(snap.scenes) and \
+                snap.scenes[args[0]].name:
+            self.control.command(name, args[0])
         elif name == "preset_save_new" and len(args) <= 1 and \
                 all(isinstance(a, str) and len(a) <= 60 for a in args):
             self.control.command(name, *(a.strip() for a in args))

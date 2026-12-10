@@ -655,6 +655,19 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-54 Scenes. Adopted 2026-12-10 (GIG-B).
+A scene is settings, not state: the two instruments' parameter values, sounds and the
+background level (`biome/core/scenes.py`; master volume, Mute and `not_in_presets` are
+never in one). Recall is a small state machine on the control thread (`ScenePlayer`):
+the shortest list of the session's own role changes (`Session.select` with and without
+`keep`, `stop_bed`), found by a breadth-first search over (front, background) pairs and
+run one per control pass, each waiting for the last fade; then the front's values go
+through `Session.apply_values` over the Swap fade, the background's through a glide in
+the player (its registry is not the session's), and `bed.level` through the session's
+own glide list. No new audio path: everything uses messages the instruments already
+handle. `scenes.json` sits beside the settings and is replaced atomically. Launchpad
+buttons are shared actions (`scene_1`-`scene_6`) so they work on every instrument.
+
 ### AD-53 Master recording. Adopted 2026-12-10 (GIG-A).
 BIOME's own output is recorded by the same DiskOut path as line-in recording (AD-34):
 `AudioEngine.record_start(..., source="master")` adds `biome_record2` directly after

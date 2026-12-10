@@ -33,12 +33,24 @@ from .presets import PresetError, PresetStore, user_preset_dir
 from .sample_grid import SampleGrid, grid_path
 from .trim import Trimmer
 from .recorder import FileEditor, Importer, Recorder
+from .scenes import SLOTS as SCENE_SLOTS, SceneError, ScenePlayer, SceneStore, capture
 from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
 from .session import PlaySession, load_mapping
 
 MASTER_BUFFER = 96             # the master recording's buffer (80-95 fossils, 97-98 memory, 99 line in)
 MASTER_MAX_MINUTES = 120.0     # 24-bit 48 kHz stereo: about 2 GB, far below WAV's 4 GB limit
+
+
+@dataclass(frozen=True)
+class SceneView:
+    """One scene slot for the screens (GIG-B)."""
+    name: str = ""                       # empty: nothing saved here
+    front: str = ""                      # instrument names
+    bed: str = ""
+
+
+SCENE_CONFIRM_S = 4.0                    # a second save within this replaces a saved scene
 
 
 @dataclass(frozen=True)
@@ -125,6 +137,9 @@ class Snapshot:
     audition_db: float = -12.0           # audition level before the master (SL-C)
     recording: tuple = (False, 0.0, "")  # (recording, seconds, file name) (SL-D)
     master_rec: tuple = (False, 0.0, "")  # the same for the master recording (GIG-A)
+    scenes: tuple = ()                   # (GIG-B) eight SceneView, saved or empty
+    scene_now: int = -1                  # the scene last recalled (0-7), or -1
+    scene_busy: bool = False             # a scene is still changing the rig
     importing: bool = False              # files are being copied into the library (SL-D)
     outputs: tuple = ()                  # (AO-A) the computer's output devices, by name
     output_choice: str | None = None     # the chosen output, or None: follow the Mac's setting
@@ -173,6 +188,11 @@ class ControlThread:
         user_dir = presets.get("user_dir") or user_preset_dir(
             user_settings_path(config.get("platform", "macos")))
         self.presets = PresetStore(user_dir)
+        self.scenes = SceneStore(user_settings_path(config.get("platform", "macos")).parent
+                                 / "scenes.json")                      # GIG-B
+        self.scene_player: ScenePlayer | None = None
+        self._scene_now = -1
+        self._scene_confirm = (-1, 0.0)          # (slot, when) waiting for a second save
         self._current: dict[str, tuple] = {}     # instrument id -> (PresetInfo, values)
         self._preset_views: tuple = ()
         self._presets_for = None
@@ -548,6 +568,11 @@ class ControlThread:
         self.session = session
         session.preset_step = lambda step: self._preset_step(session, step)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
+        self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
+        session.scene_tap = self._scene_tap
+        session.scene_led = self._scene_led
+        if self.scenes.problem:
+            self.log(self.scenes.problem)
         session.sample_ok = lambda rel: self._sample_ok(session, rel)   # NAV-B
         session.sample_tap = self._sample_tap                            # SP-A
         session.slot_action = lambda kind, i: self._slot_action(session, kind, i)   # SP-B
@@ -618,6 +643,59 @@ class ControlThread:
             self._samples_line = line
             self.log(line)
         session.tick()
+        if self.scene_player is not None:
+            self.scene_player.tick(session.clock())
+
+    # Scenes (GIG-B) -------------------------------------------------------------
+
+    def _scene_tap(self, index: int, shift: bool) -> None:
+        """A scene button: tap recalls, Shift + tap saves."""
+        if shift:
+            self._scene_save(index)
+        else:
+            self._scene_recall(index)
+
+    def _scene_led(self, index: int) -> int:
+        if not 0 <= index < SCENE_SLOTS or self.scenes.slots[index] is None:
+            return 0
+        return 2 if index == self._scene_now else 1
+
+    def _scene_recall(self, index: int) -> None:
+        try:
+            scene = self.scenes.get(index)
+        except SceneError as exc:
+            self.log(str(exc))
+            return
+        if scene is None:
+            self.log(f"Scene {index + 1} is empty: Shift + tap saves what is playing into it.")
+            return
+        if self.scene_player.start(index, scene):
+            self._scene_now = index
+
+    def _scene_save(self, index: int, name: str = "", force: bool = False) -> None:
+        """Save what is playing into a slot; a saved scene needs a second tap within
+        SCENE_CONFIRM_S, so it is not replaced by a slip."""
+        try:
+            old = self.scenes.get(index)
+            now = time.monotonic()
+            armed = self._scene_confirm[0] == index and now - self._scene_confirm[1] <= SCENE_CONFIRM_S
+            if old is not None and not armed and not force:
+                self._scene_confirm = (index, now)
+                self.log(f"Scene {index + 1} ({old.name}) is saved: save again to replace it.")
+                return
+            self._scene_confirm = (-1, 0.0)
+            scene = capture(self.session, name or (old.name if old else f"Scene {index + 1}"))
+            self.scenes.put(index, scene)
+            self._scene_now = index
+            self.log(f"Saved scene {index + 1}: {scene.name}.")
+        except SceneError as exc:
+            self.log(str(exc))
+
+    def _scene_view(self) -> tuple:
+        names = {c.id: c.name for c in self._choices}
+        return tuple(SceneView(s.name, names.get(s.front, s.front),
+                               names.get(s.bed, s.bed) if s.bed else "") if s else SceneView()
+                     for s in self.scenes.slots)
 
     def _internal_error(self, exc: Exception) -> None:
         import sys
@@ -653,6 +731,24 @@ class ControlThread:
                     session.all_off()
                 elif name == "select_instrument":       # instrument id (, keep: BG-A)
                     session.select(str(args[0]), keep=bool(args[1]) if len(args) > 1 else False)
+                elif name == "scene_recall":            # GIG-B: slot
+                    self._scene_recall(int(args[0]))
+                elif name == "scene_save":              # slot (, name): asks again if it is saved
+                    self._scene_save(int(args[0]), str(args[1]) if len(args) > 1 else "")
+                elif name == "scene_save_now":          # slot (, name): the screen has asked already
+                    self._scene_save(int(args[0]), str(args[1]) if len(args) > 1 else "", force=True)
+                elif name == "scene_clear":
+                    try:
+                        self.scenes.clear(int(args[0]))
+                        self._scene_now = -1 if self._scene_now == int(args[0]) else self._scene_now
+                        self.log(f"Scene {int(args[0]) + 1} cleared.")
+                    except SceneError as exc:
+                        self.log(str(exc))
+                elif name == "scene_rename":            # slot, name
+                    try:
+                        self.scenes.rename(int(args[0]), str(args[1]))
+                    except SceneError as exc:
+                        self.log(str(exc))
                 elif name == "stop_bed":                # BG-A: fade the background out
                     session.stop_bed()
                 elif name == "selector":                # True / False: open or close it
@@ -1021,6 +1117,8 @@ class ControlThread:
             audition_db=self.audition.level_db,
             recording=self.recorder.view(),
             master_rec=self.master_recorder.view(),
+            scenes=self._scene_view(), scene_now=self._scene_now,
+            scene_busy=bool(self.scene_player and self.scene_player.busy),
             importing=self.importer.busy,
             inputs=self._inputs, input_choice=self.input_choice,
             input_now=self._input_now if self.engine is not None else "",

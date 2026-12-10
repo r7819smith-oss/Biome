@@ -2,7 +2,41 @@
 
 ## Current milestone
 
-**Performance stage GIG-A: master recording (0.7.0a1).** Roy approved ORBITAL 0.6.0rc1
+**Performance stage GIG-B: scenes (0.7.0a2).** **GIG-A (0.7.0a1) approved by Roy
+2026-12-10 18:47** ("approved"; recording works, files land in Music). With it he
+reported the System page "very crowded" and the status lights overlapping, which was a
+small fix done first (below), then GIG-B per the approved plan. Built: `biome/core/scenes.py`
+(`SceneStore`: eight slots in `scenes.json` beside the settings, atomic write;
+`capture`: the front and background instruments' parameter values (not master volume,
+Mute, or `not_in_presets`), chosen sounds and the background level; `plan_roles`: a
+breadth-first search over the session's own role changes, at most four steps for any
+pair; `ScenePlayer`: runs a recall one step per control pass: role changes (waiting
+for each fade), then front settings through `apply_values` over the Swap fade, the
+background's settings glided by the player, `bed.level` through the session's own
+glide). Control commands `scene_recall`, `scene_save` (asks again if the slot is
+saved), `scene_save_now`, `scene_clear`, `scene_rename`; the snapshot has `scenes`,
+`scene_now`, `scene_busy`. Screen: Scenes page (button under Presets). Launchpad Pro:
+`scene_1`-`scene_6` on right_1-6 (global.json, shared actions): tap recalls, Shift +
+tap saves. Phone page: Scenes tab, recall only.
+
+Small decisions: a recall takes the Swap fade (System page, default 8 s); there is no
+separate Cut yet (set Swap fade low). Hardware has six scene buttons, the screen eight;
+the Launchpad X and Launch Control have none yet. Scenes keep settings, not living
+state (GIG-C). Saving a saved scene needs a second tap (4 s) so a slip cannot replace
+it. A scene that names an instrument BIOME does not have says so and does nothing.
+The top bar with a background instrument is still too wide for the small 800x480
+screen (it fits Roy's mini window); noted, not fixed.
+
+| Test | Result |
+|------|--------|
+| `tests/test_scenes.py` (14): store (save, read, atomic, damaged, newer, bad entries, failed write), every pair reachable in at most four role changes, real PlaySession recalls (values, background level, no background, new pair, refusal mid-switch, unknown instrument), Launchpad button tap, Shift + tap and LEDs | Tested (cloud) |
+| `tests/test_gui.py` (2 new), `test_web.py` (1 new): scenes through the control thread; the top bar fits at 1340x735 with a background and at 800x480 | Tested (cloud) |
+| Full suite without the server, 786 | Tested (cloud) |
+| Soak `--scenes --record --window` 9 min: 110 recalls, PASSED, 6 synths left, worst pass 8.7 ms, 0 late, no errors; recording 160.5 MB for 559 s | Tested (cloud), JACK dummy |
+| Screens: top bar, System page, Scenes page (offscreen render at 1340x735 and 800x480) | Checked (cloud) |
+| On the mini: scenes by ear and by hand | Waiting for Roy |
+
+**(Previous) Performance stage GIG-A: master recording (0.7.0a1).** **Approved by Roy 2026-12-10 18:47.** Roy approved ORBITAL 0.6.0rc1
 on the mini and said "start gig" (2026-12-10); he approved the four-milestone plan on
 the decision card (14:59): GIG-A master recording, GIG-B scenes, GIG-C living state,
 GIG-D iPad second player. Built (GIG-A only): `Recorder` takes a source, buffer, folder

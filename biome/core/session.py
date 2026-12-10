@@ -129,7 +129,8 @@ class SoftTakeover:
 
 #: Button actions handled by the framework; any other action in a mapping file belongs
 #: to the instrument (Instrument.handle_button).
-SHARED_ACTIONS = ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
+SCENE_ACTIONS = tuple(f"scene_{n}" for n in range(1, 7))     # GIG-B: Launchpad Pro right_1-6
+SHARED_ACTIONS = SCENE_ACTIONS + ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
                   "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
                   "page_instruments", "page_samples", "page_presets", "page_controls")
 NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back", "page_controls")
@@ -177,6 +178,8 @@ class PlaySession:
         self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
+        self.scene_tap = None                  # (index, shift held): the control thread (GIG-B)
+        self.scene_led = lambda index: 0       # 0 empty, 1 saved, 2 the one playing (GIG-B)
         self.sample_ok = None                  # set by the control thread: OK on a sound (NAV-B)
         self.sample_tap = None                 # set by the control thread: a slot pad (SP-A)
         self.sample_grid = None                # set by the control thread: the 64 slots (SP-A)
@@ -1073,6 +1076,8 @@ class PlaySession:
             self._grid_record()
         elif action == "record" and self.record_toggle:
             self.record_toggle()
+        elif action in SCENE_ACTIONS and self.scene_tap:
+            self.scene_tap(SCENE_ACTIONS.index(action), self.shift_held)
         elif action in NAV_ACTIONS or action in PAGE_ACTIONS:
             self._navigate(action)
 
@@ -1265,6 +1270,12 @@ class PlaySession:
                 index = driver.led_index(control, strip, None)
                 if index is not None:
                     colour = tuple(a.get("colour", OFF))
+                    if a["action"] in SCENE_ACTIONS:      # GIG-B: dim empty, bright saved, white now
+                        state = self.scene_led(SCENE_ACTIONS.index(a["action"]))
+                        colour = (127, 127, 127) if state == 2 else tuple(
+                            c // (1 if state == 1 else 12) for c in colour)
+                        leds[index] = colour
+                        continue
                     if (a["action"] == "mute" and not self.engine.muted) or \
                             (a["action"] == "selector" and not self.selector_open) or \
                             (a["action"] == "record" and not (self.recording() or self.slot_arm is not None)) or \

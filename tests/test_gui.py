@@ -96,6 +96,36 @@ class ControlThreadTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: not self.control.snapshot().master_rec[0]))
         self.assertEqual(taken[1], ("stop", 7001, 96))
 
+    def test_scenes_from_the_screen(self):
+        """GIG-B: save, rename, recall and clear through the control thread."""
+        import tempfile
+        self.control.stop()
+        os.environ["BIOME_SETTINGS"] = os.path.join(tempfile.mkdtemp(), "settings.json")
+        try:
+            self.control = ControlThread(load_config(), engine=FakeEngine(),
+                                         midi=MidiManager(backend=self.backend, profiles=load_profiles()))
+        finally:
+            del os.environ["BIOME_SETTINGS"]
+        self.control.start()
+        self.assertTrue(wait_for(lambda: self.control.snapshot().audio == "running"))
+        self.assertEqual(len(self.control.snapshot().scenes), 8)
+        self.assertTrue(all(not s.name for s in self.control.snapshot().scenes))
+        self.control.command("scene_save", 1, "Opening")
+        self.assertTrue(wait_for(lambda: self.control.snapshot().scenes[1].name == "Opening"))
+        snap = self.control.snapshot()
+        self.assertEqual(snap.scene_now, 1)
+        self.assertEqual(snap.scenes[1].front, "Test voice")
+        self.control.command("scene_rename", 1, "Intro")
+        self.assertTrue(wait_for(lambda: self.control.snapshot().scenes[1].name == "Intro"))
+        self.control.command("scene_save", 1)                    # saved: needs a second save
+        self.assertTrue(wait_for(lambda: "save again to replace" in " ".join(self.control.snapshot().messages)))
+        self.control.command("scene_recall", 1)
+        self.control.command("scene_recall", 4)                  # empty
+        self.assertTrue(wait_for(lambda: "Scene 5 is empty" in " ".join(self.control.snapshot().messages)))
+        self.control.command("scene_clear", 1)
+        self.assertTrue(wait_for(lambda: not self.control.snapshot().scenes[1].name))
+        self.assertEqual(self.control.snapshot().scene_now, -1)
+
     def test_malformed_requests_are_ignored(self):
         self.control.command("set", "no.such.parameter", 1)
         self.control.command("set_position")
@@ -214,14 +244,23 @@ class TopBarFitTests(unittest.TestCase):
 
     def test_the_top_bar_fits_at_the_mini_and_the_small_screen(self):
         app = QApplication.instance() or QApplication([])
-        control = ControlThread(load_config(), engine=FakeEngine(),
+        from test_bed import LaneFake
+        control = ControlThread(load_config(), engine=LaneFake(),
                                 midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
                                                  profiles=load_profiles()))
         control.start()
         try:
             from biome.ui.window import MainWindow
+            self.assertTrue(wait_for(lambda: control.snapshot().audio == "running"))
+            control.command("select_instrument", "orbital", True)      # a background: the longest label
+            self.assertTrue(wait_for(lambda: control.snapshot().bed != ""))
             window = MainWindow(control)
+            # With a background instrument (the longest label) at the mini's window size;
+            # the small 800x480 screen without one (its bar is full: a note in DEVELOPMENT.md).
             for width, height in ((1340, 735), (800, 480)):
+                if width == 800:
+                    control.command("stop_bed")
+                    self.assertTrue(wait_for(lambda: control.snapshot().bed == ""))
                 window.resize(width, height)
                 window.show()
                 end = time.time() + 0.8

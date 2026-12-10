@@ -106,6 +106,9 @@
   #presetlist button { min-height: 44px; white-space: normal; }
   #presetlist button.user { border-style: dashed; }
   #presetactions button { flex: 1; font-size: 13px; }
+  #scenelist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; align-content: start; }
+  #scenelist button { min-height: 56px; white-space: normal; }
+  #scenelist button.empty { opacity: 0.45; }
   #slots button { padding: 2px 9px; min-height: 32px; font-size: 13px; }
   #slots button.idle { opacity: 0.5; }          /* 0.6.0a5: plays its synth now */
   .soundchip { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px;
@@ -154,6 +157,7 @@
       <div id="views" class="row">
         <button data-view="controls" class="on">Controls</button>
         <button data-view="presets">Presets</button>
+        <button data-view="scenes">Scenes</button>
         <button data-view="sounds">Sounds</button>
       </div>
       <div id="view-controls" class="view" style="display:flex; flex-direction:column; gap:6px; flex:1; min-height:0">
@@ -167,6 +171,10 @@
           <button id="p_save">Save</button>
           <button id="p_new">Save as new</button>
         </div>
+      </div>
+      <div id="view-scenes" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
+        <div id="scenelist" class="body"></div>
+        <div id="sceneline" style="font-size:12px; color:var(--dim)"></div>
       </div>
       <div id="view-sounds" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="slots" class="row"></div>
@@ -409,6 +417,7 @@ function render() {
   meters();
   if (view === "controls") controls();
   if (view === "presets") presets();
+  if (view === "scenes") scenes();
   if (view === "sounds") soundsView();
   const last = (s.messages || []).slice(-1)[0];
   $("messages").textContent = (last ? last + " · " : "") + `BIOME ${s.version} · load ${s.dsp[0]}%`;
@@ -432,7 +441,7 @@ for (const b of $("views").children) b.onclick = () => {
     v.classList.toggle("hidden", !on);
     v.style.display = on ? "flex" : "";
   }
-  built = soundsBuilt = ""; $("presetlist").dataset.key = "";
+  built = soundsBuilt = ""; $("presetlist").dataset.key = ""; $("scenelist").dataset.key = "";
   if (state) render();
   sizeRows();
 };
@@ -508,6 +517,26 @@ function presets() {
   for (const b of box.children)
     b.classList.toggle("on", b.dataset.name === s.preset && b.dataset.kind === s.preset_kind);
   $("p_save").disabled = !(s.preset && s.preset_kind === "user" && s.preset_modified);
+}
+// GIG-B: recall only here; saving, renaming and clearing are on the screen and the
+// Launchpad (the phone as a second player comes with GIG-D).
+function scenes() {
+  const box = $("scenelist"), s = state, list = s.scenes || [];
+  const key = list.map((x) => x.join("/")).join("|");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key; box.innerHTML = "";
+    list.forEach(([name, front, bed], i) => {
+      const b = document.createElement("button");
+      b.textContent = name ? `${i + 1}  ${name}` : `${i + 1}  (empty)`;
+      b.classList.toggle("empty", !name);
+      b.disabled = !name;
+      b.onclick = () => send("scene_recall", i);
+      box.appendChild(b);
+    });
+  }
+  [...box.children].forEach((b, i) => b.classList.toggle("on", i === s.scene_now));
+  $("sceneline").textContent = s.scene_busy ? "Changing the rig..." :
+    s.scene_now >= 0 ? `Scene ${s.scene_now + 1} was the last one recalled or saved.` : "";
 }
 $("p_defaults").onclick = () => send("preset_defaults");
 $("p_save").onclick = () => send("preset_save");

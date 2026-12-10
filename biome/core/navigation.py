@@ -34,7 +34,7 @@ from __future__ import annotations
 
 PAD_PAGES = ("instruments", "samples")             # pages the pads show (NAV-A, SP-A)
 CONTROLLER_PAGES = ("instruments", "samples", "presets")
-PAGES = CONTROLLER_PAGES + ("system",)
+PAGES = CONTROLLER_PAGES + ("system", "scenes")        # scenes: the screen only (GIG-B)
 
 
 class Navigation:

@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 0.7.0a2 (Performance stage GIG-B: scenes, and a tidy, 2026-12-10)
+
+- Roy approved GIG-A (0.7.0a1): "approved", files land in Music. He also reported
+  that the System page is very crowded and the status lights overlap.
+- **Tidy:** the top bar was wider than the window (the lights were drawn over each
+  other). MUTE and REC are narrower, the Launch Control light says "Control", and the
+  bar with a background instrument is shorter. The System page has two even columns:
+  the sound devices on their own rows, the sliders and the two screen buttons two to
+  a row, and it scrolls (with a bar) instead of drawing rows over each other.
+  "Screen updates: 30 a second" is now "Screen: 30 a second".
+- **Scenes:** eight scenes, each a whole-rig setting: the front instrument, the
+  background instrument (or none), every parameter of both, their chosen sounds and the
+  background level. Recalling one changes the rig over the Swap fade (System page):
+  instruments change places the way the Instruments page does, settings and levels
+  glide. Master volume and Mute are never in a scene; what is alive (objects,
+  organisms, the sound memory) is not kept yet (GIG-C).
+- **Scenes page** on the screen (button "Scenes" under Presets): tap a saved scene to
+  recall it, Save what is playing into the selected slot (a saved one asks for a second
+  tap), Rename, Clear (second tap).
+- **Launchpad Pro:** right-hand buttons 1 to 6 are scenes 1 to 6: tap recalls, Shift +
+  tap saves (a second Shift + tap within 4 s replaces a saved one). Dim: empty; blue:
+  saved; white: the last one recalled.
+- **Phone and iPad page:** a Scenes tab recalls scenes 1 to 8 (saving from the phone
+  comes with the iPad as a second player, GIG-D).
+- Scenes are kept in `scenes.json` beside the settings, written safely (temporary file,
+  then replace); a damaged file is left alone and the slots start empty.
+- `scripts/soak_test.py --scenes` saves four scenes and recalls them at random.
+
 ## 0.7.0a1 (Performance stage GIG-A: master recording, 2026-12-10)
 
 - Roy approved ORBITAL 0.6.0rc1 on the mini and the four-milestone gig plan (GIG-A

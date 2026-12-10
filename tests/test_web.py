@@ -121,6 +121,15 @@ class Served(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(self.call("/command", {"name": "master_record", "args": [1]})[0], 400)
 
+    def test_scenes_are_listed_and_only_saved_ones_recalled(self):
+        s = json.loads(self.call("/state")[2])
+        self.assertEqual(len(s["scenes"]), 8)
+        self.assertEqual(s["scene_now"], -1)
+        self.assertEqual(self.call("/command", {"name": "scene_recall", "args": [0]})[0], 400)  # empty
+        self.assertEqual(self.call("/command", {"name": "scene_recall", "args": [9]})[0], 400)
+        self.assertEqual(self.call("/command", {"name": "scene_recall", "args": ["0"]})[0], 400)
+        self.assertEqual(self.call("/command", {"name": "scene_save", "args": [0]})[0], 400)    # not from the phone yet
+
     def test_commands_must_be_json(self):
         """A form posted from another web site cannot be JSON without asking first."""
         status, _, _ = self.call("/command", {"name": "toggle_mute", "args": []}, kind="text/plain")
