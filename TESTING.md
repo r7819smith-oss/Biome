@@ -171,15 +171,17 @@ input (the UMC22 or the mini's own line in).
 
 ## GIG-A: master recording on the Mac mini (0.7.0a1)
 
-Deploy from the MacBook, one command at a time (this build is on its own branch, one step ahead of the ORBITAL line, so first bring it in):
+Deploy from the MacBook, one command at a time. `deploy` sends the branch named in `deploy/macmini/deploy.env` (the ORBITAL line, 0.6.0) unless you name a branch, and it ignores what ~/Biome has checked out, so name this build's branch:
 
-    cd ~/Biome && git fetch origin claude/project-thread-7bx2rk
+    cd ~/Biome
 
-    git merge --ff-only FETCH_HEAD
-
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
 
     .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+The deploy line should say "Deploying BIOME 0.7.0a1 (588e54c ...)" (or a later commit, same version); `status` and the System page should say 0.7.0a1.
 
 Headphones or speakers.
 
