@@ -15,6 +15,10 @@
 - The line-in recorder on the Samples page is unchanged.
 - `scripts/soak_test.py --record` records the whole soak and checks the file.
 
+## 0.6.0 (ORBITAL final, 2026-12-10)
+
+- Roy approved 0.6.0rc1 on the mini ("yes working well approved"). 0.6.0 is the same code with the final version number. ORBITAL is finished.
+
 ## 0.6.0rc1 (ORBITAL release candidate, 2026-12-10)
 
 - Roy approved 0.6.0a10 (picture and touch): "yes all working".

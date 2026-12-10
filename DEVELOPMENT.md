@@ -26,7 +26,9 @@ server restarts, and says so.
 | Soak `--orbital --record --window` 8 min (new `--record` flag): PASSED, file 139.0 MB for 485 s (expected 139.7), most synths 32 (limit 42), 6 left, worst pass 16.2 ms, 0 late, no server errors | Tested (cloud), JACK dummy |
 | On the mini: REC, the file and its sound | Waiting for Roy |
 
-**(Previous) ORBITAL OR-F: release candidate 0.6.0rc1.** **Approved by Roy 2026-12-10 (on the mini).** Roy approved OR-E (0.6.0a10) on
+**ORBITAL finished: 0.6.0 (final), approved by Roy 2026-12-10 14:38 ("yes working well approved") after testing 0.6.0rc1 on the mini. 0.6.0 is rc1 with only the version number changed. No milestone is authorised now: next candidates are the gig/Performance stage, RESONANCE, PRISM (DESIGN_SPEC R11), waiting for Roy.**
+
+**ORBITAL OR-F: release candidate 0.6.0rc1.** Roy approved OR-E (0.6.0a10) on
 2026-12-10 10:00 ("yes all working") and the go for OR-F. Seven factory presets
 (`presets/orbital/`, each naming every parameter, written by a small script from the
 defaults and checked in range by `test_orbital_factory_presets`): Still orbit (the
@@ -35,7 +37,7 @@ Deep marimba, Drift fog and Sample walk (all families Sample: Pulse and Pluck ra
 Small decisions: presets keep the hum and note levels conservative (every note at most
 0.25 by the SynthDefs); Quantise and Tempo are saved in presets, objects and forces are
 not (a preset is a character, not a snapshot); a recalled preset keeps the objects
-already in the space. **Waiting for the one-hour soak, then Roy's playing checklist**
+already in the space. **Soak passed; Roy's playing checklist done**
 (TESTING.md "ORBITAL release candidate").
 
 | Test | Result |
@@ -44,7 +46,7 @@ already in the space. **Waiting for the one-hour soak, then Roy's playing checkl
 | `tests/test_orbital.py` (2 new): every preset recalls and runs 15 s with eight objects, notes bounded; Sample walk sets every family to Sample | Tested (cloud) |
 | Full suite without the server, 763 | Tested (cloud) |
 | Soak `--orbital` 60 min (cloud) | PASSED: 8 objects max, 34 synths max (limit 42), 0 late messages, 0 internal errors, worst control pass 97.8 ms, no leaked synths |
-| Roy's playing checklist on the mini | Waiting for Roy |
+| Roy's playing checklist on the mini | Approved by Roy 2026-12-10 14:38 |
 
 **ORBITAL OR-E: picture and touch (0.6.0a10).** **Approved by Roy 2026-12-10 10:00.** Roy approved 0.6.0a9 (choosing a sound
 for each voice) on 2026-12-07 16:46 ("Go"), the go for milestone 5 of the agreed plan
