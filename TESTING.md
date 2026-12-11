@@ -169,6 +169,25 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RS-B RESONANCE coupling, bowing, Freeze on the Mac mini (0.8.0a2)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a2. Choose RESONANCE.
+
+1. Strike one pad. Its neighbours should answer softly a moment later and the answer should die out after two or three steps. White dots travel along the lines on the screen. Is the ripple pleasant or too much? Coupling (strip 2 middle) from 0 to full, Energy transfer (strip 3 middle) for how far it goes, Energy movement (strip 1 middle) for how fast.
+2. Hold a pad and press harder: the object should keep singing while you press and fade when you lift. Does a resting finger stay quiet? Which materials bow best?
+3. Freeze (Pro MK3 left column, or Launch Control Play, or the screen button): everything ringing should keep ringing, new strikes too. Freeze again: it fades away. While frozen, Clear then a pad silences one object.
+4. "Silence" (the old "Damp"): Clear then a pad (or the screen's Silence button then a tap) stops that one object's ring. The Damping knob is different: it makes new strikes fade faster and darker.
+5. Modulation depth (strip 4 middle) adds a slow wobble; Global energy (strip 8 top) is overall strike level; Random variation (strip 8 middle) varies pitch, place and strength a little.
+6. Listen for: level when several neighbours ring together (too loud next to ORBITAL?), bowing noise that sounds harsh, any clicks when freezing or unfreezing, anything that keeps ringing by itself when it should not.
+
 ## RS-A RESONANCE sculpture on the Mac mini (0.8.0a1)
 
 Deploy on the MacBook, each on its own line:

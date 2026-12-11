@@ -24,7 +24,9 @@ def ev(device, kind, control, value=0, x=None, y=None):
     return ControlEvent(device, kind, control, value, x, y)
 
 
-class ResonanceTests(unittest.TestCase):
+class Base(unittest.TestCase):
+    coupling = 0.0          # the older tests count single strikes: no sympathetic ones
+
     def setUp(self):
         self.now = 100.0
         self.midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
@@ -37,6 +39,8 @@ class ResonanceTests(unittest.TestCase):
         for e in self.midi.drain():
             self.s.handle(e)
         self.r = self.s.instrument
+        if self.coupling is not None:
+            self.s.params["resonance.coupling"].set(self.coupling)
         self.s.tick()
 
     def run_for(self, seconds, step=0.02):
@@ -55,6 +59,8 @@ class ResonanceTests(unittest.TestCase):
     def strikes(self):
         return [c for c in self.engine.of("synth_on") if c[2] == "biome_res_modal"]
 
+
+class ResonanceTests(Base):
     def test_is_a_real_instrument(self):
         self.assertIs(INSTRUMENTS["resonance"], Resonance)
         self.assertTrue(Resonance.available)
@@ -107,7 +113,7 @@ class ResonanceTests(unittest.TestCase):
         self.press(0, 7)
         self.assertEqual(self.strikes()[0][3]["material"], (before + 1) % 3)
 
-    def test_clear_then_a_pad_damps_the_object(self):
+    def test_clear_then_a_pad_silences_the_object(self):
         self.press(0, 7)
         node = self.strikes()[0][1]
         self.button(LPP, "left_3")
@@ -202,6 +208,124 @@ class ResonanceTests(unittest.TestCase):
         self.r.deactivate()
         self.assertEqual(len(self.engine.of("synth_release")), 2)
         self.assertEqual(self.r.sounding, 0)
+
+
+class CouplingBowFreezeTests(Base):
+    coupling = None         # the default coupling
+
+    def at(self, bx, by):
+        return [c for c in self.strikes()]
+
+    def test_a_strike_moves_its_neighbours_a_little_later(self):
+        self.press(2, 5)                                     # object 9 (second column, third row)
+        self.assertEqual(len(self.strikes()), 1, "the neighbours wait their turn")
+        self.run_for(0.5)
+        calls = self.strikes()
+        self.assertGreater(len(calls), 1)
+        first = calls[0][3]["amp"]
+        for c in calls[1:]:
+            self.assertLess(c[3]["amp"], first, "a passed-on strike is weaker")
+        self.assertTrue(self.r.pulses or self.r.coupled_played)
+
+    def test_no_coupling_no_neighbours(self):
+        self.s.params["resonance.coupling"].set(0.0)
+        self.press(2, 5)
+        self.run_for(1.0)
+        self.assertEqual(len(self.strikes()), 1)
+
+    def test_it_dies_out_and_never_runs_away(self):
+        self.s.params["resonance.coupling"].set(1.0)
+        self.s.params["resonance.transfer"].set(1.0)
+        self.press(2, 5, 127)
+        self.run_for(4.0)
+        n = len(self.strikes())
+        self.assertLess(n, 60, "bounded by hops, refractory time and the per-second cap")
+        self.run_for(3.0)
+        self.assertEqual(len(self.strikes()), n, "nothing more happens by itself")
+        self.assertEqual(self.r._queue, [])
+
+    def test_energy_movement_sets_how_fast(self):
+        self.s.params["resonance.movement"].set(1.0)
+        self.press(2, 5)
+        self.run_for(0.06)
+        fast = len(self.strikes())
+        self.assertGreater(fast, 1)
+
+    def test_a_muted_neighbour_stays_quiet(self):
+        for m in (0, 1, 2):
+            self.r.muted.add(m)
+        self.press(2, 5)                                      # muted itself
+        self.run_for(1.0)
+        self.assertEqual(self.strikes(), [])
+
+    def test_pressure_bows_and_release_stops_it(self):
+        self.s.params["resonance.coupling"].set(0.0)
+        self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
+        node = self.strikes()[0][1]
+        self.s.handle(ev(LPP, "pressure", "pad", 100, 0, 7))
+        sets = [c for c in self.engine.of("synth_set") if c[1] == node]
+        self.assertTrue(sets and sets[-1][2]["bow"] > 0.5)
+        self.assertGreater(sets[-1][2]["amp"], 0)
+        self.assertGreater(self.r.energy[12], 0.5)
+        self.s.handle(ev(LPP, "release", "pad", 0, 0, 7))
+        last = [c for c in self.engine.of("synth_set") if c[1] == node][-1]
+        self.assertEqual(last[2]["bow"], 0.0)
+
+    def test_a_resting_finger_does_not_bow(self):
+        self.s.params["resonance.coupling"].set(0.0)
+        self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
+        self.s.handle(ev(LPP, "pressure", "pad", 10, 0, 7))
+        self.assertEqual(self.engine.of("synth_set"), [])
+
+    def test_holding_on_the_screen_bows_gently(self):
+        self.s.params["resonance.coupling"].set(0.0)
+        self.r.handle_touch("pad", (0, 7, True))
+        self.run_for(0.5)
+        self.assertTrue(any(c[2].get("bow") for c in self.engine.of("synth_set")))
+        self.r.handle_touch("pad", (0, 7, False))
+        self.assertEqual(self.engine.of("synth_set")[-1][2]["bow"], 0.0)
+
+    def test_freeze_holds_everything_and_unfreeze_lets_go(self):
+        self.s.params["resonance.coupling"].set(0.0)
+        self.press(0, 7)
+        node = self.strikes()[0][1]
+        self.button(LPP, "left_7")
+        self.assertTrue(self.r.frozen)
+        self.assertIn(("synth_set", node, {"hold": 1.0}), self.engine.of("synth_set"))
+        self.press(2, 7)
+        self.assertEqual(self.strikes()[1][3]["hold"], 1.0, "new strikes ring on too")
+        self.run_for(8.0)
+        self.assertEqual(self.r.sounding, 2, "frozen objects keep their light")
+        self.button(LPP, "left_7")
+        self.assertFalse(self.r.frozen)
+        self.assertIn(("synth_set", node, {"hold": 0.0}), self.engine.of("synth_set"))
+        self.run_for(8.0)
+        self.assertEqual(self.r.sounding, 0)
+
+    def test_random_variation_and_energy_change_the_strike(self):
+        self.s.params["resonance.coupling"].set(0.0)
+        self.s.params["resonance.random"].set(1.0)
+        for _ in range(4):
+            self.run_for(0.1)
+            self.press(0, 7)
+        freqs = {round(c[3]["freq"], 3) for c in self.strikes()}
+        self.assertGreater(len(freqs), 1)
+        self.s.params["resonance.random"].set(0.0)
+        self.s.params["resonance.energy"].set(0.0)
+        self.run_for(0.2)
+        self.press(0, 7)
+        self.s.params["resonance.energy"].set(1.0)
+        self.run_for(0.2)
+        self.press(0, 7)
+        low, high = self.strikes()[-2][3]["amp"], self.strikes()[-1][3]["amp"]
+        self.assertLess(low, high)
+
+    def test_pulses_are_in_the_picture_state(self):
+        self.press(2, 5)
+        self.run_for(0.4)
+        v = self.r.visual_state()
+        self.assertIn("pulses", v)
+        self.assertIn("frozen", v)
 
 
 if __name__ == "__main__":

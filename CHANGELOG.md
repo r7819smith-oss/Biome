@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.8.0a2 (RESONANCE RS-B: coupling, bowing, Freeze, 2026-12-11)
+
+- Roy approved RS-A and asked what "damp" does. Clearer names: the screen button and Clear
+  + pad **silence one object** (stop its ring); the Damping knob is separate (how fast and
+  how dark new strikes fade, now named "Damping (shorter, darker ring)").
+- **Coupling:** a strike moves its four neighbours a little later, which pass it on,
+  weaker, to theirs. Knobs: Coupling (strip 2 middle), Energy transfer (strip 3 middle),
+  Energy movement (strip 1 middle, how fast it travels). Bounded: 4 hops, no ping-pong,
+  16 sympathetic strikes a second. White pulses travel along the picture's links.
+- **Bowing:** hold a pad and press harder (Pro MK3 pressure) and the object keeps singing
+  (friction-like noise through its modes); on the screen, holding a pad bows it gently.
+- **Freeze:** Pro MK3 left_7, Launch Control Play or the screen button: everything ringing
+  (and every new strike) rings on until you freeze again.
+- **Knobs:** Modulation depth (strip 4 middle: slow wobble of pitch and level), Global
+  energy (strip 8 top), Random variation (strip 8 middle: small pitch, place and
+  velocity variations).
+- SynthDef `biome_res_modal` gained `bow`, `hold`, `mod`. The Shift knob layer moves to RS-D.
+- Not hearing-tested; 828 tests including the real server.
+
 ## 0.8.0a1 (RESONANCE RS-A: the sculpture, 2026-12-11)
 
 - Roy approved the RESONANCE proposal (sixteen-object sculpture, Rhythm mode later) and RS-A.

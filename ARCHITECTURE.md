@@ -1012,3 +1012,8 @@ blocks); each strike is one `biome_res_modal` synth (gated, frees itself, six mo
 DynKlank), at most one per object (a new strike releases the last) and 24 strikes a second.
 Only the objects' energy (for the lights) runs in Python; no audio feedback paths. Coupling
 between objects, when it arrives (RS-B), is control-side bounded energy hand-offs.
+
+RESONANCE RS-B (0.8.0a2): coupling runs on the control thread as a bounded queue of
+sympathetic strikes (4 hops, 0.2 s refractory per object, 16 a second, 32 queued), never as
+audio feedback. Bowing and Freeze are synth parameters (`bow`, `hold`) set with `synth_set`
+on each object's one node; Freeze stretches decay times 200 times and ends on release.

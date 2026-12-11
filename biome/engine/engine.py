@@ -355,7 +355,7 @@ class AudioEngine:
         "freq": (30.0, 4000.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0), "material": (0.0, 2.0),
         "place": (0.0, 1.0), "decay": (0.1, 4.0), "bright": (0.0, 1.0), "damping": (0.0, 1.0),
         "hard": (0.0, 1.0), "stiff": (0.0, 1.0), "harm": (0.0, 1.0), "noise": (0.0, 1.0),
-        "release": (0.02, 4.0)}
+        "release": (0.02, 4.0), "bow": (0.0, 1.0), "hold": (0.0, 1.0), "mod": (0.0, 1.0)}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses

@@ -448,6 +448,13 @@ class InstrumentPicture(QWidget):
                 k = max(e, other[3])
                 p.setPen(QPen(QColor(150, 155, 165, int(40 + 150 * min(1.0, k))), max(1.0, 1.5 * self.scale)))
                 p.drawLine(at(bx, by), at(other[0], other[1]))
+        for a, b, prog in v.get("pulses", ()):            # RS-B: energy travelling along a link
+            if a in nodes and b in nodes:
+                pa, pb = at(nodes[a][0], nodes[a][1]), at(nodes[b][0], nodes[b][1])
+                point = QPointF(pa.x() + (pb.x() - pa.x()) * prog, pa.y() + (pb.y() - pa.y()) * prog)
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(255, 255, 255, int(220 * (1 - prog * 0.6))))
+                p.drawEllipse(point, cell * 0.1, cell * 0.1)
         muted = set(v.get("muted", ()))
         for o, (bx, by, m, e, sel) in nodes.items():
             c = colours[m] if m < len(colours) else (200, 200, 200)
@@ -475,7 +482,9 @@ class InstrumentPicture(QWidget):
             height = min(cell * 1.1, 52 * self.scale)
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
             for i, (label, name, on) in enumerate((("Material", "material", v.get("material")),
-                                                    ("Damp", "damp", v.get("damp")))):
+                                                    ("Silence", "damp", v.get("damp")),
+                                                    ("Unfreeze" if v.get("frozen") else "Freeze", "freeze",
+                                                     v.get("frozen")))):
                 rect = QRectF(r.left() + 8 * self.scale, top + i * (height + 6 * self.scale), width, height)
                 p.setPen(QPen(QColor(theme.TEXT), max(1.0, 2 * self.scale)))
                 p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))

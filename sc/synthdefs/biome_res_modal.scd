@@ -13,7 +13,12 @@
 //     of the upper modes; damping 0-1: how much faster everything dies, upper modes first;
 //   hard 0-1: soft mallet to hard stick (a duller or sharper strike); stiff 0-1: stretches
 //     the modes apart (more inharmonic); harm 0-1: pulls them to a harmonic series;
-//   noise 0-1: a longer hiss in the strike and a tick; gate/release: closing the gate
+//   noise 0-1: a longer hiss in the strike and a tick;
+//   bow 0-1 (RS-B): continuous friction-like excitation (smoothed, band-limited noise with
+//     a slow shimmer) that keeps the object singing while it is held; hold 0-1: stretches
+//     every decay up to 200 times (Freeze: the ring goes on until the hold is released);
+//     mod 0-1: slow random wobble of pitch and level (Modulation depth);
+//   gate/release: closing the gate
 //     (a damping press) fades the object over `release` seconds. It frees itself when
 //     the ring has died away.
 // Every parameter is smoothed or read at the strike; the output is soft-limited and
@@ -21,10 +26,12 @@
 // LPF, HPF, EnvGen, Env.perc, Env.asr, Select, DetectSilence, LeakDC, Pan2.
 SynthDef(\biome_res_modal, { |out = 0, gate = 1, freq = 220, amp = 0.05, pan = 0, material = 0,
 		place = 0.3, decay = 1, bright = 0.5, damping = 0.3, hard = 0.6, stiff = 0.3,
-		harm = 0, noise = 0.2, release = 0.15|
+		harm = 0, noise = 0.2, release = 0.15, bow = 0, hold = 0, mod = 0|
 	var f, pl, br, da, dec, mat, ratios, amps, decays, wood, glass, metal, harmonic,
-		woodDec, glassDec, metalDec, base, exc, burst, tick, sig, env, n;
+		woodDec, glassDec, metalDec, base, exc, burst, tick, sig, env, n, fm, bw, rub;
 	f = freq.clip(30, 4000);
+	fm = f * (1 + (LFNoise2.kr(0.6) * 0.006 * Lag.kr(mod.clip(0, 1), 0.3)));
+	bw = Lag.kr(bow.clip(0, 1), 0.08);
 	pl = place.clip(0, 1);
 	br = bright.clip(0, 1);
 	da = damping.clip(0, 1);
@@ -50,7 +57,7 @@ SynthDef(\biome_res_modal, { |out = 0, gate = 1, freq = 220, amp = 0.05, pan = 0
 		tilt = 10 ** ((br - 1) * 1.5 * k / (n - 1));
 		weight * tilt
 	};
-	dec = decay.clip(0.1, 4) * base * (1 - (da * 0.85));
+	dec = decay.clip(0.1, 4) * base * (1 - (da * 0.85)) * (1 + (Lag.kr(hold.clip(0, 1), 0.3) * 200));
 	decays = n.collect { |k|
 		var m;
 		m = Select.kr(mat, [woodDec[k], glassDec[k], metalDec[k]]);
@@ -60,8 +67,10 @@ SynthDef(\biome_res_modal, { |out = 0, gate = 1, freq = 220, amp = 0.05, pan = 0
 	exc = (Decay.ar(Impulse.ar(0), 0.0008 + ((1 - hard.clip(0, 1)) * 0.004))
 		+ (WhiteNoise.ar * burst * 0.5));
 	exc = LPF.ar(exc, hard.clip(0, 1).linexp(0, 1, 1200, 14000) * (0.5 + br));
-	sig = DynKlank.ar(`[ratios.collect { |r| (r * f).clip(20, 14000) },
-		amps.collect { |a, k| a * ((ratios[k] * f) < 12000) }, decays], exc * 0.02);
+	rub = LPF.ar(PinkNoise.ar, 2500) * bw * (0.6 + (0.4 * LFNoise1.kr(11).abs)) * 0.008;
+	sig = DynKlank.ar(`[ratios.collect { |r| (r * fm).clip(20, 14000) },
+		amps.collect { |a, k| a * ((ratios[k] * f) < 12000) }, decays], (exc * 0.02) + rub);
+	sig = sig * (1 + (LFNoise2.kr(2.5) * 0.25 * Lag.kr(mod.clip(0, 1), 0.3)));
 	tick = HPF.ar(WhiteNoise.ar, 5000) * EnvGen.ar(Env.perc(0.0005, 0.03)) * noise.clip(0, 1) * 0.05;
 	sig = LeakDC.ar((sig * 3).tanh * 0.5 + tick);
 	env = EnvGen.kr(Env.asr(0.001, 1, release.clip(0.02, 4), -3), gate, doneAction: 2);

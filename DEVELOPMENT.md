@@ -2,6 +2,25 @@
 
 ## Current milestone
 
+**RESONANCE RS-B: coupling, bowing, Freeze (0.8.0a2).** Roy approved RS-A 2026-12-11
+("that is passed, seems to work well") but did not understand the damp control: the screen
+button "Damp" and Clear + pad stop ONE object's ring at once, while the "Damping" knob is
+something else (how fast and how dark new strikes fade). Fixed in wording: the button is
+now "Silence", the log says "silenced", the knob is "Damping (shorter, darker ring)".
+Built: Coupling (a strike moves its four neighbours, passed on and dying out: first hop
+Coupling, later hops Energy transfer, speed Energy movement; at most 4 hops, no ping-pong,
+16 sympathetic strikes a second, 32 queued; default Coupling 0.35 so it is audible
+straight away), bowing (hold a pad and press harder: Pro MK3 pressure, a resting finger
+under 15 % does nothing; on the screen holding bows gently after 0.3 s), Freeze (Pro MK3
+left_7, Launch Control Play, screen button: everything rings on, new strikes too), strip
+middle row Energy movement, Coupling, Energy transfer, Modulation depth, strip 8 Global
+energy and Random variation, travelling pulses on the picture. Deferred to RS-D: the Shift
+knob layer (it is the natural home for the Rhythm controls). Cloud: 828 tests including the
+real server (bow, hold, ceiling); no hearing test. WAITING FOR ROY'S LISTENING TEST
+(TESTING.md "RS-B").
+
+**RS-A (0.8.0a1)**, approved by Roy 2026-12-11: see CHANGELOG.
+
 **RESONANCE RS-A: the sculpture (0.8.0a1).** Roy approved the RESONANCE proposal
 (`/mnt/project-files/resonance/resonance-proposal.md`, six milestones RS-A to RS-F) on
 2026-12-11 and chose to start RS-A; GIG-D (0.7.0a7) is the base, tested by Roy as "working

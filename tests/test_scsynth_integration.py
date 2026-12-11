@@ -214,6 +214,17 @@ class ScsynthIntegrationTests(unittest.TestCase):
         time.sleep(0.3)
         self.engine.synth_release(node, 0.1)
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=2), "damping did not end it")
+        # RS-B: bowing keeps it singing and is bounded; Freeze holds it; both end on release
+        node = self.engine.synth_on("biome_res_modal", {"freq": 220.0, "amp": 0.25, "material": 2})
+        self.engine.synth_set(node, {"bow": 1.0, "mod": 1.0})
+        time.sleep(2.5)
+        self.assertGreater(max(self.engine.output_levels), 0.005, "bowing keeps it sounding")
+        self.assertLessEqual(max(self.engine.output_levels), ceiling + 1e-3)
+        self.engine.synth_set(node, {"bow": 0.0, "hold": 1.0})
+        time.sleep(3.0)
+        self.assertGreater(max(self.engine.output_levels), 0.005, "frozen: still ringing")
+        self.engine.synth_release(node, 0.1)
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=3), "release did not end it")
         self.assertEqual(self.engine.failures, [])
 
     def test_input_stage_takes_gain_and_dry_level(self):

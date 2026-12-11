@@ -1,5 +1,5 @@
 {
-  "_note": "RESONANCE mapping (Stage 5, RS-A; plan approved by Roy 2026-12-11). Pads: the sculpture, sixteen objects of 2 x 2 pads; a pad strikes its object (lower pads near the centre, upper pads near the edge). Shift (Pro MK3 top left) + pad changes the object's material; Clear (Pro MK3 left_3) then a pad damps it. Launch Control strips 1-4: top Tension, Damping, Stiffness, Excitation; bottom Brightness, Ring, Harmonicity, Noise; strip 6 Delay time, Delay feedback, bottom Spatial spread; strip 7 Reverb size. Faders 1-3 Wood, Glass, Metal levels; 6 delay; 7 reverb; 8 master (global.json). Upper buttons 1-3 mute a material. Middle knobs and the rest arrive with RS-B onwards. Shared controls are in global.json.",
+  "_note": "RESONANCE mapping (Stage 5, RS-A; plan approved by Roy 2026-12-11). Pads: the sculpture, sixteen objects of 2 x 2 pads; a pad strikes its object (lower pads near the centre, upper pads near the edge). Shift (Pro MK3 top left) + pad changes the object's material; Clear (Pro MK3 left_3) then a pad silences it; pressing harder on a held pad bows it (RS-B); Freeze is Pro MK3 left_7 and Launch Control Play. Launch Control strips 1-4: top Tension, Damping, Stiffness, Excitation; bottom Brightness, Ring, Harmonicity, Noise; strip 6 Delay time, Delay feedback, bottom Spatial spread; strip 7 Reverb size. Faders 1-3 Wood, Glass, Metal levels; 6 delay; 7 reverb; 8 master (global.json). Upper buttons 1-3 mute a material. RS-B middle row: strips 1-4 Energy movement, Coupling, Energy transfer, Modulation depth; strip 8 top Global energy, middle Random variation. Shared controls are in global.json.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -139,6 +139,72 @@
           95,
           100
         ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 1,
+        "parameter": "resonance.movement",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 2,
+        "parameter": "resonance.coupling",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 3,
+        "parameter": "resonance.transfer",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 4,
+        "parameter": "resonance.modulation",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 8,
+        "parameter": "resonance.energy",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 8,
+        "parameter": "resonance.random",
+        "colour": [
+          170,
+          176,
+          180
+        ]
       }
     ]
   },
@@ -224,6 +290,26 @@
           140,
           160,
           210
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_7",
+        "action": "freeze",
+        "colour": [
+          30,
+          110,
+          50
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "play",
+        "action": "freeze",
+        "colour": [
+          30,
+          110,
+          50
         ]
       }
     ]
