@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.7.0a7 (GIG-D: the iPad as a second player, 2026-12-11)
+
+- Roy approved GIG-C (0.7.0a6, the bleed) and the next step in the plan, GIG-D.
+- **ORBITAL on the phone and iPad page.** The page drew only MYCELIUM; it now draws
+  ORBITAL's space (sun, objects with trails, attractors and repulsors, locked orbits,
+  closest-pass rings, note flashes), like the screen. Tap places or selects an object;
+  a drag that starts on an object throws it (dashed line while dragging). Buttons under
+  the picture: Attractor, Clear, Freeze/Unfreeze, Lock orbit, Duplicate. A line shows the
+  selected object's details.
+- **Scenes on the page:** tapping a saved scene recalls it; "Save here" stores what is
+  playing in the highlighted slot. A saved slot is replaced only by a second tap within
+  4 s (the same rule as the screen and the Launchpad). Rename and Clear stay on the screen.
+- Server: new touch commands `throw` (four numbers in 0 to 9) and `force`, `clear`, `lock`,
+  `duplicate` (True only); `scene_save` (slot 0 to 7, optional name up to 30 letters).
+  Everything stays behind the access code, local network only. Still left out: switching
+  instruments, input gain, deleting, files.
+- Not hearing- or touch-tested on a real iPad: checked in a desktop browser (offscreen
+  Chromium) and 800+ tests.
+
 ## 0.7.0a6 (GIG-C: scenes bleed into each other, 2026-12-11)
 
 - Roy tested 0.7.0a5: it still took one scene down and then brought the other up; he

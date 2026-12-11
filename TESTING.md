@@ -169,6 +169,25 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## GIG-D iPad second player on the Mac mini (0.7.0a7)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.7.0a7. On the System page switch on "Phone and iPad page", open the address on the iPad (Safari), enter the access code.
+
+1. Choose ORBITAL on the mini. The iPad shows the space with sun and objects. Tap pads: objects appear and play, on the mini's screen and the iPad together.
+2. Put a finger on an object and drag: a dashed line follows, lift to throw it. A short tap on an object only selects it.
+3. Attractor (then tap empty space), Clear (then tap an object), Freeze, Lock orbit and Duplicate (select an object first) work from the iPad buttons.
+4. Scenes tab: tap a saved scene to recall it. Pick an empty slot and "Save here" saves. On a saved slot the button says "Tap again to replace": only the second tap replaces.
+5. Rec starts and stops the master recording from the iPad.
+6. Try the iPad and the Launchpad together; note anything that lags, misses a tap, or feels wrong with fingers.
+
 ## GIG-C bleed on the Mac mini (0.7.0a6)
 
 Deploy on the MacBook, each on its own line:

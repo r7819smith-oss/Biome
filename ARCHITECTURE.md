@@ -942,6 +942,12 @@ the touched point (safer for the volume); commands are sent one at a time in ord
 connection cannot hold up the control thread. *Rejected:* WebSockets (would need a
 dependency or a hand-written protocol; polling at 8 Hz is light), a native app.
 
+GIG-D (0.7.0a7): the page also draws ORBITAL from the snapshot's `visual` (space, sun,
+bodies, trails, forces, locked, passes, flashes) and sends `touch` `throw` (four numbers in
+pads), `force`, `clear`, `lock`, `duplicate` (True), plus `scene_save` (slot, optional name),
+each checked in `WebRemote.command`; the control thread applies the same confirm rule as
+the screen. Instrument switching stays off the page.
+
 ### AD-10 `biome/` package instead of the spec's `app/`. Adopted.
 A named package can be run as `python -m biome` and imported by tests. The spec's
 module list is trimmed (see DESIGN_SPEC.md R2).

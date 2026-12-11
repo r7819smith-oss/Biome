@@ -128,7 +128,24 @@ class Served(unittest.TestCase):
         self.assertEqual(self.call("/command", {"name": "scene_recall", "args": [0]})[0], 400)  # empty
         self.assertEqual(self.call("/command", {"name": "scene_recall", "args": [9]})[0], 400)
         self.assertEqual(self.call("/command", {"name": "scene_recall", "args": ["0"]})[0], 400)
-        self.assertEqual(self.call("/command", {"name": "scene_save", "args": [0]})[0], 400)    # not from the phone yet
+
+    def test_saving_a_scene_from_the_phone_is_checked_and_needs_two_taps_to_replace(self):
+        """GIG-D: the second player can save; a saved slot is replaced only by a second save."""
+        bad = ([8], ["0"], [True], [0, 5], [0, "x" * 31], [-1], [])
+        for args in bad:
+            self.assertEqual(self.call("/command", {"name": "scene_save", "args": args})[0], 400, args)
+        self.assertEqual(self.call("/command", {"name": "scene_save", "args": [6, "From phone"]})[0], 200)
+        self.assertTrue(wait_for(lambda: self.c.snapshot().scenes[6].name == "From phone"))
+        self.c.command("scene_rename", 6, "Kept")
+        self.assertTrue(wait_for(lambda: self.c.snapshot().scenes[6].name == "Kept"))
+        self.call("/command", {"name": "scene_save", "args": [6]})          # first tap: asks only
+        self.assertTrue(wait_for(lambda: "save again to replace" in " ".join(self.c.snapshot().messages)))
+        self.assertEqual(self.c.snapshot().scenes[6].name, "Kept")
+        self.call("/command", {"name": "scene_save", "args": [6]})          # second tap: replaces
+        self.assertTrue(wait_for(lambda: "Saved scene 7" in " ".join(self.c.snapshot().messages)))
+        self.c.command("scene_clear", 6)
+        self.assertTrue(wait_for(lambda: not self.c.snapshot().scenes[6].name and
+                                 self.c.snapshot().scene_now == -1))
 
     def test_commands_must_be_json(self):
         """A form posted from another web site cannot be JSON without asking first."""
@@ -297,6 +314,61 @@ class SystemPageSwitch(unittest.TestCase):
         finally:
             r.stop()
         self.assertTrue(SystemPage(c).web.isHidden(), "no server: no switch")
+
+
+class ServedOrbital(unittest.TestCase):
+    """GIG-D: ORBITAL on the phone: the space is drawn and the throw and side buttons work."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = ControlThread(load_config(use_user_settings=False), engine=FakeEngine(),
+                              midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                               profiles=load_profiles()))
+        cls.c.start()
+        cls.c.command("select_instrument", "orbital")
+        assert wait_for(lambda: cls.c.snapshot().instrument_id == "orbital"
+                        and not cls.c.snapshot().switching, 4)
+        cls.r = WebRemote(cls.c, port=0, host="127.0.0.1", code="246810", log=lambda t: None)
+        assert cls.r.start()
+        cls.base = f"http://127.0.0.1:{cls.r.port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.r.stop()
+        cls.c.stop()
+
+    call = Served.call
+
+    def test_the_space_is_in_the_state_and_the_touch_commands_are_checked(self):
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["pad", [1, 1, True]]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["pad", [1, 1, False]]})[0], 200)
+        self.assertTrue(wait_for(lambda: json.loads(self.call("/state")[2])["visual"].get("bodies")))
+        visual = json.loads(self.call("/state")[2])["visual"]
+        for key in ("sun", "bodies", "trails", "family_colours", "forces", "frozen"):
+            self.assertIn(key, visual)
+        ok = ({"name": "touch", "args": ["throw", [1.0, 1.0, 3.0, 2.5]]},
+              {"name": "touch", "args": ["force", True]}, {"name": "touch", "args": ["clear", True]},
+              {"name": "touch", "args": ["lock", True]}, {"name": "touch", "args": ["duplicate", True]},
+              {"name": "touch", "args": ["freeze", True]})
+        for command in ok:
+            self.assertEqual(self.call("/command", command)[0], 200, command)
+        for command in ({"name": "touch", "args": ["throw", [1, 1, 3]]},
+                        {"name": "touch", "args": ["throw", [1, 1, 3, "x"]]},
+                        {"name": "touch", "args": ["throw", [1, 1, 3, 99]]},
+                        {"name": "touch", "args": ["throw", True]},
+                        {"name": "touch", "args": ["force", False]},
+                        {"name": "touch", "args": ["select_instrument", True]}):
+            self.assertEqual(self.call("/command", command)[0], 400, command)
+
+    def test_a_thrown_object_moves(self):
+        self.c.command("all_off")
+        self.c.command("touch", "pad", (1, 1, True))
+        self.assertTrue(wait_for(lambda: self.c.snapshot().visual.get("bodies")))
+        b = self.c.snapshot().visual["bodies"][0]
+        self.assertEqual(self.call("/command", {"name": "touch", "args": [
+            "throw", [b[2], b[3], b[2] + 2.0, b[3]]]})[0], 200)
+        self.assertTrue(wait_for(lambda: self.c.snapshot().visual["bodies"] and
+                                 abs(self.c.snapshot().visual["bodies"][0][2] - b[2]) > 0.05, 3))
 
 
 if __name__ == "__main__":

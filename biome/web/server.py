@@ -55,8 +55,12 @@ LEFT_OUT = ("input.gain", "input.dry")   # stay on the System page (feedback ris
 VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "gain",
                "converting", "selected", "species", "info", "near", "population", "limit",
                "resources", "paused", "fights", "held", "roots", "placeholder", "stage",
-               "cursor")
-TOUCH_NAMES = ("pad", "freeze")
+               "cursor",
+               # ORBITAL (GIG-D): the second player draws the space and its objects too
+               "sun", "bodies", "trails", "family_colours", "clearing", "forces", "locked",
+               "frozen", "passes", "armed", "duplicating", "flashes")
+TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate")
+SCENE_NAME_MAX = 30
 PRESET_ACTIONS = ("preset_recall", "preset_defaults", "preset_save", "preset_save_new")
 
 
@@ -359,6 +363,12 @@ class WebRemote:
                 not isinstance(args[0], bool) and 0 <= args[0] < len(snap.scenes) and \
                 snap.scenes[args[0]].name:
             self.control.command(name, args[0])
+        elif name == "scene_save" and 1 <= len(args) <= 2 and isinstance(args[0], int) and \
+                not isinstance(args[0], bool) and 0 <= args[0] < max(8, len(snap.scenes)) and \
+                (len(args) == 1 or (isinstance(args[1], str) and len(args[1]) <= SCENE_NAME_MAX)):
+            # GIG-D: saving from the phone. A saved slot is only replaced by a second
+            # save within a few seconds (the control thread asks again), never by one tap.
+            self.control.command(name, args[0], *(a.strip() for a in args[1:]))
         elif name == "preset_save_new" and len(args) <= 1 and \
                 all(isinstance(a, str) and len(a) <= 60 for a in args):
             self.control.command(name, *(a.strip() for a in args))
@@ -380,6 +390,11 @@ class WebRemote:
                             for v in value[:2]) and isinstance(value[2], bool)):
                     return False
                 value = tuple(value)
+            elif args[0] == "throw":          # GIG-D: a drag from an object, in pads
+                if not (isinstance(value, list) and len(value) == 4 and
+                        all(number(v, -1, 9) for v in value)):
+                    return False
+                value = tuple(float(v) for v in value)
             elif value is not True:
                 return False
             self.control.command(name, args[0], value)

@@ -2,6 +2,14 @@
 
 ## Current milestone
 
+**GIG-D iPad second player (0.7.0a7).** GIG-C approved by Roy 2026-12-11 00:21
+("approved"). Built: ORBITAL drawn and playable on the phone/iPad page (tap, drag-throw,
+Attractor/Clear/Freeze/Lock/Duplicate), scenes recall and save from the page (second tap to
+replace), all behind the access code. Not done: switching instruments from the page (still
+screen and Launchpad only), MYCELIUM unchanged, no SEDIMENT picture on the page. Cloud only:
+tests plus a desktop-browser run; no real iPad touch test. WAITING FOR ROY'S TEST
+(TESTING.md "GIG-D").
+
 **GIG-C bleed (0.7.0a6).** Roy tested 0.7.0a5: still down-then-up; wants overlap
 ("bleeding"), chose full overlap for both instruments. Built: engine 4th lane,
 `PlaySession.blend_to`/`can_blend`, `_blend_out` (old instruments frozen with a copy of
