@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.7.0 (Performance stage finished, 2026-12-11)
+
+- Roy approved every milestone of the gig stage on the Mac mini: GIG-A master recording
+  (0.7.0a1), GIG-B scenes (0.7.0a2), GIG-C living state with fade and bleed (0.7.0a6,
+  "approved" 2026-12-11 00:21) and GIG-D the iPad as a second player (0.7.0a7, "approved
+  working well" 00:38). Same code as 0.7.0a7; only the version number changed.
+
 ## 0.7.0a7 (GIG-D: the iPad as a second player, 2026-12-11)
 
 - Roy approved GIG-C (0.7.0a6, the bleed) and the next step in the plan, GIG-D.

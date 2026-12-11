@@ -169,7 +169,7 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
-## GIG-D iPad second player on the Mac mini (0.7.0a7)
+## GIG-D iPad second player on the Mac mini (0.7.0a7, approved by Roy 2026-12-11; final build 0.7.0)
 
 Deploy on the MacBook, each on its own line:
 

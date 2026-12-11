@@ -2,6 +2,13 @@
 
 ## Current milestone
 
+**Performance stage (GIG) FINISHED: 0.7.0.** Roy approved GIG-D (0.7.0a7) on the iPad
+2026-12-11 00:38 ("approved working well"), after GIG-A, GIG-B and GIG-C (0.7.0a6). The build
+is 0.7.0, same code as 0.7.0a7. Next in the roadmap: RESONANCE (a separate thread has it),
+then the Connections stage and PRISM. Still open: manual PDF stale; top bar too wide at
+800x480 with a background instrument; no scene buttons on Launchpad X or Launch Control;
+the unexplained first-load crash (not reproduced); merging the PRs is Roy's call.
+
 **GIG-D iPad second player (0.7.0a7).** GIG-C approved by Roy 2026-12-11 00:21
 ("approved"). Built: ORBITAL drawn and playable on the phone/iPad page (tap, drag-throw,
 Attractor/Clear/Freeze/Lock/Duplicate), scenes recall and save from the page (second tap to
