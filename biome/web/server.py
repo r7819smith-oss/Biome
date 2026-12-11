@@ -49,7 +49,7 @@ COOKIE = "biome_remote"
 MAX_BODY = 4096
 WRONG_LIMIT = 5             # wrong codes from one device before it must wait
 WRONG_WAIT_S = 60.0
-LEFT_OUT = ("input.gain", "input.dry")   # stay on the System page (feedback risk)
+LEFT_OUT = ("input.gain", "input.dry", "resonance.input")   # stay off the page (feedback risk)
 
 # Visual state the page draws (picture.py's field and pads); anything else stays home.
 VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "gain",
@@ -58,8 +58,10 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "cursor",
                # ORBITAL (GIG-D): the second player draws the space and its objects too
                "sun", "bodies", "trails", "family_colours", "clearing", "forces", "locked",
-               "frozen", "passes", "armed", "duplicating", "flashes")
-TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate")
+               "frozen", "passes", "armed", "duplicating", "flashes",
+               # RESONANCE (RS-C): the sculpture of sixteen objects
+               "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses")
+TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate", "material", "damp")
 SCENE_NAME_MAX = 30
 PRESET_ACTIONS = ("preset_recall", "preset_defaults", "preset_save", "preset_save_new")
 

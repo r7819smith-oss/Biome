@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 0.8.0a3 (RESONANCE RS-C: more sources, 2026-12-11)
+
+- Roy approved RS-B.
+- **Six materials:** Membrane (drum-skin modes), String (near harmonic, long) and Stone
+  (dense, dark, short) join Wood, Glass and Metal. Upper buttons 1-6 mute one; faders 1-5
+  set the first five levels (Stone's level is on the Controls page).
+- **Strike with Sample:** a short slice of a library sound strikes the objects instead of the
+  click (Samples page slot "Strike sound"; Launch Control lower button 2 switches Click or
+  Sample). Until the sound is loaded the click plays.
+- **Live input:** the input excites objects that are ringing, frozen or bowed, so a frozen
+  object sings along with what comes in. Off at every start; lower button 1 or the Controls
+  page; level on strip 5 top; high-pass filter and limiter in the synth; not switchable from
+  the phone page.
+- **Phone and iPad page:** draws the sculpture and plays it (tap; hold to bow); Material,
+  Silence and Freeze buttons.
+- New SynthDef `biome_res_modal_s`; `build_synthdefs.scd` accepts Arrays of SynthDefs.
+- Not hearing- or iPad-tested.
+
 ## 0.8.0a2 (RESONANCE RS-B: coupling, bowing, Freeze, 2026-12-11)
 
 - Roy approved RS-A and asked what "damp" does. Clearer names: the screen button and Clear

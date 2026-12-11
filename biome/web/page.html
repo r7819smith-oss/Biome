@@ -300,6 +300,7 @@ function draw() {
   const v = state.visual || {}, w = canvas.width, s = w / 400;
   ctx.clearRect(0, 0, w, w);
   if (v.bodies !== undefined && !v.placeholder) { drawSpace(v, w, s); return; }
+  if (v.nodes !== undefined && !v.placeholder) { drawSculpt(v, w, s); return; }
   if (v.placeholder || (!v.field && !v.held)) {
     ctx.fillStyle = "#9aa597"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = `700 ${28 * s}px -apple-system, sans-serif`;
@@ -437,6 +438,51 @@ function drawSpace(v, w, s) {
   }
 }
 
+// RESONANCE (RS-C): the sculpture of sixteen objects, as on BIOME's screen (picture.py) -----
+function drawSculpt(v, w, s) {
+  const { left, top, cell } = grid(), n = v.sculpt || 4, col = v.colours || [];
+  const at = (bx, by) => [left + (bx * 2 + 1) * cell, top + (by * 2 + 1) * cell];
+  ctx.fillStyle = "#0e0e10"; ctx.beginPath();
+  ctx.roundRect(left, top, cell * 8, cell * 8, cell * 0.2); ctx.fill();
+  ctx.strokeStyle = "#1e1e22"; ctx.lineWidth = Math.max(1, s);
+  for (let i = 0; i <= 8; i++) {
+    ctx.beginPath(); ctx.moveTo(left + i * cell, top); ctx.lineTo(left + i * cell, top + 8 * cell); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, top + i * cell); ctx.lineTo(left + 8 * cell, top + i * cell); ctx.stroke();
+  }
+  if (v.damp || v.material) { ctx.strokeStyle = v.damp ? "#dc3c3c" : "#6fb3a0"; ctx.lineWidth = 3 * s;
+    ctx.beginPath(); ctx.roundRect(left, top, cell * 8, cell * 8, cell * 0.2); ctx.stroke(); }
+  const nodes = {}; (v.nodes || []).forEach(([o, bx, by, m, e, sel]) => { nodes[o] = [bx, by, m, e, sel]; });
+  Object.values(nodes).forEach(([bx, by, , e]) => {
+    [[1, 0], [0, 1]].forEach(([dx, dy]) => {
+      if (bx + dx >= n || by + dy >= n) return;
+      const o = nodes[(by + dy) * n + bx + dx]; if (!o) return;
+      ctx.strokeStyle = `rgba(150,155,165,${0.16 + 0.6 * Math.min(1, Math.max(e, o[3]))})`; ctx.lineWidth = Math.max(1, 1.5 * s);
+      const [ax, ay] = at(bx, by), [cx, cy] = at(o[0], o[1]);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(cx, cy); ctx.stroke();
+    });
+  });
+  (v.pulses || []).forEach(([a, b, prog]) => {
+    if (!nodes[a] || !nodes[b]) return;
+    const [ax, ay] = at(nodes[a][0], nodes[a][1]), [cx, cy] = at(nodes[b][0], nodes[b][1]);
+    ctx.fillStyle = `rgba(255,255,255,${0.86 * (1 - prog * 0.6)})`;
+    ctx.beginPath(); ctx.arc(ax + (cx - ax) * prog, ay + (cy - ay) * prog, cell * 0.1, 0, Math.PI * 2); ctx.fill();
+  });
+  const muted = v.muted || [];
+  Object.values(nodes).forEach(([bx, by, m, e, sel]) => {
+    const c = col[m] || [200, 200, 200], k = (0.3 + 0.7 * Math.min(1, e)) * (muted.includes(m) ? 0.3 : 1);
+    const r = cell * (0.28 + 0.3 * Math.min(1, e)), [px, py] = at(bx, by);
+    ctx.fillStyle = rgba(c, 0.04 + 0.24 * Math.min(1, e)); ctx.beginPath(); ctx.arc(px, py, r * 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    if (sel) { ctx.strokeStyle = "#e6ece3"; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.arc(px, py, r + cell * 0.12, 0, Math.PI * 2); ctx.stroke(); }
+  });
+  (v.flashes || []).forEach(([fx, fy, age]) => {
+    const k = Math.max(0, 1 - age / 0.45);
+    ctx.strokeStyle = `rgba(255,255,255,${0.78 * k})`; ctx.lineWidth = 2 * s;
+    ctx.strokeRect(left + fx * cell + 3, top + fy * cell + 3, cell - 6, cell - 6);
+  });
+}
+
 // Touching the field: the same as touching the pads on the screen --------------------
 let pressed = null;
 function padAt(e) {                       // pointer -> pad coordinates (fractions of a pad)
@@ -446,7 +492,7 @@ function padAt(e) {                       // pointer -> pad coordinates (fractio
 }
 canvas.addEventListener("pointerdown", (e) => {
   const v = state && state.visual;
-  if (!v || !(v.field || v.bodies !== undefined)) return;
+  if (!v || !(v.field || v.bodies !== undefined || v.nodes !== undefined)) return;
   const [fx, fy] = padAt(e), x = Math.floor(fx), y = Math.floor(fy);
   if (x < 0 || y < 0 || x > 7 || y > 7) return;
   canvas.setPointerCapture(e.pointerId);
@@ -541,9 +587,27 @@ function orbitalChips(v, box) {
   layout();
 }
 
+function sculptChips(v, box) {
+  const list = [["Material", "material", v.material], ["Silence", "damp", v.damp],
+    [v.frozen ? "Unfreeze" : "Freeze", "freeze", v.frozen]];
+  const key = "resonance|" + list.map(([l, , on]) => `${l}${on ? 1 : 0}`).join("|");
+  box.classList.remove("hidden"); $("info").classList.remove("hidden");
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.innerHTML = "";
+  list.forEach(([label, name, on]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (on) { b.style.background = "var(--accent, #6fb3a0)"; b.style.color = "#101310"; }
+    b.onclick = () => send("touch", name, true);
+    box.appendChild(b);
+  });
+  layout();
+}
+
 function chips() {
   const v = state.visual || {}, box = $("chips"), palette = v.palette || [];
   if (v.bodies !== undefined) { orbitalChips(v, box); return; }
+  if (v.nodes !== undefined) { sculptChips(v, box); return; }
   const key = palette.map((p) => p[0]).join("|");
   box.classList.toggle("hidden", !palette.length);
   $("info").classList.toggle("hidden", !palette.length);
@@ -583,6 +647,7 @@ function info() {
       parts.push(`${name} ${Math.round(energy * 100)}%, ${age}/${lifespan} s${frozen ? ", frozen" : ""}`);
     }
   }
+  if (v.nodes !== undefined && Array.isArray(v.info)) parts.push(v.info.filter((l) => l).join(", "));
   if (v.bodies !== undefined) {
     parts.push(`${(v.bodies || []).length} objects${v.frozen ? ", frozen" : ""}`);
     if (Array.isArray(v.info) && v.info.length) parts.push(v.info.filter((l) => l).join(", "));

@@ -328,5 +328,89 @@ class CouplingBowFreezeTests(Base):
         self.assertIn("frozen", v)
 
 
+class SourcesTests(Base):
+    """RS-C: six materials, a library sound as the strike, and Live input."""
+
+    def test_there_are_six_materials_and_a_press_goes_through_all_of_them(self):
+        from biome.instruments.resonance import MATERIALS, MATERIAL_COLOURS
+        self.assertEqual(len(MATERIALS), 6)
+        self.assertEqual(len(MATERIAL_COLOURS), 6)
+        start = self.r.materials[12]
+        seen = []
+        for _ in range(6):
+            self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+            self.press(0, 7)
+            self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+            seen.append(self.r.materials[12])
+        self.assertEqual(sorted(seen), [0, 1, 2, 3, 4, 5])
+        self.assertEqual(self.r.materials[12], start)
+
+    def test_the_new_materials_strike_with_their_number(self):
+        for m in (3, 4, 5):
+            self.r.materials[12] = m
+            self.run_for(0.1)
+            self.press(0, 7)
+            self.assertEqual(self.strikes()[-1][3]["material"], m)
+
+    def test_upper_buttons_four_to_six_mute_the_new_materials(self):
+        self.s.handle(ev(LCX, "press", "button_upper", 127, x=4))
+        self.s.handle(ev(LCX, "release", "button_upper", 0, x=4))
+        self.assertIn(4, self.r.muted)
+        self.r.materials[12] = 4
+        self.press(0, 7)
+        self.assertEqual(self.strikes(), [])
+
+    def test_a_scene_keeps_the_new_materials(self):
+        self.r.materials[5] = 5
+        state = self.r.save_state()
+        self.r.materials[5] = 0
+        self.r.restore_state(state)
+        self.assertEqual(self.r.materials[5], 5)
+        self.r.restore_state({"materials": [7] * 16})
+        self.assertEqual(self.r.materials[5], 0, "a bad number becomes wood, never an error")
+
+    def test_the_click_is_the_default_strike_and_the_sample_needs_its_buffer(self):
+        self.press(0, 7)
+        self.assertEqual(self.engine.of("synth_on")[-1][2], "biome_res_modal")
+        self.s.params["resonance.exciter"].set(1)
+        self.run_for(0.1)
+        self.press(0, 7)
+        self.assertEqual(self.engine.of("synth_on")[-1][2], "biome_res_modal", "not loaded: the click")
+        self.r.sound.buffer = lambda: 800
+        self.run_for(0.1)
+        self.press(0, 7)
+        call = self.engine.of("synth_on")[-1]
+        self.assertEqual(call[2], "biome_res_modal_s")
+        self.assertEqual(call[3]["buf"], 800)
+        self.assertTrue(0 <= call[3]["start"] <= 1)
+
+    def test_the_strike_sound_is_a_sample_slot(self):
+        self.assertEqual(self.r.sample_choices(), {"strike": "Pulse.wav"})
+        self.r.use_samples({"strike": "Mist.wav"})
+        self.assertEqual(self.r.sample_choices(), {"strike": "Mist.wav"})
+        self.r.use_samples({})
+        self.assertEqual(self.r.sample_choices(), {"strike": "Pulse.wav"})
+        self.assertFalse(self.r.sample_slot_in_use("strike"))
+        self.s.params["resonance.exciter"].set(1)
+        self.assertTrue(self.r.sample_slot_in_use("strike"))
+
+    def test_live_input_is_off_until_switched_on_and_reaches_new_and_ringing_objects(self):
+        self.assertEqual(self.s.params.value("resonance.input"), 0)
+        self.press(0, 7)
+        self.assertEqual(self.strikes()[0][3]["in_amt"], 0.0)
+        node = self.strikes()[0][1]
+        self.s.handle(ev(LCX, "press", "button_lower", 127, x=0))
+        self.s.handle(ev(LCX, "release", "button_lower", 0, x=0))
+        self.assertEqual(self.s.params.value("resonance.input"), 1)
+        self.assertTrue(any("headphones" in t for t in self.logged))
+        self.assertIn(("synth_set", node, {"in_amt": 0.3}), self.engine.of("synth_set"))
+        self.run_for(0.1)
+        self.press(2, 7)
+        self.assertAlmostEqual(self.strikes()[-1][3]["in_amt"], 0.3)
+        self.s.handle(ev(LCX, "press", "button_lower", 127, x=0))
+        self.s.handle(ev(LCX, "release", "button_lower", 0, x=0))
+        self.assertIn(("synth_set", node, {"in_amt": 0.0}), self.engine.of("synth_set"))
+
+
 if __name__ == "__main__":
     unittest.main()

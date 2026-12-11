@@ -1017,3 +1017,11 @@ RESONANCE RS-B (0.8.0a2): coupling runs on the control thread as a bounded queue
 sympathetic strikes (4 hops, 0.2 s refractory per object, 16 a second, 32 queued), never as
 audio feedback. Bowing and Freeze are synth parameters (`bow`, `hold`) set with `synth_set`
 on each object's one node; Freeze stretches decay times 200 times and ends on release.
+
+RESONANCE RS-C (0.8.0a3): two SynthDefs from one file (`biome_res_modal`, click strike;
+`biome_res_modal_s`, a slice of a sample-bank buffer), chosen per strike. The engine passes
+`in_bus` (the post-gain input bus) to both; `in_amt` > 0 adds the live input through a
+high-pass filter and a limiter, so Live input reaches only objects that already ring.
+`resonance.input` is kept off the phone page (feedback risk, like the System page's input
+controls). The page draws the sculpture from `visual` (`nodes`, `colours`, `pulses`, ...)
+and sends the same `touch` commands as the screen (`pad`, `material`, `damp`, `freeze`).

@@ -350,12 +350,17 @@ class AudioEngine:
                                              "bright": (0.0, 1.0), "decay": (0.05, 8.0)}
     ONE_SHOT_SYNTHS = frozenset(("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low",
                                  "biome_orb_sample"))
-    # RESONANCE's struck objects (RS-A): gated, they free themselves when the ring ends.
+    # RESONANCE's struck objects (RS-A to RS-C): gated, they free themselves when the ring
+    # ends. The second reads a sample-bank buffer for its strike instead of a click.
     INSTRUMENT_SYNTHS["biome_res_modal"] = {
-        "freq": (30.0, 4000.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0), "material": (0.0, 2.0),
+        "freq": (30.0, 4000.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0), "material": (0.0, 5.0),
         "place": (0.0, 1.0), "decay": (0.1, 4.0), "bright": (0.0, 1.0), "damping": (0.0, 1.0),
         "hard": (0.0, 1.0), "stiff": (0.0, 1.0), "harm": (0.0, 1.0), "noise": (0.0, 1.0),
-        "release": (0.02, 4.0), "bow": (0.0, 1.0), "hold": (0.0, 1.0), "mod": (0.0, 1.0)}
+        "release": (0.02, 4.0), "bow": (0.0, 1.0), "hold": (0.0, 1.0), "mod": (0.0, 1.0),
+        "in_amt": (0.0, 1.0)}
+    INSTRUMENT_SYNTHS["biome_res_modal_s"] = dict(INSTRUMENT_SYNTHS["biome_res_modal"],
+                                                  buf=(100, 899), start=(0.0, 1.0))
+    RESONANCE_SYNTHS = ("biome_res_modal", "biome_res_modal_s")
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -393,6 +398,8 @@ class AudioEngine:
                 del self._synth_defs[old]
         if synthdef == "biome_sed_layer":          # SD-D: also onto the resample bus
             args += ["fb_bus", self.resample_bus]
+        elif synthdef in self.RESONANCE_SYNTHS:    # RS-C: it may listen to the live input
+            args += ["in_bus", self.input_bus]
         self.client.send_bundle(self.latency + at, [
             ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus,
              "clock_bus", self.CLOCK_BUS, *args)])

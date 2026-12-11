@@ -2,6 +2,27 @@
 
 ## Current milestone
 
+**RESONANCE RS-C: more sources (0.8.0a3).** Roy approved RS-B 2026-12-11 ("Passed and
+Approved"). Built: three more materials (Membrane, String, Stone; six in all, the Shift +
+pad press cycles through them; upper buttons 1-6 mute one; faders 1-5 the levels of the
+first five, Stone's level is on the Controls page); **Strike with** Click or Sample (a
+slice of a library sound strikes the object, chosen on the Samples page under the slot
+"Strike sound", default Pulse.wav; Launch Control lower button 2; the click is used until
+the sound is loaded); **Live input** (off at every start; lower button 1 or Controls page
+"Sources"; level on strip 5 top; it also excites every object that is ringing, frozen or
+bowed, so a frozen object sings along with what comes in; a message advises headphones;
+limited by a high-pass filter and a limiter in the synth; the phone page cannot switch it);
+**the phone and iPad page draws and plays the sculpture** (tap, hold to bow, Material,
+Silence, Freeze) and scenes keep the materials as before. New SynthDef
+`biome_res_modal_s` (sample strike); `sc/build_synthdefs.scd` now accepts a file that gives
+an Array of SynthDefs. Not done: input excites only objects that already ring (no always-on
+listeners: 16 live filter banks would cost CPU on the mini; a load check comes in RS-F).
+Cloud: tests including the real server (all six materials, sample strike, bow, freeze);
+the page was checked in a desktop browser; no hearing or iPad test. WAITING FOR ROY'S
+LISTENING TEST (TESTING.md "RS-C").
+
+**RS-B (0.8.0a2)**, approved by Roy 2026-12-11: see CHANGELOG.
+
 **RESONANCE RS-B: coupling, bowing, Freeze (0.8.0a2).** Roy approved RS-A 2026-12-11
 ("that is passed, seems to work well") but did not understand the damp control: the screen
 button "Damp" and Clear + pad stop ONE object's ring at once, while the "Damping" knob is

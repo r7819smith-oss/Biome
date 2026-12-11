@@ -46,13 +46,19 @@ from types import SimpleNamespace
 
 from ..core.parameters import Parameter
 from .base import Instrument
+from .mycelium_grains import GrainSound
 from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SCALES
 
 BLOCKS = 4                       # objects per side
 OBJECTS = BLOCKS * BLOCKS
 SIZE = 8                         # pads per side
-MATERIALS = ("Wood", "Glass", "Metal")
-MATERIAL_COLOURS = ((205, 140, 70), (200, 235, 235), (140, 160, 210))     # 0-255
+MATERIALS = ("Wood", "Glass", "Metal", "Membrane", "String", "Stone")
+MATERIAL_COLOURS = ((205, 140, 70), (200, 235, 235), (140, 160, 210),     # 0-255
+                    (215, 100, 110), (150, 205, 105), (165, 160, 150))
+STRIKE_SOUND_DEFAULT = "Pulse.wav"   # RS-C: a library sound can strike the objects
+STRIKE_SOUND_MAX_S = 60.0
+EXCITER_NAMES = ("Click", "Sample")
+
 #: Starting material of each row of objects, top to bottom (the lowest notes are wood).
 ROW_MATERIALS = (1, 2, 0, 0)
 ROOT_MIDI = 36                   # C2 plus Key: the bottom-left object
@@ -60,7 +66,7 @@ ROOT_MIDI = 36                   # C2 plus Key: the bottom-left object
 #: [row in block, column in block] with row 0 on top.
 PLACES = ((0.65, 0.9), (0.1, 0.35))
 STRIKE_AMP = 0.2                 # an object's level at full fader and full velocity
-MATERIAL_RING_S = (0.5, 3.0, 5.0)  # first-mode ring time at Ring 0.5 (as the SynthDef)
+MATERIAL_RING_S = (0.5, 3.0, 5.0, 0.9, 2.5, 0.8)  # first-mode ring time at Ring 0.5 (as the SynthDef)
 MAX_STRIKES_PER_S = 24           # a bound on the control messages and voices
 FLASH_S = 0.15                   # a pad flashes white this long when struck
 DAMP_RELEASE_S = 0.12
@@ -142,6 +148,7 @@ class Resonance(Instrument):
         self._held: dict = {}                            # (device, x, y) -> (object, time pressed)
         self.bow = [0.0] * OBJECTS                       # bowing level per object (0-1)
         self._rng = random.Random(11)
+        self.sound = GrainSound(self, "RESONANCE strike", STRIKE_SOUND_DEFAULT, STRIKE_SOUND_MAX_S)
         self.coupled_played = 0
         self.strikes_played = 0
         self.strikes_dropped = 0
@@ -170,6 +177,13 @@ class Resonance(Instrument):
             Parameter("resonance.level_1", "Wood level", 0.0, 1.0, 0.8),
             Parameter("resonance.level_2", "Glass level", 0.0, 1.0, 0.8),
             Parameter("resonance.level_3", "Metal level", 0.0, 1.0, 0.8),
+            Parameter("resonance.level_4", "Membrane level", 0.0, 1.0, 0.8),
+            Parameter("resonance.level_5", "String level", 0.0, 1.0, 0.8),
+            Parameter("resonance.level_6", "Stone level", 0.0, 1.0, 0.8),
+            # RS-C
+            Parameter("resonance.exciter", "Strike with", 0, 1, 0, step=1, labels=EXCITER_NAMES),
+            Parameter("resonance.input", "Live input", 0, 1, 0, step=1, labels=("Off", "On")),
+            Parameter("resonance.input_level", "Live input level", 0.0, 1.0, 0.3),
             Parameter("resonance.key", "Key", 0, 11, 9, step=1, labels=KEY_NAMES),
             Parameter("resonance.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
                       labels=SCALE_NAMES),
@@ -191,7 +205,9 @@ class Resonance(Instrument):
                                   "resonance.energy", "resonance.random", "resonance.modulation",
                                   "resonance.key", "resonance.scale")),
                 ("Coupling", None, ("resonance.coupling", "resonance.transfer", "resonance.movement")),
+                ("Sources", None, ("resonance.exciter", "resonance.input", "resonance.input_level")),
                 ("Materials", None, ("resonance.level_1", "resonance.level_2", "resonance.level_3",
+                                     "resonance.level_4", "resonance.level_5", "resonance.level_6",
                                      "fx.reverb", "fx.reverb_size", "fx.delay", "fx.delay_time",
                                      "fx.delay_feedback", "master.volume")))
 
@@ -215,6 +231,7 @@ class Resonance(Instrument):
         self._queue.clear()
 
     def release_resources(self) -> None:
+        self.sound.release()
         e = self.engine
         for obj, node in enumerate(self.nodes):
             if node is not None and e is not None and hasattr(e, "synth_kill"):
@@ -222,6 +239,7 @@ class Resonance(Instrument):
             self.nodes[obj] = None
 
     def engine_replaced(self) -> None:
+        self.sound.forget()
         self.nodes = [None] * OBJECTS
         self.bow = [0.0] * OBJECTS
 
@@ -237,6 +255,8 @@ class Resonance(Instrument):
         self._last = now
         self._run_queue(now)
         self._screen_bow(now)
+        if self.sound.old:
+            self.sound.free_old(now)
         self.pulses = [p for p in self.pulses if now - p[2] < PULSE_S]
         for obj in range(OBJECTS):
             if self.energy[obj] > 0.0:
@@ -284,7 +304,20 @@ class Resonance(Instrument):
                 "hard": v("resonance.excitation") * (0.6 + 0.4 * velocity),
                 "stiff": v("resonance.stiffness"), "harm": v("resonance.harmonic"),
                 "noise": v("resonance.noise"), "mod": v("resonance.modulation"),
-                "hold": 1.0 if self.frozen else 0.0}
+                "hold": 1.0 if self.frozen else 0.0, "in_amt": self.input_amount()}
+
+    def input_amount(self) -> float:
+        v = self.params.value
+        return v("resonance.input_level") if int(v("resonance.input")) else 0.0
+
+    def _voice(self, args: dict) -> tuple:
+        """The synth that strikes: with Strike with = Sample, a slice of the chosen library
+        sound once it is loaded (until then, or if it cannot be, the click)."""
+        if int(self.params.value("resonance.exciter")):
+            buf = self.sound.buffer()
+            if buf is not None:
+                return "biome_res_modal_s", dict(args, buf=buf, start=self._rng.random())
+        return "biome_res_modal", args
 
     def strike(self, obj: int, place: float, velocity: float, pad: tuple | None = None,
                hops: int = 0) -> bool:
@@ -326,7 +359,8 @@ class Resonance(Instrument):
         if e is None or not hasattr(e, "synth_on"):
             return True
         self._stop(obj, RETRIGGER_RELEASE_S)
-        self.nodes[obj] = e.synth_on("biome_res_modal", dict(args, release=DAMP_RELEASE_S))
+        voice, args = self._voice(args)
+        self.nodes[obj] = e.synth_on(voice, dict(args, release=DAMP_RELEASE_S))
         return True
 
     # Coupling (RS-B): energy passes to neighbours, bounded ----------------------------
@@ -437,6 +471,37 @@ class Resonance(Instrument):
         self.selected = obj
         self.log(f"Object {obj + 1} is now {MATERIALS[self.materials[obj]]}.")
 
+    def parameter_changed(self, pid: str) -> None:
+        if pid in ("resonance.input", "resonance.input_level"):
+            amount = self.input_amount()
+            e = self.engine
+            for node in self.nodes:
+                if node is not None and e is not None and hasattr(e, "synth_set"):
+                    e.synth_set(node, {"in_amt": amount})
+
+    # Sounds from the sample library (RS-C) -----------------------------------------------
+
+    sample_slots = {"strike": "Strike sound"}
+
+    def sample_choices(self) -> dict:
+        return {"strike": self.sound.rel}
+
+    def use_samples(self, choices: dict) -> None:
+        self.sound.choose(str(choices.get("strike") or self.sound.default))
+
+    def choose_sample(self, slot: str, rel: str) -> None:
+        if slot != "strike":
+            return
+        self.sound.choose(rel)
+        if int(self.params.value("resonance.exciter")):
+            self.log(f"Objects are struck with {rel}")
+        else:
+            self.log(f"Objects will be struck with {rel} once Strike with is Sample "
+                     "(Launch Control: lower button 2).")
+
+    def sample_slot_in_use(self, slot: str) -> bool:
+        return slot == "strike" and int(self.params.value("resonance.exciter")) == 1
+
     # Pads -----------------------------------------------------------------------
 
     def handle_pad(self, event) -> None:
@@ -470,6 +535,17 @@ class Resonance(Instrument):
             self.clearing = not self.clearing
         elif action == "freeze" and pressed:
             self.set_frozen(not self.frozen)
+        elif action == "input" and pressed:
+            on = 1 - int(self.params.value("resonance.input"))
+            self.host.set_from_screen("resonance.input", on)
+            self.log("Live input on: ringing and frozen objects sing along with the input. Use "
+                     "headphones, or keep the input away from the speakers (feedback)." if on
+                     else "Live input off.")
+        elif action == "exciter" and pressed:
+            on = 1 - int(self.params.value("resonance.exciter"))
+            self.host.set_from_screen("resonance.exciter", on)
+            self.log(f"Objects are struck with a slice of {self.sound.rel}." if on
+                     else "Objects are struck with a click.")
         elif action.startswith("mute_") and pressed:
             m = int(action.rsplit("_", 1)[1]) - 1
             if 0 <= m < len(MATERIALS):
@@ -488,6 +564,10 @@ class Resonance(Instrument):
             return colour if self.clearing else dim
         if action == "freeze":
             return colour if self.frozen else dim
+        if action == "input":
+            return colour if int(self.params.value("resonance.input")) else dim
+        if action == "exciter":
+            return colour if int(self.params.value("resonance.exciter")) else dim
         if action.startswith("mute_"):
             m = int(action.rsplit("_", 1)[1]) - 1
             if 0 <= m < len(MATERIALS):

@@ -169,6 +169,25 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RS-C RESONANCE more sources on the Mac mini (0.8.0a3)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a3. Choose RESONANCE.
+
+1. Materials: Shift + a pad now cycles through six: Wood, Glass, Metal, Membrane (rose), String (green), Stone (grey). Do Membrane, String and Stone sound distinct from the first three, and are they about as loud?
+2. Strike with Sample: on the Samples page choose a sound for "Strike sound" (a short percussive sound works best), then Launch Control lower button 2 (or Controls, Sources, Strike with = Sample). Each strike should now carry a slice of that sound. Try a few sounds.
+3. Live input (use headphones first): lower button 1 (or Controls, Sources, Live input). Strike an object, Freeze, then make sound into the input: frozen objects should sing along. Level on strip 5 top. Anything that feels unsafe or feeds back?
+4. iPad/phone: open the page, choose RESONANCE on the mini: the sculpture is drawn; tap pads to strike, hold a pad for a moment to bow; Material, Silence, Freeze buttons. Live input is not on the page by design.
+5. Save a scene with different materials, change them, recall it: the materials come back.
+6. Listen for: strike sounds that click or distort, input that is too loud or too quiet, anything laggy on the iPad.
+
 ## RS-B RESONANCE coupling, bowing, Freeze on the Mac mini (0.8.0a2)
 
 Deploy on the MacBook, each on its own line:
