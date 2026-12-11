@@ -1,5 +1,5 @@
 {
-  "_note": "RESONANCE mapping (Stage 5, RS-A; plan approved by Roy 2026-12-11). Pads: the sculpture, sixteen objects of 2 x 2 pads; a pad strikes its object (lower pads near the centre, upper pads near the edge). Shift (Pro MK3 top left) + pad changes the object's material; Clear (Pro MK3 left_3) then a pad silences it; pressing harder on a held pad bows it (RS-B); Freeze is Pro MK3 left_7 and Launch Control Play. Launch Control strips 1-4: top Tension, Damping, Stiffness, Excitation; bottom Brightness, Ring, Harmonicity, Noise; strip 6 Delay time, Delay feedback, bottom Spatial spread; strip 7 Reverb size. Faders 1-3 Wood, Glass, Metal levels; 6 delay; 7 reverb; 8 master (global.json). Upper buttons 1-3 mute a material. RS-B middle row: strips 1-4 Energy movement, Coupling, Energy transfer, Modulation depth; strip 8 top Global energy, middle Random variation. Shared controls are in global.json. RS-C: six materials (Wood, Glass, Metal, Membrane, String, Stone); upper buttons 1-6 mute one; faders 1-5 the levels of the first five (Stone's level is on the Controls page); strip 5 top Live input level; lower button 1 Live input on/off (off at start; headphones advised), lower button 2 Strike with Click or Sample (the Samples page chooses the sound).",
+  "_note": "RESONANCE mapping (Stage 5, RS-A; plan approved by Roy 2026-12-11). Pads: the sculpture, sixteen objects of 2 x 2 pads; a pad strikes its object (lower pads near the centre, upper pads near the edge). Shift (Pro MK3 top left) + pad changes the object's material; Clear (Pro MK3 left_3) then a pad silences it; pressing harder on a held pad bows it (RS-B); Freeze is Pro MK3 left_7 and Launch Control Play. Launch Control strips 1-4: top Tension, Damping, Stiffness, Excitation; bottom Brightness, Ring, Harmonicity, Noise; strip 6 Delay time, Delay feedback, bottom Spatial spread; strip 7 Reverb size. Faders 1-3 Wood, Glass, Metal levels; 6 delay; 7 reverb; 8 master (global.json). Upper buttons 1-3 mute a material. RS-B middle row: strips 1-4 Energy movement, Coupling, Energy transfer, Modulation depth; strip 8 top Global energy, middle Random variation. Shared controls are in global.json. RS-C: six materials (Wood, Glass, Metal, Membrane, String, Stone); upper buttons 1-6 mute one; faders 1-5 the levels of the first five (Stone's level is on the Controls page); strip 5 top Live input level; lower button 1 Live input on/off (off at start; headphones advised), lower button 2 Strike with Click or Sample (the Samples page chooses the sound). Lower button 3: Input strikes the selected object (a sudden sound at the input strikes the object last chosen; off at start).",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -386,6 +386,17 @@
           200,
           200,
           120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 3,
+        "action": "input_strike",
+        "colour": [
+          205,
+          150,
+          90
         ]
       }
     ]

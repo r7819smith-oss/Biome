@@ -411,6 +411,39 @@ class SourcesTests(Base):
         self.s.handle(ev(LCX, "release", "button_lower", 0, x=0))
         self.assertIn(("synth_set", node, {"in_amt": 0.0}), self.engine.of("synth_set"))
 
+    def test_a_sudden_input_sound_strikes_the_selected_object(self):
+        level = [0.0]
+        self.s.input_level = lambda: level[0]
+        self.run_for(0.2)
+        level[0] = 0.4
+        self.run_for(0.2)
+        self.assertEqual(self.strikes(), [], "off by default")
+        self.s.params["resonance.input_strike"].set(1)
+        level[0] = 0.0
+        self.run_for(0.3)
+        self.press(2, 7)                                 # choose object 13
+        n = len(self.strikes())
+        level[0] = 0.5                                   # a clap
+        self.run_for(0.04)
+        new = self.strikes()[n:]
+        self.assertEqual(len(new), 1)
+        self.assertEqual(self.engine.of("synth_on")[-1][3]["material"], self.r.materials[13])
+        self.assertGreater(new[0][3]["amp"], 0)
+        self.run_for(1.0)
+        self.assertEqual(len(self.strikes()), n + 1, "a steady sound does not strike again")
+        self.assertEqual(self.r.input_strikes, 1)
+        level[0] = 0.0
+        self.run_for(0.5)
+        level[0] = 0.5
+        self.run_for(0.04)
+        self.assertEqual(len(self.strikes()), n + 2, "the next clap does")
+
+    def test_input_strikes_has_a_button_and_a_warning(self):
+        self.s.handle(ev(LCX, "press", "button_lower", 127, x=2))
+        self.s.handle(ev(LCX, "release", "button_lower", 0, x=2))
+        self.assertEqual(self.s.params.value("resonance.input_strike"), 1)
+        self.assertTrue(any("headphones" in t for t in self.logged))
+
 
 if __name__ == "__main__":
     unittest.main()

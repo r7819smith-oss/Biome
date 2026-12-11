@@ -80,6 +80,9 @@ COUPLED_REFRACTORY_S = 0.2       # an object that just sounded ignores sympathet
 MAX_COUPLED_PER_S = 16           # a bound on sympathetic strikes a second (all together)
 MAX_QUEUE = 32                   # and on strikes waiting their turn
 BOW_DEADZONE = 0.15              # pressure below this (a resting finger) does not bow
+INPUT_ONSET_MIN = 0.02           # an input onset must reach this level (post-gain peak, 0-1)
+INPUT_ONSET_RATIO = 2.5          # ... and be this many times the recent background level
+INPUT_STRIKE_GAP_S = 0.15        # at most one input strike this often (about 6 a second)
 SCREEN_BOW = 0.45                # holding a pad on the screen bows at this level after a moment
 SCREEN_BOW_AFTER_S = 0.3
 PULSE_S = 0.25                   # a travelling pulse on a link stays this long at most
@@ -150,6 +153,10 @@ class Resonance(Instrument):
         self._rng = random.Random(11)
         self.sound = GrainSound(self, "RESONANCE strike", STRIKE_SOUND_DEFAULT, STRIKE_SOUND_MAX_S)
         self.coupled_played = 0
+        self._in_floor = 0.0                             # the recent background input level
+        self._in_last = 0.0
+        self._in_strike_at = -1e9
+        self.input_strikes = 0
         self.strikes_played = 0
         self.strikes_dropped = 0
 
@@ -182,7 +189,10 @@ class Resonance(Instrument):
             Parameter("resonance.level_6", "Stone level", 0.0, 1.0, 0.8),
             # RS-C
             Parameter("resonance.exciter", "Strike with", 0, 1, 0, step=1, labels=EXCITER_NAMES),
-            Parameter("resonance.input", "Live input", 0, 1, 0, step=1, labels=("Off", "On")),
+            Parameter("resonance.input", "Live input: rings objects that sound", 0, 1, 0, step=1,
+                      labels=("Off", "On")),
+            Parameter("resonance.input_strike", "Input strikes the selected object", 0, 1, 0, step=1,
+                      labels=("Off", "On")),
             Parameter("resonance.input_level", "Live input level", 0.0, 1.0, 0.3),
             Parameter("resonance.key", "Key", 0, 11, 9, step=1, labels=KEY_NAMES),
             Parameter("resonance.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
@@ -205,7 +215,8 @@ class Resonance(Instrument):
                                   "resonance.energy", "resonance.random", "resonance.modulation",
                                   "resonance.key", "resonance.scale")),
                 ("Coupling", None, ("resonance.coupling", "resonance.transfer", "resonance.movement")),
-                ("Sources", None, ("resonance.exciter", "resonance.input", "resonance.input_level")),
+                ("Sources", None, ("resonance.exciter", "resonance.input", "resonance.input_strike",
+                                   "resonance.input_level")),
                 ("Materials", None, ("resonance.level_1", "resonance.level_2", "resonance.level_3",
                                      "resonance.level_4", "resonance.level_5", "resonance.level_6",
                                      "fx.reverb", "fx.reverb_size", "fx.delay", "fx.delay_time",
@@ -254,6 +265,7 @@ class Resonance(Instrument):
         dt = min(0.1, max(0.0, now - self._last))
         self._last = now
         self._run_queue(now)
+        self._input_strike(now)
         self._screen_bow(now)
         if self.sound.old:
             self.sound.free_old(now)
@@ -398,6 +410,26 @@ class Resonance(Instrument):
                 self.pulses.append((source, obj, now))
                 self._pass_on(obj, velocity, hop + 1, now)
 
+    # Input strikes (RS-C follow-up): a sudden sound at the input strikes the selected object --
+
+    def _input_strike(self, now: float) -> None:
+        """With "Input strikes the selected object" on, a sudden rise in the input level (a
+        clap, a word, a tap on a microphone) strikes the object last chosen (tap any pad to
+        choose it), harder the louder it is. Bounded: at least INPUT_STRIKE_GAP_S apart."""
+        if not int(self.params.value("resonance.input_strike")):
+            self._in_floor = self._in_last = 0.0
+            return
+        level = max(0.0, float(self.host.input_level() or 0.0)) if hasattr(self.host, "input_level") else 0.0
+        floor, last = self._in_floor, self._in_last
+        self._in_last = level
+        self._in_floor = floor + (level - floor) * (0.5 if level < floor else 0.05)   # slow up, quick down
+        if level >= INPUT_ONSET_MIN and level > max(floor * INPUT_ONSET_RATIO, last * 1.3) \
+                and now - self._in_strike_at >= INPUT_STRIKE_GAP_S:
+            self._in_strike_at = now
+            obj = self.selected if self.selected is not None else OBJECTS - BLOCKS
+            if self.strike(obj, 0.5, min(1.0, 0.25 + level * 3.0)):
+                self.input_strikes += 1
+
     # Bowing (RS-B): pressure keeps an object singing ----------------------------------
 
     def _set_bow(self, obj: int, level: float) -> None:
@@ -541,6 +573,12 @@ class Resonance(Instrument):
             self.log("Live input on: ringing and frozen objects sing along with the input. Use "
                      "headphones, or keep the input away from the speakers (feedback)." if on
                      else "Live input off.")
+        elif action == "input_strike" and pressed:
+            on = 1 - int(self.params.value("resonance.input_strike"))
+            self.host.set_from_screen("resonance.input_strike", on)
+            self.log("Input strikes the selected object: a clap or sudden sound strikes it (tap a pad "
+                     "to choose which). Use headphones, or keep the input away from the speakers."
+                     if on else "Input strikes off.")
         elif action == "exciter" and pressed:
             on = 1 - int(self.params.value("resonance.exciter"))
             self.host.set_from_screen("resonance.exciter", on)
@@ -566,6 +604,8 @@ class Resonance(Instrument):
             return colour if self.frozen else dim
         if action == "input":
             return colour if int(self.params.value("resonance.input")) else dim
+        if action == "input_strike":
+            return colour if int(self.params.value("resonance.input_strike")) else dim
         if action == "exciter":
             return colour if int(self.params.value("resonance.exciter")) else dim
         if action.startswith("mute_"):

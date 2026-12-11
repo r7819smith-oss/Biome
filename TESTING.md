@@ -183,7 +183,8 @@ System should say 0.8.0a3. Choose RESONANCE.
 
 1. Materials: Shift + a pad now cycles through six: Wood, Glass, Metal, Membrane (rose), String (green), Stone (grey). Do Membrane, String and Stone sound distinct from the first three, and are they about as loud?
 2. Strike with Sample: on the Samples page choose a sound for "Strike sound" (a short percussive sound works best), then Launch Control lower button 2 (or Controls, Sources, Strike with = Sample). Each strike should now carry a slice of that sound. Try a few sounds.
-3. Live input (use headphones first): lower button 1 (or Controls, Sources, Live input). Strike an object, Freeze, then make sound into the input: frozen objects should sing along. Level on strip 5 top. Anything that feels unsafe or feeds back?
+3. Input strikes (0.8.0a4, headphones first): Launch Control lower button 3 (or Controls, Sources, Input strikes). Tap a pad to choose an object, then clap or tap the microphone: the chosen object should be struck, harder when louder. Is it too jumpy or too slow (the level is read 20 times a second)? Then Live input (below) is the other way in.
+3b. Live input (use headphones first): lower button 1 (or Controls, Sources, Live input). Strike an object, Freeze, then make sound into the input: frozen objects should sing along. Level on strip 5 top. Anything that feels unsafe or feeds back?
 4. iPad/phone: open the page, choose RESONANCE on the mini: the sculpture is drawn; tap pads to strike, hold a pad for a moment to bow; Material, Silence, Freeze buttons. Live input is not on the page by design.
 5. Save a scene with different materials, change them, recall it: the materials come back.
 6. Listen for: strike sounds that click or distort, input that is too loud or too quiet, anything laggy on the iPad.

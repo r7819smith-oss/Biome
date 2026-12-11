@@ -2,6 +2,17 @@
 
 ## Current milestone
 
+**RESONANCE RS-C follow-up: Input strikes (0.8.0a4).** Roy tested RS-C ("most seems to
+work, not clear on how to make live input a strike"). Live input as built only adds the
+input to objects that are already ringing, frozen or bowed; it cannot strike. Added a
+separate switch **Input strikes the selected object** (off at start; Launch Control lower
+button 3 or Controls, Sources): a sudden rise in the input level (at least 0.02 and 2.5
+times the recent background, polled at the input meter's 20 times a second, so up to about
+50 ms late) strikes the object last chosen (tap any pad to choose), harder when louder, at
+most about 6 a second. Labels clarified: "Live input: rings objects that sound". Not
+switchable from the phone page. Cloud: tests; no hearing test. WAITING FOR ROY'S TEST
+(TESTING.md "RS-C", item 3).
+
 **RESONANCE RS-C: more sources (0.8.0a3).** Roy approved RS-B 2026-12-11 ("Passed and
 Approved"). Built: three more materials (Membrane, String, Stone; six in all, the Shift +
 pad press cycles through them; upper buttons 1-6 mute one; faders 1-5 the levels of the

@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.8.0a4 (RESONANCE RS-C follow-up: Input strikes, 2026-12-11)
+
+- Roy: not clear how to make live input a strike. Live input only excites objects that already
+  ring; the new **Input strikes the selected object** switch (Launch Control lower button 3,
+  Controls, Sources; off at start) makes a clap or any sudden sound strike the object last
+  chosen, harder when louder (at most about 6 a second). Tap a pad to choose the object.
+- Live input is labelled "Live input: rings objects that sound". Neither is on the phone page.
+
 ## 0.8.0a3 (RESONANCE RS-C: more sources, 2026-12-11)
 
 - Roy approved RS-B.
