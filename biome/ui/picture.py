@@ -476,15 +476,29 @@ class InstrumentPicture(QWidget):
             p.setPen(QPen(QColor(255, 255, 255, int(200 * k)), max(1.5, 2 * self.scale)))
             p.setBrush(Qt.NoBrush)
             p.drawRect(QRectF(left + fx * cell, top + fy * cell, cell, cell).adjusted(3, 3, -3, -3))
+        rhythm = v.get("rhythm", (False, False, False, 0.0, 0, 2))
+        if rhythm[0]:                                    # RS-D: where the loop is, along the top
+            bar = QRectF(left, top - cell * 0.22, cell * 8, cell * 0.1)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(40, 40, 46))
+            p.drawRoundedRect(bar, bar.height() / 2, bar.height() / 2)
+            if rhythm[2]:
+                p.setBrush(QColor(220, 60, 60) if rhythm[1] else QColor(theme.ACCENT))
+                p.drawRoundedRect(QRectF(left, bar.top(), max(bar.height(), cell * 8 * rhythm[3]), bar.height()),
+                                  bar.height() / 2, bar.height() / 2)
         self._chips = {}
         width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
         if width > 60 * self.scale:
-            height = min(cell * 1.1, 52 * self.scale)
+            height = min(cell * 0.78, 40 * self.scale)
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
             for i, (label, name, on) in enumerate((("Material", "material", v.get("material")),
                                                     ("Silence", "damp", v.get("damp")),
                                                     ("Unfreeze" if v.get("frozen") else "Freeze", "freeze",
-                                                     v.get("frozen")))):
+                                                     v.get("frozen")),
+                                                    ("Rhythm", "rhythm", rhythm[0]),
+                                                    ("Stop rec" if rhythm[1] else "Record", "loop_record",
+                                                     rhythm[1]),
+                                                    ("Clear loop", "loop_clear", False))):
                 rect = QRectF(r.left() + 8 * self.scale, top + i * (height + 6 * self.scale), width, height)
                 p.setPen(QPen(QColor(theme.TEXT), max(1.0, 2 * self.scale)))
                 p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))

@@ -467,6 +467,13 @@ function drawSculpt(v, w, s) {
     ctx.fillStyle = `rgba(255,255,255,${0.86 * (1 - prog * 0.6)})`;
     ctx.beginPath(); ctx.arc(ax + (cx - ax) * prog, ay + (cy - ay) * prog, cell * 0.1, 0, Math.PI * 2); ctx.fill();
   });
+  const rh = v.rhythm;
+  if (rh && rh[0]) {                       // RS-D: where the loop is, along the top
+    const h = cell * 0.1, y0 = top - cell * 0.22;
+    ctx.fillStyle = "#28282e"; ctx.beginPath(); ctx.roundRect(left, y0, cell * 8, h, h / 2); ctx.fill();
+    if (rh[2]) { ctx.fillStyle = rh[1] ? "#dc3c3c" : "#6fb3a0"; ctx.beginPath();
+      ctx.roundRect(left, y0, Math.max(h, cell * 8 * rh[3]), h, h / 2); ctx.fill(); }
+  }
   const muted = v.muted || [];
   Object.values(nodes).forEach(([bx, by, m, e, sel]) => {
     const c = col[m] || [200, 200, 200], k = (0.3 + 0.7 * Math.min(1, e)) * (muted.includes(m) ? 0.3 : 1);
@@ -588,8 +595,10 @@ function orbitalChips(v, box) {
 }
 
 function sculptChips(v, box) {
+  const rh = v.rhythm || [false, false, false, 0, 0, 2];
   const list = [["Material", "material", v.material], ["Silence", "damp", v.damp],
-    [v.frozen ? "Unfreeze" : "Freeze", "freeze", v.frozen]];
+    [v.frozen ? "Unfreeze" : "Freeze", "freeze", v.frozen], ["Rhythm", "rhythm", rh[0]],
+    [rh[1] ? "Stop rec" : "Record", "loop_record", rh[1]], ["Clear loop", "loop_clear", false]];
   const key = "resonance|" + list.map(([l, , on]) => `${l}${on ? 1 : 0}`).join("|");
   box.classList.remove("hidden"); $("info").classList.remove("hidden");
   if (box.dataset.key === key) return;

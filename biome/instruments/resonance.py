@@ -47,6 +47,7 @@ from types import SimpleNamespace
 from ..core.parameters import Parameter
 from .base import Instrument
 from .mycelium_grains import GrainSound
+from .resonance_rhythm import BEATS_PER_BAR, Loop
 from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SCALES
 
 BLOCKS = 4                       # objects per side
@@ -88,6 +89,17 @@ SCREEN_BOW = 0.45                # holding a pad on the screen bows at this leve
 SCREEN_BOW_AFTER_S = 0.3
 PULSE_S = 0.25                   # a travelling pulse on a link stays this long at most
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+# RS-D Rhythm mode: the sculpture as a kit. By row of objects, top to bottom: ticks (metal,
+# an octave up), snaps (glass), blocks (wood), kicks (membrane, an octave down). Each:
+# (material, pitch multiplier, ring multiplier, damping, hardness, noise).
+KIT = ((2, 2.0, 0.18, 0.6, 1.0, 0.5),
+       (1, 1.0, 0.12, 0.7, 1.0, 0.3),
+       (0, 1.0, 0.35, 0.5, 0.8, 0.1),
+       (3, 0.5, 0.6, 0.4, 0.6, 0.1))
+KIT_GAIN = 1.6                 # short hits sound quieter at the same peak: lift them
+KIT_NAMES = ("Ticks", "Snaps", "Blocks", "Kicks")
+LOOP_BARS = (1, 2, 4)
+TEMPO_STEP, TEMPO_STEP_SHIFT = 1.0, 10.0
 
 
 def midi_to_hz(note: float) -> float:
@@ -152,6 +164,9 @@ class Resonance(Instrument):
         self._held: dict = {}                            # (device, x, y) -> (object, time pressed)
         self.bow = [0.0] * OBJECTS                       # bowing level per object (0-1)
         self._rng = random.Random(11)
+        self.loop = Loop()
+        self.loop_flash = -1e9                           # when the loop last played a hit
+        self._beat_phase = 0.0
         self.sound = GrainSound(self, "RESONANCE strike", STRIKE_SOUND_DEFAULT, STRIKE_SOUND_MAX_S)
         self.coupled_played = 0
         self._in_floor = 0.0                             # the recent background input level
@@ -189,6 +204,15 @@ class Resonance(Instrument):
             Parameter("resonance.level_5", "String level", 0.0, 1.0, 0.8),
             Parameter("resonance.level_6", "Stone level", 0.0, 1.0, 0.8),
             # RS-C
+            # RS-D: Rhythm mode
+            Parameter("resonance.rhythm", "Rhythm mode (the sculpture as a kit)", 0, 1, 0, step=1,
+                      labels=("Off", "On")),
+            Parameter("resonance.tempo", "Tempo", 40.0, 200.0, 100.0, unit="bpm", step=1),
+            Parameter("resonance.loop_bars", "Loop length", 0, 2, 1, step=1,
+                      labels=("1 bar", "2 bars", "4 bars")),
+            Parameter("resonance.loop_timing", "Loop timing (your own, or snapped to sixteenths)",
+                      0.0, 1.0, 0.4),
+            Parameter("resonance.loop_level", "Loop level", 0.0, 1.0, 0.8),
             Parameter("resonance.sample_level", "Sample heard in the strike", 0.0, 1.0, 0.7),
             Parameter("resonance.sample_length", "Sample slice length", 0.03, 1.5, 0.3, curve="exp",
                       unit="s"),
@@ -224,6 +248,8 @@ class Resonance(Instrument):
                                   "resonance.energy", "resonance.random", "resonance.modulation",
                                   "resonance.key", "resonance.scale")),
                 ("Coupling", None, ("resonance.coupling", "resonance.transfer", "resonance.movement")),
+                ("Rhythm", None, ("resonance.rhythm", "resonance.tempo", "resonance.loop_bars",
+                                  "resonance.loop_timing", "resonance.loop_level")),
                 ("Sources", None, ("resonance.exciter", "resonance.input", "resonance.input_strike",
                                    "resonance.input_sensitivity", "resonance.input_level",
                                    "resonance.sample_level", "resonance.sample_length",
@@ -240,6 +266,7 @@ class Resonance(Instrument):
 
     def deactivate(self) -> None:
         self.release_all()
+        self.loop.stop()
         self.clearing = self.material_armed = self.modifier = self.frozen = False
         self._queue.clear()
         self._held.clear()
@@ -275,6 +302,7 @@ class Resonance(Instrument):
             return
         dt = min(0.1, max(0.0, now - self._last))
         self._last = now
+        self._run_loop(dt)
         self._run_queue(now)
         self._input_strike(now)
         self._screen_bow(now)
@@ -292,6 +320,54 @@ class Resonance(Instrument):
                     self.energy[obj] = 0.0
                     self.nodes[obj] = None
 
+    # Rhythm mode (RS-D) ---------------------------------------------------------------
+
+    @property
+    def rhythm(self) -> bool:
+        return bool(int(self.params.value("resonance.rhythm")))
+
+    def kit(self, obj: int) -> tuple:
+        return KIT[obj // BLOCKS]
+
+    def material_of(self, obj: int) -> int:
+        """What the object is made of now: its own material, or its kit material in Rhythm mode."""
+        return self.kit(obj)[0] if self.rhythm else self.materials[obj]
+
+    def _run_loop(self, dt: float) -> None:
+        if not self.loop.running:
+            return
+        if not self.rhythm:
+            self.loop.stop()
+            return
+        beats = dt * self.params.value("resonance.tempo") / 60.0
+        level = self.params.value("resonance.loop_level")
+        now = self.clock()
+        for hit in self.loop.advance(beats):
+            x, y = (hit.obj % BLOCKS) * 2 + (1 if hit.place >= 0.5 else 0), \
+                (hit.obj // BLOCKS) * 2 + (0 if hit.place >= 0.5 else 1)
+            if self.strike(hit.obj, hit.place, hit.velocity * level, pad=(x, y), replay=True):
+                self.loop_flash = now
+
+    def set_rhythm(self, on: bool) -> None:
+        self.host.set_from_screen("resonance.rhythm", 1 if on else 0)
+
+    def toggle_record(self) -> None:
+        if not self.rhythm:
+            self.log("Switch Rhythm mode on first: Rhythm, then Record, then play pads.")
+            return
+        if self.loop.recording:
+            self.loop.stop_recording()
+            self.log(f"Loop recorded: {len(self.loop)} hits, looping on {self.params.value('resonance.tempo'):.0f} bpm."
+                     if len(self.loop) else "Nothing recorded.")
+        else:
+            self.loop.start_recording(LOOP_BARS[int(self.params.value("resonance.loop_bars"))])
+            self.log(f"Recording: play pads now ({self.loop.bars} bar{'s' if self.loop.bars > 1 else ''} "
+                     "round). Record again to stop; what you play keeps looping.")
+
+    def clear_loop(self) -> None:
+        self.loop.clear()
+        self.log("Loop cleared.")
+
     # Sound ----------------------------------------------------------------------
 
     def hz(self, obj: int) -> float:
@@ -308,7 +384,7 @@ class Resonance(Instrument):
 
     def strike_args(self, obj: int, place: float, velocity: float) -> dict:
         v = self.params.value
-        material = self.materials[obj]
+        material = self.material_of(obj)
         bx = obj % BLOCKS
         loud = 0.12 + 0.88 * velocity ** 1.6
         energy = 0.5 + v("resonance.energy")                 # Global energy: x0.5 to x1.5
@@ -318,7 +394,10 @@ class Resonance(Instrument):
             freq *= 2 ** (self._rng.uniform(-1, 1) * spread * 15 / 1200)
             place = min(1.0, max(0.0, place + self._rng.uniform(-1, 1) * spread * 0.25))
             loud *= 1 + self._rng.uniform(-1, 1) * spread * 0.3
-        return {"freq": freq,
+        kit = self.kit(obj) if self.rhythm else None
+        if kit:                                              # RS-D: short, damped, crisp
+            freq *= kit[1]
+        args = {"freq": freq,
                 "amp": min(0.25, STRIKE_AMP * energy * v(f"resonance.level_{material + 1}") * loud),
                 "pan": ((bx / (BLOCKS - 1)) * 2 - 1) * v("resonance.space"),
                 "material": material, "place": place,
@@ -328,6 +407,13 @@ class Resonance(Instrument):
                 "stiff": v("resonance.stiffness"), "harm": v("resonance.harmonic"),
                 "noise": v("resonance.noise"), "mod": v("resonance.modulation"),
                 "hold": 1.0 if self.frozen else 0.0, "in_amt": self.input_amount()}
+        if kit:
+            args["decay"] = max(0.1, kit[2] * args["decay"])
+            args["damping"] = max(args["damping"], kit[3])
+            args["hard"] = max(args["hard"], kit[4] * (0.7 + 0.3 * velocity))
+            args["noise"] = max(args["noise"], kit[5])
+            args["amp"] = min(0.25, args["amp"] * KIT_GAIN)
+        return args
 
     def input_amount(self) -> float:
         v = self.params.value
@@ -347,13 +433,13 @@ class Resonance(Instrument):
         return "biome_res_modal", args
 
     def strike(self, obj: int, place: float, velocity: float, pad: tuple | None = None,
-               hops: int = 0) -> bool:
+               hops: int = 0, replay: bool = False) -> bool:
         """Strike an object (velocity 0-1). `hops` > 0: a sympathetic strike passed on from
         a neighbour (RS-B). Returns False if it made no sound (muted, or too many a
         second)."""
         now = self.clock()
-        material = self.materials[obj]
-        if hops == 0:
+        material = self.material_of(obj)
+        if hops == 0 and not replay:
             self.selected = obj
         if material in self.muted:
             return False
@@ -376,6 +462,8 @@ class Resonance(Instrument):
         if pad is not None:
             self.flashes[pad] = now
         self._sounded[obj] = now
+        if hops == 0 and not replay and self.loop.recording:     # RS-D: remembered for the loop
+            self.loop.record(obj, velocity, place, self.params.value("resonance.loop_timing"))
         ring = MATERIAL_RING_S[material] * args["decay"] * (1 - 0.85 * args["damping"])
         self.energy[obj] = max(self.energy[obj] * 0.5, 0.35 + 0.65 * velocity)
         self._tau[obj] = max(0.15, ring * 0.45)
@@ -458,7 +546,7 @@ class Resonance(Instrument):
         node, e = self.nodes[obj], self.engine
         if node is None or e is None or not hasattr(e, "synth_set"):
             return
-        material = self.materials[obj]
+        material = self.material_of(obj)
         changes = {"bow": level}
         if level > 0:
             level_amp = self.params.value(f"resonance.level_{material + 1}")
@@ -481,7 +569,7 @@ class Resonance(Instrument):
                 self._set_bow(obj, level)
 
     def muted_objects(self) -> set:
-        return {o for o in range(OBJECTS) if self.materials[o] in self.muted}
+        return {o for o in range(OBJECTS) if self.material_of(o) in self.muted}
 
     def _screen_bow(self, now: float) -> None:
         """A pad held on the screen (no pressure there) bows after a moment."""
@@ -517,11 +605,24 @@ class Resonance(Instrument):
         self.log(f"Object {obj + 1} silenced.")
 
     def cycle_material(self, obj: int) -> None:
+        if self.rhythm:
+            self.selected = obj
+            self.log("In Rhythm mode the objects are a kit (ticks, snaps, blocks, kicks). Switch "
+                     "Rhythm off to change their materials.")
+            return
         self.materials[obj] = (self.materials[obj] + 1) % len(MATERIALS)
         self.selected = obj
         self.log(f"Object {obj + 1} is now {MATERIALS[self.materials[obj]]}.")
 
     def parameter_changed(self, pid: str) -> None:
+        if pid == "resonance.rhythm":
+            if self.rhythm:
+                self.loop.resume()
+                self.log("Rhythm mode: the sculpture is a kit (top to bottom: ticks, snaps, blocks, "
+                         "kicks). Record, then play pads; Record again to stop and let it loop.")
+            else:
+                self.loop.stop()
+                self.log("Rhythm mode off (the loop is kept).")
         if pid in ("resonance.input", "resonance.input_level"):
             amount = self.input_amount()
             e = self.engine
@@ -591,6 +692,21 @@ class Resonance(Instrument):
             self.log("Live input on: ringing and frozen objects sing along with the input. Use "
                      "headphones, or keep the input away from the speakers (feedback)." if on
                      else "Live input off.")
+        elif action == "rhythm" and pressed:
+            self.set_rhythm(not self.rhythm)
+        elif action == "loop_record" and pressed:
+            if self.modifier:
+                self.clear_loop()
+            else:
+                self.toggle_record()
+        elif action == "loop_clear" and pressed:
+            self.clear_loop()
+        elif action in ("tempo_down", "tempo_up") and pressed:
+            p = self.params["resonance.tempo"]
+            step = (TEMPO_STEP_SHIFT if self.modifier else TEMPO_STEP) * (1 if action == "tempo_up" else -1)
+            value = max(p.minimum, min(p.maximum, p.value + step))
+            self.host.set_from_screen("resonance.tempo", value)
+            self.log(f"Tempo {value:.0f} bpm.")
         elif action == "input_strike" and pressed:
             on = 1 - int(self.params.value("resonance.input_strike"))
             self.host.set_from_screen("resonance.input_strike", on)
@@ -623,6 +739,11 @@ class Resonance(Instrument):
             return colour if self.frozen else dim
         if action == "input":
             return colour if int(self.params.value("resonance.input")) else dim
+        if action == "rhythm":
+            return colour if self.rhythm else dim
+        if action == "loop_record":
+            blink = (self.clock() * 3) % 1 < 0.5
+            return colour if self.loop.recording and blink else (dim if not len(self.loop) else tuple(c // 2 for c in colour))
         if action == "input_strike":
             return colour if int(self.params.value("resonance.input_strike")) else dim
         if action == "exciter":
@@ -648,6 +769,12 @@ class Resonance(Instrument):
             self.material_armed = False
         elif name == "freeze":
             self.set_frozen(not self.frozen)
+        elif name == "rhythm":
+            self.set_rhythm(not self.rhythm)
+        elif name == "loop_record":
+            self.toggle_record()
+        elif name == "loop_clear":
+            self.clear_loop()
 
     def device_disconnected(self, device: str) -> None:
         self.modifier = False
@@ -657,10 +784,14 @@ class Resonance(Instrument):
     # State (scenes) -----------------------------------------------------------------
 
     def save_state(self) -> dict:
-        return {"materials": list(self.materials)}
+        return {"materials": list(self.materials), "loop": self.loop.save()}
 
     def restore_state(self, state: dict) -> None:
         mats = state.get("materials") if isinstance(state, dict) else None
+        if isinstance(state, dict) and "loop" in state:
+            self.loop.restore(state["loop"], OBJECTS)
+            if self.rhythm and len(self.loop):
+                self.loop.resume()
         if isinstance(mats, list) and len(mats) == OBJECTS:
             self.materials = [m if isinstance(m, int) and 0 <= m < len(MATERIALS) else 0
                               for m in mats]
@@ -674,9 +805,9 @@ class Resonance(Instrument):
         for y in range(SIZE):
             for x in range(SIZE):
                 obj = object_of_pad(x, y)
-                colour = MATERIAL_COLOURS[self.materials[obj]]
+                colour = MATERIAL_COLOURS[self.material_of(obj)]
                 k = 0.14 + 0.1 * place_of_pad(x, y) + 0.7 * min(1.0, self.energy[obj])
-                if self.materials[obj] in self.muted:
+                if self.material_of(obj) in self.muted:
                     k *= 0.3
                 if obj == self.selected and blink and self.energy[obj] < MIN_ENERGY:
                     k += 0.15
@@ -694,6 +825,11 @@ class Resonance(Instrument):
         lines.append("Struck with: " + (f"sample {self.sound.rel.rsplit('/', 1)[-1].rsplit('.', 1)[0]} "
                                         "(change: Samples page)" if int(self.params.value("resonance.exciter"))
                                         else "click (Sample: see Samples page)"))
+        if self.rhythm:
+            loop = self.loop
+            state = ("RECORDING" if loop.recording else "looping" if loop.running else
+                     "loop ready" if len(loop) else "no loop yet")
+            lines.append(f"Rhythm: {state}, {len(loop)} hits, {self.params.value('resonance.tempo'):.0f} bpm")
         if self.frozen:
             lines.append("Frozen")
         if self.clearing:
@@ -704,7 +840,8 @@ class Resonance(Instrument):
             lines.append("Muted: " + ", ".join(MATERIALS[m] for m in sorted(self.muted)))
         if self.selected is not None:
             o = self.selected
-            lines += ["", f"Object {o + 1}: {MATERIALS[self.materials[o]]}",
+            kit = f" ({KIT_NAMES[o // BLOCKS]})" if self.rhythm else ""
+            lines += ["", f"Object {o + 1}: {MATERIALS[self.material_of(o)]}{kit}",
                       f"Pitch {self.hz(o):.0f} Hz"]
         return tuple(lines)
 
@@ -712,12 +849,14 @@ class Resonance(Instrument):
         now = self.clock()
         return {
             "sculpt": BLOCKS,
-            "nodes": tuple((o, o % BLOCKS, o // BLOCKS, self.materials[o],
+            "nodes": tuple((o, o % BLOCKS, o // BLOCKS, self.material_of(o),
                             round(self.energy[o], 3), o == self.selected) for o in range(OBJECTS)),
             "colours": MATERIAL_COLOURS,
             "muted": tuple(sorted(self.muted)),
             "damp": self.clearing,
             "frozen": self.frozen,
+            "rhythm": (bool(self.rhythm), self.loop.recording, self.loop.running,
+                       round(self.loop.progress(), 3), len(self.loop), self.loop.bars),
             "pulses": tuple((a, b, round(min(1.0, (now - t) / PULSE_S), 3)) for a, b, t in self.pulses),
             "material": self.material_armed or self.modifier,
             "info": self._info(),

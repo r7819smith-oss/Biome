@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.8.0a7 (RESONANCE RS-D: Rhythm mode loop, 2026-12-11)
+
+- Roy approved RS-C.
+- **Rhythm mode:** the sculpture becomes a kit (top row ticks, then snaps, blocks, kicks),
+  short, damped and crisp. Pro MK3 left_5, Launch Control lower button 4, screen and phone
+  buttons, Controls > Rhythm.
+- **Loop recording:** Record, play pads, Record again: the hits loop on the Tempo (1, 2 or 4
+  bars). Record again to overdub; Clear loop empties it. Loop timing (strip 7 bottom) keeps
+  your timing or snaps it to sixteenths; Loop level (strip 7 middle). Tempo on the Launch
+  Control's track left/right. Scenes keep the loop. A progress line shows where the loop is.
+- Next, RS-E: the loop develops by itself (ratchets, dropout, drift, glitch, crawling energy).
+- Not hearing-tested.
+
 ## 0.8.0a6 (RESONANCE: hear the sample, input strike sensitivity, 2026-12-11)
 
 - Roy heard no sample on the mini and found Input strikes pad patterns random. The sample

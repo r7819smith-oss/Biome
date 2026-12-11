@@ -2,6 +2,30 @@
 
 ## Current milestone
 
+**RESONANCE RS-D: Rhythm mode, the loop (0.8.0a7).** Roy approved RS-C (0.8.0a6) on
+2026-12-11 ("approved"). Built: **Rhythm mode** (Pro MK3 left_5, Launch Control lower
+button 4, screen/phone button, Controls > Rhythm): the sculpture becomes a kit by row, top
+to bottom ticks (metal, an octave up), snaps (glass), blocks (wood), kicks (membrane, an
+octave down), all short and damped (`KIT` in resonance.py), levels lifted 1.6 times; the
+objects show their kit colours and Shift + pad cannot change materials in it. **Loop**
+(`biome/instruments/resonance_rhythm.py`, pure bookkeeping): Record (left_4, lower button 5,
+screen) then play pads; the loop length is 1, 2 or 4 bars (Loop length) on BIOME's own
+Tempo (40-200 bpm, track left/right on the Launch Control, Shift + them 10 bpm; Controls);
+Record again stops and the loop keeps playing; Record while a loop plays adds to it (overdub,
+a hit is not played back in the pass it was played); **Loop timing** (strip 7 bottom) keeps
+your own timing (1) or snaps hits to sixteenths (0), default 0.4; Loop level (strip 7
+middle); Clear loop (left_6, lower button 6, or Shift + Record). Replayed hits go through the
+same strike path, so Coupling, the sample strike and Freeze apply. Rhythm off pauses the loop
+(kept); on resumes. Scenes keep the loop. The picture shows a progress line above the grid
+(red while recording) and Rhythm, Record, Clear loop buttons; the phone page too. Not in
+RS-D: generative development (ratchets, dropout, drift, glitch, crawling energy, a
+Development knob) is RS-E; the Shift knob layer arrives with it; no metronome click (the
+Record button blinks while recording). Cloud: tests including a real-server render of the
+four kit rows (short, bounded); no hearing test. WAITING FOR ROY'S LISTENING TEST
+(TESTING.md "RS-D").
+
+**RS-C (0.8.0a6)**, approved by Roy 2026-12-11: see CHANGELOG.
+
 **RESONANCE RS-C follow-up 3: hear the sample, input sensitivity (0.8.0a6).** Roy on 0.8.0a4:
 with Input strikes and Live input on the pads play themselves in a random pattern, still
 wood and metal ("kind of cool"), and he never hears the sample. Findings: (1) the pattern is

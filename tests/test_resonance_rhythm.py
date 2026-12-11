@@ -1,0 +1,214 @@
+"""RESONANCE Rhythm mode, RS-D: the kit voicing, the loop's bookkeeping, recording and
+playing hits on the tempo, and the controls. Fake engine; the sound is judged by ear."""
+
+import unittest
+
+from biome.instruments.resonance import KIT, OBJECTS, Resonance
+from biome.instruments.resonance_rhythm import GRID_BEATS, MAX_EVENTS, Loop
+from test_resonance import Base, LCX, LPP, ev
+
+
+class LoopTests(unittest.TestCase):
+    def test_nothing_runs_until_recording_starts(self):
+        loop = Loop()
+        self.assertEqual(loop.advance(1.0), [])
+        self.assertFalse(loop.record(0, 1.0, 0.5, 0.5))
+
+    def test_a_hit_is_remembered_and_played_from_the_next_pass(self):
+        loop = Loop()
+        loop.start_recording(1)
+        loop.advance(1.0)
+        self.assertTrue(loop.record(3, 0.8, 0.5, 1.0))
+        self.assertEqual(loop.advance(1.0), [], "not played back in the pass it was played in")
+        self.assertEqual(loop.advance(2.5), [], "the rest of the pass")
+        got = loop.advance(1.0)                          # wraps into pass 1 and passes position 1.0
+        self.assertEqual([h.obj for h in got], [3])
+        self.assertEqual(len(loop.advance(4.0)), 1, "and once every pass")
+
+    def test_timing_is_kept_or_snapped(self):
+        for timing, expect in ((1.0, 1.1), (0.0, 1.0), (0.5, 1.05)):
+            loop = Loop()
+            loop.start_recording(1)
+            loop.advance(1.1)
+            loop.record(0, 1.0, 0.5, timing)
+            self.assertAlmostEqual(loop.hits[0].pos, expect, places=2)
+
+    def test_overdub_keeps_going_and_adds(self):
+        loop = Loop()
+        loop.start_recording(1)
+        loop.advance(0.5)
+        loop.record(1, 1.0, 0.5, 0)
+        loop.stop_recording()
+        self.assertTrue(loop.running)
+        loop.advance(4.0)
+        loop.start_recording(1)                          # a loop going: it keeps its place
+        self.assertTrue(loop.running and len(loop) == 1)
+        loop.record(2, 1.0, 0.5, 0)
+        self.assertEqual(len(loop), 2)
+
+    def test_stopping_with_nothing_recorded_stops_the_clock(self):
+        loop = Loop()
+        loop.start_recording(2)
+        loop.stop_recording()
+        self.assertFalse(loop.running)
+
+    def test_it_is_bounded_and_clear_empties_it(self):
+        loop = Loop()
+        loop.start_recording(1)
+        for _ in range(MAX_EVENTS + 20):
+            loop.record(0, 1.0, 0.5, 0)
+        self.assertEqual(len(loop), MAX_EVENTS)
+        loop.clear()
+        self.assertEqual((len(loop), loop.running, loop.recording), (0, False, False))
+
+    def test_a_long_stall_does_not_spin(self):
+        loop = Loop()
+        loop.start_recording(1)
+        loop.record(0, 1.0, 0.5, 0)
+        loop.advance(100.0)
+        self.assertTrue(0 <= loop.phase < loop.length)
+
+    def test_save_and_restore_ignore_bad_entries(self):
+        loop = Loop()
+        loop.restore({"bars": 4, "hits": [[1.0, 2, 0.5, 0.3], [1.0, 99, 0.5, 0.3], "x", [1, 2]]}, OBJECTS)
+        self.assertEqual((loop.bars, len(loop)), (4, 1))
+        loop.restore("rubbish", OBJECTS)
+        self.assertEqual(len(loop), 0)
+
+
+class RhythmTests(Base):
+    def rhythm_on(self):
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+
+    def test_the_kit_is_crisp(self):
+        self.press(0, 7)
+        normal = self.strikes()[-1][3]
+        self.rhythm_on()
+        self.run_for(0.1)
+        self.press(0, 7)
+        kit = self.strikes()[-1][3]
+        self.assertEqual(kit["material"], KIT[3][0], "the bottom row are kicks: membrane")
+        self.assertLess(kit["decay"], normal["decay"])
+        self.assertGreaterEqual(kit["damping"], KIT[3][3])
+        self.assertLess(kit["freq"], normal["freq"], "an octave down")
+        self.run_for(0.1)
+        self.press(0, 0)
+        self.assertEqual(self.strikes()[-1][3]["material"], KIT[0][0], "the top row are ticks: metal")
+        self.assertGreater(self.strikes()[-1][3]["freq"], normal["freq"])
+
+    def test_the_picture_shows_the_kit_and_materials_cannot_change_in_it(self):
+        self.rhythm_on()
+        mats = {n[3] for n in self.r.visual_state()["nodes"]}
+        self.assertEqual(mats, {k[0] for k in KIT})
+        before = list(self.r.materials)
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.press(0, 7)
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(self.r.materials, before)
+        self.assertTrue(any("kit" in t for t in self.logged))
+
+    def test_record_needs_rhythm_mode_first(self):
+        self.s.handle(ev(LPP, "press", "left_4", 127))
+        self.assertFalse(self.r.loop.recording)
+        self.assertTrue(any("Rhythm mode on first" in t for t in self.logged))
+
+    def play_a_loop(self):
+        self.s.params["resonance.tempo"].set(120)        # 2 beats a second
+        self.s.params["resonance.loop_bars"].set(0)      # 1 bar = 2 seconds
+        self.s.params["resonance.loop_timing"].set(0.0)  # snapped
+        self.s.handle(ev(LPP, "press", "left_5", 127))   # Rhythm on
+        self.assertTrue(self.r.rhythm)
+        self.s.handle(ev(LPP, "press", "left_4", 127))   # Record
+        self.assertTrue(self.r.loop.recording)
+        self.run_for(0.5)
+        self.press(0, 7)                                 # a kick at beat 1
+        self.run_for(1.0)
+        self.press(2, 3)                                 # something at beat 3
+        self.s.handle(ev(LPP, "press", "left_4", 127))   # stop; it keeps looping
+
+    def test_recording_then_playing_back_on_the_tempo(self):
+        self.play_a_loop()
+        self.assertFalse(self.r.loop.recording)
+        self.assertEqual(len(self.r.loop), 2)
+        n = len(self.strikes())
+        self.run_for(8.0)
+        played = len(self.strikes()) - n
+        self.assertGreaterEqual(played, 6, "two hits a bar over four bars (less the first pass)")
+        self.assertLessEqual(played, 8)
+        times = [c for c in self.engine.of("synth_on")][n:]
+        self.assertTrue(all(c[3]["amp"] > 0 for c in times))
+
+    def test_playback_follows_the_tempo(self):
+        self.play_a_loop()
+        self.s.params["resonance.tempo"].set(60)         # half the speed
+        n = len(self.strikes())
+        self.run_for(8.0)
+        slow = len(self.strikes()) - n
+        self.assertLessEqual(slow, 4)
+
+    def test_rhythm_off_pauses_and_on_resumes_the_loop(self):
+        self.play_a_loop()
+        self.s.handle(ev(LPP, "press", "left_5", 127))   # Rhythm off
+        self.run_for(0.1)
+        n = len(self.strikes())
+        self.run_for(4.0)
+        self.assertEqual(len(self.strikes()), n)
+        self.assertEqual(len(self.r.loop), 2, "kept")
+        self.s.handle(ev(LPP, "press", "left_5", 127))
+        self.run_for(4.0)
+        self.assertGreater(len(self.strikes()), n)
+
+    def test_clear_loop_and_shift_record(self):
+        self.play_a_loop()
+        self.s.handle(ev(LPP, "press", "left_6", 127))
+        self.assertEqual(len(self.r.loop), 0)
+        self.play_a_loop_again = None
+        self.s.handle(ev(LPP, "press", "left_4", 127))
+        self.press(0, 7)
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LPP, "press", "left_4", 127))   # Shift + Record clears
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(len(self.r.loop), 0)
+
+    def test_tempo_buttons(self):
+        self.s.handle(ev(LCX, "press", "track_right", 127))
+        self.assertEqual(self.s.params.value("resonance.tempo"), 101)
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LCX, "press", "track_left", 127))
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(self.s.params.value("resonance.tempo"), 91)
+
+    def test_the_loop_is_in_the_scene_state_and_the_picture(self):
+        self.play_a_loop()
+        state = self.r.save_state()
+        self.assertEqual(len(state["loop"]["hits"]), 2)
+        v = self.r.visual_state()["rhythm"]
+        self.assertEqual((v[0], v[1], v[2], v[4], v[5]), (True, False, True, 2, 1))
+        self.r.loop.clear()
+        self.r.restore_state(state)
+        self.assertEqual(len(self.r.loop), 2)
+        self.assertTrue(self.r.loop.running, "restored into Rhythm mode: it plays")
+
+    def test_screen_buttons_work(self):
+        self.r.handle_touch("rhythm", True)
+        self.assertTrue(self.r.rhythm)
+        self.r.handle_touch("loop_record", True)
+        self.assertTrue(self.r.loop.recording)
+        self.run_for(0.2)
+        self.r.handle_touch("pad", (0, 7, True))
+        self.r.handle_touch("pad", (0, 7, False))
+        self.r.handle_touch("loop_record", True)
+        self.assertEqual(len(self.r.loop), 1)
+        self.r.handle_touch("loop_clear", True)
+        self.assertEqual(len(self.r.loop), 0)
+
+    def test_loop_hits_are_not_recorded_again(self):
+        self.play_a_loop()
+        self.s.handle(ev(LPP, "press", "left_4", 127))   # overdub on
+        self.run_for(6.0)
+        self.assertEqual(len(self.r.loop), 2, "replayed hits are not added again")
+
+
+if __name__ == "__main__":
+    unittest.main()

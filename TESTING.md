@@ -169,6 +169,27 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RS-D RESONANCE Rhythm mode loop on the Mac mini (0.8.0a7)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a7. Choose RESONANCE.
+
+1. Rhythm mode: Pro MK3 left_5 (or Launch Control lower button 4, or the screen's Rhythm button). The pads recolour. Press pads: bottom row should be kick-like thumps, the next row woody blocks, then glassy snaps, the top row metal ticks. Are they crisp and clicky enough, and loud enough?
+2. Record: Pro MK3 left_4 (or lower button 5). The button blinks. Play a pattern on the pads for a bar or two, then press Record again. The pattern should loop on the tempo. The line above the grid on the screen shows where the loop is (red while recording).
+3. Tempo: Launch Control track left/right (1 bpm; hold Pro MK3 Shift for 10), or Controls > Rhythm. Loop length 1, 2 or 4 bars.
+4. Overdub: press Record again while it loops and add hits; press it again to stop. Clear loop: left_6 or lower button 6.
+5. Loop timing (strip 7 bottom): at 0 the hits snap to sixteenths, at 1 they keep your own timing. Which feels right? Loop level is strip 7 middle.
+6. Coupling still applies: a loop hit moves its neighbours. Try Coupling at 0 and higher. Try a sample strike (Strike with = Sample) in Rhythm mode.
+7. Turn Rhythm off: the loop pauses; on again: it resumes. Save a scene with a loop and recall it.
+8. Listen for: timing that feels late or uneven, hits that double, anything that clicks or overloads, a loop that drifts from the beat.
+
 ## RS-C re-test, 0.8.0a6 (samples audible, input sensitivity)
 
 Deploy on the MacBook, each on its own line:
