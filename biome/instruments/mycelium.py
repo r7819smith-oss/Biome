@@ -192,6 +192,7 @@ def _species_strip(s: str, n: str) -> list:
 
 class Mycelium(Instrument):
     id = "mycelium"
+    can_blend = True      # 0.7.0a6: two copies may sound at once (a scene bleeding in)
     name = "MYCELIUM"
     concept = "Living sound ecosystems"
     palette = ((96, 128, 72), (150, 160, 110))       # moss green, muted organic

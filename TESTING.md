@@ -169,6 +169,23 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## GIG-C bleed on the Mac mini (0.7.0a6)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.7.0a6, with "Scenes keep what's alive" on.
+
+1. Two MYCELIUM arrangements: recall one, then the other. The old organisms should keep sounding and fade away while the new ones fade in, over the Swap fade.
+2. MYCELIUM to ORBITAL (with MYCELIUM behind) and back, from the Launchpad alone.
+3. Watch the DSP light on the mini: it may rise for one Swap fade. If it goes red, or the message line says "Not blending", note what was playing.
+4. Switch off: only settings come back (no bleed).
+
 ## GIG-C fade and global switch on the Mac mini (0.7.0a5)
 
 Deploy naming the branch (each command on its own line):

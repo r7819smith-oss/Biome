@@ -1,5 +1,23 @@
 # CHANGELOG
 
+## 0.7.0a6 (GIG-C: scenes bleed into each other, 2026-12-11)
+
+- Roy tested 0.7.0a5: it still took one scene down and then brought the other up; he
+  wants the old and new to overlap and bleed, between two MYCELIUM arrangements and
+  between MYCELIUM and ORBITAL either way (he chose "full overlap, both instruments").
+- **Bleed:** with "Scenes keep what's alive" on, a recall starts new instances of the
+  scene's instruments on free lanes and fades them in over the Swap fade, while the
+  instruments playing now keep sounding (frozen at their own settings, still evolving)
+  and fade out over the same time. Then they are released. Works for MYCELIUM and ORBITAL
+  (`can_blend`), front and background together.
+- Costs: the audio engine has a 4th lane, and for one Swap fade up to four instruments run
+  at once. It does not bleed (it falls back to the 0.7.0a5 quiet dip, with a message) if
+  an instrument cannot run twice (SEDIMENT, test voice), no lane is free (a recall during
+  a bleed), or audio load is above 68%.
+- Fixed: the after-check message crashed when another recall had changed the rig.
+- The soak script switches the new global switch on. 796 tests (real server), 8 min
+  scenes soak passed. Not hearing-tested.
+
 ## 0.7.0a5 (GIG-C: fade the living things, one global switch, 2026-12-10)
 
 - Roy tested 0.7.0a4: keeping what is alive works ("this is great"), but the swap of

@@ -22,14 +22,14 @@ LCX = "Launch Control XL 3"
 class LaneFake(MemoryEngine):
     """A fake engine with lanes, like AudioEngine's (AD-49)."""
 
-    LANES = 3
+    LANES = 4
     lane = AudioEngine.lane
 
     def __init__(self):
         super().__init__()
         self.mix_bus = 4
-        self.lane_buses = (10, 12, 14)
-        self.lane_amps = [1.0, 1.0, 1.0]
+        self.lane_buses = (10, 12, 14, 16)
+        self.lane_amps = [1.0] * 4
         self._lane_views = {}
         self.dsp_avg = 0.0
         self.sources = []

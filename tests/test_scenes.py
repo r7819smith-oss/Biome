@@ -292,7 +292,7 @@ class RecallTests(unittest.TestCase):
         self.s.instrument.release_all()
         self.settle(1)
         e, lane = self.s.engine, self.s.instrument.host.lane
-        self.player.keep_alive = True
+        self.player.keep_alive, self.player.allow_blend = True, False
         self.assertTrue(self.player.start(0, scene))
         fade = self.player.fade
         for _ in range(3):
@@ -315,6 +315,83 @@ class RecallTests(unittest.TestCase):
         self.player.tick(self.now)
         self.assertEqual(e.lane_amps[lane], 1.0)
 
+    def test_scene_bleeds_in_while_the_old_sound_keeps_playing(self):
+        """0.7.0a6 (Roy: "bleeding between the two"): the old instruments keep sounding
+        (their lanes fade out) while new ones fade in; nothing goes quiet first."""
+        self.s.select("orbital", keep=True)
+        self.settle(3)
+        for pad in ((1, 1), (6, 2), (2, 6)):
+            self._press(*pad)
+        self.s.bed.eco.plant((2, 2), 0, 0.8, 600.0)
+        self.settle(1)
+        scene = capture(self.s, "Bleed")
+        old_front, old_bed = self.s.instrument, self.s.bed
+        old_front.release_all()
+        self.settle(1)
+        e = self.s.engine
+        self.player.keep_alive = True
+        self.assertTrue(self.player.start(0, scene))
+        for _ in range(5):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+        fade = self.player.fade
+        self.assertTrue(self.player.blended, self.log[-3:])
+        new_front, new_bed = self.s.instrument, self.s.bed
+        self.assertIsNot(new_front, old_front)
+        self.assertIsNot(new_bed, old_bed)
+        lanes = {old_front.host.lane, old_bed.host.lane, new_front.host.lane, new_bed.host.lane}
+        self.assertEqual(len(lanes), 4, "four different lanes")
+        self.assertEqual(e.lane_amps[old_front.host.lane], 0.0)       # fading out...
+        self.assertEqual(e.lane_lags[old_front.host.lane], fade)
+        self.assertEqual(e.lane_amps[new_front.host.lane], 1.0)       # ...while these fade in
+        self.assertEqual(e.lane_lags[new_front.host.lane], fade)
+        self.assertEqual(e.lane_lags[new_bed.host.lane], fade)
+        self.assertEqual(len(self.s._blend_out), 2, "the old ones still sound")
+        self.assertEqual(len(new_front.bodies), 3)
+        self.assertEqual(len(new_bed.eco.organisms), 1)
+        # the old ones are frozen at their own settings, not the scene's
+        self.assertIsNot(old_front.params, new_front.params)
+        self.run_until_done()
+        self.settle(fade + 1)
+        self.assertEqual(self.s._blend_out, [], "and are released when the fade is over")
+        self.assertEqual(self.roles(), ("orbital", "mycelium"))
+
+    def test_blending_between_two_different_rigs_and_back(self):
+        self.s.select("mycelium")
+        self.settle(3)
+        self.s.instrument.eco.plant((2, 2), 0, 0.8, 600.0)
+        a = capture(self.s, "M")
+        self.s.select("orbital", keep=True)
+        self.settle(3)
+        for pad in ((1, 1), (6, 2)):
+            self._press(*pad)
+        self.settle(1)
+        b = capture(self.s, "O+M")
+        self.player.keep_alive = True
+        for scene, want in ((a, ("mycelium", None)), (b, ("orbital", "mycelium")),
+                            (a, ("mycelium", None)), (b, ("orbital", "mycelium"))):
+            self.assertTrue(self.player.start(0, scene))
+            self.run_until_done(limit=120)
+            self.settle(self.player.fade + 1)
+            self.assertEqual(self.roles(), want, self.log[-4:])
+            self.assertEqual(self.s._blend_out, [])
+        self.assertEqual(len(self.s.instrument.bodies), 2)
+
+    def test_it_does_not_blend_when_the_computer_is_busy_or_lanes_are_short(self):
+        self.s.select("orbital")
+        self.settle(3)
+        self._press(1, 1)
+        self.settle(1)
+        scene = capture(self.s, "x")
+        self.player.keep_alive = True
+        self.s.engine.dsp_avg = 90.0
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.assertFalse(self.player.blended)
+        self.assertTrue(any("Not blending" in m for m in self.log))
+        self.s.engine.dsp_avg = 0.0
+
     def test_a_replaced_recall_never_leaves_a_lane_silent(self):
         self.s.select("orbital")
         self.settle(3)
@@ -322,7 +399,7 @@ class RecallTests(unittest.TestCase):
         self.settle(1)
         scene = capture(self.s, "Fade")
         lane = self.s.instrument.host.lane
-        self.player.keep_alive = True
+        self.player.keep_alive, self.player.allow_blend = True, False
         self.player.start(0, scene)
         for _ in range(3):
             self.now += 0.1

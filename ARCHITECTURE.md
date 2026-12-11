@@ -676,6 +676,13 @@ it. The swap is faded: an instrument that stays in its role has its lane dipped 
 over half the Swap fade, its state replaced while quiet, and the lane raised again over
 the other half (engine `set_lane_amp` lag; no audio in Python).
 
+GIG-C bleed (0.7.0a6): `PlaySession.blend_to(front, bed, fade)` leaves the playing
+instruments sounding in `_blend_out` (their Seat gets a frozen copy of the parameters, their
+lanes fade to 0 over the Swap fade, `update()` keeps running, released afterwards) and starts
+new instances on free lanes that fade in. The engine has 4 lanes. Only classes with
+`can_blend = True` (MYCELIUM, ORBITAL; not SEDIMENT, whose memory buffers are single) run
+twice. Fallback when not possible: the 0.7.0a5 dip. All audio stays in scsynth.
+
 ### AD-53 Master recording. Adopted 2026-12-10 (GIG-A).
 BIOME's own output is recorded by the same DiskOut path as line-in recording (AD-34):
 `AudioEngine.record_start(..., source="master")` adds `biome_record2` directly after

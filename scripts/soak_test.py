@@ -502,8 +502,7 @@ def main() -> int:
                 time.sleep(1.0)
             control.command("scene_save_now", slot, f"Soak {slot + 1}")
             time.sleep(0.5)
-            if slot != 1:                                # scenes 1, 3 and 4 keep what is alive
-                control.command("scene_alive", slot, True)
+        control.command("scene_keep_alive", True)        # the System-page switch (0.7.0a5)
         print("Scenes saved:", [v.name for v in control.snapshot().scenes if v.name])
 
     def screen_action():

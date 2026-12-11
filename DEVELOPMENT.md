@@ -2,6 +2,13 @@
 
 ## Current milestone
 
+**GIG-C bleed (0.7.0a6).** Roy tested 0.7.0a5: still down-then-up; wants overlap
+("bleeding"), chose full overlap for both instruments. Built: engine 4th lane,
+`PlaySession.blend_to`/`can_blend`, `_blend_out` (old instruments frozen with a copy of
+their parameters, lanes fade out), ScenePlayer blend path with dip fallback. Cloud: 796
+tests with the real server, 8 min scenes soak; no hearing test. WAITING FOR ROY'S LISTENING
+TEST (TESTING.md "GIG-C bleed").
+
 **GIG-C fade and global switch (0.7.0a5).** Roy tested 0.7.0a4: keeping what is alive works;
 asked for a fade instead of a jump, and one switch on the System page (next to the fades)
 instead of one per scene, so Launchpad-only recalls bring things back. Built: lane fade

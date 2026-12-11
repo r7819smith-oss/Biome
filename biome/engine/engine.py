@@ -158,7 +158,7 @@ class AudioEngine:
 
     # Instrument lanes (BG-A, AD-49) --------------------------------------------
 
-    LANES = 3      # the instrument in front, one in the background, one fading out
+    LANES = 4      # front, background, and (0.7.0a6) the two they bleed into on a scene change
 
     def lane(self, index: int) -> "LaneEngine":
         """The engine as instrument `index`'s lane sees it: the same in every way, except

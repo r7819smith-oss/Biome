@@ -213,6 +213,7 @@ def scale_hz(family: int, degree: int, key: int, scale: int, octave: int = 0) ->
 
 class Orbital(Instrument):
     id = "orbital"
+    can_blend = True      # 0.7.0a6: two copies may sound at once (a scene bleeding in)
     name = "ORBITAL"
     concept = "Gravitational composition"
     palette = ((40, 70, 150), (150, 215, 225))            # deep blue, pale cyan (spec §8)

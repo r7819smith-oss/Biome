@@ -301,6 +301,9 @@ class ScenePlayer:
         self.keep_alive = False             # 0.7.0a5: the System-page switch, not per scene
         self.before: tuple = (None, None)   # the instruments playing when the recall began
         self.dipped: list = []              # lanes held silent while their things are swapped
+        self.try_blend = False              # 0.7.0a6: bleed into the scene instead of a dip
+        self.allow_blend = True             # (the quiet dip is the fallback, and tested alone)
+        self.blended = False
         self.dip_until = 0.0
         self.expect: dict = {}              # how many living things the scene brought back
         self.checks: list = []              # when to look again
@@ -338,6 +341,8 @@ class ScenePlayer:
         self._undip()
         self.before = (s.instrument, s.bed)
         self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
+        self.blended = False
+        self.try_blend = bool(self.allow_blend and self.keep_alive and (scene.front_state or scene.bed_state))
         self.fade = max(0.5, float(s.swap_fade()))
         self.phase = "roles"
         self.log(f"Scene {index + 1}: {scene.name}" + (f" (over {self.fade:g} s)" if
@@ -351,6 +356,13 @@ class ScenePlayer:
         if self.phase == "roles":
             if s.switching:
                 return True                          # a role change is still fading
+            if self.try_blend:
+                self.try_blend = False
+                if s.blend_to(self.scene.front, self.scene.bed, self.fade, self.scene.bed_level):
+                    self.ops, self.blended = [], True
+                else:
+                    self.log("Not blending (an instrument cannot run twice, no free lane, or "
+                             "the computer is busy): the old sound fades out, then the new.")
             if self.ops:
                 op = self.ops.pop(0)
                 if op[0] == "stop":
@@ -383,7 +395,7 @@ class ScenePlayer:
     def _begin_dip(self, now: float) -> bool:
         s, scene = self.session, self.scene
         e = s.engine
-        if not self.keep_alive or not hasattr(e, "set_lane_amp"):
+        if not self.keep_alive or self.blended or not hasattr(e, "set_lane_amp"):
             return False
         todo = []
         if scene.front_state and s.instrument is self.before[0]:
@@ -486,6 +498,8 @@ class ScenePlayer:
             if want is None or inst is None:
                 continue
             now_n = self._alive_count(inst)
+            if now_n is None or type(inst).id != getattr(scene, role):
+                continue                     # another recall changed the rig meanwhile
             parts.append((f"{type(inst).name}: {now_n} {self._noun(inst, now_n)}", want, now_n))
         if not parts:
             return

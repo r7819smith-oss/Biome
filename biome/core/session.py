@@ -27,6 +27,7 @@ the instrument (biome/instruments/base.py):
   with its own parameters, on its own audio lane at the Background level.
 """
 
+import copy
 import math
 
 import json
@@ -167,6 +168,8 @@ class PlaySession:
         self._pending = None                 # instrument class waiting for the fade to end
         self.bed = None                      # BG-A: the instrument playing in the background
         self._fading_out: list = []          # BG-A: (instrument, time its fade ends)
+        self._blend_out: list = []           # 0.7.0a6: (instrument, end) still sounding while
+                                             # a scene's new instruments fade in
         self._busy_since: float | None = None
         self._chooser_clear = False          # BG-A: Clear pressed on the Instruments page
         self.led_interval = 1.0 / max(1.0, led_max_rate_hz)
@@ -328,6 +331,7 @@ class PlaySession:
     def _seats(self) -> list:
         others = [self.bed, self._leaving[0] if self._leaving else None]
         others += [inst for inst, _ in self._fading_out]
+        others += [inst for inst, _ in self._blend_out]
         return [i.host for i in others if i is not None and isinstance(i.host, Seat)]
 
     def _free_lane(self) -> int:
@@ -421,7 +425,81 @@ class PlaySession:
         self.log(f"{type(bed).name} in the background fades out.")
         return True
 
+    def can_blend(self, front_id: str, bed_id) -> bool:
+        """0.7.0a6: could a scene with these two instruments bleed into what plays now?
+        Every instrument involved (now and then) must be able to run twice at once, a lane
+        must be free for each new one, and the computer must not already be busy."""
+        e = self.engine
+        if not hasattr(e, "set_lane_amp") or not hasattr(e, "lane_buses") or self.switching:
+            return False
+        by_id = {c.id: c for c in self.choices}
+        want = [by_id.get(front_id)] + ([by_id.get(bed_id)] if bed_id else [])
+        have = [type(self.instrument)] + ([type(self.bed)] if self.bed is not None else [])
+        if any(c is None or not getattr(c, "can_blend", False) for c in want + have):
+            return False
+        if any(not isinstance(i.host, Seat) for i in (self.instrument, self.bed) if i is not None):
+            return False
+        free = getattr(e, "LANES", 3) - len(self._seats()) - 1      # the front has a lane too
+        if free < len(want):
+            return False
+        return float(getattr(e, "dsp_avg", 0.0) or 0.0) < BUSY_DSP * 0.8
+
+    def blend_to(self, front_id: str, bed_id, fade: float, bed_level=None) -> bool:
+        """0.7.0a6 (Roy: "bleeding between the two"): the instruments playing now keep
+        sounding, frozen at their present settings, while their lanes fade out over
+        `fade`; new instances of the scene's instruments start on free lanes and fade in
+        over the same time. The caller then puts the scene's settings and living things
+        into the new ones. Returns False (nothing changed) if it cannot be done."""
+        if not self.can_blend(front_id, bed_id):
+            return False
+        by_id = {c.id: c for c in self.choices}
+        front_cls, bed_cls = by_id[front_id], by_id.get(bed_id) if bed_id else None
+        try:
+            front_map = self._mapping_loader(front_cls.id)
+            bed_map = self._mapping_loader(bed_cls.id) if bed_cls else None
+        except (OSError, ValueError, KeyError) as exc:
+            self.log(f"Cannot blend: a mapping file could not be read ({exc})")
+            return False
+        e, now = self.engine, self.clock()
+        old = [i for i in (self.instrument, self.bed) if i is not None]
+        for inst in old:                      # frozen: later changes to the shared registry
+            inst.host.__dict__["params"] = copy.deepcopy(inst.host.params)   # do not reach it
+            e.set_lane_amp(inst.host.lane, 0.0, lag=fade)
+            self._blend_out.append((inst, now + fade + 0.3))
+        self.bed = None
+        self._land_glides()
+        self._leave_controls()
+        used = {seat.lane for seat in self._seats()}
+        for lane in range(getattr(e, "LANES", 3)):
+            if lane not in used:
+                e.set_lane_amp(lane, 0.0, lag=0.0)     # silent before anything starts on it
+        if bed_level is not None and "bed.level" in self.params:
+            self.params["bed.level"].set(bed_level)
+        self._role_fade = fade
+        try:
+            if bed_cls is not None:
+                bed = bed_cls(Seat(self, self.registry_for(bed_cls), bed_map, self._free_lane()))
+                self.bed = bed
+                bed.activate()
+            self._use(front_cls, self.registry_for(front_cls), front_map)
+        finally:
+            self._role_fade = None
+        self.log(f"{front_cls.name}" + (f" with {bed_cls.name} behind" if bed_cls else "")
+                 + f" blends in over {fade:g} s while the old sound fades out.")
+        return True
+
     def _tick_bed(self, now: float) -> None:
+        for item in list(self._blend_out):
+            inst, ends = item
+            if now >= ends:
+                self._blend_out.remove(item)
+                try:
+                    inst.deactivate()
+                    inst.release_resources()
+                except Exception as exc:
+                    self.log(f"{type(inst).name} did not stop cleanly ({exc}).")
+            else:
+                inst.update(now)
         for item in list(self._fading_out):
             inst, ends = item
             if now >= ends:
@@ -1189,7 +1267,8 @@ class PlaySession:
         self.instrument.engine_replaced()
         if self._leaving:
             self._leaving[0].engine_replaced()
-        for inst in ([self.bed] if self.bed else []) + [i for i, _ in self._fading_out]:
+        for inst in ([self.bed] if self.bed else []) + [i for i, _ in self._fading_out] + \
+                [i for i, _ in self._blend_out]:
             inst.engine_replaced()
         self._apply_lanes()
 
@@ -1213,7 +1292,7 @@ class PlaySession:
             self._advance_glides(now)
         if not self.switching:
             self.instrument.update(now)
-        if self.bed is not None or self._fading_out:
+        if self.bed is not None or self._fading_out or self._blend_out:
             self._tick_bed(now)
         self.update_nav()
         self._update_preview()
@@ -1236,6 +1315,10 @@ class PlaySession:
                 self.bed = None
             while self._fading_out:
                 self._fading_out.pop()[0].release_resources()
+            while self._blend_out:
+                old = self._blend_out.pop()[0]
+                old.deactivate()
+                old.release_resources()
         finally:
             if not self.switching:
                 try:
