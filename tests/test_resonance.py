@@ -384,6 +384,15 @@ class SourcesTests(Base):
         self.assertEqual(call[3]["buf"], 800)
         self.assertTrue(0 <= call[3]["start"] <= 1)
 
+    def test_the_picture_names_the_strike_sound_and_how_to_change_it(self):
+        self.assertIn("click", " ".join(self.r.visual_state()["info"]))
+        self.s.handle(ev(LCX, "press", "button_lower", 127, x=1))      # Strike with: Sample
+        self.assertEqual(self.s.params.value("resonance.exciter"), 1)
+        info = " ".join(self.r.visual_state()["info"])
+        self.assertIn("sample Pulse", info)
+        self.assertIn("Samples", info)
+        self.assertTrue(any("Use for Strike" in t for t in self.logged))
+
     def test_the_strike_sound_is_a_sample_slot(self):
         self.assertEqual(self.r.sample_choices(), {"strike": "Pulse.wav"})
         self.r.use_samples({"strike": "Mist.wav"})

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.8.0a5 (RESONANCE: clearer strike sample choice, 2026-12-11)
+
+- Roy: not clear how to select the sample for Strike with Sample. RESONANCE's picture now
+  says "Struck with: click" or "sample <name> (change: Samples page)"; the switch is named
+  "Strike with (Sample: choose it on the Samples page)"; the message says "Samples page, tap a
+  sound, then Use for Strike". No change in behaviour.
+
 ## 0.8.0a4 (RESONANCE RS-C follow-up: Input strikes, 2026-12-11)
 
 - Roy: not clear how to make live input a strike. Live input only excites objects that already

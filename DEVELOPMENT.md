@@ -2,6 +2,15 @@
 
 ## Current milestone
 
+**RESONANCE RS-C follow-up 2: choosing the strike sample (0.8.0a5).** Roy: "Not clear how
+you select which sample is selected". The mechanism already existed (Samples page: tap a
+sound, then the "Use for Strike" button; the "Sound for:" row shows the chosen one) but
+nothing on RESONANCE's own screens said so. Now the picture's side text always says what
+strikes the objects ("Struck with: click" or "sample Pulse (change: Samples page)"), the
+Strike with knob is named "Strike with (Sample: choose it on the Samples page)", and the
+message when it is switched to Sample says how to change it. No behaviour change. WAITING
+FOR ROY'S TEST (TESTING.md "RS-C", item 2).
+
 **RESONANCE RS-C follow-up: Input strikes (0.8.0a4).** Roy tested RS-C ("most seems to
 work, not clear on how to make live input a strike"). Live input as built only adds the
 input to objects that are already ringing, frozen or bowed; it cannot strike. Added a

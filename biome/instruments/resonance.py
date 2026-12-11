@@ -188,7 +188,8 @@ class Resonance(Instrument):
             Parameter("resonance.level_5", "String level", 0.0, 1.0, 0.8),
             Parameter("resonance.level_6", "Stone level", 0.0, 1.0, 0.8),
             # RS-C
-            Parameter("resonance.exciter", "Strike with", 0, 1, 0, step=1, labels=EXCITER_NAMES),
+            Parameter("resonance.exciter", "Strike with (Sample: choose it on the Samples page)", 0, 1, 0,
+                      step=1, labels=EXCITER_NAMES),
             Parameter("resonance.input", "Live input: rings objects that sound", 0, 1, 0, step=1,
                       labels=("Off", "On")),
             Parameter("resonance.input_strike", "Input strikes the selected object", 0, 1, 0, step=1,
@@ -513,7 +514,7 @@ class Resonance(Instrument):
 
     # Sounds from the sample library (RS-C) -----------------------------------------------
 
-    sample_slots = {"strike": "Strike sound"}
+    sample_slots = {"strike": "Strike sound"}   # the button reads "Use for Strike"
 
     def sample_choices(self) -> dict:
         return {"strike": self.sound.rel}
@@ -582,7 +583,8 @@ class Resonance(Instrument):
         elif action == "exciter" and pressed:
             on = 1 - int(self.params.value("resonance.exciter"))
             self.host.set_from_screen("resonance.exciter", on)
-            self.log(f"Objects are struck with a slice of {self.sound.rel}." if on
+            self.log(f"Objects are struck with a slice of {self.sound.rel}. To change it: Samples "
+                     "page, tap a sound, then Use for Strike." if on
                      else "Objects are struck with a click.")
         elif action.startswith("mute_") and pressed:
             m = int(action.rsplit("_", 1)[1]) - 1
@@ -672,6 +674,9 @@ class Resonance(Instrument):
 
     def _info(self) -> tuple:
         lines = [f"{self.sounding} of {OBJECTS} objects ringing"]
+        lines.append("Struck with: " + (f"sample {self.sound.rel.rsplit('/', 1)[-1].rsplit('.', 1)[0]} "
+                                        "(change: Samples page)" if int(self.params.value("resonance.exciter"))
+                                        else "click (Sample: see Samples page)"))
         if self.frozen:
             lines.append("Frozen")
         if self.clearing:
