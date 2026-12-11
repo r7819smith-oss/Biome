@@ -80,8 +80,9 @@ COUPLED_REFRACTORY_S = 0.2       # an object that just sounded ignores sympathet
 MAX_COUPLED_PER_S = 16           # a bound on sympathetic strikes a second (all together)
 MAX_QUEUE = 32                   # and on strikes waiting their turn
 BOW_DEADZONE = 0.15              # pressure below this (a resting finger) does not bow
-INPUT_ONSET_MIN = 0.02           # an input onset must reach this level (post-gain peak, 0-1)
-INPUT_ONSET_RATIO = 2.5          # ... and be this many times the recent background level
+# Input strikes: an onset must reach a level (post-gain peak, 0-1) and be a multiple of the
+# recent background; "Input strike sensitivity" 0-1 sets both: 0 needs a loud clap (level
+# 0.2, 4 times the background), 1 reacts to the faintest sound (0.01, 1.5 times).
 INPUT_STRIKE_GAP_S = 0.15        # at most one input strike this often (about 6 a second)
 SCREEN_BOW = 0.45                # holding a pad on the screen bows at this level after a moment
 SCREEN_BOW_AFTER_S = 0.3
@@ -188,12 +189,19 @@ class Resonance(Instrument):
             Parameter("resonance.level_5", "String level", 0.0, 1.0, 0.8),
             Parameter("resonance.level_6", "Stone level", 0.0, 1.0, 0.8),
             # RS-C
+            Parameter("resonance.sample_level", "Sample heard in the strike", 0.0, 1.0, 0.7),
+            Parameter("resonance.sample_length", "Sample slice length", 0.03, 1.5, 0.3, curve="exp",
+                      unit="s"),
+            Parameter("resonance.sample_start", "Sample slice start (random variation moves it)",
+                      0.0, 1.0, 0.0),
             Parameter("resonance.exciter", "Strike with (Sample: choose it on the Samples page)", 0, 1, 0,
                       step=1, labels=EXCITER_NAMES),
             Parameter("resonance.input", "Live input: rings objects that sound", 0, 1, 0, step=1,
                       labels=("Off", "On")),
             Parameter("resonance.input_strike", "Input strikes the selected object", 0, 1, 0, step=1,
                       labels=("Off", "On")),
+            Parameter("resonance.input_sensitivity", "Input strike sensitivity (higher: fainter sounds strike)",
+                      0.0, 1.0, 0.4),
             Parameter("resonance.input_level", "Live input level", 0.0, 1.0, 0.3),
             Parameter("resonance.key", "Key", 0, 11, 9, step=1, labels=KEY_NAMES),
             Parameter("resonance.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
@@ -217,7 +225,9 @@ class Resonance(Instrument):
                                   "resonance.key", "resonance.scale")),
                 ("Coupling", None, ("resonance.coupling", "resonance.transfer", "resonance.movement")),
                 ("Sources", None, ("resonance.exciter", "resonance.input", "resonance.input_strike",
-                                   "resonance.input_level")),
+                                   "resonance.input_sensitivity", "resonance.input_level",
+                                   "resonance.sample_level", "resonance.sample_length",
+                                   "resonance.sample_start")),
                 ("Materials", None, ("resonance.level_1", "resonance.level_2", "resonance.level_3",
                                      "resonance.level_4", "resonance.level_5", "resonance.level_6",
                                      "fx.reverb", "fx.reverb_size", "fx.delay", "fx.delay_time",
@@ -329,7 +339,11 @@ class Resonance(Instrument):
         if int(self.params.value("resonance.exciter")):
             buf = self.sound.buffer()
             if buf is not None:
-                return "biome_res_modal_s", dict(args, buf=buf, start=self._rng.random())
+                v = self.params.value
+                start = v("resonance.sample_start") + self._rng.uniform(-1, 1) * v("resonance.random") * 0.5
+                return "biome_res_modal_s", dict(args, buf=buf, start=start % 1.0,
+                                                 slen=v("resonance.sample_length"),
+                                                 dry=v("resonance.sample_level"))
         return "biome_res_modal", args
 
     def strike(self, obj: int, place: float, velocity: float, pad: tuple | None = None,
@@ -424,7 +438,10 @@ class Resonance(Instrument):
         floor, last = self._in_floor, self._in_last
         self._in_last = level
         self._in_floor = floor + (level - floor) * (0.5 if level < floor else 0.05)   # slow up, quick down
-        if level >= INPUT_ONSET_MIN and level > max(floor * INPUT_ONSET_RATIO, last * 1.3) \
+        sens = self.params.value("resonance.input_sensitivity")
+        minimum = 0.01 + 0.19 * (1 - sens) ** 2
+        ratio = 4.0 - 2.5 * sens
+        if level >= minimum and level > max(floor * ratio, last * 1.3) \
                 and now - self._in_strike_at >= INPUT_STRIKE_GAP_S:
             self._in_strike_at = now
             obj = self.selected if self.selected is not None else OBJECTS - BLOCKS

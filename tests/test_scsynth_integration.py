@@ -220,7 +220,8 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.engine.buffer_load(801, str(path), [0])
         time.sleep(0.5)
         self.engine.synth_on("biome_res_modal_s", {"freq": 330.0, "amp": 0.25, "material": 3, "buf": 801,
-                                                    "start": 0.4, "hard": 0.6, "in_amt": 1.0})
+                                                    "start": 0.0, "slen": 0.5, "dry": 1.0, "hard": 0.6,
+                                                    "in_amt": 1.0})
         peak, end = 0.0, time.monotonic() + 1.0
         while time.monotonic() < end:
             peak = max(peak, max(self.engine.output_levels))

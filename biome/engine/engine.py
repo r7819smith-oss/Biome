@@ -359,7 +359,8 @@ class AudioEngine:
         "release": (0.02, 4.0), "bow": (0.0, 1.0), "hold": (0.0, 1.0), "mod": (0.0, 1.0),
         "in_amt": (0.0, 1.0)}
     INSTRUMENT_SYNTHS["biome_res_modal_s"] = dict(INSTRUMENT_SYNTHS["biome_res_modal"],
-                                                  buf=(100, 899), start=(0.0, 1.0))
+                                                  buf=(100, 899), start=(0.0, 1.0),
+                                                  slen=(0.03, 1.5), dry=(0.0, 1.0))
     RESONANCE_SYNTHS = ("biome_res_modal", "biome_res_modal_s")
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}

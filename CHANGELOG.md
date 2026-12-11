@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.8.0a6 (RESONANCE: hear the sample, input strike sensitivity, 2026-12-11)
+
+- Roy heard no sample on the mini and found Input strikes pad patterns random. The sample
+  only excited the resonators, so it sounded like the material. Now the slice is also heard
+  as recorded: Sample heard in the strike (default 0.7), Sample slice length (0.3 s) and
+  Sample slice start (0 = the beginning of the clip), on Controls > Sources; strip 5 bottom
+  is the level. Pad, neighbour and input strikes all use it.
+- Input strike sensitivity (strip 5 middle, default 0.4) replaces the fixed threshold; the
+  default needs a clearer sound than before, so room noise strikes less often.
+
 ## 0.8.0a5 (RESONANCE: clearer strike sample choice, 2026-12-11)
 
 - Roy: not clear how to select the sample for Strike with Sample. RESONANCE's picture now

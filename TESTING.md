@@ -169,6 +169,22 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RS-C re-test, 0.8.0a6 (samples audible, input sensitivity)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a6.
+
+1. Samples page: tap a sound, then "Use for Strike". Back on RESONANCE set Strike with = Sample (Launch Control lower button 2). Tap a pad: you should now hear the start of the sound itself with the object ringing under it. Strip 5 bottom (Sample heard in the strike) from 0 (only the object rings) to full. Controls > Sources: Sample slice length and start.
+2. Input strikes with a quiet room: strip 5 middle (Input strike sensitivity). With it low, only a clap strikes; high, a whisper does. Find a setting where the room does not play by itself.
+3. The older checklist below still applies.
+
 ## RS-C RESONANCE more sources on the Mac mini (0.8.0a3)
 
 Deploy on the MacBook, each on its own line:

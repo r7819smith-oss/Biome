@@ -384,6 +384,48 @@ class SourcesTests(Base):
         self.assertEqual(call[3]["buf"], 800)
         self.assertTrue(0 <= call[3]["start"] <= 1)
 
+    def test_a_sample_strike_is_heard_and_every_kind_of_strike_uses_it(self):
+        """0.8.0a6 (Roy heard no sample): the slice is also heard as recorded (Sample heard in the
+        strike), and pad, sympathetic and input strikes all use the sample."""
+        self.r.sound.buffer = lambda: 800
+        self.s.params["resonance.exciter"].set(1)
+        self.s.params["resonance.coupling"].set(0.8)
+        self.s.params["resonance.sample_start"].set(0.25)
+        self.s.params["resonance.sample_length"].set(0.5)
+        level = [0.0]
+        self.s.input_level = lambda: level[0]
+        self.s.params["resonance.input_strike"].set(1)
+        self.run_for(0.3)
+        self.press(2, 5)
+        self.run_for(0.6)
+        level[0] = 0.6
+        self.run_for(0.1)
+        calls = self.engine.of("synth_on")
+        self.assertGreater(len(calls), 3, "pad, neighbours and the input strike")
+        for c in calls:
+            self.assertEqual(c[2], "biome_res_modal_s")
+            self.assertEqual(c[3]["buf"], 800)
+            self.assertAlmostEqual(c[3]["slen"], 0.5)
+            self.assertAlmostEqual(c[3]["dry"], 0.7)
+            self.assertAlmostEqual(c[3]["start"], 0.25)
+
+    def test_input_sensitivity_decides_what_strikes(self):
+        level = [0.0]
+        self.s.input_level = lambda: level[0]
+        self.s.params["resonance.input_strike"].set(1)
+        self.s.params["resonance.input_sensitivity"].set(0.0)
+        self.run_for(0.3)
+        level[0] = 0.1                                   # a faint sound: not enough when insensitive
+        self.run_for(0.1)
+        self.assertEqual(self.strikes(), [])
+        level[0] = 0.0
+        self.run_for(0.3)
+        self.s.params["resonance.input_sensitivity"].set(1.0)
+        self.run_for(0.1)
+        level[0] = 0.1
+        self.run_for(0.1)
+        self.assertEqual(len(self.strikes()), 1)
+
     def test_the_picture_names_the_strike_sound_and_how_to_change_it(self):
         self.assertIn("click", " ".join(self.r.visual_state()["info"]))
         self.s.handle(ev(LCX, "press", "button_lower", 127, x=1))      # Strike with: Sample

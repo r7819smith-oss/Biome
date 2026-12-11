@@ -26,9 +26,11 @@
 //   in_amt 0-1 (RS-C): how much of BIOME's live input (bus `in_bus`, after the input gain)
 //     also excites this object, through a high-pass filter and a limiter, so the object
 //     sings along with what comes in; 0 is off;
-//   the second SynthDef, biome_res_modal_s, strikes with a short slice of a library sound
+//   the second SynthDef, biome_res_modal_s, strikes with a slice of a library sound
 //     instead of the click: buf (a mono buffer from the sample bank), start (0-1: where in
-//     the sound), hard sets how long the slice is;
+//     the sound), slen (0.03-1.5 s: how long the slice is), dry (0-1: how much of the
+//     slice itself is also heard, as recorded, besides what it strikes into the object;
+//     0 hears only the object ringing, which is why a speech slice then sounds like wood);
 //   gate/release: closing the gate (a silencing press) fades the object over `release`
 //     seconds. It frees itself when the ring has died away.
 // Every parameter is smoothed or read at the strike; the output is soft-limited and
@@ -40,9 +42,9 @@ var make = { |name, sampled|
 	SynthDef(name, { |out = 0, gate = 1, freq = 220, amp = 0.05, pan = 0, material = 0,
 			place = 0.3, decay = 1, bright = 0.5, damping = 0.3, hard = 0.6, stiff = 0.3,
 			harm = 0, noise = 0.2, release = 0.15, bow = 0, hold = 0, mod = 0,
-			in_bus = 0, in_amt = 0, buf = 0, start = 0|
+			in_bus = 0, in_amt = 0, buf = 0, start = 0, slen = 0.3, dry = 0.7|
 		var f, pl, br, da, dec, mat, ratios, amps, decays, harmonic, base, exc, burst, tick,
-			sig, env, n, fm, bw, rub, live, modes, mults, slice;
+			sig, env, n, fm, bw, rub, live, modes, mults, slice, raw, heard;
 		f = freq.clip(30, 4000);
 		fm = f * (1 + (LFNoise2.kr(0.6) * 0.006 * Lag.kr(mod.clip(0, 1), 0.3)));
 		bw = Lag.kr(bow.clip(0, 1), 0.08);
@@ -86,10 +88,13 @@ var make = { |name, sampled|
 			(dec * m * (1 - (da * 0.6 * k / (n - 1)))).max(0.02)
 		};
 		if (sampled) {
-			slice = EnvGen.ar(Env.perc(0.002, 0.02 + ((1 - hard.clip(0, 1)) * 0.12)));
-			exc = PlayBuf.ar(1, buf, BufRateScale.kr(buf), Impulse.kr(0),
-				start.clip(0, 1) * BufFrames.kr(buf) * 0.9, 0) * slice * 4;
+			slice = EnvGen.ar(Env([0, 1, 1, 0], [0.003, slen.clip(0.03, 1.5), 0.03]));
+			raw = PlayBuf.ar(1, buf, BufRateScale.kr(buf), Impulse.kr(0),
+				start.clip(0, 1) * BufFrames.kr(buf) * 0.95, 0) * slice;
+			heard = raw * dry.clip(0, 1);
+			exc = raw * 4;
 		} {
+			heard = DC.ar(0);
 			burst = EnvGen.ar(Env.perc(0.0003, 0.002 + (noise.clip(0, 1) * 0.1)));
 			exc = (Decay.ar(Impulse.ar(0), 0.0008 + ((1 - hard.clip(0, 1)) * 0.004))
 				+ (WhiteNoise.ar * burst * 0.5));
@@ -102,7 +107,7 @@ var make = { |name, sampled|
 			amps.collect { |a, k| a * ((ratios[k] * f) < 12000) }, decays], (exc * 0.02) + rub + live);
 		sig = sig * (1 + (LFNoise2.kr(2.5) * 0.25 * Lag.kr(mod.clip(0, 1), 0.3)));
 		tick = HPF.ar(WhiteNoise.ar, 5000) * EnvGen.ar(Env.perc(0.0005, 0.03)) * noise.clip(0, 1) * 0.05;
-		sig = LeakDC.ar((sig * 3).tanh * 0.5 + tick);
+		sig = LeakDC.ar((sig * 3).tanh * 0.5 + tick + (heard * 1.8));
 		env = EnvGen.kr(Env.asr(0.001, 1, release.clip(0.02, 4), -3), gate, doneAction: 2);
 		DetectSilence.ar(sig, 0.0005, 0.4, doneAction: 2);
 		Out.ar(out, Pan2.ar(sig * env * amp.clip(0, 0.25), pan.clip(-1, 1)));

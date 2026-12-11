@@ -2,6 +2,22 @@
 
 ## Current milestone
 
+**RESONANCE RS-C follow-up 3: hear the sample, input sensitivity (0.8.0a6).** Roy on 0.8.0a4:
+with Input strikes and Live input on the pads play themselves in a random pattern, still
+wood and metal ("kind of cool"), and he never hears the sample. Findings: (1) the pattern is
+the mic's room noise crossing the strike threshold, with Coupling passing each strike to
+neighbours and Live input making ringing objects sing with the noise: intended in effect, but
+the threshold was fixed (0.02 and 2.5 times the background); it is now **Input strike
+sensitivity** (strip 5 middle; default 0.4: level 0.078 and 3 times the background, stricter
+than before). (2) Sample strikes did use the sample (pad, neighbour and input strikes all go
+through one path), but only as the *exciter* of the resonators: a random 20-140 ms slice
+rang the wood or metal, and a speech slice then sounds like the material, never like the
+speech. Now the slice is also heard as recorded: **Sample heard in the strike** (default
+0.7, strip 5 bottom), **Sample slice length** (0.03-1.5 s, default 0.3) and **Sample slice
+start** (default 0, the beginning of the clip; Random variation moves it). Cloud only: real
+server renders show the dry slice adding to the strike; no hearing test. WAITING FOR ROY'S
+TEST (TESTING.md "RS-C", items 2 and 3).
+
 **RESONANCE RS-C follow-up 2: choosing the strike sample (0.8.0a5).** Roy: "Not clear how
 you select which sample is selected". The mechanism already existed (Samples page: tap a
 sound, then the "Use for Strike" button; the "Sound for:" row shows the chosen one) but
