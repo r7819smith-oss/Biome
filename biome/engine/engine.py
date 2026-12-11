@@ -350,6 +350,12 @@ class AudioEngine:
                                              "bright": (0.0, 1.0), "decay": (0.05, 8.0)}
     ONE_SHOT_SYNTHS = frozenset(("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low",
                                  "biome_orb_sample"))
+    # RESONANCE's struck objects (RS-A): gated, they free themselves when the ring ends.
+    INSTRUMENT_SYNTHS["biome_res_modal"] = {
+        "freq": (30.0, 4000.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0), "material": (0.0, 2.0),
+        "place": (0.0, 1.0), "decay": (0.1, 4.0), "bright": (0.0, 1.0), "damping": (0.0, 1.0),
+        "hard": (0.0, 1.0), "stiff": (0.0, 1.0), "harm": (0.0, 1.0), "noise": (0.0, 1.0),
+        "release": (0.02, 4.0)}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses

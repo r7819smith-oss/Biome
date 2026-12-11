@@ -169,6 +169,27 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RS-A RESONANCE sculpture on the Mac mini (0.8.0a1)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a1. Choose RESONANCE (instrument selector or the screen).
+
+1. The 8 x 8 pads show sixteen blocks: amber wood (bottom two rows), blue-grey metal, pale glass (top row). Press a pad: that block's object rings and lights up.
+2. Within one block, press the four pads: the lower pads should sound warmer and rounder, the upper pads brighter and thinner. Is the difference big enough to play with?
+3. Play across the grid: pitch should rise to the right and upwards. Press hard and soft: loudness follows.
+4. Shift (Pro MK3 top left) + a pad: the object changes material (wood, glass, metal) with no sound; strike it to hear. Compare the three materials.
+5. Clear (Pro MK3 left column), then a pad: the ringing stops quickly.
+6. Launch Control: strips 1-4 top (Tension, Damping, Stiffness, Excitation) and bottom (Brightness, Ring, Harmonicity, Noise). Faders 1-3 level per material; 6 and 7 the delay and reverb. Which knobs do something you can hear, and which are too subtle?
+7. On the screen: tap pads, and try the Material and Damp buttons then a tap. Switch to ORBITAL or MYCELIUM and back; save and recall a scene.
+8. Listen for: harsh or clicky strikes, anything too quiet or too loud next to ORBITAL, glass or metal that rings too long or too short, any glitch when many pads are played quickly.
+
 ## GIG-D iPad second player on the Mac mini (0.7.0a7)
 
 Deploy on the MacBook, each on its own line:

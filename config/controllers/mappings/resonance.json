@@ -1,6 +1,231 @@
 {
-  "_note": "RESONANCE is not built yet: this placeholder mapping only names the pad controllers, so its pads can show its colour. Its real assignments arrive with the instrument. Shared controls (mute, all off, master volume, instrument selector) are in global.json.",
+  "_note": "RESONANCE mapping (Stage 5, RS-A; plan approved by Roy 2026-12-11). Pads: the sculpture, sixteen objects of 2 x 2 pads; a pad strikes its object (lower pads near the centre, upper pads near the edge). Shift (Pro MK3 top left) + pad changes the object's material; Clear (Pro MK3 left_3) then a pad damps it. Launch Control strips 1-4: top Tension, Damping, Stiffness, Excitation; bottom Brightness, Ring, Harmonicity, Noise; strip 6 Delay time, Delay feedback, bottom Spatial spread; strip 7 Reverb size. Faders 1-3 Wood, Glass, Metal levels; 6 delay; 7 reverb; 8 master (global.json). Upper buttons 1-3 mute a material. Middle knobs and the rest arrive with RS-B onwards. Shared controls are in global.json.",
   "pads": {
-    "devices": ["Launchpad Pro MK3", "Launchpad X"]
+    "devices": [
+      "Launchpad Pro MK3",
+      "Launchpad X"
+    ]
+  },
+  "encoders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 1,
+        "parameter": "resonance.tension",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 1,
+        "parameter": "resonance.bright",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 2,
+        "parameter": "resonance.damping",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 2,
+        "parameter": "resonance.ring",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 3,
+        "parameter": "resonance.stiffness",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 3,
+        "parameter": "resonance.harmonic",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 4,
+        "parameter": "resonance.excitation",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 4,
+        "parameter": "resonance.noise",
+        "colour": [
+          170,
+          176,
+          180
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 6,
+        "parameter": "fx.delay_time",
+        "colour": [
+          90,
+          95,
+          100
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "fx.delay_feedback",
+        "colour": [
+          90,
+          95,
+          100
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 6,
+        "parameter": "resonance.space",
+        "colour": [
+          90,
+          95,
+          100
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 7,
+        "parameter": "fx.reverb_size",
+        "colour": [
+          90,
+          95,
+          100
+        ]
+      }
+    ]
+  },
+  "faders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "strip": 1,
+        "parameter": "resonance.level_1"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 2,
+        "parameter": "resonance.level_2"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 3,
+        "parameter": "resonance.level_3"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 6,
+        "parameter": "fx.delay"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 7,
+        "parameter": "fx.reverb"
+      }
+    ]
+  },
+  "buttons": {
+    "assign": [
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "corner_top_left",
+        "action": "modifier",
+        "colour": [
+          110,
+          110,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_3",
+        "action": "clear",
+        "colour": [
+          110,
+          40,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 1,
+        "action": "mute_1",
+        "colour": [
+          205,
+          140,
+          70
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 2,
+        "action": "mute_2",
+        "colour": [
+          200,
+          235,
+          235
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 3,
+        "action": "mute_3",
+        "colour": [
+          140,
+          160,
+          210
+        ]
+      }
+    ]
   }
 }

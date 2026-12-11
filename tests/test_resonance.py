@@ -1,0 +1,208 @@
+"""RESONANCE, RS-A: the sculpture of sixteen objects struck on the pads and screen, their
+materials, damping, lights and picture state (DESIGN_SPEC.md 7.5). Fake engine and
+controllers; the SynthDef itself is checked in a real audio server in
+test_scsynth_integration."""
+
+import unittest
+
+from biome.core.parameters import build_parameters
+from biome.core.session import PlaySession, load_mapping
+from biome.hal.controllers import load_profiles
+from biome.hal.midi import ControlEvent, MidiManager
+from biome.instruments import INSTRUMENTS
+from biome.instruments.placeholders import PLACEHOLDERS
+from biome.instruments.resonance import (MAX_STRIKES_PER_S, OBJECTS, Resonance, degree_of,
+                                         object_hz, object_of_pad, place_of_pad)
+from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+from test_session import FakeEngine
+
+LPP = "Launchpad Pro MK3"
+LCX = "Launch Control XL 3"
+
+
+def ev(device, kind, control, value=0, x=None, y=None):
+    return ControlEvent(device, kind, control, value, x, y)
+
+
+class ResonanceTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 100.0
+        self.midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        self.midi.poll(force=True)
+        self.engine = FakeEngine()
+        self.logged = []
+        self.s = PlaySession(self.engine, self.midi, build_parameters(Resonance, -18.0),
+                             load_mapping("resonance"), Resonance, clock=lambda: self.now,
+                             log=self.logged.append)
+        for e in self.midi.drain():
+            self.s.handle(e)
+        self.r = self.s.instrument
+        self.s.tick()
+
+    def run_for(self, seconds, step=0.02):
+        for _ in range(int(round(seconds / step))):
+            self.now += step
+            self.s.tick()
+
+    def press(self, x, y, velocity=100):
+        self.s.handle(ev(LPP, "press", "pad", velocity, x, y))
+        self.s.handle(ev(LPP, "release", "pad", 0, x, y))
+
+    def button(self, device, control, **kw):
+        self.s.handle(ev(device, "press", control, 127))
+        self.s.handle(ev(device, "release", control, 0))
+
+    def strikes(self):
+        return [c for c in self.engine.of("synth_on") if c[2] == "biome_res_modal"]
+
+    def test_is_a_real_instrument(self):
+        self.assertIs(INSTRUMENTS["resonance"], Resonance)
+        self.assertTrue(Resonance.available)
+        self.assertNotIn(Resonance, PLACEHOLDERS)
+        self.assertEqual([c.name for c in INSTRUMENTS.values()][-1], "RESONANCE")
+
+    def test_a_pad_strikes_its_object(self):
+        self.press(0, 7)
+        (call,) = self.strikes()
+        args = call[3]
+        self.assertGreater(args["amp"], 0)
+        self.assertLessEqual(args["amp"], 0.25)
+        self.assertEqual(args["material"], 0, "the bottom row is wood")
+        self.assertEqual(self.r.selected, 12)
+
+    def test_pitch_rises_to_the_right_and_up(self):
+        hz = [object_hz(degree_of(o), 9, 0) for o in range(OBJECTS)]
+        bottom_left, bottom_right = hz[12], hz[15]
+        self.assertGreater(bottom_right, bottom_left)
+        self.assertGreater(hz[8], hz[15] * 0.99, "the row above starts above the row below's end")
+        self.assertEqual(max(hz), hz[3])
+        self.assertEqual(min(hz), bottom_left)
+
+    def test_where_it_is_struck(self):
+        self.assertEqual(object_of_pad(0, 0), 0)
+        self.assertEqual(object_of_pad(7, 7), 15)
+        self.assertEqual(object_of_pad(3, 2), 5)
+        self.assertLess(place_of_pad(0, 1), place_of_pad(1, 1))
+        self.assertLess(place_of_pad(1, 1), place_of_pad(0, 0))
+        self.assertLess(place_of_pad(0, 0), place_of_pad(1, 0))
+        self.press(0, 5)
+        self.press(1, 4)
+        low, high = (c[3]["place"] for c in self.strikes())
+        self.assertLess(low, high)
+
+    def test_harder_is_louder(self):
+        self.press(0, 7, 30)
+        self.run_for(0.1)
+        self.press(0, 7, 120)
+        soft, hard = (c[3]["amp"] for c in self.strikes())
+        self.assertLess(soft, hard)
+
+    def test_shift_and_a_pad_change_the_material_without_a_sound(self):
+        before = self.r.materials[12]
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.press(0, 7)
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(self.r.materials[12], (before + 1) % 3)
+        self.assertEqual(self.strikes(), [])
+        self.press(0, 7)
+        self.assertEqual(self.strikes()[0][3]["material"], (before + 1) % 3)
+
+    def test_clear_then_a_pad_damps_the_object(self):
+        self.press(0, 7)
+        node = self.strikes()[0][1]
+        self.button(LPP, "left_3")
+        self.press(0, 7)
+        self.assertIn(("synth_release", node, 0.12), self.engine.of("synth_release"))
+        self.assertEqual(self.r.energy[12], 0.0)
+        self.press(0, 7)
+        self.assertEqual(len(self.strikes()), 2, "the next press strikes again")
+
+    def test_striking_again_fades_the_last_ring(self):
+        self.press(0, 7)
+        first = self.strikes()[0][1]
+        self.run_for(0.2)
+        self.press(0, 7)
+        self.assertEqual([c[1] for c in self.engine.of("synth_release")], [first])
+
+    def test_strikes_a_second_are_bounded(self):
+        for i in range(MAX_STRIKES_PER_S + 10):
+            self.press(i % 8, 7)
+        self.assertEqual(len(self.strikes()), MAX_STRIKES_PER_S)
+        self.assertGreater(self.r.strikes_dropped, 0)
+        self.run_for(1.1)
+        self.press(0, 7)
+        self.assertEqual(len(self.strikes()), MAX_STRIKES_PER_S + 1)
+
+    def test_a_muted_material_is_silent(self):
+        self.s.handle(ev(LCX, "press", "button_upper", 127, x=0))      # strip 1 upper: mute Wood
+        self.s.handle(ev(LCX, "release", "button_upper", 0, x=0))
+        self.assertIn(0, self.r.muted)
+        self.press(0, 7)
+        self.assertEqual(self.strikes(), [])
+
+    def test_energy_fades_and_the_count_follows(self):
+        self.press(0, 7)
+        self.assertEqual(self.r.sounding, 1)
+        self.run_for(6.0)
+        self.assertEqual(self.r.sounding, 0)
+
+    def test_the_lights_show_materials_and_energy(self):
+        driver = self.midi.driver(LPP)
+        idx = lambda x, y: driver.led_index("pad", x, y)
+        leds = self.s.desired_leds(LPP)
+        quiet = leds[idx(0, 7)]
+        self.press(0, 7)
+        self.run_for(0.2)
+        loud = self.s.desired_leds(LPP)[idx(2, 7)]    # the next object is not lit up
+        mine = self.s.desired_leds(LPP)[idx(1, 7)]
+        self.assertGreater(sum(mine), sum(quiet))
+        self.assertGreater(sum(mine), sum(loud))
+
+    def test_screen_touch_strikes_and_arms(self):
+        self.r.handle_touch("pad", (0, 7, True))
+        self.r.handle_touch("pad", (0, 7, False))
+        self.assertEqual(len(self.strikes()), 1)
+        self.r.handle_touch("damp", True)
+        self.assertTrue(self.r.visual_state()["damp"])
+        self.r.handle_touch("pad", (0, 7, True))
+        self.assertEqual(self.r.energy[12], 0.0)
+        self.r.handle_touch("material", True)
+        self.assertTrue(self.r.visual_state()["material"])
+        self.r.handle_touch("pad", (0, 7, True))
+        self.assertEqual(self.r.materials[12], 1)
+        self.assertFalse(self.r.visual_state()["material"])
+
+    def test_visual_state_has_sixteen_nodes(self):
+        v = self.r.visual_state()
+        self.assertEqual(v["sculpt"], 4)
+        self.assertEqual(len(v["nodes"]), 16)
+
+    def test_knobs_reach_the_strike(self):
+        self.s.params["resonance.damping"].set(1.0)
+        self.s.params["resonance.stiffness"].set(0.9)
+        self.s.params["resonance.tension"].set(1.0)
+        self.press(0, 7)
+        args = self.strikes()[0][3]
+        self.assertEqual(args["damping"], 1.0)
+        self.assertAlmostEqual(args["stiff"], 0.9)
+        self.assertGreater(args["freq"], object_hz(0, 9, 0) * 1.4, "tension raises the pitch")
+
+    def test_scene_state_keeps_materials(self):
+        self.r.materials[3] = 2
+        state = self.r.save_state()
+        self.r.materials[3] = 0
+        self.r.restore_state(state)
+        self.assertEqual(self.r.materials[3], 2)
+        self.r.restore_state({"materials": [9] * 3})        # bad state: ignored
+        self.assertEqual(self.r.materials[3], 2)
+
+    def test_deactivating_releases_everything(self):
+        self.press(0, 7)
+        self.press(7, 0)
+        self.r.deactivate()
+        self.assertEqual(len(self.engine.of("synth_release")), 2)
+        self.assertEqual(self.r.sounding, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

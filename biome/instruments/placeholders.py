@@ -39,7 +39,5 @@ def _placeholder(iid, name, concept, stage, palette):
 
 Prism = _placeholder("prism", "PRISM", "Sound decomposition", 6,
                      ((128, 80, 200), (200, 150, 230)))             # violet, spectral
-Resonance = _placeholder("resonance", "RESONANCE", "Virtual acoustic sculpture", 5,
-                         ((196, 188, 168), (170, 176, 180)))        # stone, ivory, metal
 
-PLACEHOLDERS = (Prism, Resonance)    # SEDIMENT, ORBITAL: their own modules (Stages 3, 4)
+PLACEHOLDERS = (Prism,)    # SEDIMENT, ORBITAL, RESONANCE: their own modules (Stages 3, 4, 5)

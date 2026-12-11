@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.8.0a1 (RESONANCE RS-A: the sculpture, 2026-12-11)
+
+- Roy approved the RESONANCE proposal (sixteen-object sculpture, Rhythm mode later) and RS-A.
+- **RESONANCE is now an instrument** (it was a placeholder): 16 objects as 2 x 2 pad
+  blocks. A pad strikes its object: lower pads near the centre (warm), upper pads near the
+  edge (bright), velocity is strength. Pitch from Key and Scale, rising to the right and
+  upward. Wood, Glass or Metal per object (Shift + pad changes it); Clear then a pad damps.
+- New SynthDef `biome_res_modal`: six ringing modes per object (modal synthesis, DynKlank),
+  material sets the mode ratios and decay times; Damping, Stiffness, Harmonicity,
+  Excitation, Brightness, Ring and Noise shape it. Soft-limited, bounded by `amp`, frees
+  itself; at most one voice per object (a new strike fades the last) and 24 strikes a second.
+- Launch Control XL 3: strips 1-4 Tension, Damping, Stiffness, Excitation (top) and
+  Brightness, Ring, Harmonicity, Noise (bottom); strip 6 Delay time, Feedback, Spatial
+  spread; strip 7 Reverb size; faders 1-3 the Wood, Glass and Metal levels, 6 delay,
+  7 reverb; upper buttons 1-3 mute a material.
+- Screen picture: nodes in material colours that grow and brighten while they ring, links
+  between neighbours, Material and Damp buttons. Scenes keep the materials.
+- Not hearing-tested. Cloud: 817 tests, plus the real-server check that every material is
+  heard, stays under the ceiling and frees itself.
+
 ## 0.7.0a7 (GIG-D: the iPad as a second player, 2026-12-11)
 
 - Roy approved GIG-C (0.7.0a6, the bleed) and the next step in the plan, GIG-D.

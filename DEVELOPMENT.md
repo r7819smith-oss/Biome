@@ -2,6 +2,22 @@
 
 ## Current milestone
 
+**RESONANCE RS-A: the sculpture (0.8.0a1).** Roy approved the RESONANCE proposal
+(`/mnt/project-files/resonance/resonance-proposal.md`, six milestones RS-A to RS-F) on
+2026-12-11 and chose to start RS-A; GIG-D (0.7.0a7) is the base, tested by Roy as "working
+well". Built: `biome/instruments/resonance.py` (16 objects as 2 x 2 pad blocks; pitch from
+Key and Scale, bottom-left lowest, each row up four notes higher; Wood, Glass or Metal per
+object; strike place from which of the four pads, velocity = strength; Shift + pad changes
+material; Clear then pad damps; Launch Control strips 1-4 and faders 1-3 as in the mapping
+note; upper buttons 1-3 mute a material), SynthDef `biome_res_modal` (six-mode modal bank,
+DynKlank, gated, frees itself), the screen picture (nodes and links, Material and Damp
+buttons), the mapping file, scenes save and restore materials. Not in RS-A: coupling,
+bowing, Freeze, phone page, external audio, Rhythm mode (RS-B to RS-E). Small decisions:
+16 objects as 2 x 2 blocks (proposal default 1); default materials by row (glass, metal,
+wood, wood from the top); RESONANCE stays between PRISM and the end of the selector as
+before. Cloud: 817 tests plus the real-server tests; no hearing test. WAITING FOR ROY'S
+LISTENING TEST (TESTING.md "RS-A").
+
 **GIG-D iPad second player (0.7.0a7).** GIG-C approved by Roy 2026-12-11 00:21
 ("approved"). Built: ORBITAL drawn and playable on the phone/iPad page (tap, drag-throw,
 Attractor/Clear/Freeze/Lock/Duplicate), scenes recall and save from the page (second tap to

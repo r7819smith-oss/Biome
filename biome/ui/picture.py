@@ -80,6 +80,8 @@ class InstrumentPicture(QWidget):
             self._strata(p, r)
         elif "space" in self.visual:
             self._space(p, r)
+        elif "sculpt" in self.visual:
+            self._sculpt(p, r)
         elif "held" in self.visual:
             self._pads(p, r)
         else:
@@ -410,6 +412,84 @@ class InstrumentPicture(QWidget):
             p.drawText(QRectF(info_left, top, r.right() - info_left - 8 * self.scale, cell * 8),
                        Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, "\n".join(v["info"]))
 
+    # RESONANCE (RS-A) ---------------------------------------------------------------
+
+    def _sculpt(self, p: QPainter, r: QRectF) -> None:
+        """RESONANCE: the sculpture, sixteen objects in a 4 x 4 layout over the 8 x 8 pads.
+        Each object is a node in its material's colour, brighter and larger while it rings;
+        faint links join neighbours. Tapping a pad's square strikes its object (the lower
+        squares near the centre, the upper near the edge)."""
+        v = self.visual
+        n = v.get("sculpt", 4)
+        colours = v.get("colours", ())
+        left, top, cell = self._grid(r)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(14, 14, 16))
+        p.drawRoundedRect(QRectF(left, top, cell * 8, cell * 8), cell * 0.2, cell * 0.2)
+        p.setPen(QPen(QColor(30, 30, 34), max(1.0, self.scale)))
+        for i in range(9):
+            p.drawLine(QPointF(left + i * cell, top), QPointF(left + i * cell, top + 8 * cell))
+            p.drawLine(QPointF(left, top + i * cell), QPointF(left + 8 * cell, top + i * cell))
+        if v.get("damp") or v.get("material"):        # an armed tap: a coloured edge
+            p.setPen(QPen(QColor(220, 60, 60) if v.get("damp") else QColor(theme.ACCENT),
+                          max(2.0, 3 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(left, top, cell * 8, cell * 8), cell * 0.2, cell * 0.2)
+
+        def at(bx, by):
+            return QPointF(left + (bx * 2 + 1) * cell, top + (by * 2 + 1) * cell)
+
+        nodes = {o: (bx, by, m, e, sel) for o, bx, by, m, e, sel in v.get("nodes", ())}
+        for o, (bx, by, m, e, _sel) in nodes.items():       # links, brighter with energy
+            for dx, dy in ((1, 0), (0, 1)):
+                other = nodes.get((by + dy) * n + bx + dx) if bx + dx < n and by + dy < n else None
+                if other is None:
+                    continue
+                k = max(e, other[3])
+                p.setPen(QPen(QColor(150, 155, 165, int(40 + 150 * min(1.0, k))), max(1.0, 1.5 * self.scale)))
+                p.drawLine(at(bx, by), at(other[0], other[1]))
+        muted = set(v.get("muted", ()))
+        for o, (bx, by, m, e, sel) in nodes.items():
+            c = colours[m] if m < len(colours) else (200, 200, 200)
+            k = 0.3 + 0.7 * min(1.0, e)
+            if m in muted:
+                k *= 0.3
+            radius = cell * (0.28 + 0.3 * min(1.0, e))
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(c[0], c[1], c[2], int(60 * min(1.0, e) + 10)))
+            p.drawEllipse(at(bx, by), radius * 1.5, radius * 1.5)
+            p.setBrush(QColor(int(c[0] * k), int(c[1] * k), int(c[2] * k)))
+            p.drawEllipse(at(bx, by), radius, radius)
+            if sel:
+                p.setPen(QPen(QColor(theme.TEXT), max(1.5, 2 * self.scale)))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(at(bx, by), radius + cell * 0.12, radius + cell * 0.12)
+        for fx, fy, age in v.get("flashes", ()):          # the pad that was struck
+            k = max(0.0, 1.0 - age / 0.45)
+            p.setPen(QPen(QColor(255, 255, 255, int(200 * k)), max(1.5, 2 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawRect(QRectF(left + fx * cell, top + fy * cell, cell, cell).adjusted(3, 3, -3, -3))
+        self._chips = {}
+        width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
+        if width > 60 * self.scale:
+            height = min(cell * 1.1, 52 * self.scale)
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            for i, (label, name, on) in enumerate((("Material", "material", v.get("material")),
+                                                    ("Damp", "damp", v.get("damp")))):
+                rect = QRectF(r.left() + 8 * self.scale, top + i * (height + 6 * self.scale), width, height)
+                p.setPen(QPen(QColor(theme.TEXT), max(1.0, 2 * self.scale)))
+                p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))
+                p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
+                p.setPen(QColor(theme.PANEL) if on else QColor(theme.TEXT))
+                p.drawText(rect, Qt.AlignCenter, label)
+                self._chips[(name, True)] = rect
+        info_left = left + 8 * cell + 12 * self.scale
+        if r.right() - info_left > 60 * self.scale and v.get("info"):
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            p.drawText(QRectF(info_left, top, r.right() - info_left - 8 * self.scale, cell * 8),
+                       Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, "\n".join(v["info"]))
+
     # MYCELIUM (2A) ------------------------------------------------------------------
 
     def _grid(self, r: QRectF) -> tuple[float, float, float]:
@@ -570,7 +650,7 @@ class InstrumentPicture(QWidget):
                 else:
                     self.touched.emit("fossil", (hit[1], True))
             return
-        if "field" not in self.visual and "space" not in self.visual:
+        if "field" not in self.visual and "space" not in self.visual and "sculpt" not in self.visual:
             return super().mousePressEvent(e)
         pos = e.position()
         for (name, value), rect in self._chips.items():

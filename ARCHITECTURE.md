@@ -1006,3 +1006,9 @@ Stage 8, with mitigations recorded in HARDWARE.md.
 | No stuck notes | Unplugged Launchpad releases its voices; Ctrl-C releases all before fading out | 0D |
 | No audio work on GUI thread | AD-3: the window only reads snapshots and queues requests; the control thread does all OSC and MIDI | 0E (done) |
 | Mute reachable at all times | Large MUTE button and M key on screen, plus controller buttons | 0E (done) |
+
+RESONANCE (0.8.0a1, RS-A): `biome/instruments/resonance.py` holds 16 objects (2 x 2 pad
+blocks); each strike is one `biome_res_modal` synth (gated, frees itself, six modes by
+DynKlank), at most one per object (a new strike releases the last) and 24 strikes a second.
+Only the objects' energy (for the lights) runs in Python; no audio feedback paths. Coupling
+between objects, when it arrives (RS-B), is control-side bounded energy hand-offs.
