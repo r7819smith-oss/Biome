@@ -171,7 +171,7 @@ class AudioEngine:
     def set_lane_amp(self, index: int, amp: float, lag: float = 0.5) -> None:
         """A lane's level; `lag` (s) is how long the change takes (the Swap fade when the
         front and background instruments change places, 0.6.0a4)."""
-        amp = clamp(float(amp), 0.0, 1.0)
+        amp = clamp(float(amp), 0.0, 2.0)
         if self.lane_amps[index] == amp:
             return
         self.lane_amps[index] = amp

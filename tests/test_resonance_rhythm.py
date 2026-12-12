@@ -348,6 +348,45 @@ class DevelopTests(Base):
         self.r.handle_button("shift", False)
         self.assertEqual(self.r.resolve("resonance.damping"), "resonance.damping")
 
+    def test_the_approved_layer_2_map_and_the_row_under_the_grid(self):
+        self.r.handle_button("shift", True)
+        got = {k: self.r.resolve("resonance." + k) for k in ("coupling", "transfer", "modulation", "bright",
+                                                             "ring", "harmonic", "noise")}
+        self.assertEqual(got, {"coupling": "resonance.sample_length", "transfer": "resonance.sample_start",
+                               "modulation": "resonance.tempo", "bright": "resonance.level_6",
+                               "ring": "resonance.key", "harmonic": "resonance.scale",
+                               "noise": "resonance.loop_level"})
+        self.assertTrue(any("KNOB LAYER 2" in t for t in self.r._info()))
+        self.r.handle_button("shift", False)
+        self.r.handle_button("shift", True)
+        self.r.handle_button("shift", False)
+        self.s.handle(ev(LPP, "press", "track_select_4", 127))
+        self.assertAlmostEqual(self.s.params.value("resonance.development"), 0.45)
+        self.s.handle(ev(LPP, "press", "track_select_1", 127))
+        self.assertEqual(self.s.params.value("resonance.development"), 0.0)
+
+    def test_input_strikes_and_coupled_strikes_are_never_recorded_into_the_loop(self):
+        """Roy (12-12): the loop must not capture other instruments. The microphone can hear
+        them, so a strike from the input is played but not remembered."""
+        self.r.handle_touch("loop_clear", True)
+        self.r.handle_touch("loop_record", True)
+        self.run_for(0.3)
+        self.r.strike(3, 0.5, 0.8, record=False)
+        self.assertEqual(len(self.r.loop), 0)
+        self.r.strike(3, 0.5, 0.8, hops=1)
+        self.assertEqual(len(self.r.loop), 0)
+        self.r.strike(3, 0.5, 0.8)
+        self.assertEqual(len(self.r.loop), 1)
+
+    def test_silence_all_and_the_row_under_the_grid_outside_rhythm_mode(self):
+        self.press(0, 7)
+        self.s.handle(ev(LCX, "press", "button_upper", 127, 6))
+        self.assertTrue(all(e == 0 for e in self.r.energy))
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.s.handle(ev(LPP, "press", "track_select_2", 127))
+        self.assertIn(1, self.r.muted)
+
 
 if __name__ == "__main__":
     unittest.main()

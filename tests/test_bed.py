@@ -130,7 +130,7 @@ class BedTests(unittest.TestCase):
         for v in (0, 64, 127, 127):                    # soft takeover: pick it up, then up
             self.s.handle(ev(LCX, "position", "fader", v, 7))
         self.s.handle(ev(LCX, "release", "shift"))
-        self.assertEqual(self.s.params.value("bed.level"), 0.0)
+        self.assertEqual(self.s.params.value("bed.level"), 6.0)  # +6 dB: the background can be louder than the front
         self.assertEqual(self.s.params.value("master.volume"), master, "master untouched")
 
     def test_swapping_glides_levels_and_effects_over_the_swap_fade(self):

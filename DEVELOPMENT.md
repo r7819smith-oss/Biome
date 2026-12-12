@@ -13,7 +13,14 @@ wait in a bounded queue (24). **Knob layer 2** (Launch Control Shift, held, or a
 latches it, as in ORBITAL): strips 1-4 top Ratchet, Dropout, Displacement, Glitch; strip 1
 middle Crawl. Bring it back: Pro MK3 Shift + Quantise, or the screen/phone "Develop N% (reset)"
 chip. The screen's info shows Development. Not built: Rain and Density (left for RS-F if Roy
-wants them). WAITING FOR ROY'S TEST (TESTING.md "RS-E").
+wants them). Roy then approved a control map (control-map-proposal.md) and asked for a louder background:
+**knob layer 2** now covers strips 1-4: top Ratchet, Dropout, Displacement, Glitch; middle Crawl,
+Sample slice length, Sample slice start, Tempo; bottom Stone level, Key, Scale, Loop level
+(screen info shows "KNOB LAYER 2"); Launch Control upper 7 silences everything, upper 8 resets
+Development; the Launchpad row under the grid sets Development 0-100% in eight steps in Rhythm
+mode, and mutes materials 1-6 otherwise. **Background level** (bed.level) now goes up to +6 dB
+(was 0): lane amp limit 2.0 in engine.py and biome_lane.scd (rebuilt); default stays -6 dB; the
+master limiter still guards the ceiling. WAITING FOR ROY'S TEST (TESTING.md "RS-E").
 
 **RESONANCE RS-D layout fix (0.8.0a9).** Roy tested the Pro MK3 loop buttons: labels did not
 match jobs. New layout, matching the labels: Shift + Record (left_8) turns Rhythm mode on and

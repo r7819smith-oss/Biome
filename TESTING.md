@@ -185,7 +185,10 @@ System should say 0.8.0a10. Choose RESONANCE, Rhythm mode (Shift + Record), reco
 2. Tap the Launch Control Shift (or hold it while turning): knob layer 2. Strips 1-4 top knobs are Ratchet, Dropout, Displacement, Glitch; strip 1 middle is Crawl. Turn each to full with Development up: ratchets (fast repeats), missing hits, hits arriving late then back on the beat, stutters and gaps, runs of quieter hits across neighbouring objects ("spiders").
 3. Reset: Pro MK3 Shift + Quantise, or the screen chip "Develop N% (reset)". The loop should be as recorded again.
 4. Listen for: too many hits at once, anything harsh or overloading, effects that are too weak or too wild at the knob's ends, Coupling stacking with Crawl (try Coupling off with Duplicate).
-5. Not built yet: Rain and Density. Say if you want them.
+5. Layer 2 (Launch Control Shift): strips 1-4 middle: Crawl, Sample slice length, Sample slice start, Tempo; bottom: Stone level, Key, Scale, Loop level. The screen's info says KNOB LAYER 2 while it is on. Upper button 7 silences everything; upper button 8 resets Development.
+6. Launchpad row under the grid: in Rhythm mode eight Development steps (left 0, right 100%); with Rhythm off, buttons 1-6 mute materials.
+7. Background level (Shift + fader 8, or System page): now reaches +6 dB. With two instruments playing, can the second one match or beat the front? Listen for harshness or limiter pumping at the top.
+8. Not built yet: Rain and Density. Say if you want them.
 
 ## RS-D RESONANCE Rhythm mode loop on the Mac mini (0.8.0a7)
 

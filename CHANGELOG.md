@@ -7,6 +7,13 @@
   Dropout, Displacement, Glitch, Crawl. The recorded loop is never changed; Development 0 plays
   it as recorded. Knob layer 2 (Launch Control Shift, held or tapped) holds the five amounts.
   Shift + Quantise on the Launchpad, or the Develop chip, resets Development to 0.
+- Knob layer 2 now has 12 knobs (strips 1-4: Ratchet, Dropout, Displacement, Glitch; Crawl, Sample
+  slice length and start, Tempo; Stone level, Key, Scale, Loop level). Launch Control upper 7
+  Silence all, upper 8 Reset Development. Launchpad row under the grid: Development steps in
+  Rhythm mode, else mute materials 1-6.
+- The Rhythm loop never records strikes made by the live input (the microphone can hear the other instrument); only pads and the screen are recorded.
+- Background level goes up to +6 dB (was 0 dB) so the second instrument can match or beat the
+  front one. Default unchanged (-6 dB).
 ## 0.8.0a9 (RESONANCE RS-D: Rhythm buttons match their labels, 2026-12-12)
 
 - Roy: the labels on the Launchpad Pro left column did not match the jobs. Shift + Record

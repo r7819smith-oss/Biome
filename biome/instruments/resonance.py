@@ -100,7 +100,10 @@ KIT_GAIN = 1.6                 # short hits sound quieter at the same peak: lift
 KIT_NAMES = ("Ticks", "Snaps", "Blocks", "Kicks")
 LOOP_BARS = (1, 2, 4)
 SECOND = {"tension": "ratchet", "damping": "dropout", "stiffness": "displacement",
-          "excitation": "glitch", "movement": "crawl"}      # knob layer 2 (Launch Control Shift)
+          "excitation": "glitch", "movement": "crawl", "coupling": "sample_length",
+          "transfer": "sample_start", "modulation": "tempo", "bright": "level_6", "ring": "key",
+          "harmonic": "scale", "noise": "loop_level"}      # knob layer 2 (Launch Control Shift)
+DEVELOPMENT_STEPS = (0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0)   # the row under the Launchpad grid
 SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
 DEV_MAX_PENDING = 24           # extra hits (ratchets, stutters, crawls) waiting to sound
 DEV_GAP = 0.0625               # beats between the fast repeats of a ratchet or a crawl
@@ -480,8 +483,9 @@ class Resonance(Instrument):
             self._shift_down = None
             if tap:
                 self.layer2 = not self.layer2
-                self.log("Knob layer 2: strips 1-4 top Ratchet, Dropout, Displacement, Glitch; strip 1 "
-                         "middle Crawl. Tap Shift to go back." if self.layer2 else "Knob layer 1")
+                self.log("Knob layer 2 (strips 1-4): top Ratchet, Dropout, Displacement, Glitch; middle "
+                         "Crawl, Sample slice length, Sample slice start, Tempo; bottom Stone level, "
+                         "Key, Scale, Loop level. Tap Shift to go back." if self.layer2 else "Knob layer 1")
 
     @property
     def second_layer(self) -> bool:
@@ -607,7 +611,7 @@ class Resonance(Instrument):
         return "biome_res_modal", args
 
     def strike(self, obj: int, place: float, velocity: float, pad: tuple | None = None,
-               hops: int = 0, replay: bool = False) -> bool:
+               hops: int = 0, replay: bool = False, record: bool = True) -> bool:
         """Strike an object (velocity 0-1). `hops` > 0: a sympathetic strike passed on from
         a neighbour (RS-B). Returns False if it made no sound (muted, or too many a
         second)."""
@@ -636,7 +640,7 @@ class Resonance(Instrument):
         if pad is not None:
             self.flashes[pad] = now
         self._sounded[obj] = now
-        if hops == 0 and not replay and self.loop.recording:     # RS-D: remembered for the loop
+        if hops == 0 and not replay and record and self.loop.recording:     # RS-D: remembered for the loop
             self.loop.record(obj, velocity, place, QUANTISE_BEATS[int(self.params.value("resonance.loop_quantise"))])
         ring = MATERIAL_RING_S[material] * args["decay"] * (1 - 0.85 * args["damping"])
         self.energy[obj] = max(self.energy[obj] * 0.5, 0.35 + 0.65 * velocity)
@@ -707,7 +711,7 @@ class Resonance(Instrument):
                 and now - self._in_strike_at >= INPUT_STRIKE_GAP_S:
             self._in_strike_at = now
             obj = self.selected if self.selected is not None else OBJECTS - BLOCKS
-            if self.strike(obj, 0.5, min(1.0, 0.25 + level * 3.0)):
+            if self.strike(obj, 0.5, min(1.0, 0.25 + level * 3.0), record=False):   # not into the loop: the microphone hears the room and the other instrument
                 self.input_strikes += 1
 
     # Bowing (RS-B): pressure keeps an object singing ----------------------------------
@@ -875,6 +879,21 @@ class Resonance(Instrument):
             self.modifier = pressed
         elif action == "develop_reset" and pressed:
             self.reset_development()
+        elif action == "silence_all" and pressed:
+            for obj in range(OBJECTS):
+                if self.energy[obj] > 0 or self.nodes[obj] is not None:
+                    self._stop(obj, DAMP_RELEASE_S)
+                    self.energy[obj] = 0.0
+                    self.bow[obj] = 0.0
+            self.log("Everything silenced.")
+        elif action.startswith("under_") and pressed:       # the row under the Launchpad grid
+            n = int(action.rsplit("_", 1)[1])
+            if self.rhythm:
+                level = DEVELOPMENT_STEPS[n - 1]
+                self.host.set_from_screen("resonance.development", level)
+                self.log(f"Development {level:.0%}." + (" The loop plays as recorded." if level == 0 else ""))
+            elif 1 <= n <= len(MATERIALS):
+                self.handle_button(f"mute_{n}", True)
         elif action == "clear" and pressed:
             if self.rhythm and not self.modifier:     # 0.8.0a9: Clear clears the loop in Rhythm mode
                 self.clear_loop()
@@ -942,6 +961,15 @@ class Resonance(Instrument):
             return colour if self.modifier else dim
         if action == "shift":
             return colour if self.second_layer else dim
+        if action.startswith("under_"):
+            n = int(action.rsplit("_", 1)[1])
+            if self.rhythm:
+                level = DEVELOPMENT_STEPS[n - 1]
+                return colour if abs(self.params.value("resonance.development") - level) < 0.08 \
+                    else tuple(c // 5 for c in colour)
+            if 1 <= n <= len(MATERIALS):
+                return dim if (n - 1) in self.muted else tuple(c // 2 for c in MATERIAL_COLOURS[n - 1])
+            return tuple(c // 8 for c in colour)
         if action == "clear":
             return colour if self.clearing else dim
         if action == "freeze":
@@ -1055,6 +1083,9 @@ class Resonance(Instrument):
             lines.append(f"Length {loop.bars} bar{'s' if loop.bars > 1 else ''}, Quantise {self.quantise_name()}")
             dev = self.params.value("resonance.development")
             lines.append(f"Development {dev:.0%}" + ("" if dev > 0 else " (the loop plays as recorded)"))
+        if self.second_layer:
+            lines.append("KNOB LAYER 2 (strips 1-4): Ratchet, Dropout, Displacement, Glitch / Crawl, "
+                         "Slice length, Slice start, Tempo / Stone level, Key, Scale, Loop level")
         if self.frozen:
             lines.append("Frozen")
         if self.clearing:
