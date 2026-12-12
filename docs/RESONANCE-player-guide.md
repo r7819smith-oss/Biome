@@ -1,0 +1,43 @@
+# RESONANCE: player's guide (0.8.0)
+
+RESONANCE is a sculpture of sixteen struck objects. Press a pad and an object rings; it nudges its neighbours, and you can bow it, freeze it, and turn the whole thing into a rhythm kit that develops by itself.
+
+## The pads
+
+Sixteen objects, each a block of 2 x 2 pads. The pad inside the block says where you strike: the lower pads near the centre (warm), the upper pads near the edge (bright). Harder is louder. Pitch comes from Key and Scale: the bottom-left object is lowest and each row up is higher.
+
+- **Shift + pad** changes the object's material: Wood, Glass, Metal, Membrane, String, Stone.
+- **Clear, then a pad** silences that one object (the screen button is called Silence).
+- **Hold a pad and press harder** to bow it: it keeps singing.
+- **Freeze** (Pro MK3 left_7, Launch Control Play) keeps everything ringing until you press it again.
+
+## Coupling, strike sources
+
+- **Coupling** (strip 2 middle): a strike moves its neighbours a little. Energy transfer and Energy movement shape how far and how.
+- **Strike with** Click or Sample (Launch Control lower 2): to choose the sample, open Samples, tap a sound, then Use for Strike. Sample heard in the strike, slice length and start are on strip 5 bottom and in layer 2.
+- **Live input** (lower 1, off at start; use headphones) rings objects that are sounding. **Input strikes** (lower 3) lets a sudden sound strike the selected object; Input strike sensitivity is strip 5 middle. Strikes from the input are never recorded into the loop.
+
+## Rhythm mode
+
+Shift + Record (Pro MK3 left_8, or the Launch Control lower 4) turns it on. The sculpture becomes a kit: top row ticks, then snaps, blocks, kicks. Coupling is switched off when it starts and comes back when you leave.
+
+- **Record** (left_8, Launch Control lower 5): play pads, then Record again to stop; it loops on the Tempo. Record again to add more.
+- **Clear** clears the loop (Shift + Clear silences one object). **Duplicate** toggles Coupling. **Quantise** steps Free, 1/16, 1/8, 1/4, 1 bar. **Fixed Length** steps 1, 2, 4 bars.
+- **Tempo**: Launch Control track left/right (Shift + them: 10 bpm).
+- **Development** (strip 8 bottom) makes the loop develop by itself: ratchets, dropouts, late hits, glitches and crawling runs. At 0 the loop plays exactly as you played it. The row under the Launchpad grid sets Development in eight steps; Shift + Quantise or Launch Control upper 8 brings it back to 0.
+
+## Launch Control XL
+
+- Strips 1-4 top: Tension, Damping, Stiffness, Excitation. Middle: Energy movement, Coupling, Energy transfer, Modulation. Bottom: Brightness, Ring, Harmonicity, Noise. The LEDs wear the colour of the selected object's material.
+- **Shift (hold, or tap to latch) gives layer 2**: top Ratchet, Dropout, Displacement, Glitch; middle Crawl, Sample slice length, Sample slice start, Tempo; bottom Stone level, Key, Scale, Loop level.
+- Strip 5: Live input level, Input strike sensitivity, Sample heard. Strip 6: delay time, feedback, Spatial spread. Strip 7: reverb size, Loop level, Quantise. Strip 8: Global energy, Random variation, Development.
+- Faders 1-5: levels of Wood, Glass, Metal, Membrane, String; 6 delay; 7 reverb; 8 master (Shift + fader 8: background level, up to +6 dB).
+- Upper 1-6 mute a material; upper 7 silences everything; upper 8 resets Development.
+
+## Presets
+
+Factory presets: Glass garden, Dry wood, Bowed metal, Stone hall, Strings and bells, Kit tight, Kit developing, Spiders. Open the Presets page (Pro MK3 Sequencer button) to recall them; your own can be saved next to them.
+
+## With other instruments
+
+Hold Shift while picking another instrument and RESONANCE keeps playing behind it (and the other way round). The background has its own level (Shift + fader 8). Clear in the front instrument does not stop the background; All off (Launch Control lower 7), the stop-background control on the home screen, or recalling a scene does.

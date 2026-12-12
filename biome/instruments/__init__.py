@@ -11,10 +11,11 @@ from .base import Instrument
 from .mycelium import Mycelium
 from .orbital import Orbital
 from .placeholders import PLACEHOLDERS
+from .resonance import Resonance
 from .sediment import Sediment
 from .test_voice import TestVoice
 
-INSTRUMENTS: dict[str, type[Instrument]] = {cls.id: cls for cls in (TestVoice, Mycelium, Sediment, Orbital, *PLACEHOLDERS)}
+INSTRUMENTS: dict[str, type[Instrument]] = {cls.id: cls for cls in (TestVoice, Mycelium, Sediment, Orbital, *PLACEHOLDERS, Resonance)}
 DEFAULT_INSTRUMENT = TestVoice.id
 
 

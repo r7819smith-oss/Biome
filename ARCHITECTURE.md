@@ -1006,3 +1006,22 @@ Stage 8, with mitigations recorded in HARDWARE.md.
 | No stuck notes | Unplugged Launchpad releases its voices; Ctrl-C releases all before fading out | 0D |
 | No audio work on GUI thread | AD-3: the window only reads snapshots and queues requests; the control thread does all OSC and MIDI | 0E (done) |
 | Mute reachable at all times | Large MUTE button and M key on screen, plus controller buttons | 0E (done) |
+
+RESONANCE (0.8.0a1, RS-A): `biome/instruments/resonance.py` holds 16 objects (2 x 2 pad
+blocks); each strike is one `biome_res_modal` synth (gated, frees itself, six modes by
+DynKlank), at most one per object (a new strike releases the last) and 24 strikes a second.
+Only the objects' energy (for the lights) runs in Python; no audio feedback paths. Coupling
+between objects, when it arrives (RS-B), is control-side bounded energy hand-offs.
+
+RESONANCE RS-B (0.8.0a2): coupling runs on the control thread as a bounded queue of
+sympathetic strikes (4 hops, 0.2 s refractory per object, 16 a second, 32 queued), never as
+audio feedback. Bowing and Freeze are synth parameters (`bow`, `hold`) set with `synth_set`
+on each object's one node; Freeze stretches decay times 200 times and ends on release.
+
+RESONANCE RS-C (0.8.0a3): two SynthDefs from one file (`biome_res_modal`, click strike;
+`biome_res_modal_s`, a slice of a sample-bank buffer), chosen per strike. The engine passes
+`in_bus` (the post-gain input bus) to both; `in_amt` > 0 adds the live input through a
+high-pass filter and a limiter, so Live input reaches only objects that already ring.
+`resonance.input` is kept off the phone page (feedback risk, like the System page's input
+controls). The page draws the sculpture from `visual` (`nodes`, `colours`, `pulses`, ...)
+and sends the same `touch` commands as the screen (`pad`, `material`, `damp`, `freeze`).

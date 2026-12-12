@@ -73,6 +73,7 @@ class AudioEngine:
         self.input_levels = [0.0, 0.0]
         self.output_levels = [0.0, 0.0]
         self.failures: list[str] = []
+        self.late_sets = 0
         # Resource monitoring (0F), from scsynth's /status.reply:
         # 1, UGens, synths, groups, SynthDefs, average CPU %, peak CPU %, rates.
         self.dsp_avg = 0.0
@@ -171,7 +172,7 @@ class AudioEngine:
     def set_lane_amp(self, index: int, amp: float, lag: float = 0.5) -> None:
         """A lane's level; `lag` (s) is how long the change takes (the Swap fade when the
         front and background instruments change places, 0.6.0a4)."""
-        amp = clamp(float(amp), 0.0, 1.0)
+        amp = clamp(float(amp), 0.0, 2.0)
         if self.lane_amps[index] == amp:
             return
         self.lane_amps[index] = amp
@@ -350,6 +351,18 @@ class AudioEngine:
                                              "bright": (0.0, 1.0), "decay": (0.05, 8.0)}
     ONE_SHOT_SYNTHS = frozenset(("biome_orb_bell", "biome_orb_pluck", "biome_orb_glass", "biome_orb_low",
                                  "biome_orb_sample"))
+    # RESONANCE's struck objects (RS-A to RS-C): gated, they free themselves when the ring
+    # ends. The second reads a sample-bank buffer for its strike instead of a click.
+    INSTRUMENT_SYNTHS["biome_res_modal"] = {
+        "freq": (30.0, 4000.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0), "material": (0.0, 5.0),
+        "place": (0.0, 1.0), "decay": (0.1, 4.0), "bright": (0.0, 1.0), "damping": (0.0, 1.0),
+        "hard": (0.0, 1.0), "stiff": (0.0, 1.0), "harm": (0.0, 1.0), "noise": (0.0, 1.0),
+        "release": (0.02, 4.0), "bow": (0.0, 1.0), "hold": (0.0, 1.0), "mod": (0.0, 1.0),
+        "in_amt": (0.0, 1.0)}
+    INSTRUMENT_SYNTHS["biome_res_modal_s"] = dict(INSTRUMENT_SYNTHS["biome_res_modal"],
+                                                  buf=(100, 899), start=(0.0, 1.0),
+                                                  slen=(0.03, 1.5), dry=(0.0, 1.0))
+    RESONANCE_SYNTHS = ("biome_res_modal", "biome_res_modal_s")
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -387,6 +400,8 @@ class AudioEngine:
                 del self._synth_defs[old]
         if synthdef == "biome_sed_layer":          # SD-D: also onto the resample bus
             args += ["fb_bus", self.resample_bus]
+        elif synthdef in self.RESONANCE_SYNTHS:    # RS-C: it may listen to the live input
+            args += ["in_bus", self.input_bus]
         self.client.send_bundle(self.latency + at, [
             ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus,
              "clock_bus", self.CLOCK_BUS, *args)])
@@ -556,6 +571,9 @@ class AudioEngine:
             self.sample_events.put(("done", str(params[0]), buf))
 
     def _on_node_end(self, _address: str, params: list) -> None:
+        if params:       # RS-F: a synth that freed itself (silence) is forgotten: later sets are skipped
+            self._synth_defs.pop(int(params[0]), None)
+            self._note_starts.pop(int(params[0]), None)
         if params and int(params[0]) in self._sample_nodes:
             self._sample_nodes.discard(int(params[0]))
             self.sample_events.put(("end", int(params[0])))
@@ -687,6 +705,9 @@ class AudioEngine:
                 return
             self.sample_events.put(("fail", str(params[0]), buf,
                                     str(params[1]) if len(params) > 1 else ""))
+            return
+        if params and str(params[0]) == "/n_set" and "not found" in " ".join(str(p) for p in params):
+            self.late_sets += 1       # RS-F: a set that crossed a synth freeing itself: harmless
             return
         self.failures.append(" ".join(str(p) for p in params))
 

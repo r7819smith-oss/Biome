@@ -371,5 +371,48 @@ class ServedOrbital(unittest.TestCase):
                                  abs(self.c.snapshot().visual["bodies"][0][2] - b[2]) > 0.05, 3))
 
 
+class ServedResonance(unittest.TestCase):
+    """RS-C: RESONANCE on the phone: the sculpture is drawn, pads strike and bow it, the
+    buttons work, and Live input stays off the page."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = ControlThread(load_config(use_user_settings=False), engine=FakeEngine(),
+                              midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                               profiles=load_profiles()))
+        cls.c.start()
+        cls.c.command("select_instrument", "resonance")
+        assert wait_for(lambda: cls.c.snapshot().instrument_id == "resonance"
+                        and not cls.c.snapshot().switching, 4)
+        cls.r = WebRemote(cls.c, port=0, host="127.0.0.1", code="246810", log=lambda t: None)
+        assert cls.r.start()
+        cls.base = f"http://127.0.0.1:{cls.r.port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.r.stop()
+        cls.c.stop()
+
+    call = Served.call
+
+    def test_the_sculpture_is_in_the_state_and_touches_are_checked(self):
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["pad", [0, 7, True]]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["pad", [0, 7, False]]})[0], 200)
+        visual = json.loads(self.call("/state")[2])["visual"]
+        for key in ("sculpt", "nodes", "colours", "muted", "damp", "material", "frozen", "pulses"):
+            self.assertIn(key, visual)
+        self.assertEqual(len(visual["nodes"]), 16)
+        for name in ("material", "damp", "freeze"):
+            self.assertEqual(self.call("/command", {"name": "touch", "args": [name, True]})[0], 200, name)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["damp", False]})[0], 400)
+
+    def test_live_input_cannot_be_switched_from_the_page(self):
+        ids = [p[0] for p in json.loads(self.call("/state")[2])["params"]] \
+            if isinstance(json.loads(self.call("/state")[2])["params"][0], list) else \
+            [p["id"] for p in json.loads(self.call("/state")[2])["params"]]
+        self.assertNotIn("resonance.input", ids)
+        self.assertEqual(self.call("/command", {"name": "set", "args": ["resonance.input", 1]})[0], 400)
+
+
 if __name__ == "__main__":
     unittest.main()

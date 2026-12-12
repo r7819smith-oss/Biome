@@ -9,8 +9,14 @@ var failed = false;
 		def.writeDefFile(dir);
 		("compiled " ++ def.name).postln;
 	} {
+		// a file may also give an Array of SynthDefs (RESONANCE: the struck object with a
+		// click and with a sample as its exciter)
+		if (def.isKindOf(Array) and: { def.size > 0 and: { def.every { |d| d.isKindOf(SynthDef) } } }) {
+			def.do { |d| d.writeDefFile(dir); ("compiled " ++ d.name).postln };
+		} {
 		("FAILED " ++ path).postln;
 		failed = true;
+		};
 	};
 };
 0.exit(failed.if(1, 0));

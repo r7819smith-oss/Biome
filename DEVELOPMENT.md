@@ -2,12 +2,205 @@
 
 ## Current milestone
 
-**Performance stage (GIG) FINISHED: 0.7.0.** Roy approved GIG-D (0.7.0a7) on the iPad
-2026-12-11 00:38 ("approved working well"), after GIG-A, GIG-B and GIG-C (0.7.0a6). The build
-is 0.7.0, same code as 0.7.0a7. Next in the roadmap: RESONANCE (a separate thread has it),
-then the Connections stage and PRISM. Still open: manual PDF stale; top bar too wide at
-800x480 with a background instrument; no scene buttons on Launchpad X or Launch Control;
-the unexplained first-load crash (not reproduced); merging the PRs is Roy's call.
+**RESONANCE 0.8.1: Rain, Rain density and Silence all reaches the background.** Roy (12-12) said yes to both
+open items. **Rain** (Rhythm mode only): a sparse random scatter of tiny kit hits under everything,
+never recorded into the loop, working with or without a loop; Rain is how loud the drops are (0 is
+off, the default), **Rain density** how often they fall (about one every three seconds up to eight a
+second, at most three per pass). Both are on knob layer 2, strip 8 top and middle (Launch Control
+Shift: Global energy becomes Rain, Random variation becomes Rain density), in Controls > Rhythm and in
+the Spiders preset. **Silence all** (Launch Control upper 7 and a new "Silence all" chip on the screen
+and phone) now also silences the background instrument and says so on screen. The Pro MK3 Clear button
+keeps its jobs (clear the loop in Rhythm mode; arm "silence one object"). WAITING FOR ROY'S TEST.
+
+**RESONANCE is FINISHED (0.8.0, same code as 0.8.0rc1).** Roy approved RS-A to RS-F on the mini on
+2026-12-12; DSP stays around 8-10% with two instruments running. Open items: a recorder node
+left after the one-hour cloud soak: not a leak, the simulated hands had pressed Record and left a
+line-in recording running (it sat before the master in the server's node tree; the master recorder
+sits after it); the soak now stops it at the end; whether front Clear should stop
+the background instrument; Rain and Density not built. Roy's next idea: use the Instruments page
+to mix and mute all four engines at once (proposal needed; the engine has four lanes).
+
+**RESONANCE RS-F: release candidate (0.8.0rc1).** Roy approved RS-E (0.8.0a10) on 2026-12-12.
+Built: **eight factory presets** (presets/resonance: Glass garden, Dry wood, Bowed metal, Stone
+hall, Strings and bells, Kit tight, Kit developing, Spiders; a test recalls each, checks every
+value is in range and plays it safely); **Launch Control knob LEDs wear the voice colour** (strips
+1-4 take the selected object's material colour; in layer 2 they show what they now control:
+Stone, rhythm orange, sample silver, Tempo/Key/Scale violet); **soak mode `--resonance`**
+(RESONANCE in front with MYCELIUM behind, swapping ORBITAL in and out every 90 s); engine fix:
+a synth that freed itself on silence is forgotten on /n_end, so later sets and releases are no
+longer sent to dead nodes (the soak showed "Node not found" errors); **player's guide**
+docs/RESONANCE-player-guide.md (the full manual PDF is on PR 3's branch and is not rebuilt here:
+RESONANCE, ORBITAL and the gig features still need adding to it). Cloud checks only: soak figures
+in TESTING.md. Cloud one-hour soak (`--resonance --record`, JACK dummy, not a hearing test): 60 minutes, RESONANCE
+in front with MYCELIUM, then ORBITAL, swapping every 90 s; 1028 screen actions; 0 late messages,
+0 internal errors, no server errors; worst control pass 14.8 ms, worst DSP peak 54.9%; memory 31.9
+to 36.0 MB; most synths 55 (limit 104); output peak 0.024 at master -30 dB; the master recording
+file was the right size (1040 MB). One thing left over: the master recorder's node was still on
+the server at the end of that hour-long recording (not seen in three-minute runs; ORBITAL
+recording passes); worth watching, not RESONANCE. 44 sets arrived after a synth had freed
+itself (harmless, now counted not failed). WAITING FOR ROY'S TEST (TESTING.md "RS-F"). Roy's question whether the front
+Clear should also stop the background is still open (behaviour unchanged).
+
+**RESONANCE RS-E: the loop develops by itself (0.8.0a10).** Roy approved RS-D (0.8.0a9) on
+2026-12-12. Built (playback only, so the loop you played is never changed and Development 0
+plays it exactly): **Development** (Launch Control strip 8 bottom, Controls > Rhythm) scales
+five effects, each with its own amount: Ratchet (a hit splits into 2-4 fast repeats),
+Dropout (hits sometimes missing), Displacement (hits arrive late by a slowly drifting amount,
+off and back on the beat), Glitch (stutters, and sudden gaps of half a beat or a beat) and
+Crawl (a hit sets off a short run across neighbouring objects, quieter each step). Extra hits
+wait in a bounded queue (24). **Knob layer 2** (Launch Control Shift, held, or a quick tap
+latches it, as in ORBITAL): strips 1-4 top Ratchet, Dropout, Displacement, Glitch; strip 1
+middle Crawl. Bring it back: Pro MK3 Shift + Quantise, or the screen/phone "Develop N% (reset)"
+chip. The screen's info shows Development. Not built: Rain and Density (left for RS-F if Roy
+wants them). Roy then approved a control map (control-map-proposal.md) and asked for a louder background:
+**knob layer 2** now covers strips 1-4: top Ratchet, Dropout, Displacement, Glitch; middle Crawl,
+Sample slice length, Sample slice start, Tempo; bottom Stone level, Key, Scale, Loop level
+(screen info shows "KNOB LAYER 2"); Launch Control upper 7 silences everything, upper 8 resets
+Development; the Launchpad row under the grid sets Development 0-100% in eight steps in Rhythm
+mode, and mutes materials 1-6 otherwise. **Background level** (bed.level) now goes up to +6 dB
+(was 0): lane amp limit 2.0 in engine.py and biome_lane.scd (rebuilt); default stays -6 dB; the
+master limiter still guards the ceiling. WAITING FOR ROY'S TEST (TESTING.md "RS-E").
+
+**RESONANCE RS-D layout fix (0.8.0a9).** Roy tested the Pro MK3 loop buttons: labels did not
+match jobs. New layout, matching the labels: Shift + Record (left_8) turns Rhythm mode on and
+off; in Rhythm mode Record (left_8, Launch Control Record) records the loop; Clear (left_3)
+clears the loop (Shift + Clear: silence one object); Duplicate (left_4) toggles Coupling off
+and on (Roy: he starts rhythms with it off, so Rhythm mode now switches Coupling off when it
+turns on and restores it when it ends); Quantise (left_5) steps Free / 1/16 / 1/8 / 1/4 /
+1 bar (new `resonance.loop_quantise`, replaces Loop timing, default 1/16); Fixed Length
+(left_6) steps the loop 1 / 2 / 4 bars (shorter folds hits back in). The screen and phone
+show Quantise, Length and a Double loop chip (copies the loop into a second half, 1 to 2 to
+4 bars), and the info text names the current settings. WAITING FOR ROY'S TEST (TESTING.md
+"RS-D" item 2 onward).
+
+**RESONANCE RS-D fix: the Record buttons record the loop (0.8.0a8).** Roy tested 0.8.0a7:
+the kit pads "play and sound good", but Record made no loop. Cause: he pressed the buttons
+*labelled* Record (Launchpad Pro MK3 left_8, Launch Control "Record"); those are the shared
+master-recording buttons (global.json), while the loop's Record sat on left_4 (labelled
+Duplicate on the Pro MK3) and lower button 5. The top-bar REC on the mini's screen is the same
+master recording (it writes a WAV to BIOME Recordings), not the loop. Fix: in Rhythm mode
+(and not on the Samples page) RESONANCE takes those two physical Record buttons for the loop
+(`intercept_shared`); the master recording stays on the screen's REC and the phone's Rec;
+with Rhythm off nothing changes. The old loop buttons still work. WAITING FOR ROY'S TEST
+(TESTING.md "RS-D").
+
+**RS-D (0.8.0a7)**: see below and CHANGELOG.
+
+**RESONANCE RS-D: Rhythm mode, the loop (0.8.0a7).** Roy approved RS-C (0.8.0a6) on
+2026-12-11 ("approved"). Built: **Rhythm mode** (Pro MK3 left_5, Launch Control lower
+button 4, screen/phone button, Controls > Rhythm): the sculpture becomes a kit by row, top
+to bottom ticks (metal, an octave up), snaps (glass), blocks (wood), kicks (membrane, an
+octave down), all short and damped (`KIT` in resonance.py), levels lifted 1.6 times; the
+objects show their kit colours and Shift + pad cannot change materials in it. **Loop**
+(`biome/instruments/resonance_rhythm.py`, pure bookkeeping): Record (left_4, lower button 5,
+screen) then play pads; the loop length is 1, 2 or 4 bars (Loop length) on BIOME's own
+Tempo (40-200 bpm, track left/right on the Launch Control, Shift + them 10 bpm; Controls);
+Record again stops and the loop keeps playing; Record while a loop plays adds to it (overdub,
+a hit is not played back in the pass it was played); **Loop timing** (strip 7 bottom) keeps
+your own timing (1) or snaps hits to sixteenths (0), default 0.4; Loop level (strip 7
+middle); Clear loop (left_6, lower button 6, or Shift + Record). Replayed hits go through the
+same strike path, so Coupling, the sample strike and Freeze apply. Rhythm off pauses the loop
+(kept); on resumes. Scenes keep the loop. The picture shows a progress line above the grid
+(red while recording) and Rhythm, Record, Clear loop buttons; the phone page too. Not in
+RS-D: generative development (ratchets, dropout, drift, glitch, crawling energy, a
+Development knob) is RS-E; the Shift knob layer arrives with it; no metronome click (the
+Record button blinks while recording). Cloud: tests including a real-server render of the
+four kit rows (short, bounded); no hearing test. WAITING FOR ROY'S LISTENING TEST
+(TESTING.md "RS-D").
+
+**RS-C (0.8.0a6)**, approved by Roy 2026-12-11: see CHANGELOG.
+
+**RESONANCE RS-C follow-up 3: hear the sample, input sensitivity (0.8.0a6).** Roy on 0.8.0a4:
+with Input strikes and Live input on the pads play themselves in a random pattern, still
+wood and metal ("kind of cool"), and he never hears the sample. Findings: (1) the pattern is
+the mic's room noise crossing the strike threshold, with Coupling passing each strike to
+neighbours and Live input making ringing objects sing with the noise: intended in effect, but
+the threshold was fixed (0.02 and 2.5 times the background); it is now **Input strike
+sensitivity** (strip 5 middle; default 0.4: level 0.078 and 3 times the background, stricter
+than before). (2) Sample strikes did use the sample (pad, neighbour and input strikes all go
+through one path), but only as the *exciter* of the resonators: a random 20-140 ms slice
+rang the wood or metal, and a speech slice then sounds like the material, never like the
+speech. Now the slice is also heard as recorded: **Sample heard in the strike** (default
+0.7, strip 5 bottom), **Sample slice length** (0.03-1.5 s, default 0.3) and **Sample slice
+start** (default 0, the beginning of the clip; Random variation moves it). Cloud only: real
+server renders show the dry slice adding to the strike; no hearing test. WAITING FOR ROY'S
+TEST (TESTING.md "RS-C", items 2 and 3).
+
+**RESONANCE RS-C follow-up 2: choosing the strike sample (0.8.0a5).** Roy: "Not clear how
+you select which sample is selected". The mechanism already existed (Samples page: tap a
+sound, then the "Use for Strike" button; the "Sound for:" row shows the chosen one) but
+nothing on RESONANCE's own screens said so. Now the picture's side text always says what
+strikes the objects ("Struck with: click" or "sample Pulse (change: Samples page)"), the
+Strike with knob is named "Strike with (Sample: choose it on the Samples page)", and the
+message when it is switched to Sample says how to change it. No behaviour change. WAITING
+FOR ROY'S TEST (TESTING.md "RS-C", item 2).
+
+**RESONANCE RS-C follow-up: Input strikes (0.8.0a4).** Roy tested RS-C ("most seems to
+work, not clear on how to make live input a strike"). Live input as built only adds the
+input to objects that are already ringing, frozen or bowed; it cannot strike. Added a
+separate switch **Input strikes the selected object** (off at start; Launch Control lower
+button 3 or Controls, Sources): a sudden rise in the input level (at least 0.02 and 2.5
+times the recent background, polled at the input meter's 20 times a second, so up to about
+50 ms late) strikes the object last chosen (tap any pad to choose), harder when louder, at
+most about 6 a second. Labels clarified: "Live input: rings objects that sound". Not
+switchable from the phone page. Cloud: tests; no hearing test. WAITING FOR ROY'S TEST
+(TESTING.md "RS-C", item 3).
+
+**RESONANCE RS-C: more sources (0.8.0a3).** Roy approved RS-B 2026-12-11 ("Passed and
+Approved"). Built: three more materials (Membrane, String, Stone; six in all, the Shift +
+pad press cycles through them; upper buttons 1-6 mute one; faders 1-5 the levels of the
+first five, Stone's level is on the Controls page); **Strike with** Click or Sample (a
+slice of a library sound strikes the object, chosen on the Samples page under the slot
+"Strike sound", default Pulse.wav; Launch Control lower button 2; the click is used until
+the sound is loaded); **Live input** (off at every start; lower button 1 or Controls page
+"Sources"; level on strip 5 top; it also excites every object that is ringing, frozen or
+bowed, so a frozen object sings along with what comes in; a message advises headphones;
+limited by a high-pass filter and a limiter in the synth; the phone page cannot switch it);
+**the phone and iPad page draws and plays the sculpture** (tap, hold to bow, Material,
+Silence, Freeze) and scenes keep the materials as before. New SynthDef
+`biome_res_modal_s` (sample strike); `sc/build_synthdefs.scd` now accepts a file that gives
+an Array of SynthDefs. Not done: input excites only objects that already ring (no always-on
+listeners: 16 live filter banks would cost CPU on the mini; a load check comes in RS-F).
+Cloud: tests including the real server (all six materials, sample strike, bow, freeze);
+the page was checked in a desktop browser; no hearing or iPad test. WAITING FOR ROY'S
+LISTENING TEST (TESTING.md "RS-C").
+
+**RS-B (0.8.0a2)**, approved by Roy 2026-12-11: see CHANGELOG.
+
+**RESONANCE RS-B: coupling, bowing, Freeze (0.8.0a2).** Roy approved RS-A 2026-12-11
+("that is passed, seems to work well") but did not understand the damp control: the screen
+button "Damp" and Clear + pad stop ONE object's ring at once, while the "Damping" knob is
+something else (how fast and how dark new strikes fade). Fixed in wording: the button is
+now "Silence", the log says "silenced", the knob is "Damping (shorter, darker ring)".
+Built: Coupling (a strike moves its four neighbours, passed on and dying out: first hop
+Coupling, later hops Energy transfer, speed Energy movement; at most 4 hops, no ping-pong,
+16 sympathetic strikes a second, 32 queued; default Coupling 0.35 so it is audible
+straight away), bowing (hold a pad and press harder: Pro MK3 pressure, a resting finger
+under 15 % does nothing; on the screen holding bows gently after 0.3 s), Freeze (Pro MK3
+left_7, Launch Control Play, screen button: everything rings on, new strikes too), strip
+middle row Energy movement, Coupling, Energy transfer, Modulation depth, strip 8 Global
+energy and Random variation, travelling pulses on the picture. Deferred to RS-D: the Shift
+knob layer (it is the natural home for the Rhythm controls). Cloud: 828 tests including the
+real server (bow, hold, ceiling); no hearing test. WAITING FOR ROY'S LISTENING TEST
+(TESTING.md "RS-B").
+
+**RS-A (0.8.0a1)**, approved by Roy 2026-12-11: see CHANGELOG.
+
+**RESONANCE RS-A: the sculpture (0.8.0a1).** Roy approved the RESONANCE proposal
+(`/mnt/project-files/resonance/resonance-proposal.md`, six milestones RS-A to RS-F) on
+2026-12-11 and chose to start RS-A; GIG-D (0.7.0a7) is the base, tested by Roy as "working
+well". Built: `biome/instruments/resonance.py` (16 objects as 2 x 2 pad blocks; pitch from
+Key and Scale, bottom-left lowest, each row up four notes higher; Wood, Glass or Metal per
+object; strike place from which of the four pads, velocity = strength; Shift + pad changes
+material; Clear then pad damps; Launch Control strips 1-4 and faders 1-3 as in the mapping
+note; upper buttons 1-3 mute a material), SynthDef `biome_res_modal` (six-mode modal bank,
+DynKlank, gated, frees itself), the screen picture (nodes and links, Material and Damp
+buttons), the mapping file, scenes save and restore materials. Not in RS-A: coupling,
+bowing, Freeze, phone page, external audio, Rhythm mode (RS-B to RS-E). Small decisions:
+16 objects as 2 x 2 blocks (proposal default 1); default materials by row (glass, metal,
+wood, wood from the top); RESONANCE stays between PRISM and the end of the selector as
+before. Cloud: 817 tests plus the real-server tests; no hearing test. WAITING FOR ROY'S
+LISTENING TEST (TESTING.md "RS-A").
 
 **GIG-D iPad second player (0.7.0a7).** GIG-C approved by Roy 2026-12-11 00:21
 ("approved"). Built: ORBITAL drawn and playable on the phone/iPad page (tap, drag-throw,

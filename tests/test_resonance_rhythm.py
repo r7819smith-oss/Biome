@@ -1,0 +1,496 @@
+"""RESONANCE Rhythm mode, RS-D: the kit voicing, the loop's bookkeeping, recording and
+playing hits on the tempo, and the controls. Fake engine; the sound is judged by ear."""
+
+import unittest
+
+from biome.instruments.resonance import KIT, OBJECTS, Resonance
+from biome.instruments.resonance_rhythm import GRID_BEATS, MAX_EVENTS, Loop
+from biome.instruments.resonance import MATERIAL_COLOURS
+from test_resonance import Base, LCX, LPP, ev
+
+
+class LoopTests(unittest.TestCase):
+    def test_nothing_runs_until_recording_starts(self):
+        loop = Loop()
+        self.assertEqual(loop.advance(1.0), [])
+        self.assertFalse(loop.record(0, 1.0, 0.5, None))
+
+    def test_a_hit_is_remembered_and_played_from_the_next_pass(self):
+        loop = Loop()
+        loop.start_recording(1)
+        loop.advance(1.0)
+        self.assertTrue(loop.record(3, 0.8, 0.5, None))
+        self.assertEqual(loop.advance(1.0), [], "not played back in the pass it was played in")
+        self.assertEqual(loop.advance(2.5), [], "the rest of the pass")
+        got = loop.advance(1.0)                          # wraps into pass 1 and passes position 1.0
+        self.assertEqual([h.obj for h in got], [3])
+        self.assertEqual(len(loop.advance(4.0)), 1, "and once every pass")
+
+    def test_timing_is_kept_or_snapped(self):
+        for grid, expect in ((None, 1.1), (0.25, 1.0), (0.5, 1.0), (1.0, 1.0), (4.0, 0.0)):
+            loop = Loop()
+            loop.start_recording(1)
+            loop.advance(1.1)
+            loop.record(0, 1.0, 0.5, grid)
+            self.assertAlmostEqual(loop.hits[0].pos, expect, places=2)
+
+    def test_length_and_duplicate(self):
+        loop = Loop()
+        loop.start_recording(1)
+        loop.advance(1.0)
+        loop.record(0, 1.0, 0.5, 0.25)
+        self.assertTrue(loop.duplicate())
+        self.assertEqual((loop.bars, [h.pos for h in loop.hits]), (2, [1.0, 5.0]))
+        self.assertTrue(loop.duplicate())
+        self.assertEqual((loop.bars, len(loop)), (4, 4))
+        self.assertFalse(loop.duplicate(), "4 bars is the longest")
+        loop.set_bars(1)
+        self.assertEqual({h.pos for h in loop.hits}, {1.0}, "shorter folds the hits back in")
+
+    def test_overdub_keeps_going_and_adds(self):
+        loop = Loop()
+        loop.start_recording(1)
+        loop.advance(0.5)
+        loop.record(1, 1.0, 0.5, 0.25)
+        loop.stop_recording()
+        self.assertTrue(loop.running)
+        loop.advance(4.0)
+        loop.start_recording(1)                          # a loop going: it keeps its place
+        self.assertTrue(loop.running and len(loop) == 1)
+        loop.record(2, 1.0, 0.5, 0.25)
+        self.assertEqual(len(loop), 2)
+
+    def test_stopping_with_nothing_recorded_stops_the_clock(self):
+        loop = Loop()
+        loop.start_recording(2)
+        loop.stop_recording()
+        self.assertFalse(loop.running)
+
+    def test_it_is_bounded_and_clear_empties_it(self):
+        loop = Loop()
+        loop.start_recording(1)
+        for _ in range(MAX_EVENTS + 20):
+            loop.record(0, 1.0, 0.5, 0.25)
+        self.assertEqual(len(loop), MAX_EVENTS)
+        loop.clear()
+        self.assertEqual((len(loop), loop.running, loop.recording), (0, False, False))
+
+    def test_a_long_stall_does_not_spin(self):
+        loop = Loop()
+        loop.start_recording(1)
+        loop.record(0, 1.0, 0.5, 0.25)
+        loop.advance(100.0)
+        self.assertTrue(0 <= loop.phase < loop.length)
+
+    def test_save_and_restore_ignore_bad_entries(self):
+        loop = Loop()
+        loop.restore({"bars": 4, "hits": [[1.0, 2, 0.5, 0.3], [1.0, 99, 0.5, 0.3], "x", [1, 2]]}, OBJECTS)
+        self.assertEqual((loop.bars, len(loop)), (4, 1))
+        loop.restore("rubbish", OBJECTS)
+        self.assertEqual(len(loop), 0)
+
+
+class RhythmTests(Base):
+    def shift_record(self):
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LPP, "press", "left_8", 127))
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+
+    def rhythm_on(self):
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+
+    def test_the_kit_is_crisp(self):
+        self.press(0, 7)
+        normal = self.strikes()[-1][3]
+        self.rhythm_on()
+        self.run_for(0.1)
+        self.press(0, 7)
+        kit = self.strikes()[-1][3]
+        self.assertEqual(kit["material"], KIT[3][0], "the bottom row are kicks: membrane")
+        self.assertLess(kit["decay"], normal["decay"])
+        self.assertGreaterEqual(kit["damping"], KIT[3][3])
+        self.assertLess(kit["freq"], normal["freq"], "an octave down")
+        self.run_for(0.1)
+        self.press(0, 0)
+        self.assertEqual(self.strikes()[-1][3]["material"], KIT[0][0], "the top row are ticks: metal")
+        self.assertGreater(self.strikes()[-1][3]["freq"], normal["freq"])
+
+    def test_the_picture_shows_the_kit_and_materials_cannot_change_in_it(self):
+        self.rhythm_on()
+        mats = {n[3] for n in self.r.visual_state()["nodes"]}
+        self.assertEqual(mats, {k[0] for k in KIT})
+        before = list(self.r.materials)
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.press(0, 7)
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(self.r.materials, before)
+        self.assertTrue(any("kit" in t for t in self.logged))
+
+    def test_the_record_buttons_record_the_loop_in_rhythm_mode(self):
+        """Roy pressed the buttons labelled Record and got the master recording."""
+        master = []
+        self.s.record_toggle = lambda: master.append(1)
+        self.s.handle(ev(LPP, "press", "left_8", 127))              # Launchpad Pro Record
+        self.assertEqual(master, [1], "Rhythm off: the master recording, as always")
+        self.rhythm_on()
+        self.s.handle(ev(LPP, "press", "left_8", 127))
+        self.assertTrue(self.r.loop.recording)
+        self.assertEqual(master, [1], "Rhythm on: the loop, not the master recording")
+        self.s.handle(ev(LCX, "press", "record", 127))              # Launch Control Record
+        self.assertFalse(self.r.loop.recording)
+        self.assertEqual(master, [1])
+
+    def test_on_the_samples_page_record_still_records_a_sound(self):
+        master = []
+        self.s.record_toggle = lambda: master.append(1)
+        self.rhythm_on()
+        self.s.nav.page = "samples"
+        self.assertFalse(self.r.intercept_shared("record"))
+        self.s.nav.page = "play"
+
+    def test_record_needs_rhythm_mode_first(self):
+        self.r.handle_touch("loop_record", True)
+        self.assertFalse(self.r.loop.recording)
+        self.assertTrue(any("Rhythm mode on first" in t for t in self.logged))
+
+    def play_a_loop(self):
+        self.s.params["resonance.tempo"].set(120)        # 2 beats a second
+        self.s.params["resonance.loop_bars"].set(0)      # 1 bar = 2 seconds
+        self.s.params["resonance.loop_quantise"].set(1)  # 1/16
+        self.shift_record()                              # Rhythm on
+        self.assertTrue(self.r.rhythm)
+        self.s.handle(ev(LPP, "press", "left_8", 127))   # Record
+        self.assertTrue(self.r.loop.recording)
+        self.run_for(0.5)
+        self.press(0, 7)                                 # a kick at beat 1
+        self.run_for(1.0)
+        self.press(2, 3)                                 # something at beat 3
+        self.s.handle(ev(LPP, "press", "left_8", 127))   # stop; it keeps looping
+
+    def test_recording_then_playing_back_on_the_tempo(self):
+        self.play_a_loop()
+        self.assertFalse(self.r.loop.recording)
+        self.assertEqual(len(self.r.loop), 2)
+        n = len(self.strikes())
+        self.run_for(8.0)
+        played = len(self.strikes()) - n
+        self.assertGreaterEqual(played, 6, "two hits a bar over four bars (less the first pass)")
+        self.assertLessEqual(played, 8)
+        times = [c for c in self.engine.of("synth_on")][n:]
+        self.assertTrue(all(c[3]["amp"] > 0 for c in times))
+
+    def test_playback_follows_the_tempo(self):
+        self.play_a_loop()
+        self.s.params["resonance.tempo"].set(60)         # half the speed
+        n = len(self.strikes())
+        self.run_for(8.0)
+        slow = len(self.strikes()) - n
+        self.assertLessEqual(slow, 4)
+
+    def test_rhythm_off_pauses_and_on_resumes_the_loop(self):
+        self.play_a_loop()
+        self.shift_record()                              # Rhythm off
+        self.assertFalse(self.r.rhythm)
+        self.run_for(0.1)
+        n = len(self.strikes())
+        self.run_for(4.0)
+        self.assertEqual(len(self.strikes()), n)
+        self.assertEqual(len(self.r.loop), 2, "kept")
+        self.shift_record()
+        self.run_for(4.0)
+        self.assertGreater(len(self.strikes()), n)
+
+    def test_clear_button_clears_the_loop_and_shift_clear_silences(self):
+        self.play_a_loop()
+        self.s.handle(ev(LPP, "press", "left_3", 127))   # Clear
+        self.assertEqual(len(self.r.loop), 0)
+        self.assertFalse(self.r.clearing)
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LPP, "press", "left_3", 127))   # Shift + Clear: silence one object
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertTrue(self.r.clearing)
+
+    def test_quantise_and_length_buttons_step_and_show(self):
+        self.rhythm_on()
+        names = []
+        for _ in range(5):
+            self.s.handle(ev(LPP, "press", "left_5", 127))
+            names.append(self.r.quantise_name())
+        self.assertEqual(names, ["1/8", "1/4", "1 bar", "Free", "1/16"])
+        self.s.handle(ev(LPP, "press", "left_6", 127))
+        self.assertEqual((self.r.loop.bars, self.r.visual_state()["rhythm"][5:7]), (4, (4, "1/16")))
+        self.s.handle(ev(LPP, "press", "left_6", 127))
+        self.assertEqual(self.r.loop.bars, 1)
+        self.assertTrue(any("Quantise 1/16" in line for line in self.r._info()))
+
+    def test_duplicate_chip_doubles_the_loop(self):
+        self.play_a_loop()
+        self.r.handle_touch("loop_duplicate", True)
+        self.assertEqual((len(self.r.loop), self.r.loop.bars), (4, 2))
+        self.assertEqual(int(self.s.params.value("resonance.loop_bars")), 1)
+
+    def test_duplicate_button_toggles_coupling_and_rhythm_starts_with_it_off(self):
+        self.s.params["resonance.coupling"].set(0.5)
+        self.rhythm_on()
+        self.assertEqual(self.s.params.value("resonance.coupling"), 0.0)
+        self.s.handle(ev(LPP, "press", "left_4", 127))
+        self.assertEqual(self.s.params.value("resonance.coupling"), 0.5)
+        self.s.handle(ev(LPP, "press", "left_4", 127))
+        self.assertEqual(self.s.params.value("resonance.coupling"), 0.0)
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.assertEqual(self.s.params.value("resonance.coupling"), 0.5, "back when Rhythm ends")
+
+    def test_shift_record_toggles_rhythm_and_plain_record_does_not(self):
+        self.shift_record()
+        self.assertTrue(self.r.rhythm)
+        self.assertFalse(self.r.loop.recording)
+        self.shift_record()
+        self.assertFalse(self.r.rhythm)
+
+    def test_tempo_buttons(self):
+        self.s.handle(ev(LCX, "press", "track_right", 127))
+        self.assertEqual(self.s.params.value("resonance.tempo"), 101)
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LCX, "press", "track_left", 127))
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(self.s.params.value("resonance.tempo"), 91)
+
+    def test_the_loop_is_in_the_scene_state_and_the_picture(self):
+        self.play_a_loop()
+        state = self.r.save_state()
+        self.assertEqual(len(state["loop"]["hits"]), 2)
+        v = self.r.visual_state()["rhythm"]
+        self.assertEqual((v[0], v[1], v[2], v[4], v[5]), (True, False, True, 2, 1))
+        self.r.loop.clear()
+        self.r.restore_state(state)
+        self.assertEqual(len(self.r.loop), 2)
+        self.assertTrue(self.r.loop.running, "restored into Rhythm mode: it plays")
+
+    def test_screen_buttons_work(self):
+        self.r.handle_touch("rhythm", True)
+        self.assertTrue(self.r.rhythm)
+        self.r.handle_touch("loop_record", True)
+        self.assertTrue(self.r.loop.recording)
+        self.run_for(0.2)
+        self.r.handle_touch("pad", (0, 7, True))
+        self.r.handle_touch("pad", (0, 7, False))
+        self.r.handle_touch("loop_record", True)
+        self.assertEqual(len(self.r.loop), 1)
+        self.r.handle_touch("loop_clear", True)
+        self.assertEqual(len(self.r.loop), 0)
+
+    def test_loop_hits_are_not_recorded_again(self):
+        self.play_a_loop()
+        self.s.handle(ev(LPP, "press", "left_8", 127))   # overdub on
+        self.run_for(6.0)
+        self.assertEqual(len(self.r.loop), 2, "replayed hits are not added again")
+
+
+class DevelopTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+        self.s.params["resonance.tempo"].set(120)
+        self.s.params["resonance.loop_bars"].set(0)
+        self.r.handle_touch("loop_record", True)
+        self.run_for(0.5)
+        for x, y in ((0, 7), (2, 5), (4, 3), (6, 1)):
+            self.press(x, y)
+            self.run_for(0.4)
+        self.r.handle_touch("loop_record", True)
+        self.assertEqual(len(self.r.loop), 4)
+
+    def count(self, seconds, **params):
+        for k, v in params.items():
+            self.s.params["resonance." + k].set(v)
+        n = len(self.strikes())
+        self.run_for(seconds)
+        return len(self.strikes()) - n
+
+    def test_development_zero_plays_what_was_recorded(self):
+        self.assertEqual(self.count(8.0), self.count(8.0), "steady, nothing extra")
+
+    def test_dropout_removes_hits_and_ratchet_adds_them(self):
+        base = self.count(16.0)
+        dropped = self.count(16.0, development=1.0, dropout=1.0, ratchet=0.0, glitch=0.0, crawl=0.0,
+                             displacement=0.0)
+        self.assertLess(dropped, base)
+        self.count(0.1, development=0.0)
+        more = self.count(16.0, development=1.0, dropout=0.0, ratchet=1.0, glitch=0.0, crawl=0.0,
+                          displacement=0.0)
+        self.assertGreater(more, base)
+
+    def test_crawl_strikes_other_objects_and_everything_is_bounded(self):
+        self.s.params["resonance.coupling"].set(0.0)
+        self.count(0.1, development=1.0, crawl=1.0, ratchet=1.0, glitch=1.0, displacement=1.0)
+        self.run_for(20.0)
+        self.assertLessEqual(len(self.r._pending), 24)
+        objs = {c[3].get("freq") for c in self.strikes()}
+        self.assertGreater(len(objs), 4)
+
+    def test_the_loop_itself_is_untouched_and_reset_brings_it_back(self):
+        before = [(h.pos, h.obj) for h in self.r.loop.hits]
+        self.count(8.0, development=1.0)
+        self.assertEqual([(h.pos, h.obj) for h in self.r.loop.hits], before)
+        self.r.handle_touch("develop_reset", True)
+        self.assertEqual(self.s.params.value("resonance.development"), 0.0)
+
+    def test_shift_pad_launch_control_shift_gives_knob_layer_2(self):
+        self.assertEqual(self.r.resolve("resonance.tension"), "resonance.tension")
+        self.r.handle_button("shift", True)
+        self.assertEqual(self.r.resolve("resonance.tension"), "resonance.ratchet")
+        self.assertEqual(self.r.resolve("resonance.movement"), "resonance.crawl")
+        self.r.handle_button("shift", False)                      # a quick tap latches it
+        self.assertEqual(self.r.resolve("resonance.damping"), "resonance.dropout")
+        self.r.handle_button("shift", True)
+        self.r.handle_button("shift", False)
+        self.assertEqual(self.r.resolve("resonance.damping"), "resonance.damping")
+
+    def test_the_approved_layer_2_map_and_the_row_under_the_grid(self):
+        self.r.handle_button("shift", True)
+        got = {k: self.r.resolve("resonance." + k) for k in ("coupling", "transfer", "modulation", "bright",
+                                                             "ring", "harmonic", "noise")}
+        self.assertEqual(got, {"coupling": "resonance.sample_length", "transfer": "resonance.sample_start",
+                               "modulation": "resonance.tempo", "bright": "resonance.level_6",
+                               "ring": "resonance.key", "harmonic": "resonance.scale",
+                               "noise": "resonance.loop_level"})
+        self.assertTrue(any("KNOB LAYER 2" in t for t in self.r._info()))
+        self.r.handle_button("shift", False)
+        self.r.handle_button("shift", True)
+        self.r.handle_button("shift", False)
+        self.s.handle(ev(LPP, "press", "track_select_4", 127))
+        self.assertAlmostEqual(self.s.params.value("resonance.development"), 0.45)
+        self.s.handle(ev(LPP, "press", "track_select_1", 127))
+        self.assertEqual(self.s.params.value("resonance.development"), 0.0)
+
+    def test_input_strikes_and_coupled_strikes_are_never_recorded_into_the_loop(self):
+        """Roy (12-12): the loop must not capture other instruments. The microphone can hear
+        them, so a strike from the input is played but not remembered."""
+        self.r.handle_touch("loop_clear", True)
+        self.r.handle_touch("loop_record", True)
+        self.run_for(0.3)
+        self.r.strike(3, 0.5, 0.8, record=False)
+        self.assertEqual(len(self.r.loop), 0)
+        self.r.strike(3, 0.5, 0.8, hops=1)
+        self.assertEqual(len(self.r.loop), 0)
+        self.r.strike(3, 0.5, 0.8)
+        self.assertEqual(len(self.r.loop), 1)
+
+    def test_silence_all_and_the_row_under_the_grid_outside_rhythm_mode(self):
+        self.press(0, 7)
+        self.s.handle(ev(LCX, "press", "button_upper", 127, 6))
+        self.assertTrue(all(e == 0 for e in self.r.energy))
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.s.handle(ev(LPP, "press", "track_select_2", 127))
+        self.assertIn(1, self.r.muted)
+
+
+class RainAndSilenceTests(Base):
+    def rhythm_on(self):
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+
+    def drops(self, seconds):
+        n = len(self.strikes())
+        self.run_for(seconds)
+        return len(self.strikes()) - n
+
+    def test_rain_is_off_by_default_and_needs_rhythm_mode(self):
+        self.rhythm_on()
+        self.assertEqual(self.drops(10.0), 0)
+        self.s.params["resonance.rain"].set(0.8)
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.assertEqual(self.drops(10.0), 0, "only in Rhythm mode")
+
+    def test_rain_falls_quietly_denser_with_density_and_is_never_recorded(self):
+        self.rhythm_on()
+        self.s.params["resonance.rain"].set(0.6)
+        self.s.params["resonance.density"].set(0.1)
+        few = self.drops(20.0)
+        self.s.params["resonance.density"].set(1.0)
+        many = self.drops(20.0)
+        self.assertGreater(few, 0)
+        self.assertGreater(many, few * 3)
+        self.assertLessEqual(many, 20 * 16, "bounded by the strike limit")
+        self.r.handle_touch("loop_record", True)
+        self.run_for(5.0)
+        self.assertEqual(len(self.r.loop), 0, "rain is not remembered")
+
+    def test_layer_2_strip_8_is_rain_and_density_and_silence_all_reaches_the_background(self):
+        self.r.handle_button("shift", True)
+        self.assertEqual(self.r.resolve("resonance.energy"), "resonance.rain")
+        self.assertEqual(self.r.resolve("resonance.random"), "resonance.density")
+        self.r.handle_button("shift", False)
+        self.r.handle_button("shift", True)
+        self.r.handle_button("shift", False)
+
+        class Bed:
+            cleared = 0
+            name = "MYCELIUM"
+
+            def release_all(self):
+                Bed.cleared += 1
+        self.r.host.bed = Bed()
+        self.r.handle_touch("silence_all", True)
+        self.assertEqual(Bed.cleared, 1)
+        self.assertTrue(any("MYCELIUM" in t and "background" in t for t in self.logged))
+
+
+class KnobColourTests(Base):
+    def test_knobs_wear_the_selected_voice_and_follow_layer_2(self):
+        r = self.r
+        wood = r.control_colour("resonance.tension", (1, 1, 1))
+        self.press(2, 0)                                 # an object made of something else
+        obj = r.selected
+        r.materials[obj] = 2
+        self.assertEqual(r.control_colour("resonance.tension", (1, 1, 1)),
+                         tuple(c // 2 for c in MATERIAL_COLOURS[2]))
+        self.assertNotEqual(r.control_colour("resonance.ring", (1, 1, 1)), wood)
+        self.assertEqual(r.control_colour("fx.reverb_size", (9, 9, 9)), (9, 9, 9), "other knobs unchanged")
+        r.handle_button("shift", True)
+        self.assertEqual(r.control_colour("resonance.bright", (1, 1, 1)),
+                         tuple(c // 2 for c in MATERIAL_COLOURS[5]), "Stone level")
+        self.assertEqual(r.control_colour("resonance.tension", (1, 1, 1)), (100, 45, 30), "rhythm")
+        self.assertEqual(r.control_colour("resonance.modulation", (1, 1, 1)), (90, 60, 120), "tempo")
+
+
+class FactoryPresetTests(Base):
+    """RS-F: the factory presets recall, name only real parameters, stay in range and play safely."""
+
+    def test_every_factory_preset_recalls_and_plays_safely(self):
+        import tempfile
+        from pathlib import Path
+        from biome.core.presets import PresetStore
+        store = PresetStore(Path(tempfile.mkdtemp()))
+        names = [p.name for p in store.list("resonance") if p.kind == "factory"]
+        self.assertGreaterEqual(len(names), 8)
+        for name in names:
+            info = store.find("resonance", name, "factory")
+            values = store.load(info, "resonance")
+            for pid, v in values.items():
+                self.assertIn(pid, self.s.params, f"{name}: {pid}")
+                p = self.s.params[pid]
+                self.assertTrue(p.minimum <= v <= p.maximum, f"{name}: {pid}={v}")
+            self.r.release_all()
+            for pid, v in values.items():
+                self.s.set_from_screen(pid, v)
+            self.r.parameter_changed("resonance.rhythm")
+            n = len(self.strikes())
+            for x, y in ((0, 7), (2, 5), (4, 3), (6, 1), (7, 0), (1, 2)):
+                self.press(x, y)
+                self.run_for(0.3)
+            self.run_for(6.0)
+            self.assertGreater(len(self.strikes()), n, name)
+            for c in self.strikes()[n:]:
+                self.assertLessEqual(c[3]["amp"], 0.25, name)
+            self.s.set_from_screen("resonance.rhythm", 0)
+            self.r.parameter_changed("resonance.rhythm")
+
+
+if __name__ == "__main__":
+    unittest.main()

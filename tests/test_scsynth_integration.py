@@ -191,6 +191,57 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.engine.client.send("/b_free", 800)
         self.assertEqual(self.engine.failures, [])
 
+    def test_resonance_objects_sound_stay_bounded_and_free_themselves(self):
+        """RS-A: every material is heard, stays under the ceiling at the extreme settings,
+        frees itself when its ring has died, and a closed gate ends it quickly."""
+        ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
+        self.engine.set_master_db(0)
+        for material in range(6):
+            self.engine.synth_on("biome_res_modal", {
+                "freq": 330.0, "amp": 0.25, "material": material, "place": 1.0, "decay": 0.6,
+                "bright": 1.0, "hard": 1.0, "noise": 1.0, "stiff": 1.0})
+            peak, end = 0.0, time.monotonic() + 1.0       # a short wood strike is quick: poll fast
+            while time.monotonic() < end:
+                peak = max(peak, max(self.engine.output_levels))
+                time.sleep(0.005)
+            self.assertGreater(peak, 0.001, f"material {material} not heard")
+            self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=9),
+                            f"material {material} did not end")
+        self.assertLessEqual(max(self.engine.output_levels), ceiling + 1e-3)
+        node = self.engine.synth_on("biome_res_modal", {"freq": 220.0, "amp": 0.2, "material": 2,
+                                                         "decay": 4.0})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.005))
+        time.sleep(0.3)
+        self.engine.synth_release(node, 0.1)
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=2), "damping did not end it")
+        # RS-C: a library sound as the strike, and Live input switched on (silent input here)
+        from pathlib import Path
+        path = Path(__file__).resolve().parent.parent / "samples" / "demo" / "Pluck rain.wav"
+        self.engine.buffer_load(801, str(path), [0])
+        time.sleep(0.5)
+        self.engine.synth_on("biome_res_modal_s", {"freq": 330.0, "amp": 0.25, "material": 3, "buf": 801,
+                                                    "start": 0.0, "slen": 0.5, "dry": 1.0, "hard": 0.6,
+                                                    "in_amt": 1.0})
+        peak, end = 0.0, time.monotonic() + 1.0
+        while time.monotonic() < end:
+            peak = max(peak, max(self.engine.output_levels))
+            time.sleep(0.005)
+        self.assertGreater(peak, 0.001, "a sample-struck object is heard")
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=9), "it ends")
+        self.engine.client.send("/b_free", 801)
+        # RS-B: bowing keeps it singing and is bounded; Freeze holds it; both end on release
+        node = self.engine.synth_on("biome_res_modal", {"freq": 220.0, "amp": 0.25, "material": 2})
+        self.engine.synth_set(node, {"bow": 1.0, "mod": 1.0})
+        time.sleep(2.5)
+        self.assertGreater(max(self.engine.output_levels), 0.005, "bowing keeps it sounding")
+        self.assertLessEqual(max(self.engine.output_levels), ceiling + 1e-3)
+        self.engine.synth_set(node, {"bow": 0.0, "hold": 1.0})
+        time.sleep(3.0)
+        self.assertGreater(max(self.engine.output_levels), 0.005, "frozen: still ringing")
+        self.engine.synth_release(node, 0.1)
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=3), "release did not end it")
+        self.assertEqual(self.engine.failures, [])
+
     def test_input_stage_takes_gain_and_dry_level(self):
         """1D: biome_input runs in the output group and accepts its controls."""
         self.engine.set_input(12, -6)

@@ -35,6 +35,12 @@ them, Clear and remove them, turn every knob and move the faders, while the "scr
 taps the picture and changes gravity and simulation speed. It checks there are never
 more than eight objects and the synths stay bounded.
 
+Since RS-F, `--resonance` plays RESONANCE in front with MYCELIUM in the background, and
+every 90 seconds swaps in ORBITAL (RESONANCE becomes the background) and back: the simulated
+hands strike, change materials, silence, toggle Coupling, Quantise, loop length, Rhythm mode
+(Shift + Record), Record the loop and turn every knob; the "screen" taps the chips and sets
+Development. It checks the synths stay bounded and nothing is left over.
+
 Plays sound at a low level (master -30 dB): turn monitoring down. Real controllers are
 not used, so it can run while they are unplugged.
 """
@@ -246,6 +252,84 @@ def orbital_player(backend, stop, rng):
         time.sleep(rng.uniform(0.05, 0.6))
 
 
+def resonance_player(backend, stop, rng):
+    """RS-F: simulated hands on RESONANCE (Pro MK3 programmer-mode notes; left_3 Clear = CC 60,
+    left_4 Duplicate = 50, left_5 Quantise = 40, left_6 Fixed Length = 30, left_7 Play/Freeze = 20,
+    left_8 Record = 10, Shift = CC 90; Launch Control XL 3 knobs 77-100 and faders 5-11)."""
+    cc = lambda dev, c, v: dev.callback(mido.Message("control_change", control=c, value=v))
+    while not stop.is_set():
+        lpp, lcx = backend.inputs.get(LPP), backend.inputs.get(LCX_IN)
+        if not (lpp and lpp.callback and lcx and lcx.callback):
+            time.sleep(0.1)
+            continue
+        r = rng.random()
+        note = 11 + 10 * rng.randrange(8) + rng.randrange(8)
+        if r < 0.5:                                      # strikes, some hard, some in quick runs
+            for _ in range(rng.choice((1, 1, 1, 4))):
+                lpp.callback(mido.Message("note_on", note=note, velocity=rng.randrange(20, 128)))
+                lpp.callback(mido.Message("note_on", note=note, velocity=0))
+                time.sleep(0.06)
+        elif r < 0.56:                                   # Shift + pad: material
+            cc(lpp, 90, 127)
+            lpp.callback(mido.Message("note_on", note=note, velocity=100))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+            cc(lpp, 90, 0)
+        elif r < 0.62:                                   # Clear, then a pad
+            cc(lpp, 60, 127); cc(lpp, 60, 0)
+            lpp.callback(mido.Message("note_on", note=note, velocity=100))
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.68:                                   # press harder: bowing
+            lpp.callback(mido.Message("note_on", note=note, velocity=90))
+            for value in (40, 90, 127, 60):
+                lpp.callback(mido.Message("polytouch", note=note, value=value))
+                time.sleep(0.05)
+            lpp.callback(mido.Message("note_on", note=note, velocity=0))
+        elif r < 0.76:                                   # the left column buttons
+            control = rng.choice((50, 40, 30, 20, 20, 10))
+            cc(lpp, control, 127); cc(lpp, control, 0)
+        elif r < 0.79:                                   # Shift + Record: Rhythm mode on/off
+            cc(lpp, 90, 127); cc(lpp, 10, 127); cc(lpp, 10, 0); cc(lpp, 90, 0)
+        elif r < 0.9:                                    # any of the 24 knobs
+            cc(lcx, 77 + rng.randrange(24), 64 + rng.choice((-4, -1, 1, 4)))
+        else:                                            # faders 1-7
+            lcx.callback(mido.Message("control_change", channel=15, control=5 + rng.randrange(7),
+                                      value=rng.randrange(128)))
+        time.sleep(rng.uniform(0.05, 0.5))
+
+
+class ResonanceWatch:
+    """Follows the synths while RESONANCE, MYCELIUM and ORBITAL come and go (RS-F)."""
+
+    # the output group, 16 objects and 16 more ending, MYCELIUM's field and ORBITAL's objects
+    MAX_SYNTHS = 3 + 4 + 16 + 16 + 16 + 16 + 1 + 8 + 16 + 8
+
+    def __init__(self):
+        self.samples = self.over = 0
+        self.most_synths = 0
+        self.peak = 0.0
+        self.last = 0.0
+        self.seen = set()
+
+    def watch(self, s, synths: int) -> None:
+        now = time.monotonic()
+        if now - self.last < 1.0:
+            return
+        self.last = now
+        self.samples += 1
+        self.most_synths = max(self.most_synths, synths)
+        self.peak = max(self.peak, max(s.output_levels))
+        self.over += synths > self.MAX_SYNTHS
+        self.seen.add((s.instrument_id, s.bed_id))
+        if self.samples % 60 == 0:
+            print(f"      resonance: {synths} synths, front {s.instrument_id}, background {s.bed_id}, "
+                  f"output peak {max(s.output_levels):.4f}", flush=True)
+
+    def report(self) -> bool:
+        print(f"RESONANCE soak: most synths {self.most_synths} (limit {self.MAX_SYNTHS}), output peak "
+              f"{self.peak:.3f}, over the limit {self.over} times, pairs seen {sorted(map(str, self.seen))}.")
+        return self.over == 0 and self.samples > 0 and self.peak <= 1.0
+
+
 class OrbitalWatch:
     """Follows ORBITAL's objects and synths (OR-A)."""
 
@@ -397,12 +481,22 @@ def main() -> int:
                     help="--sediment with MYCELIUM playing in the background (BG-A)")
     ap.add_argument("--orbital", action="store_true",
                     help="simulated playing of ORBITAL (OR-A)")
+    ap.add_argument("--resonance", action="store_true",
+                    help="RESONANCE in front, MYCELIUM then ORBITAL in the background (RS-F)")
     ap.add_argument("--scenes", action="store_true",
                     help="four saved scenes (different pairs of instruments), recalled at random (GIG-B)")
     ap.add_argument("--record", action="store_true",
                     help="record the master output for the whole run and check the file (GIG-A)")
     args = ap.parse_args()
     args.sediment = args.sediment or args.bed
+    if args.resonance:                  # the simulated hands press Record: keep recordings out of the real folders
+        import os
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="biome-soak-"))
+        os.environ["BIOME_SAMPLES"] = str(tmp / "BIOME Samples")
+        os.environ["BIOME_SETTINGS"] = str(tmp / "settings" / "settings.json")
+        os.environ["BIOME_PRESETS"] = str(tmp / "presets")
+        os.environ["BIOME_SAMPLE_GRID"] = str(tmp / "sample-grid.json")
     if args.scenes:                     # scenes and settings in a temporary folder
         import os
         import tempfile
@@ -444,6 +538,14 @@ def main() -> int:
     if args.autonomous:
         random.seed(args.seed)
         plant_mycelium(control)
+    elif args.resonance:
+        random.seed(args.seed)
+        plant_mycelium(control)
+        time.sleep(5)
+        control.command("select_instrument", "resonance", True)       # MYCELIUM plays on behind
+        time.sleep(2.5)
+        threading.Thread(target=resonance_player, args=(backend, stop, random.Random(args.seed)),
+                         daemon=True).start()
     elif args.orbital:
         control.command("select_instrument", "orbital")
         time.sleep(2.5)
@@ -539,6 +641,8 @@ def main() -> int:
     field = FieldWatch() if args.autonomous else None
     sed = SedimentWatch(args.bed) if args.sediment else None
     orb = OrbitalWatch() if args.orbital else None
+    res = ResonanceWatch() if args.resonance else None
+    next_swap, swapped = time.monotonic() + 90, False
     next_tone = time.monotonic() + 4
     tone_engine, tone_started, restarts = None, 0, 0
     growth_rng = random.Random(args.seed + 2000)
@@ -591,6 +695,34 @@ def main() -> int:
                     control.command("touch", "fossil", (screen_rng.randrange(8), False))
                 else:
                     control.command("set", "sediment.length", screen_rng.choice((30, 60, 120)))
+            time.sleep(0.02)
+            continue
+        if res:
+            res.watch(s, control.engine.synth_count if control.engine else -1)
+            now = time.monotonic()
+            if now >= next_swap:                         # RESONANCE and ORBITAL change places
+                next_swap = now + 90
+                swapped = not swapped
+                control.command("select_instrument", "orbital" if swapped else "resonance", True)
+            if now >= next_screen:
+                next_screen = now + screen_rng.uniform(1, 6)
+                screen_actions += 1
+                if s.instrument_id == "resonance":
+                    r = screen_rng.random()
+                    if r < 0.45:
+                        x, y = screen_rng.randrange(8), screen_rng.randrange(8)
+                        control.command("touch", "pad", (x, y, True))
+                        control.command("touch", "pad", (x, y, False))
+                    elif r < 0.7:
+                        control.command("touch", screen_rng.choice((
+                            "material", "damp", "freeze", "rhythm", "loop_record", "loop_clear",
+                            "loop_quantise", "loop_length", "loop_duplicate", "develop_reset")), True)
+                    else:
+                        pid = screen_rng.choice(("resonance.development", "resonance.ratchet",
+                                                 "resonance.crawl", "resonance.glitch", "resonance.tempo",
+                                                 "resonance.coupling", "resonance.energy"))
+                        control.command("set", pid, screen_rng.choice((0.0, 0.5, 1.0)) if pid != "resonance.tempo"
+                                        else screen_rng.uniform(60, 180))
             time.sleep(0.02)
             continue
         if orb:
@@ -666,6 +798,8 @@ def main() -> int:
 
     stop.set()
     time.sleep(0.3)
+    control.command("record_stop")     # the simulated hands may have left a line-in recording running
+    time.sleep(0.5)
     record_ok = True
     if args.record:
         control.command("master_record")
@@ -715,10 +849,13 @@ def main() -> int:
         ok = sed.report() and ok
     if orb:
         ok = orb.report() and ok
+    if res:
+        ok = res.report() and ok
     if field:
         ok = field.report() and ok
         print(f"Most sounds loaded at once: {most_sounds} (at most 8, one per species).")
         ok = ok and most_sounds <= 8 + 2           # plus ones fading out after a change
+    print(f"Sets that arrived after a synth had freed itself (harmless): {getattr(engine, 'late_sets', 0)}.")
     print(f"Synths left: {synths} (expected {OUTPUT_SYNTHS}: effects, input stage, master, "
           f"lanes). Server errors: {failures or 'none'}.")
     print("SOAK TEST PASSED" if ok else "SOAK TEST FAILED")

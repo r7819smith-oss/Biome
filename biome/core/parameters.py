@@ -120,7 +120,7 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
             Parameter("input.dry", "Dry monitoring", -60.0, 0.0, -60.0, "lin", "dB",
                       off_at_minimum=True),
             # BG-A: the instrument kept playing in the background (Shift + fader 8)
-            Parameter("bed.level", "Background level", -40.0, 0.0, -6.0, "lin", "dB",
+            Parameter("bed.level", "Background level", -40.0, 6.0, -6.0, "lin", "dB",
                       off_at_minimum=True),
             # 0.6.0a4 (Roy): how long levels and effects take to change when the front
             # and background instruments change places

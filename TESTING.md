@@ -169,7 +169,159 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
-## GIG-D iPad second player on the Mac mini (0.7.0a7, approved by Roy 2026-12-11; final build 0.7.0)
+## RESONANCE 0.8.1: Rain and Silence all
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.1.
+
+1. Rhythm mode on. Tap or hold Launch Control Shift: strip 8 top is now Rain, middle Rain density (the screen says so). Raise Rain: tiny random ticks should fall under everything; Density sets how often. Rain is off at 0 and works with or without a recorded loop. Does it sound like rain, not a metronome? Too loud or too sparse at the ends?
+2. Play MYCELIUM (or ORBITAL) behind RESONANCE, then press Launch Control upper 7 (or the screen's Silence all): both should fall silent, and the screen log says the background instrument was silenced. The Pro MK3 Clear button keeps its old jobs.
+
+## RS-F RESONANCE release candidate on the Mac mini (0.8.0rc1)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0rc1. Choose RESONANCE.
+
+1. Presets (Pro MK3 Sequencer button, or the Presets page): try each of the eight. Are they good starting points? The two Kit presets and Spiders turn Rhythm mode on: press Record, play a bar, press Record, then raise Development.
+2. Launch Control knob colours: strips 1-4 should wear the colour of the selected object's material (tap an object, Shift + pad to change its material: the knobs change colour). Hold or tap Shift: the knobs change to rhythm orange, silver, violet and Stone grey.
+3. Two instruments: hold Shift in the instrument chooser to keep RESONANCE playing behind MYCELIUM or ORBITAL, and the other way round. Turn Background level up to +6 dB. Run it for a while: any dropouts, clicks, or the mini getting hot? Note the DSP percentage on the System page with both running.
+4. Cloud soak results (not a hearing test): see CHANGELOG / DEVELOPMENT.
+
+## RS-E RESONANCE the loop develops by itself (0.8.0a10)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a10. Choose RESONANCE, Rhythm mode (Shift + Record), record a bar or two.
+
+1. Development (Launch Control strip 8 bottom knob) at 0: the loop plays exactly as you played it. Raise it slowly: does it stray musically, and does it stay in time with the tempo?
+2. Tap the Launch Control Shift (or hold it while turning): knob layer 2. Strips 1-4 top knobs are Ratchet, Dropout, Displacement, Glitch; strip 1 middle is Crawl. Turn each to full with Development up: ratchets (fast repeats), missing hits, hits arriving late then back on the beat, stutters and gaps, runs of quieter hits across neighbouring objects ("spiders").
+3. Reset: Pro MK3 Shift + Quantise, or the screen chip "Develop N% (reset)". The loop should be as recorded again.
+4. Listen for: too many hits at once, anything harsh or overloading, effects that are too weak or too wild at the knob's ends, Coupling stacking with Crawl (try Coupling off with Duplicate).
+5. Layer 2 (Launch Control Shift): strips 1-4 middle: Crawl, Sample slice length, Sample slice start, Tempo; bottom: Stone level, Key, Scale, Loop level. The screen's info says KNOB LAYER 2 while it is on. Upper button 7 silences everything; upper button 8 resets Development.
+6. Launchpad row under the grid: in Rhythm mode eight Development steps (left 0, right 100%); with Rhythm off, buttons 1-6 mute materials.
+7. Background level (Shift + fader 8, or System page): now reaches +6 dB. With two instruments playing, can the second one match or beat the front? Listen for harshness or limiter pumping at the top.
+8. Not built yet: Rain and Density. Say if you want them.
+
+## RS-D RESONANCE Rhythm mode loop on the Mac mini (0.8.0a7)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a9 (layout fix: items 1, 2, 4, 5 below describe it). Choose RESONANCE.
+
+0.8.0a9 layout on the Pro MK3 left column: Shift + Record turns Rhythm mode on/off; Record records the loop; Clear clears the loop (Shift + Clear silences one object); Duplicate turns Coupling off/on (Rhythm mode starts with it off); Quantise steps Free, 1/16, 1/8, 1/4, 1 bar; Fixed Length steps 1, 2, 4 bars. The screen shows the current Quantise and Length.
+
+1. Rhythm mode: Shift + Record on the Launchpad (or Launch Control lower button 4, or the screen's Rhythm button). The pads recolour. Press pads: bottom row should be kick-like thumps, the next row woody blocks, then glassy snaps, the top row metal ticks. Are they crisp and clicky enough, and loud enough?
+2. Record (0.8.0a8): in Rhythm mode the Launchpad's own Record button (labelled Record, bottom of the left column) and the Launch Control's Record button record the loop; the master recording is the screen's top-bar REC. Launch Control lower button 5 and the screen Record button also work. The screen's Record button turns red and the line above the grid runs red while recording. Play a pattern for a bar or two, then press Record again: it should loop on the tempo.
+3. Tempo: Launch Control track left/right (1 bpm; hold Pro MK3 Shift for 10), or Controls > Rhythm. Loop length 1, 2 or 4 bars.
+4. Overdub: press Record again while it loops and add hits; press it again to stop. Clear loop: Clear on the Launchpad, or lower button 6.
+5. Quantise (Launchpad Quantise button, or strip 7 bottom): Free keeps your own timing, then 1/16, 1/8, 1/4, 1 bar. Which feels right? Fixed Length steps the loop length; the screen chip Double loop copies the loop into a second half. Loop level is strip 7 middle.
+6. Coupling still applies: a loop hit moves its neighbours. Try Coupling at 0 and higher. Try a sample strike (Strike with = Sample) in Rhythm mode.
+7. Turn Rhythm off: the loop pauses; on again: it resumes. Save a scene with a loop and recall it.
+8. Listen for: timing that feels late or uneven, hits that double, anything that clicks or overloads, a loop that drifts from the beat.
+
+## RS-C re-test, 0.8.0a6 (samples audible, input sensitivity)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a6.
+
+1. Samples page: tap a sound, then "Use for Strike". Back on RESONANCE set Strike with = Sample (Launch Control lower button 2). Tap a pad: you should now hear the start of the sound itself with the object ringing under it. Strip 5 bottom (Sample heard in the strike) from 0 (only the object rings) to full. Controls > Sources: Sample slice length and start.
+2. Input strikes with a quiet room: strip 5 middle (Input strike sensitivity). With it low, only a clap strikes; high, a whisper does. Find a setting where the room does not play by itself.
+3. The older checklist below still applies.
+
+## RS-C RESONANCE more sources on the Mac mini (0.8.0a3)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a3. Choose RESONANCE.
+
+1. Materials: Shift + a pad now cycles through six: Wood, Glass, Metal, Membrane (rose), String (green), Stone (grey). Do Membrane, String and Stone sound distinct from the first three, and are they about as loud?
+2. Strike with Sample (0.8.0a5): Samples button (bottom right of the screen) > tap a sound in the grid (it plays) > the button "Use for Strike" appears in the controls row: tap it (it then says "In use"). The "Sound for:" row shows "Strike: <sound>". Back on RESONANCE the picture says what it is struck with. Original steps: on the Samples page choose a sound for "Strike sound" (a short percussive sound works best), then Launch Control lower button 2 (or Controls, Sources, Strike with = Sample). Each strike should now carry a slice of that sound. Try a few sounds.
+3. Input strikes (0.8.0a4, headphones first): Launch Control lower button 3 (or Controls, Sources, Input strikes). Tap a pad to choose an object, then clap or tap the microphone: the chosen object should be struck, harder when louder. Is it too jumpy or too slow (the level is read 20 times a second)? Then Live input (below) is the other way in.
+3b. Live input (use headphones first): lower button 1 (or Controls, Sources, Live input). Strike an object, Freeze, then make sound into the input: frozen objects should sing along. Level on strip 5 top. Anything that feels unsafe or feeds back?
+4. iPad/phone: open the page, choose RESONANCE on the mini: the sculpture is drawn; tap pads to strike, hold a pad for a moment to bow; Material, Silence, Freeze buttons. Live input is not on the page by design.
+5. Save a scene with different materials, change them, recall it: the materials come back.
+6. Listen for: strike sounds that click or distort, input that is too loud or too quiet, anything laggy on the iPad.
+
+## RS-B RESONANCE coupling, bowing, Freeze on the Mac mini (0.8.0a2)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a2. Choose RESONANCE.
+
+1. Strike one pad. Its neighbours should answer softly a moment later and the answer should die out after two or three steps. White dots travel along the lines on the screen. Is the ripple pleasant or too much? Coupling (strip 2 middle) from 0 to full, Energy transfer (strip 3 middle) for how far it goes, Energy movement (strip 1 middle) for how fast.
+2. Hold a pad and press harder: the object should keep singing while you press and fade when you lift. Does a resting finger stay quiet? Which materials bow best?
+3. Freeze (Pro MK3 left column, or Launch Control Play, or the screen button): everything ringing should keep ringing, new strikes too. Freeze again: it fades away. While frozen, Clear then a pad silences one object.
+4. "Silence" (the old "Damp"): Clear then a pad (or the screen's Silence button then a tap) stops that one object's ring. The Damping knob is different: it makes new strikes fade faster and darker.
+5. Modulation depth (strip 4 middle) adds a slow wobble; Global energy (strip 8 top) is overall strike level; Random variation (strip 8 middle) varies pitch, place and strength a little.
+6. Listen for: level when several neighbours ring together (too loud next to ORBITAL?), bowing noise that sounds harsh, any clicks when freezing or unfreezing, anything that keeps ringing by itself when it should not.
+
+## RS-A RESONANCE sculpture on the Mac mini (0.8.0a1)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a1. Choose RESONANCE (instrument selector or the screen).
+
+1. The 8 x 8 pads show sixteen blocks: amber wood (bottom two rows), blue-grey metal, pale glass (top row). Press a pad: that block's object rings and lights up.
+2. Within one block, press the four pads: the lower pads should sound warmer and rounder, the upper pads brighter and thinner. Is the difference big enough to play with?
+3. Play across the grid: pitch should rise to the right and upwards. Press hard and soft: loudness follows.
+4. Shift (Pro MK3 top left) + a pad: the object changes material (wood, glass, metal) with no sound; strike it to hear. Compare the three materials.
+5. Clear (Pro MK3 left column), then a pad: the ringing stops quickly.
+6. Launch Control: strips 1-4 top (Tension, Damping, Stiffness, Excitation) and bottom (Brightness, Ring, Harmonicity, Noise). Faders 1-3 level per material; 6 and 7 the delay and reverb. Which knobs do something you can hear, and which are too subtle?
+7. On the screen: tap pads, and try the Material and Damp buttons then a tap. Switch to ORBITAL or MYCELIUM and back; save and recall a scene.
+8. Listen for: harsh or clicky strikes, anything too quiet or too loud next to ORBITAL, glass or metal that rings too long or too short, any glitch when many pads are played quickly.
+
+## GIG-D iPad second player on the Mac mini (0.7.0a7)
 
 Deploy on the MacBook, each on its own line:
 
