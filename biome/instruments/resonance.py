@@ -99,6 +99,8 @@ KIT = ((2, 2.0, 0.18, 0.6, 1.0, 0.5),
 KIT_GAIN = 1.6                 # short hits sound quieter at the same peak: lift them
 KIT_NAMES = ("Ticks", "Snaps", "Blocks", "Kicks")
 LOOP_BARS = (1, 2, 4)
+QUANTISE_NAMES = ("Free", "1/16", "1/8", "1/4", "1 bar")
+QUANTISE_BEATS = (None, 0.25, 0.5, 1.0, 4.0)
 TEMPO_STEP, TEMPO_STEP_SHIFT = 1.0, 10.0
 
 
@@ -149,6 +151,7 @@ class Resonance(Instrument):
         self._tau = [1.0] * OBJECTS                      # seconds the energy fades over
         self.flashes: dict = {}                          # pad -> time it was struck
         self.selected: int | None = None
+        self._coupling_saved = None                      # coupling before Rhythm mode / the Duplicate toggle
         self.clearing = False                            # Clear pressed: the next pad damps
         self.material_armed = False                      # screen Material: the next tap changes it
         self.modifier = False                            # Shift (Pro MK3 top left) held
@@ -210,8 +213,8 @@ class Resonance(Instrument):
             Parameter("resonance.tempo", "Tempo", 40.0, 200.0, 100.0, unit="bpm", step=1),
             Parameter("resonance.loop_bars", "Loop length", 0, 2, 1, step=1,
                       labels=("1 bar", "2 bars", "4 bars")),
-            Parameter("resonance.loop_timing", "Loop timing (your own, or snapped to sixteenths)",
-                      0.0, 1.0, 0.4),
+            Parameter("resonance.loop_quantise", "Quantise (how recorded hits snap)", 0, 4, 1, step=1,
+                      labels=QUANTISE_NAMES),
             Parameter("resonance.loop_level", "Loop level", 0.0, 1.0, 0.8),
             Parameter("resonance.sample_level", "Sample heard in the strike", 0.0, 1.0, 0.7),
             Parameter("resonance.sample_length", "Sample slice length", 0.03, 1.5, 0.3, curve="exp",
@@ -249,7 +252,7 @@ class Resonance(Instrument):
                                   "resonance.key", "resonance.scale")),
                 ("Coupling", None, ("resonance.coupling", "resonance.transfer", "resonance.movement")),
                 ("Rhythm", None, ("resonance.rhythm", "resonance.tempo", "resonance.loop_bars",
-                                  "resonance.loop_timing", "resonance.loop_level")),
+                                  "resonance.loop_quantise", "resonance.loop_level")),
                 ("Sources", None, ("resonance.exciter", "resonance.input", "resonance.input_strike",
                                    "resonance.input_sensitivity", "resonance.input_level",
                                    "resonance.sample_level", "resonance.sample_length",
@@ -368,15 +371,55 @@ class Resonance(Instrument):
         """0.8.0a8 (Roy pressed the buttons labelled Record on the Launchpad and Launch
         Control, and got the master recording): in Rhythm mode those two Record buttons
         record the loop. The master recording stays on the screen's REC button and the
-        phone page's Rec. On the Samples page Record still records a sound."""
-        if action == "record" and self.rhythm and self.nav_page() != "samples":
+        phone page's Rec. On the Samples page Record still records a sound.
+        0.8.0a9: Shift + Record turns Rhythm mode on or off."""
+        if action != "record" or self.nav_page() == "samples":
+            return False
+        if self.modifier:
+            self.set_rhythm(not self.rhythm)
+            return True
+        if self.rhythm:
             self.toggle_record()
             return True
         return False
 
+    def toggle_coupling(self) -> None:
+        """0.8.0a9 (Roy): the Duplicate button turns Coupling off and on."""
+        now = self.params.value("resonance.coupling")
+        if now > 0:
+            self._coupling_saved = now
+            self.host.set_from_screen("resonance.coupling", 0.0)
+            self.log("Coupling off: a strike moves nothing else.")
+        else:
+            self.host.set_from_screen("resonance.coupling", self._coupling_saved or 0.35)
+            self.log("Coupling on: a strike moves its neighbours.")
+
+    def step_quantise(self) -> None:
+        i = (int(self.params.value("resonance.loop_quantise")) + 1) % len(QUANTISE_NAMES)
+        self.host.set_from_screen("resonance.loop_quantise", i)
+        self.log(f"Quantise: {QUANTISE_NAMES[i]}" + (" (hits keep your own timing)." if i == 0
+                                                     else " (new hits snap to it)."))
+
+    def step_length(self) -> None:
+        i = (int(self.params.value("resonance.loop_bars")) + 1) % len(LOOP_BARS)
+        self.host.set_from_screen("resonance.loop_bars", i)
+        self.log(f"Loop length: {LOOP_BARS[i]} bar{'s' if LOOP_BARS[i] > 1 else ''}.")
+
+    def duplicate_loop(self) -> None:
+        if not self.rhythm:
+            self.log("Duplicate doubles a loop: switch Rhythm mode on first (Shift + Record).")
+        elif self.loop.duplicate(LOOP_BARS[-1]):
+            self.host.set_from_screen("resonance.loop_bars", LOOP_BARS.index(self.loop.bars))
+            self.log(f"Loop doubled: {len(self.loop)} hits over {self.loop.bars} bars.")
+        else:
+            self.log("Nothing to double (no loop, or already the longest).")
+
     def nav_page(self) -> str:
         nav = getattr(self.host, "nav", None)
         return getattr(nav, "page", "") or ""
+
+    def quantise_name(self) -> str:
+        return QUANTISE_NAMES[int(self.params.value("resonance.loop_quantise"))]
 
     def clear_loop(self) -> None:
         self.loop.clear()
@@ -477,7 +520,7 @@ class Resonance(Instrument):
             self.flashes[pad] = now
         self._sounded[obj] = now
         if hops == 0 and not replay and self.loop.recording:     # RS-D: remembered for the loop
-            self.loop.record(obj, velocity, place, self.params.value("resonance.loop_timing"))
+            self.loop.record(obj, velocity, place, QUANTISE_BEATS[int(self.params.value("resonance.loop_quantise"))])
         ring = MATERIAL_RING_S[material] * args["decay"] * (1 - 0.85 * args["damping"])
         self.energy[obj] = max(self.energy[obj] * 0.5, 0.35 + 0.65 * velocity)
         self._tau[obj] = max(0.15, ring * 0.45)
@@ -629,8 +672,14 @@ class Resonance(Instrument):
         self.log(f"Object {obj + 1} is now {MATERIALS[self.materials[obj]]}.")
 
     def parameter_changed(self, pid: str) -> None:
+        if pid == "resonance.loop_bars" and not self.loop.recording:
+            self.loop.set_bars(LOOP_BARS[int(self.params.value("resonance.loop_bars"))])
         if pid == "resonance.rhythm":
             if self.rhythm:
+                c = self.params.value("resonance.coupling")
+                if c > 0:                              # Roy likes to start a rhythm with it off
+                    self._coupling_saved = c
+                    self.host.set_from_screen("resonance.coupling", 0.0)
                 self.loop.resume()
                 self.log("Rhythm mode: the sculpture is a kit (top to bottom: ticks, snaps, blocks, "
                          "kicks). Press Record (the Launchpad's or Launch Control's own Record button), "
@@ -638,7 +687,10 @@ class Resonance(Instrument):
                          "is the screen's REC button now.")
             else:
                 self.loop.stop()
-                self.log("Rhythm mode off (the loop is kept).")
+                if self._coupling_saved and self.params.value("resonance.coupling") == 0:
+                    self.host.set_from_screen("resonance.coupling", self._coupling_saved)
+                self._coupling_saved = None
+                self.log("Rhythm mode off (the loop is kept; Coupling is back).")
         if pid in ("resonance.input", "resonance.input_level"):
             amount = self.input_amount()
             e = self.engine
@@ -699,7 +751,10 @@ class Resonance(Instrument):
         if action == "modifier":
             self.modifier = pressed
         elif action == "clear" and pressed:
-            self.clearing = not self.clearing
+            if self.rhythm and not self.modifier:     # 0.8.0a9: Clear clears the loop in Rhythm mode
+                self.clear_loop()
+            else:                                     # (Shift + Clear: silence one object)
+                self.clearing = not self.clearing
         elif action == "freeze" and pressed:
             self.set_frozen(not self.frozen)
         elif action == "input" and pressed:
@@ -717,6 +772,14 @@ class Resonance(Instrument):
                 self.toggle_record()
         elif action == "loop_clear" and pressed:
             self.clear_loop()
+        elif action == "loop_quantise" and pressed:
+            self.step_quantise()
+        elif action == "loop_length" and pressed:
+            self.step_length()
+        elif action == "loop_duplicate" and pressed:
+            self.duplicate_loop()
+        elif action == "coupling" and pressed:
+            self.toggle_coupling()
         elif action in ("tempo_down", "tempo_up") and pressed:
             p = self.params["resonance.tempo"]
             step = (TEMPO_STEP_SHIFT if self.modifier else TEMPO_STEP) * (1 if action == "tempo_up" else -1)
@@ -757,6 +820,10 @@ class Resonance(Instrument):
             return colour if int(self.params.value("resonance.input")) else dim
         if action == "rhythm":
             return colour if self.rhythm else dim
+        if action == "coupling":
+            return colour if self.params.value("resonance.coupling") > 0 else dim
+        if action in ("loop_quantise", "loop_length", "loop_duplicate"):
+            return colour if self.rhythm else dim
         if action == "loop_record":
             blink = (self.clock() * 3) % 1 < 0.5
             return colour if self.loop.recording and blink else (dim if not len(self.loop) else tuple(c // 2 for c in colour))
@@ -791,6 +858,12 @@ class Resonance(Instrument):
             self.toggle_record()
         elif name == "loop_clear":
             self.clear_loop()
+        elif name == "loop_quantise":
+            self.step_quantise()
+        elif name == "loop_length":
+            self.step_length()
+        elif name == "loop_duplicate":
+            self.duplicate_loop()
 
     def device_disconnected(self, device: str) -> None:
         self.modifier = False
@@ -846,6 +919,7 @@ class Resonance(Instrument):
             state = ("RECORDING" if loop.recording else "looping" if loop.running else
                      "loop ready" if len(loop) else "no loop yet")
             lines.append(f"Rhythm: {state}, {len(loop)} hits, {self.params.value('resonance.tempo'):.0f} bpm")
+            lines.append(f"Length {loop.bars} bar{'s' if loop.bars > 1 else ''}, Quantise {self.quantise_name()}")
         if self.frozen:
             lines.append("Frozen")
         if self.clearing:
@@ -872,7 +946,7 @@ class Resonance(Instrument):
             "damp": self.clearing,
             "frozen": self.frozen,
             "rhythm": (bool(self.rhythm), self.loop.recording, self.loop.running,
-                       round(self.loop.progress(), 3), len(self.loop), self.loop.bars),
+                       round(self.loop.progress(), 3), len(self.loop), self.loop.bars, self.quantise_name()),
             "pulses": tuple((a, b, round(min(1.0, (now - t) / PULSE_S), 3)) for a, b, t in self.pulses),
             "material": self.material_armed or self.modifier,
             "info": self._info(),

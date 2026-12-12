@@ -179,13 +179,15 @@ Deploy on the MacBook, each on its own line:
 
     .worktrees/macmini/deploy/macmini/macmini.sh status
 
-System should say 0.8.0a7. Choose RESONANCE.
+System should say 0.8.0a9 (layout fix: items 1, 2, 4, 5 below describe it). Choose RESONANCE.
 
-1. Rhythm mode: Pro MK3 left_5 (or Launch Control lower button 4, or the screen's Rhythm button). The pads recolour. Press pads: bottom row should be kick-like thumps, the next row woody blocks, then glassy snaps, the top row metal ticks. Are they crisp and clicky enough, and loud enough?
-2. Record (0.8.0a8): in Rhythm mode the Launchpad's own Record button (labelled Record, bottom of the left column) and the Launch Control's Record button record the loop; the master recording is the screen's top-bar REC. Pro MK3 left_4, lower button 5 and the screen Record button also work. The screen's Record button turns red and the line above the grid runs red while recording. Play a pattern for a bar or two, then press Record again: it should loop on the tempo.
+0.8.0a9 layout on the Pro MK3 left column: Shift + Record turns Rhythm mode on/off; Record records the loop; Clear clears the loop (Shift + Clear silences one object); Duplicate turns Coupling off/on (Rhythm mode starts with it off); Quantise steps Free, 1/16, 1/8, 1/4, 1 bar; Fixed Length steps 1, 2, 4 bars. The screen shows the current Quantise and Length.
+
+1. Rhythm mode: Shift + Record on the Launchpad (or Launch Control lower button 4, or the screen's Rhythm button). The pads recolour. Press pads: bottom row should be kick-like thumps, the next row woody blocks, then glassy snaps, the top row metal ticks. Are they crisp and clicky enough, and loud enough?
+2. Record (0.8.0a8): in Rhythm mode the Launchpad's own Record button (labelled Record, bottom of the left column) and the Launch Control's Record button record the loop; the master recording is the screen's top-bar REC. Launch Control lower button 5 and the screen Record button also work. The screen's Record button turns red and the line above the grid runs red while recording. Play a pattern for a bar or two, then press Record again: it should loop on the tempo.
 3. Tempo: Launch Control track left/right (1 bpm; hold Pro MK3 Shift for 10), or Controls > Rhythm. Loop length 1, 2 or 4 bars.
-4. Overdub: press Record again while it loops and add hits; press it again to stop. Clear loop: left_6 or lower button 6.
-5. Loop timing (strip 7 bottom): at 0 the hits snap to sixteenths, at 1 they keep your own timing. Which feels right? Loop level is strip 7 middle.
+4. Overdub: press Record again while it loops and add hits; press it again to stop. Clear loop: Clear on the Launchpad, or lower button 6.
+5. Quantise (Launchpad Quantise button, or strip 7 bottom): Free keeps your own timing, then 1/16, 1/8, 1/4, 1 bar. Which feels right? Fixed Length steps the loop length; the screen chip Double loop copies the loop into a second half. Loop level is strip 7 middle.
 6. Coupling still applies: a loop hit moves its neighbours. Try Coupling at 0 and higher. Try a sample strike (Strike with = Sample) in Rhythm mode.
 7. Turn Rhythm off: the loop pauses; on again: it resumes. Save a scene with a loop and recall it.
 8. Listen for: timing that feels late or uneven, hits that double, anything that clicks or overloads, a loop that drifts from the beat.

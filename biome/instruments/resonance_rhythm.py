@@ -2,7 +2,7 @@
 
 In Rhythm mode the sculpture becomes a kit (see resonance.py `KIT`), and the hits you play
 while recording are remembered as a loop on BIOME's own tempo (not hard-quantised: how much
-of your timing stays is `Loop timing`). This module is only the loop's bookkeeping, with no
+of your timing stays is `Quantise`). This module is only the loop's bookkeeping, with no
 audio and no clock of its own: the instrument feeds it elapsed beats and plays what comes
 back. Generative development of the loop (ratchets, dropout, drift, glitch, crawling
 energy) is RS-E.
@@ -80,14 +80,37 @@ class Loop:
         self.recording = self.running = False
         self.phase, self.passes = 0.0, 0
 
-    def record(self, obj: int, velocity: float, place: float, timing: float) -> bool:
-        """Remember a hit played now. `timing` 0-1: how much of the hit's own timing is kept
-        (1) or snapped to the nearest sixteenth (0). False if the loop is full or not recording."""
+    def record(self, obj: int, velocity: float, place: float, grid: float | None) -> bool:
+        """Remember a hit played now. `grid` is the quantise step in beats (0.25 = sixteenth,
+        4 = one bar), or None to keep the hit's own timing. False if the loop is full or not
+        recording."""
         if not (self.recording and self.running) or len(self.hits) >= MAX_EVENTS:
             return False
-        snapped = round(self.phase / GRID_BEATS) * GRID_BEATS
-        pos = snapped + (self.phase - snapped) * max(0.0, min(1.0, timing))
+        pos = round(self.phase / grid) * grid if grid else self.phase
         self.hits.append(Hit(pos % self.length, obj, max(0.05, min(1.0, velocity)), place, self.passes))
+        return True
+
+    def set_bars(self, bars: int) -> None:
+        """Change the loop length. Shorter folds the hits that fall past the end back in."""
+        bars = max(1, int(bars))
+        if bars == self.bars:
+            return
+        self.bars = bars
+        for h in self.hits:
+            h.pos %= self.length
+        if self.phase >= self.length:
+            self.phase = 0.0
+
+    def duplicate(self, max_bars: int = 4) -> bool:
+        """Double the loop: the hits are copied into a second half, and the length doubles
+        (1 to 2 to 4 bars). False at the longest length or when there is no room."""
+        new_bars = self.bars * 2
+        if not self.hits or new_bars > max_bars or len(self.hits) * 2 > MAX_EVENTS:
+            return False
+        shift = self.length
+        copies = [Hit(h.pos + shift, h.obj, h.velocity, h.place, h.born) for h in self.hits]
+        self.bars = new_bars
+        self.hits += copies
         return True
 
     def advance(self, beats: float) -> list[Hit]:

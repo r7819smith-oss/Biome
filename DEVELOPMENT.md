@@ -2,6 +2,18 @@
 
 ## Current milestone
 
+**RESONANCE RS-D layout fix (0.8.0a9).** Roy tested the Pro MK3 loop buttons: labels did not
+match jobs. New layout, matching the labels: Shift + Record (left_8) turns Rhythm mode on and
+off; in Rhythm mode Record (left_8, Launch Control Record) records the loop; Clear (left_3)
+clears the loop (Shift + Clear: silence one object); Duplicate (left_4) toggles Coupling off
+and on (Roy: he starts rhythms with it off, so Rhythm mode now switches Coupling off when it
+turns on and restores it when it ends); Quantise (left_5) steps Free / 1/16 / 1/8 / 1/4 /
+1 bar (new `resonance.loop_quantise`, replaces Loop timing, default 1/16); Fixed Length
+(left_6) steps the loop 1 / 2 / 4 bars (shorter folds hits back in). The screen and phone
+show Quantise, Length and a Double loop chip (copies the loop into a second half, 1 to 2 to
+4 bars), and the info text names the current settings. WAITING FOR ROY'S TEST (TESTING.md
+"RS-D" item 2 onward).
+
 **RESONANCE RS-D fix: the Record buttons record the loop (0.8.0a8).** Roy tested 0.8.0a7:
 the kit pads "play and sound good", but Record made no loop. Cause: he pressed the buttons
 *labelled* Record (Launchpad Pro MK3 left_8, Launch Control "Record"); those are the shared

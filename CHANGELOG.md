@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.8.0a9 (RESONANCE RS-D: Rhythm buttons match their labels, 2026-12-12)
+
+- Roy: the labels on the Launchpad Pro left column did not match the jobs. Shift + Record
+  turns Rhythm mode on and off; Record records the loop; Clear clears the loop (Shift + Clear
+  silences one object); Duplicate turns Coupling off and on (Rhythm mode starts with Coupling
+  off and restores it after); Quantise steps Free, 1/16, 1/8, 1/4, 1 bar (replaces Loop timing);
+  Fixed Length steps 1, 2, 4 bars. Screen and phone: Quantise, Length and Double loop chips;
+  the info text shows the settings.
 ## 0.8.0a8 (RESONANCE RS-D fix: Record buttons, 2026-12-12)
 
 - Roy: Record made no loop. He pressed the buttons labelled Record on the Launchpad and the

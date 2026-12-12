@@ -489,16 +489,19 @@ class InstrumentPicture(QWidget):
         self._chips = {}
         width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
         if width > 60 * self.scale:
-            height = min(cell * 0.78, 40 * self.scale)
+            chips = [("Material", "material", v.get("material")), ("Silence", "damp", v.get("damp")),
+                     ("Unfreeze" if v.get("frozen") else "Freeze", "freeze", v.get("frozen")),
+                     ("Rhythm", "rhythm", rhythm[0]),
+                     ("Stop rec" if rhythm[1] else "Record", "loop_record", rhythm[1]),
+                     ("Clear loop", "loop_clear", False)]
+            if rhythm[0] and len(rhythm) > 6:            # 0.8.0a9: what the loop buttons are set to
+                chips += [(f"Quantise {rhythm[6]}", "loop_quantise", False),
+                          (f"Length {rhythm[5]} bar{'s' if rhythm[5] > 1 else ''}", "loop_length", False),
+                          ("Double loop", "loop_duplicate", False)]
+            gap = 6 * self.scale
+            height = min(cell * 0.78, 40 * self.scale, (cell * 8 - gap * (len(chips) - 1)) / len(chips))
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
-            for i, (label, name, on) in enumerate((("Material", "material", v.get("material")),
-                                                    ("Silence", "damp", v.get("damp")),
-                                                    ("Unfreeze" if v.get("frozen") else "Freeze", "freeze",
-                                                     v.get("frozen")),
-                                                    ("Rhythm", "rhythm", rhythm[0]),
-                                                    ("Stop rec" if rhythm[1] else "Record", "loop_record",
-                                                     rhythm[1]),
-                                                    ("Clear loop", "loop_clear", False))):
+            for i, (label, name, on) in enumerate(chips):
                 rect = QRectF(r.left() + 8 * self.scale, top + i * (height + 6 * self.scale), width, height)
                 p.setPen(QPen(QColor(theme.TEXT), max(1.0, 2 * self.scale)))
                 p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))
