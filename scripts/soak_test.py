@@ -489,6 +489,14 @@ def main() -> int:
                     help="record the master output for the whole run and check the file (GIG-A)")
     args = ap.parse_args()
     args.sediment = args.sediment or args.bed
+    if args.resonance:                  # the simulated hands press Record: keep recordings out of the real folders
+        import os
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="biome-soak-"))
+        os.environ["BIOME_SAMPLES"] = str(tmp / "BIOME Samples")
+        os.environ["BIOME_SETTINGS"] = str(tmp / "settings" / "settings.json")
+        os.environ["BIOME_PRESETS"] = str(tmp / "presets")
+        os.environ["BIOME_SAMPLE_GRID"] = str(tmp / "sample-grid.json")
     if args.scenes:                     # scenes and settings in a temporary folder
         import os
         import tempfile

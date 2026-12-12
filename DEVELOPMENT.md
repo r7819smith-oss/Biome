@@ -13,7 +13,14 @@ a synth that freed itself on silence is forgotten on /n_end, so later sets and r
 longer sent to dead nodes (the soak showed "Node not found" errors); **player's guide**
 docs/RESONANCE-player-guide.md (the full manual PDF is on PR 3's branch and is not rebuilt here:
 RESONANCE, ORBITAL and the gig features still need adding to it). Cloud checks only: soak figures
-in TESTING.md. WAITING FOR ROY'S TEST (TESTING.md "RS-F"). Roy's question whether the front
+in TESTING.md. Cloud one-hour soak (`--resonance --record`, JACK dummy, not a hearing test): 60 minutes, RESONANCE
+in front with MYCELIUM, then ORBITAL, swapping every 90 s; 1028 screen actions; 0 late messages,
+0 internal errors, no server errors; worst control pass 14.8 ms, worst DSP peak 54.9%; memory 31.9
+to 36.0 MB; most synths 55 (limit 104); output peak 0.024 at master -30 dB; the master recording
+file was the right size (1040 MB). One thing left over: the master recorder's node was still on
+the server at the end of that hour-long recording (not seen in three-minute runs; ORBITAL
+recording passes); worth watching, not RESONANCE. 44 sets arrived after a synth had freed
+itself (harmless, now counted not failed). WAITING FOR ROY'S TEST (TESTING.md "RS-F"). Roy's question whether the front
 Clear should also stop the background is still open (behaviour unchanged).
 
 **RESONANCE RS-E: the loop develops by itself (0.8.0a10).** Roy approved RS-D (0.8.0a9) on
