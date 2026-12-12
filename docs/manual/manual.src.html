@@ -743,12 +743,11 @@ player) and RESONANCE. One milestone at a time, each stopping for your test.</p>
 exact copy of a commit, kept in its own folder, so you can always go back.</p>
 
 <h2>Testing a new milestone (from the MacBook)</h2>
-<p>In Terminal on the MacBook, one command at a time. Until PR 2 (the Mac mini setup) is merged, the script lives in
-<code>.worktrees/macmini/</code>:</p>
+<p>In Terminal on the MacBook, one command at a time (on the MacBook, first <code>git checkout main</code> and <code>git pull</code>):</p>
 <pre>cd ~/Biome</pre>
-<pre>.worktrees/macmini/deploy/macmini/macmini.sh deploy</pre>
-<pre>.worktrees/macmini/deploy/macmini/macmini.sh restart</pre>
-<p>After PR 2 merges, the same commands are <code>deploy/macmini/macmini.sh deploy</code> and so on. Deploy fetches the
+<pre>deploy/macmini/macmini.sh deploy</pre>
+<pre>deploy/macmini/macmini.sh restart</pre>
+<p>Deploy fetches the
 latest milestone build from GitHub, copies it to the mini, prepares it, makes it current and restarts BIOME if it
 was running. Someone must be logged in on the mini's screen, because BIOME is started in a Terminal window there
 (macOS refuses audio to programs started straight over SSH).</p>

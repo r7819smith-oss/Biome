@@ -72,7 +72,6 @@ audio device it uses) live in its `settings.json`, not in the code.
 ## Testing a milestone on the mini
 
 1. **MacBook**, in the BIOME folder: `deploy/macmini/macmini.sh deploy`
-   (until PR #2 is merged: `.worktrees/macmini/deploy/macmini/macmini.sh deploy`).
    This fetches the latest milestone build from GitHub (the branch in
    `deploy/macmini/deploy.env`), copies it to the mini, prepares it, makes it current
    and restarts BIOME if it was running.

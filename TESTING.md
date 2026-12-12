@@ -173,11 +173,11 @@ input (the UMC22 or the mini's own line in).
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.8.1.
 
@@ -188,11 +188,11 @@ System should say 0.8.1.
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.8.0rc1. Choose RESONANCE.
 
@@ -205,11 +205,11 @@ System should say 0.8.0rc1. Choose RESONANCE.
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.8.0a10. Choose RESONANCE, Rhythm mode (Shift + Record), record a bar or two.
 
@@ -226,11 +226,11 @@ System should say 0.8.0a10. Choose RESONANCE, Rhythm mode (Shift + Record), reco
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.8.0a9 (layout fix: items 1, 2, 4, 5 below describe it). Choose RESONANCE.
 
@@ -249,11 +249,11 @@ System should say 0.8.0a9 (layout fix: items 1, 2, 4, 5 below describe it). Choo
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.8.0a6.
 
@@ -265,11 +265,11 @@ System should say 0.8.0a6.
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.8.0a3. Choose RESONANCE.
 
@@ -285,11 +285,11 @@ System should say 0.8.0a3. Choose RESONANCE.
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.8.0a2. Choose RESONANCE.
 
@@ -304,11 +304,11 @@ System should say 0.8.0a2. Choose RESONANCE.
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.8.0a1. Choose RESONANCE (instrument selector or the screen).
 
@@ -325,11 +325,11 @@ System should say 0.8.0a1. Choose RESONANCE (instrument selector or the screen).
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.7.0a7. On the System page switch on "Phone and iPad page", open the address on the iPad (Safari), enter the access code.
 
@@ -344,11 +344,11 @@ System should say 0.7.0a7. On the System page switch on "Phone and iPad page", o
 
 Deploy on the MacBook, each on its own line:
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.7.0a6, with "Scenes keep what's alive" on.
 
@@ -361,18 +361,18 @@ System should say 0.7.0a6, with "Scenes keep what's alive" on.
 
 Deploy naming the branch (each command on its own line):
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 System should say 0.7.0a5. **Run these on the MacBook** (the script lives there, not on the mini).
 
 1. System page: tick **Scenes keep what's alive** (under Swap fade). Leave and come back: still ticked. Restart BIOME: still ticked.
 2. Plant seeds / objects, Shift + scene button to save (twice to replace a saved one), change everything, then tap the scene on the Launchpad alone: the old things should fade out over about half the Swap fade, the saved ones fade in over the other half. Try Swap fade at 4 s and at 12 s.
 3. Switch off: only settings come back, as before. Scenes you saved earlier still work; ones from before 0.7.0a3 say "(alive: save again)".
-4. If it still jumps, say which instrument and the Swap fade, and run `.worktrees/macmini/deploy/macmini/macmini.sh logs 200`.
+4. If it still jumps, say which instrument and the Swap fade, and run `deploy/macmini/macmini.sh logs 200`.
 
 ## GIG-C fixes on the Mac mini (0.7.0a4)
 
@@ -380,7 +380,7 @@ Deploy as for GIG-C (below), naming the branch; the System page should say 0.7.0
 
 1. Plant things, **Save** into a free scene, tick **Keep what's alive**, change everything, tap the scene. The message line says "Scene N brought back MYCELIUM: 4 organisms ..." and the things are there.
 2. Leave the Scenes page (Back), swap Picture and Controls a few times: they stay.
-3. If anything is missing at any point, note the exact steps and run `.worktrees/macmini/deploy/macmini/macmini.sh logs 200` straight after: the log now says what was brought back and whether it dropped ("After the scene: fewer alive than saved ...", "too busy for two instruments ...").
+3. If anything is missing at any point, note the exact steps and run `deploy/macmini/macmini.sh logs 200` straight after: the log now says what was brought back and whether it dropped ("After the scene: fewer alive than saved ...", "too busy for two instruments ...").
 
 ## GIG-C: keeping what is alive in a scene on the Mac mini (0.7.0a3)
 
@@ -388,11 +388,11 @@ Deploy from the MacBook, one command at a time, naming the branch:
 
     cd ~/Biome
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 `status` and the System page should say 0.7.0a3. Your scenes from GIG-B stay as they are (the switch is off for them).
 
@@ -412,11 +412,11 @@ Deploy from the MacBook, one command at a time, naming the branch:
 
     cd ~/Biome
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 `status` and the System page should say 0.7.0a2. Headphones or speakers.
 
@@ -445,11 +445,11 @@ Deploy from the MacBook, one command at a time. `deploy` sends the branch named 
 
     cd ~/Biome
 
-    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-7bx2rk
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
-    .worktrees/macmini/deploy/macmini/macmini.sh status
+    deploy/macmini/macmini.sh status
 
 The deploy line should say "Deploying BIOME 0.7.0a1 (588e54c ...)" (or a later commit, same version); `status` and the System page should say 0.7.0a1.
 
@@ -471,9 +471,9 @@ Tested in the cloud only: files written, length right, a played note is in the f
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 Headphones or speakers. One list for ORBITAL as a whole: note anything odd; nothing needs doing in order.
 
@@ -514,7 +514,7 @@ Headphones or speakers. One list for ORBITAL as a whole: note anything odd; noth
 
 **H. Endurance**
 12. If you have time: the hour-long soak from the MacBook, BIOME stopped first
-    (`.worktrees/macmini/deploy/macmini/macmini.sh soak 60 --window --orbital`). It plays
+    (`deploy/macmini/macmini.sh soak 60 --window --orbital`). It plays
     ORBITAL by itself and prints PASSED or FAILED.
 13. Play for a while as you would: anything that sounds wrong, clicks, or that you would
     change before calling ORBITAL finished?
@@ -523,9 +523,9 @@ Headphones or speakers. One list for ORBITAL as a whole: note anything odd; noth
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. ORBITAL, on the mini's screen. Tap empty space: an object appears, as with a pad.
    Tap an object: it is selected and the details on the right show it.
@@ -541,9 +541,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. ORBITAL, Samples page on the screen. Under the grid, "Sound for:" shows Bell, Pluck,
    Glass and Low, each with its sound. Tap Glass: it lights.
@@ -559,9 +559,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. ORBITAL. Tap Shift on the Launch Control (its knobs turn paler): strips 1-4 are now
    Eccentricity, Drift and Envelope. Eccentricity right down, then add a Bell object:
@@ -581,9 +581,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. ORBITAL. Hold Shift (top left) and press an empty pad: a white attractor. Objects
    bend towards it. Strip 5 middle knob (Attraction): weaker or stronger.
@@ -602,9 +602,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. ORBITAL, add a few objects and let them play. When one settles at the sun (circling
    the four middle pads), after about 5 seconds it sinks in: a soft, low note, the sun
@@ -618,9 +618,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. ORBITAL, press an empty pad hard: the object swings in and out. Each time it swings
    closest to the sun it plays a bell note (higher the closer it gets), and a softer
@@ -645,9 +645,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. Start MYCELIUM, then Projects, Shift + SEDIMENT's pad. MYCELIUM should settle to
    the background level over about 8 seconds, with no jump.
@@ -667,9 +667,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. Projects, ORBITAL's pad. The pads go dark blue with a softly glowing sun in the
    middle four; the screen shows the same space.
@@ -692,9 +692,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. Start a MYCELIUM seed bed. Projects, Shift + SEDIMENT's pad.
 2. Controls, Memory tab: set Memory source to "Other instrument". Within a few seconds
@@ -713,9 +713,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 1. Choose MYCELIUM and plant a seed bed. Let it grow for a minute.
 2. Projects (Instruments page). Hold Shift (Launchpad top left) and press SEDIMENT's
@@ -741,9 +741,9 @@ Deploy from the MacBook, one command at a time:
 
 Deploy from the MacBook, one command at a time:
 
-    cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy
+    cd ~/Biome && deploy/macmini/macmini.sh deploy
 
-    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    deploy/macmini/macmini.sh restart
 
 Headphones, something into the line input. One list for SEDIMENT as a whole: note anything odd; nothing needs doing in order.
 
@@ -784,7 +784,7 @@ Headphones, something into the line input. One list for SEDIMENT as a whole: not
 
 **G. Endurance**
 14. If you have time: the hour-long soak from the MacBook, BIOME stopped first
-    (`.worktrees/macmini/deploy/macmini/macmini.sh soak 60 --window --sediment`). It
+    (`deploy/macmini/macmini.sh soak 60 --window --sediment`). It
     plays SEDIMENT quietly by itself with a tone on the input and prints PASSED or FAILED.
 15. Play for a while as you would: anything that sounds wrong, clicks, or that you would
     change before calling SEDIMENT finished?
@@ -1038,7 +1038,7 @@ Wi-Fi as the mini.
 
 ## MYCELIUM second growth release candidate on the Mac mini (0.4.0rc1, tonight)
 
-Deploy from the MacBook: `cd ~/Biome && .worktrees/macmini/deploy/macmini/macmini.sh deploy`.
+Deploy from the MacBook: `cd ~/Biome && deploy/macmini/macmini.sh deploy`.
 One list for everything since 0.3.15. Note anything odd; nothing here needs doing in order.
 
 **A. Second knob layer (0.3.16)**
@@ -1067,7 +1067,7 @@ One list for everything since 0.3.15. Note anything odd; nothing here needs doin
 10. Play for a while as you would: anything that sounds wrong, clicks, or that you
     would change before calling MYCELIUM finished?
 11. If you have time: the hour-long soak with the window, from the MacBook
-    (`.worktrees/macmini/deploy/macmini/macmini.sh soak 60 --window --autonomous`, BIOME
+    (`deploy/macmini/macmini.sh soak 60 --window --autonomous`, BIOME
     stopped first; it plays quietly by itself and prints PASSED or FAILED at the end).
 
 Then: approve 0.4.0 (MYCELIUM finished) and decide on Stage 3 (SEDIMENT).
@@ -1086,7 +1086,7 @@ Then: approve 0.4.0 (MYCELIUM finished) and decide on Stage 3 (SEDIMENT).
 
 ## Milestone SG-D2 test on the Mac mini (grain mode and Controls tabs, 0.3.15)
 
-Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+Deploy from the MacBook (`deploy/macmini/macmini.sh deploy`). MYCELIUM.
 
 1. Controls page: tabs along the top (Field, Moves, Sound, Strips, then one per
    species in its colour). Each tab fits without scrolling.
@@ -1111,7 +1111,7 @@ Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`).
 
 ## Milestone SG-D test on the Mac mini (Spore cloud, 0.3.14)
 
-Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+Deploy from the MacBook (`deploy/macmini/macmini.sh deploy`). MYCELIUM.
 
 1. The screen's species list has a sixth button, Spore (violet). Choose it and plant a
    few on the grid (pads or screen): after a moment you hear soft grains of the Bloom
@@ -1133,7 +1133,7 @@ Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`).
 
 ## Milestone SG-C test on the Mac mini (strip slots, 0.3.13)
 
-Deploy from the MacBook (`.worktrees/macmini/deploy/macmini/macmini.sh deploy`). MYCELIUM.
+Deploy from the MacBook (`deploy/macmini/macmini.sh deploy`). MYCELIUM.
 
 1. Controls page: five new bars "Strip 1 species" to "Strip 5 species" read Drone, Mist,
    Pluck, Pulse, Bloom. Drag Strip 1 to Pulse: Strip 4 becomes Drone (they swap).
@@ -1223,8 +1223,7 @@ Already deployed to the mini by Claude (or deploy as below). Choose MYCELIUM.
 
 ## Milestone SG-A test on the Mac mini (Movement, 0.3.6)
 
-Deploy from the MacBook (`deploy/macmini/macmini.sh deploy`, or the `.worktrees/macmini/`
-copy until that work is merged). Choose MYCELIUM. Volume low to start.
+Deploy from the MacBook (`deploy/macmini/macmini.sh deploy`). Choose MYCELIUM. Volume low to start.
 
 1. Plant five or six organisms spread over the field and let them grow for a minute.
 2. Watch the screen and the Launchpad: now and then an organism glides to a square next
@@ -1259,7 +1258,7 @@ Deploy as below (`deploy/macmini/macmini.sh deploy` from the MacBook).
 ## Milestone SL-D test on the Mac mini (record and import, 0.3.4)
 
 On the MacBook, in `~/Biome`: `deploy/macmini/macmini.sh deploy` (until the Mac mini
-deploy work is merged into this branch: `.worktrees/macmini/deploy/macmini/macmini.sh
+deploy work is merged into this branch: `deploy/macmini/macmini.sh
 deploy`). It copies this branch to the mini and restarts BIOME there; then test on the
 mini. Audio input and output must share one sample rate (48 kHz). Monitoring low to
 start.

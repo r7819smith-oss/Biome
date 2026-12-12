@@ -743,12 +743,11 @@ player) and RESONANCE. One milestone at a time, each stopping for your test.</p>
 exact copy of a commit, kept in its own folder, so you can always go back.</p>
 
 <h2>Testing a new milestone (from the MacBook)</h2>
-<p>In Terminal on the MacBook, one command at a time. Until PR 2 (the Mac mini setup) is merged, the script lives in
-<code>.worktrees/macmini/</code>:</p>
+<p>In Terminal on the MacBook, one command at a time (on the MacBook, first <code>git checkout main</code> and <code>git pull</code>):</p>
 <pre>cd ~/Biome</pre>
-<pre>.worktrees/macmini/deploy/macmini/macmini.sh deploy</pre>
-<pre>.worktrees/macmini/deploy/macmini/macmini.sh restart</pre>
-<p>After PR 2 merges, the same commands are <code>deploy/macmini/macmini.sh deploy</code> and so on. Deploy fetches the
+<pre>deploy/macmini/macmini.sh deploy</pre>
+<pre>deploy/macmini/macmini.sh restart</pre>
+<p>Deploy fetches the
 latest milestone build from GitHub, copies it to the mini, prepares it, makes it current and restarts BIOME if it
 was running. Someone must be logged in on the mini's screen, because BIOME is started in a Terminal window there
 (macOS refuses audio to programs started straight over SSH).</p>
@@ -848,6 +847,7 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 <tr><td>0.8.0a3</td><td>RESONANCE RS-C: more sources · 11 Dec</td><td>Six materials: Membrane (drum-skin modes), String (near harmonic, long) and Stone (dense, dark, short) join Wood, Glass and Metal.</td></tr>
 <tr><td>0.8.0a2</td><td>RESONANCE RS-B: coupling, bowing, Freeze · 11 Dec</td><td>Roy approved RS-A and asked what &quot;damp&quot; does.</td></tr>
 <tr><td>0.8.0a1</td><td>RESONANCE RS-A: the sculpture · 11 Dec</td><td>Roy approved the RESONANCE proposal (sixteen-object sculpture, Rhythm mode later) and RS-A.</td></tr>
+<tr><td>0.7.0</td><td>Performance stage finished · 11 Dec</td><td>Roy approved every milestone of the gig stage on the Mac mini: GIG-A to GIG-D (0.7.0a1 to 0.7.0a7).</td></tr>
 <tr><td>0.7.0a7</td><td>GIG-D: the iPad as a second player · 11 Dec</td><td>Roy approved GIG-C (0.7.0a6, the bleed) and the next step in the plan, GIG-D.</td></tr>
 <tr><td>0.7.0a6</td><td>GIG-C: scenes bleed into each other · 11 Dec</td><td>Roy tested 0.7.0a5: it still took one scene down and then brought the other up; he wants the old and new to overlap and bleed, between two MYCELIUM arrangements and between MYCELIUM and ORBITAL either way (he chose &quot;full …</td></tr>
 <tr><td>0.7.0a5</td><td>GIG-C: fade the living things, one global switch · 10 Dec</td><td>Roy tested 0.7.0a4: keeping what is alive works (&quot;this is great&quot;), but the swap of seeds and objects was nearly a jump, and he asked for one switch on the System page instead of one per scene.</td></tr>
