@@ -498,6 +498,8 @@ class InstrumentPicture(QWidget):
                 chips += [(f"Quantise {rhythm[6]}", "loop_quantise", False),
                           (f"Length {rhythm[5]} bar{'s' if rhythm[5] > 1 else ''}", "loop_length", False),
                           ("Double loop", "loop_duplicate", False)]
+                if len(rhythm) > 7:
+                    chips.append((f"Develop {rhythm[7]:.0%} (reset)", "develop_reset", rhythm[7] > 0))
             gap = 6 * self.scale
             height = min(cell * 0.78, 40 * self.scale, (cell * 8 - gap * (len(chips) - 1)) / len(chips))
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))

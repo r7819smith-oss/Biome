@@ -169,6 +169,24 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RS-E RESONANCE the loop develops by itself (0.8.0a10)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0a10. Choose RESONANCE, Rhythm mode (Shift + Record), record a bar or two.
+
+1. Development (Launch Control strip 8 bottom knob) at 0: the loop plays exactly as you played it. Raise it slowly: does it stray musically, and does it stay in time with the tempo?
+2. Tap the Launch Control Shift (or hold it while turning): knob layer 2. Strips 1-4 top knobs are Ratchet, Dropout, Displacement, Glitch; strip 1 middle is Crawl. Turn each to full with Development up: ratchets (fast repeats), missing hits, hits arriving late then back on the beat, stutters and gaps, runs of quieter hits across neighbouring objects ("spiders").
+3. Reset: Pro MK3 Shift + Quantise, or the screen chip "Develop N% (reset)". The loop should be as recorded again.
+4. Listen for: too many hits at once, anything harsh or overloading, effects that are too weak or too wild at the knob's ends, Coupling stacking with Crawl (try Coupling off with Duplicate).
+5. Not built yet: Rain and Density. Say if you want them.
+
 ## RS-D RESONANCE Rhythm mode loop on the Mac mini (0.8.0a7)
 
 Deploy on the MacBook, each on its own line:

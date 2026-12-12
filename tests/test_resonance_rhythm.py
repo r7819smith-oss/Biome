@@ -218,7 +218,7 @@ class RhythmTests(Base):
             names.append(self.r.quantise_name())
         self.assertEqual(names, ["1/8", "1/4", "1 bar", "Free", "1/16"])
         self.s.handle(ev(LPP, "press", "left_6", 127))
-        self.assertEqual((self.r.loop.bars, self.r.visual_state()["rhythm"][5:]), (4, (4, "1/16")))
+        self.assertEqual((self.r.loop.bars, self.r.visual_state()["rhythm"][5:7]), (4, (4, "1/16")))
         self.s.handle(ev(LPP, "press", "left_6", 127))
         self.assertEqual(self.r.loop.bars, 1)
         self.assertTrue(any("Quantise 1/16" in line for line in self.r._info()))
@@ -285,6 +285,68 @@ class RhythmTests(Base):
         self.s.handle(ev(LPP, "press", "left_8", 127))   # overdub on
         self.run_for(6.0)
         self.assertEqual(len(self.r.loop), 2, "replayed hits are not added again")
+
+
+class DevelopTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+        self.s.params["resonance.tempo"].set(120)
+        self.s.params["resonance.loop_bars"].set(0)
+        self.r.handle_touch("loop_record", True)
+        self.run_for(0.5)
+        for x, y in ((0, 7), (2, 5), (4, 3), (6, 1)):
+            self.press(x, y)
+            self.run_for(0.4)
+        self.r.handle_touch("loop_record", True)
+        self.assertEqual(len(self.r.loop), 4)
+
+    def count(self, seconds, **params):
+        for k, v in params.items():
+            self.s.params["resonance." + k].set(v)
+        n = len(self.strikes())
+        self.run_for(seconds)
+        return len(self.strikes()) - n
+
+    def test_development_zero_plays_what_was_recorded(self):
+        self.assertEqual(self.count(8.0), self.count(8.0), "steady, nothing extra")
+
+    def test_dropout_removes_hits_and_ratchet_adds_them(self):
+        base = self.count(16.0)
+        dropped = self.count(16.0, development=1.0, dropout=1.0, ratchet=0.0, glitch=0.0, crawl=0.0,
+                             displacement=0.0)
+        self.assertLess(dropped, base)
+        self.count(0.1, development=0.0)
+        more = self.count(16.0, development=1.0, dropout=0.0, ratchet=1.0, glitch=0.0, crawl=0.0,
+                          displacement=0.0)
+        self.assertGreater(more, base)
+
+    def test_crawl_strikes_other_objects_and_everything_is_bounded(self):
+        self.s.params["resonance.coupling"].set(0.0)
+        self.count(0.1, development=1.0, crawl=1.0, ratchet=1.0, glitch=1.0, displacement=1.0)
+        self.run_for(20.0)
+        self.assertLessEqual(len(self.r._pending), 24)
+        objs = {c[3].get("freq") for c in self.strikes()}
+        self.assertGreater(len(objs), 4)
+
+    def test_the_loop_itself_is_untouched_and_reset_brings_it_back(self):
+        before = [(h.pos, h.obj) for h in self.r.loop.hits]
+        self.count(8.0, development=1.0)
+        self.assertEqual([(h.pos, h.obj) for h in self.r.loop.hits], before)
+        self.r.handle_touch("develop_reset", True)
+        self.assertEqual(self.s.params.value("resonance.development"), 0.0)
+
+    def test_shift_pad_launch_control_shift_gives_knob_layer_2(self):
+        self.assertEqual(self.r.resolve("resonance.tension"), "resonance.tension")
+        self.r.handle_button("shift", True)
+        self.assertEqual(self.r.resolve("resonance.tension"), "resonance.ratchet")
+        self.assertEqual(self.r.resolve("resonance.movement"), "resonance.crawl")
+        self.r.handle_button("shift", False)                      # a quick tap latches it
+        self.assertEqual(self.r.resolve("resonance.damping"), "resonance.dropout")
+        self.r.handle_button("shift", True)
+        self.r.handle_button("shift", False)
+        self.assertEqual(self.r.resolve("resonance.damping"), "resonance.damping")
 
 
 if __name__ == "__main__":

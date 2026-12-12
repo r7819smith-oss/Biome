@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.8.0a10 (RESONANCE RS-E: the loop develops, 2026-12-12)
+
+- Roy approved RS-D (0.8.0a9).
+- **Development** knob (strip 8 bottom) and five effects on the loop's playback: Ratchet,
+  Dropout, Displacement, Glitch, Crawl. The recorded loop is never changed; Development 0 plays
+  it as recorded. Knob layer 2 (Launch Control Shift, held or tapped) holds the five amounts.
+  Shift + Quantise on the Launchpad, or the Develop chip, resets Development to 0.
 ## 0.8.0a9 (RESONANCE RS-D: Rhythm buttons match their labels, 2026-12-12)
 
 - Roy: the labels on the Launchpad Pro left column did not match the jobs. Shift + Record

@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+**RESONANCE RS-E: the loop develops by itself (0.8.0a10).** Roy approved RS-D (0.8.0a9) on
+2026-12-12. Built (playback only, so the loop you played is never changed and Development 0
+plays it exactly): **Development** (Launch Control strip 8 bottom, Controls > Rhythm) scales
+five effects, each with its own amount: Ratchet (a hit splits into 2-4 fast repeats),
+Dropout (hits sometimes missing), Displacement (hits arrive late by a slowly drifting amount,
+off and back on the beat), Glitch (stutters, and sudden gaps of half a beat or a beat) and
+Crawl (a hit sets off a short run across neighbouring objects, quieter each step). Extra hits
+wait in a bounded queue (24). **Knob layer 2** (Launch Control Shift, held, or a quick tap
+latches it, as in ORBITAL): strips 1-4 top Ratchet, Dropout, Displacement, Glitch; strip 1
+middle Crawl. Bring it back: Pro MK3 Shift + Quantise, or the screen/phone "Develop N% (reset)"
+chip. The screen's info shows Development. Not built: Rain and Density (left for RS-F if Roy
+wants them). WAITING FOR ROY'S TEST (TESTING.md "RS-E").
+
 **RESONANCE RS-D layout fix (0.8.0a9).** Roy tested the Pro MK3 loop buttons: labels did not
 match jobs. New layout, matching the labels: Shift + Record (left_8) turns Rhythm mode on and
 off; in Rhythm mode Record (left_8, Launch Control Record) records the loop; Clear (left_3)
