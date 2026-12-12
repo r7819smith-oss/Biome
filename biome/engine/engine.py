@@ -73,6 +73,7 @@ class AudioEngine:
         self.input_levels = [0.0, 0.0]
         self.output_levels = [0.0, 0.0]
         self.failures: list[str] = []
+        self.late_sets = 0
         # Resource monitoring (0F), from scsynth's /status.reply:
         # 1, UGens, synths, groups, SynthDefs, average CPU %, peak CPU %, rates.
         self.dsp_avg = 0.0
@@ -570,6 +571,9 @@ class AudioEngine:
             self.sample_events.put(("done", str(params[0]), buf))
 
     def _on_node_end(self, _address: str, params: list) -> None:
+        if params:       # RS-F: a synth that freed itself (silence) is forgotten: later sets are skipped
+            self._synth_defs.pop(int(params[0]), None)
+            self._note_starts.pop(int(params[0]), None)
         if params and int(params[0]) in self._sample_nodes:
             self._sample_nodes.discard(int(params[0]))
             self.sample_events.put(("end", int(params[0])))
@@ -701,6 +705,9 @@ class AudioEngine:
                 return
             self.sample_events.put(("fail", str(params[0]), buf,
                                     str(params[1]) if len(params) > 1 else ""))
+            return
+        if params and str(params[0]) == "/n_set" and "not found" in " ".join(str(p) for p in params):
+            self.late_sets += 1       # RS-F: a set that crossed a synth freeing itself: harmless
             return
         self.failures.append(" ".join(str(p) for p in params))
 

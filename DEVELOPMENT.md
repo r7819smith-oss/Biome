@@ -2,6 +2,20 @@
 
 ## Current milestone
 
+**RESONANCE RS-F: release candidate (0.8.0rc1).** Roy approved RS-E (0.8.0a10) on 2026-12-12.
+Built: **eight factory presets** (presets/resonance: Glass garden, Dry wood, Bowed metal, Stone
+hall, Strings and bells, Kit tight, Kit developing, Spiders; a test recalls each, checks every
+value is in range and plays it safely); **Launch Control knob LEDs wear the voice colour** (strips
+1-4 take the selected object's material colour; in layer 2 they show what they now control:
+Stone, rhythm orange, sample silver, Tempo/Key/Scale violet); **soak mode `--resonance`**
+(RESONANCE in front with MYCELIUM behind, swapping ORBITAL in and out every 90 s); engine fix:
+a synth that freed itself on silence is forgotten on /n_end, so later sets and releases are no
+longer sent to dead nodes (the soak showed "Node not found" errors); **player's guide**
+docs/RESONANCE-player-guide.md (the full manual PDF is on PR 3's branch and is not rebuilt here:
+RESONANCE, ORBITAL and the gig features still need adding to it). Cloud checks only: soak figures
+in TESTING.md. WAITING FOR ROY'S TEST (TESTING.md "RS-F"). Roy's question whether the front
+Clear should also stop the background is still open (behaviour unchanged).
+
 **RESONANCE RS-E: the loop develops by itself (0.8.0a10).** Roy approved RS-D (0.8.0a9) on
 2026-12-12. Built (playback only, so the loop you played is never changed and Development 0
 plays it exactly): **Development** (Launch Control strip 8 bottom, Controls > Rhythm) scales

@@ -5,6 +5,7 @@ import unittest
 
 from biome.instruments.resonance import KIT, OBJECTS, Resonance
 from biome.instruments.resonance_rhythm import GRID_BEATS, MAX_EVENTS, Loop
+from biome.instruments.resonance import MATERIAL_COLOURS
 from test_resonance import Base, LCX, LPP, ev
 
 
@@ -386,6 +387,57 @@ class DevelopTests(Base):
         self.r.parameter_changed("resonance.rhythm")
         self.s.handle(ev(LPP, "press", "track_select_2", 127))
         self.assertIn(1, self.r.muted)
+
+
+class KnobColourTests(Base):
+    def test_knobs_wear_the_selected_voice_and_follow_layer_2(self):
+        r = self.r
+        wood = r.control_colour("resonance.tension", (1, 1, 1))
+        self.press(2, 0)                                 # an object made of something else
+        obj = r.selected
+        r.materials[obj] = 2
+        self.assertEqual(r.control_colour("resonance.tension", (1, 1, 1)),
+                         tuple(c // 2 for c in MATERIAL_COLOURS[2]))
+        self.assertNotEqual(r.control_colour("resonance.ring", (1, 1, 1)), wood)
+        self.assertEqual(r.control_colour("fx.reverb_size", (9, 9, 9)), (9, 9, 9), "other knobs unchanged")
+        r.handle_button("shift", True)
+        self.assertEqual(r.control_colour("resonance.bright", (1, 1, 1)),
+                         tuple(c // 2 for c in MATERIAL_COLOURS[5]), "Stone level")
+        self.assertEqual(r.control_colour("resonance.tension", (1, 1, 1)), (100, 45, 30), "rhythm")
+        self.assertEqual(r.control_colour("resonance.modulation", (1, 1, 1)), (90, 60, 120), "tempo")
+
+
+class FactoryPresetTests(Base):
+    """RS-F: the factory presets recall, name only real parameters, stay in range and play safely."""
+
+    def test_every_factory_preset_recalls_and_plays_safely(self):
+        import tempfile
+        from pathlib import Path
+        from biome.core.presets import PresetStore
+        store = PresetStore(Path(tempfile.mkdtemp()))
+        names = [p.name for p in store.list("resonance") if p.kind == "factory"]
+        self.assertGreaterEqual(len(names), 8)
+        for name in names:
+            info = store.find("resonance", name, "factory")
+            values = store.load(info, "resonance")
+            for pid, v in values.items():
+                self.assertIn(pid, self.s.params, f"{name}: {pid}")
+                p = self.s.params[pid]
+                self.assertTrue(p.minimum <= v <= p.maximum, f"{name}: {pid}={v}")
+            self.r.release_all()
+            for pid, v in values.items():
+                self.s.set_from_screen(pid, v)
+            self.r.parameter_changed("resonance.rhythm")
+            n = len(self.strikes())
+            for x, y in ((0, 7), (2, 5), (4, 3), (6, 1), (7, 0), (1, 2)):
+                self.press(x, y)
+                self.run_for(0.3)
+            self.run_for(6.0)
+            self.assertGreater(len(self.strikes()), n, name)
+            for c in self.strikes()[n:]:
+                self.assertLessEqual(c[3]["amp"], 0.25, name)
+            self.s.set_from_screen("resonance.rhythm", 0)
+            self.r.parameter_changed("resonance.rhythm")
 
 
 if __name__ == "__main__":

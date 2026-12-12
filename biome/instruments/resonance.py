@@ -104,6 +104,8 @@ SECOND = {"tension": "ratchet", "damping": "dropout", "stiffness": "displacement
           "transfer": "sample_start", "modulation": "tempo", "bright": "level_6", "ring": "key",
           "harmonic": "scale", "noise": "loop_level"}      # knob layer 2 (Launch Control Shift)
 DEVELOPMENT_STEPS = (0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0)   # the row under the Launchpad grid
+SOUND_KNOBS = ("tension", "damping", "stiffness", "excitation", "movement", "coupling", "transfer",
+               "modulation", "bright", "ring", "harmonic", "noise")        # strips 1-4: LED = the voice
 SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
 DEV_MAX_PENDING = 24           # extra hits (ratchets, stutters, crawls) waiting to sound
 DEV_GAP = 0.0625               # beats between the fast repeats of a ratchet or a crawl
@@ -500,9 +502,26 @@ class Resonance(Instrument):
         return f"resonance.{second}" if second else pid
 
     def control_colour(self, pid: str, colour: tuple) -> tuple:
-        if self.second_layer and self.resolve(pid) != pid:
-            return tuple(min(127, int(c * 0.5 + 60)) for c in colour)
-        return colour
+        """0.8.0a11 (Roy): the Launch Control knobs take the colour of the voice they shape.
+        The sound knobs (strips 1-4) wear the material of the selected object (or Wood's
+        colour when none is selected); in knob layer 2 each knob wears the colour of what it
+        now controls: Stone for the Stone level, orange for the rhythm effects, silver for the
+        sample slice, violet for Tempo, Key and Scale. Other knobs keep their mapped colours."""
+        name = pid[len("resonance."):] if pid.startswith("resonance.") else ""
+        if name not in SECOND and name not in SOUND_KNOBS:
+            return colour
+        if self.second_layer and name in SECOND:
+            target = SECOND[name]
+            if target == "level_6":
+                return tuple(c // 2 for c in MATERIAL_COLOURS[5])
+            if target in ("sample_length", "sample_start"):
+                return (85, 88, 90)
+            if target in ("tempo", "key", "scale"):
+                return (90, 60, 120)
+            return (100, 45, 30)                     # ratchet, dropout, displacement, glitch, crawl, loop level
+        obj = self.selected if self.selected is not None else 0
+        material = self.material_of(obj) if self.selected is not None else 0
+        return tuple(c // 2 for c in MATERIAL_COLOURS[material])
 
     def toggle_coupling(self) -> None:
         """0.8.0a9 (Roy): the Duplicate button turns Coupling off and on."""

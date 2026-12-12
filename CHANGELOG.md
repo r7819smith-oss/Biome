@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.8.0rc1 (RESONANCE RS-F: presets, soak, guide, 2026-12-12)
+
+- Roy approved RS-E.
+- Eight factory presets for RESONANCE (two of them Rhythm kits).
+- Launch Control knob LEDs match the voice they control (the selected object's material) and change
+  with knob layer 2.
+- Soak test mode `--resonance` (RESONANCE with MYCELIUM and ORBITAL behind it).
+- Engine: a synth that ended by itself (silence) is no longer sent releases or settings.
+- docs/RESONANCE-player-guide.md.
 ## 0.8.0a10 (RESONANCE RS-E: the loop develops, 2026-12-12)
 
 - Roy approved RS-D (0.8.0a9).

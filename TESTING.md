@@ -169,6 +169,23 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RS-F RESONANCE release candidate on the Mac mini (0.8.0rc1)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.0rc1. Choose RESONANCE.
+
+1. Presets (Pro MK3 Sequencer button, or the Presets page): try each of the eight. Are they good starting points? The two Kit presets and Spiders turn Rhythm mode on: press Record, play a bar, press Record, then raise Development.
+2. Launch Control knob colours: strips 1-4 should wear the colour of the selected object's material (tap an object, Shift + pad to change its material: the knobs change colour). Hold or tap Shift: the knobs change to rhythm orange, silver, violet and Stone grey.
+3. Two instruments: hold Shift in the instrument chooser to keep RESONANCE playing behind MYCELIUM or ORBITAL, and the other way round. Turn Background level up to +6 dB. Run it for a while: any dropouts, clicks, or the mini getting hot? Note the DSP percentage on the System page with both running.
+4. Cloud soak results (not a hearing test): see CHANGELOG / DEVELOPMENT.
+
 ## RS-E RESONANCE the loop develops by itself (0.8.0a10)
 
 Deploy on the MacBook, each on its own line:
