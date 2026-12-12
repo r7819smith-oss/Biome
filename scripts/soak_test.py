@@ -798,6 +798,8 @@ def main() -> int:
 
     stop.set()
     time.sleep(0.3)
+    control.command("record_stop")     # the simulated hands may have left a line-in recording running
+    time.sleep(0.5)
     record_ok = True
     if args.record:
         control.command("master_record")

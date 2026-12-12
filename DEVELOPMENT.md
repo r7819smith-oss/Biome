@@ -3,8 +3,10 @@
 ## Current milestone
 
 **RESONANCE is FINISHED (0.8.0, same code as 0.8.0rc1).** Roy approved RS-A to RS-F on the mini on
-2026-12-12; DSP stays around 8-10% with two instruments running. Open items: the master recorder
-node left after a one-hour recording (cloud soak, unexplained); whether front Clear should stop
+2026-12-12; DSP stays around 8-10% with two instruments running. Open items: a recorder node
+left after the one-hour cloud soak: not a leak, the simulated hands had pressed Record and left a
+line-in recording running (it sat before the master in the server's node tree; the master recorder
+sits after it); the soak now stops it at the end; whether front Clear should stop
 the background instrument; Rain and Density not built. Roy's next idea: use the Instruments page
 to mix and mute all four engines at once (proposal needed; the engine has four lanes).
 
