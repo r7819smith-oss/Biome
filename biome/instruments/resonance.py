@@ -364,6 +364,20 @@ class Resonance(Instrument):
             self.log(f"Recording: play pads now ({self.loop.bars} bar{'s' if self.loop.bars > 1 else ''} "
                      "round). Record again to stop; what you play keeps looping.")
 
+    def intercept_shared(self, action: str) -> bool:
+        """0.8.0a8 (Roy pressed the buttons labelled Record on the Launchpad and Launch
+        Control, and got the master recording): in Rhythm mode those two Record buttons
+        record the loop. The master recording stays on the screen's REC button and the
+        phone page's Rec. On the Samples page Record still records a sound."""
+        if action == "record" and self.rhythm and self.nav_page() != "samples":
+            self.toggle_record()
+            return True
+        return False
+
+    def nav_page(self) -> str:
+        nav = getattr(self.host, "nav", None)
+        return getattr(nav, "page", "") or ""
+
     def clear_loop(self) -> None:
         self.loop.clear()
         self.log("Loop cleared.")
@@ -619,7 +633,9 @@ class Resonance(Instrument):
             if self.rhythm:
                 self.loop.resume()
                 self.log("Rhythm mode: the sculpture is a kit (top to bottom: ticks, snaps, blocks, "
-                         "kicks). Record, then play pads; Record again to stop and let it loop.")
+                         "kicks). Press Record (the Launchpad's or Launch Control's own Record button), "
+                         "then play pads; Record again to stop and let it loop. The master recording "
+                         "is the screen's REC button now.")
             else:
                 self.loop.stop()
                 self.log("Rhythm mode off (the loop is kept).")

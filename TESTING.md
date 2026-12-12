@@ -182,7 +182,7 @@ Deploy on the MacBook, each on its own line:
 System should say 0.8.0a7. Choose RESONANCE.
 
 1. Rhythm mode: Pro MK3 left_5 (or Launch Control lower button 4, or the screen's Rhythm button). The pads recolour. Press pads: bottom row should be kick-like thumps, the next row woody blocks, then glassy snaps, the top row metal ticks. Are they crisp and clicky enough, and loud enough?
-2. Record: Pro MK3 left_4 (or lower button 5). The button blinks. Play a pattern on the pads for a bar or two, then press Record again. The pattern should loop on the tempo. The line above the grid on the screen shows where the loop is (red while recording).
+2. Record (0.8.0a8): in Rhythm mode the Launchpad's own Record button (labelled Record, bottom of the left column) and the Launch Control's Record button record the loop; the master recording is the screen's top-bar REC. Pro MK3 left_4, lower button 5 and the screen Record button also work. The screen's Record button turns red and the line above the grid runs red while recording. Play a pattern for a bar or two, then press Record again: it should loop on the tempo.
 3. Tempo: Launch Control track left/right (1 bpm; hold Pro MK3 Shift for 10), or Controls > Rhythm. Loop length 1, 2 or 4 bars.
 4. Overdub: press Record again while it loops and add hits; press it again to stop. Clear loop: left_6 or lower button 6.
 5. Loop timing (strip 7 bottom): at 0 the hits snap to sixteenths, at 1 they keep your own timing. Which feels right? Loop level is strip 7 middle.

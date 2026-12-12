@@ -108,6 +108,28 @@ class RhythmTests(Base):
         self.assertEqual(self.r.materials, before)
         self.assertTrue(any("kit" in t for t in self.logged))
 
+    def test_the_record_buttons_record_the_loop_in_rhythm_mode(self):
+        """Roy pressed the buttons labelled Record and got the master recording."""
+        master = []
+        self.s.record_toggle = lambda: master.append(1)
+        self.s.handle(ev(LPP, "press", "left_8", 127))              # Launchpad Pro Record
+        self.assertEqual(master, [1], "Rhythm off: the master recording, as always")
+        self.rhythm_on()
+        self.s.handle(ev(LPP, "press", "left_8", 127))
+        self.assertTrue(self.r.loop.recording)
+        self.assertEqual(master, [1], "Rhythm on: the loop, not the master recording")
+        self.s.handle(ev(LCX, "press", "record", 127))              # Launch Control Record
+        self.assertFalse(self.r.loop.recording)
+        self.assertEqual(master, [1])
+
+    def test_on_the_samples_page_record_still_records_a_sound(self):
+        master = []
+        self.s.record_toggle = lambda: master.append(1)
+        self.rhythm_on()
+        self.s.nav.page = "samples"
+        self.assertFalse(self.r.intercept_shared("record"))
+        self.s.nav.page = "play"
+
     def test_record_needs_rhythm_mode_first(self):
         self.s.handle(ev(LPP, "press", "left_4", 127))
         self.assertFalse(self.r.loop.recording)

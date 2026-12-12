@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+**RESONANCE RS-D fix: the Record buttons record the loop (0.8.0a8).** Roy tested 0.8.0a7:
+the kit pads "play and sound good", but Record made no loop. Cause: he pressed the buttons
+*labelled* Record (Launchpad Pro MK3 left_8, Launch Control "Record"); those are the shared
+master-recording buttons (global.json), while the loop's Record sat on left_4 (labelled
+Duplicate on the Pro MK3) and lower button 5. The top-bar REC on the mini's screen is the same
+master recording (it writes a WAV to BIOME Recordings), not the loop. Fix: in Rhythm mode
+(and not on the Samples page) RESONANCE takes those two physical Record buttons for the loop
+(`intercept_shared`); the master recording stays on the screen's REC and the phone's Rec;
+with Rhythm off nothing changes. The old loop buttons still work. WAITING FOR ROY'S TEST
+(TESTING.md "RS-D").
+
+**RS-D (0.8.0a7)**: see below and CHANGELOG.
+
 **RESONANCE RS-D: Rhythm mode, the loop (0.8.0a7).** Roy approved RS-C (0.8.0a6) on
 2026-12-11 ("approved"). Built: **Rhythm mode** (Pro MK3 left_5, Launch Control lower
 button 4, screen/phone button, Controls > Rhythm): the sculpture becomes a kit by row, top

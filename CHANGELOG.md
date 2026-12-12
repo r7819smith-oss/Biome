@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.8.0a8 (RESONANCE RS-D fix: Record buttons, 2026-12-12)
+
+- Roy: Record made no loop. He pressed the buttons labelled Record on the Launchpad and the
+  Launch Control; those start the master recording. In Rhythm mode they now record the loop
+  instead (the master recording stays on the screen's REC and the phone's Rec; Rhythm off:
+  unchanged; Samples page: still records a sound).
+
 ## 0.8.0a7 (RESONANCE RS-D: Rhythm mode loop, 2026-12-11)
 
 - Roy approved RS-C.
