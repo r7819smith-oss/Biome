@@ -2,6 +2,12 @@
 
 ## Current milestone
 
+**RESONANCE is FINISHED (0.8.0, same code as 0.8.0rc1).** Roy approved RS-A to RS-F on the mini on
+2026-12-12; DSP stays around 8-10% with two instruments running. Open items: the master recorder
+node left after a one-hour recording (cloud soak, unexplained); whether front Clear should stop
+the background instrument; Rain and Density not built. Roy's next idea: use the Instruments page
+to mix and mute all four engines at once (proposal needed; the engine has four lanes).
+
 **RESONANCE RS-F: release candidate (0.8.0rc1).** Roy approved RS-E (0.8.0a10) on 2026-12-12.
 Built: **eight factory presets** (presets/resonance: Glass garden, Dry wood, Bowed metal, Stone
 hall, Strings and bells, Kit tight, Kit developing, Spiders; a test recalls each, checks every

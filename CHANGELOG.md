@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.8.0 (RESONANCE finished, 2026-12-12)
+
+- Roy approved 0.8.0rc1 on the mac mini (DSP about 8-10% with two instruments). Same code as rc1.
+- Open: the master recorder's node was still on the server after a one-hour master recording in
+  the cloud soak (not seen in short runs); front Clear does not stop the background instrument
+  (Roy has not decided).
 ## 0.8.0rc1 (RESONANCE RS-F: presets, soak, guide, 2026-12-12)
 
 - Roy approved RS-E.
