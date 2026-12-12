@@ -4,11 +4,11 @@ A standalone experimental electronic musical instrument for ambient music,
 electroacoustic composition, sound exploration and collective improvisation. It holds
 five sound environments: MYCELIUM, SEDIMENT, ORBITAL, PRISM and RESONANCE.
 
-BIOME is developed on macOS and will later run on a Raspberry Pi 5 with a Pisound and a
-touchscreen. A Novation Launchpad (Pro MK3, or X) and the Launch Control XL 3 are optional
+BIOME is developed on macOS. Its current deployment and listening-test computer is a Mac
+mini (a Raspberry Pi 5 with a Pisound was an earlier plan; see HARDWARE.md for the comparison). A Novation Launchpad (Pro MK3, or X) and the Launch Control XL 3 are optional
 controllers.
 
-**Status:** Stage 0 complete (0.1.0, approved 2026-12-02). Stage 1 complete (0.2.0, approved 2026-12-02). Stage 2 (MYCELIUM) complete (0.3.0, approved 2026-12-03). Shared sample library: SL-A to SL-D approved (0.3.4); renaming and deleting sounds (0.3.5) approved. MYCELIUM second growth: SG-A (Movement, 0.3.6) approved; SG-B (Contest, 0.3.7/0.3.10), AO-A (sound output chooser, 0.3.8), NAV-A (navigation, 0.3.9) and the Launchpad layout v2 (0.3.12) approved; SG-C (strip slots, 0.3.13) approved; SG-D (Spore cloud, 0.3.14) approved; SG-D2 (grain mode, Controls tabs, second knob layer, 0.3.15/0.3.16), SG-E (Wanderer and Resonator) and SG-F: release candidate 0.4.0rc1 waiting for Roy's test. BIOME opens a window with the
+**Status (12 December 2026):** the shared framework, MYCELIUM (0.4.3), SEDIMENT (0.5.0), the background bed, ORBITAL (0.6.0), the performance stage (recording, scenes, iPad second player, 0.7.0) and RESONANCE (0.8.0, with 0.8.1 Rain) are approved by Roy on the Mac mini. PRISM is in progress on its own branch. The full history is in [CHANGELOG.md](CHANGELOG.md) and the current milestone in [DEVELOPMENT.md](DEVELOPMENT.md). A player's manual is in `docs/manual/`. BIOME opens a window with the
 test voice (a simple tone the Launchpad plays and the Launch Control shapes) and
 MYCELIUM, whose sounding organisms you plant, prune and watch spread. The Samples page lists the sounds in `~/Music/BIOME Samples` (subfolders become categories) and plays them; Record captures line in, and Import (or dragging files onto the window) copies sounds in. There is also an audio engine check and a MIDI monitor. See [DEVELOPMENT.md](DEVELOPMENT.md).
 
@@ -23,7 +23,7 @@ You need:
    [supercollider.github.io](https://supercollider.github.io/downloads). Drag it into
    `Applications`, then **open it once** by double-clicking, so macOS approves it, and
    quit it again. BIOME starts SuperCollider's audio server by itself.
-   BIOME's window needs macOS 14 or later. On older macOS, sound, MIDI and
+   BIOME's window needs macOS 14 or later with the newest PySide6; the Mac mini (macOS 12) uses PySide6 6.9.3 instead. On older macOS, sound, MIDI and
    `./run_mac.sh play` still work.
 3. **Git.** Type `git --version` in Terminal. If macOS offers to install the command line
    developer tools, accept.

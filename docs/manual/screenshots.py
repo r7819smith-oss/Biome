@@ -89,4 +89,17 @@ win.toggle_controls(); pump(0.5); shot("sediment-controls"); win.toggle_controls
 win._show_page("instruments"); shot("instruments-bed"); win._show_page(None)
 win._show_page("system"); shot("system"); win._show_page(None)
 win._show_page("samples"); pump(2); shot("samples-grid"); win._show_page(None)
+
+# ORBITAL and RESONANCE pictures (0.8.1 manual)
+control.command("select_instrument", "orbital", False); pump(2.5)
+random.seed(5)
+for _ in range(6):
+    x, y = random.randrange(8), random.randrange(8)
+    ev(LPP, "press", "pad", 90, x, y); pump(0.1); ev(LPP, "release", "pad", 0, x, y); pump(0.1)
+pump(6)
+shot("orbital-picture")
+control.command("select_instrument", "resonance", False); pump(2.5)
+for (x, y) in ((1, 1), (3, 5), (5, 2), (6, 6), (2, 4)):
+    ev(LPP, "press", "pad", 100, x, y); pump(0.1); ev(LPP, "release", "pad", 0, x, y); pump(0.2)
+shot("resonance-picture")
 win.close(); control.stop()

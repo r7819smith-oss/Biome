@@ -1,6 +1,6 @@
 # BIOME manual
 
-`BIOME-Manual.pdf` is the player's manual and development log (current: 0.6.0a1).
+`BIOME-Manual.pdf` is the player's manual and development log (current: 0.8.1).
 
 To rebuild after a change (needs Node with Playwright for the PDF):
 

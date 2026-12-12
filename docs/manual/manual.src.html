@@ -11,7 +11,7 @@
   <div class="cover-mark">BIOME</div>
   <div class="cover-sub">Player's manual and development log</div>
   <div class="cover-meta">
-    <p>Covers BIOME <b>0.6.0a1</b> (5 December 2026)</p>
+    <p>Covers BIOME <b>0.8.1</b> (12 December 2026)</p>
     <p>MYCELIUM 0.4.3 and SEDIMENT 0.5.0 approved · two instruments at once in testing</p>
   </div>
   <img class="cover-img" src="images/mycelium-field.png" alt="">
@@ -33,11 +33,14 @@
   <li>The sample library and the sample grid</li>
   <li>The System page</li>
   <li>The phone and iPad page</li>
-  <li>Two instruments at once: the background bed <span class="tag test">in testing</span></li>
+  <li>Two instruments at once: the background bed</li>
   <li>MYCELIUM</li>
   <li>SEDIMENT</li>
+  <li>ORBITAL</li>
+  <li>RESONANCE</li>
+  <li>Playing live: recording, scenes and the iPad</li>
   <li>The test voice</li>
-  <li>What comes next: ORBITAL, RESONANCE, PRISM</li>
+  <li>What comes next: PRISM and beyond</li>
   <li>The Mac mini: deploy, updates and everyday commands</li>
   <li>Troubleshooting</li>
   <li>Development log</li>
@@ -64,9 +67,9 @@ picture.</p>
 <tr><th>Instrument</th><th>The idea</th><th>Sound process</th><th>Status</th></tr>
 <tr><td><b>MYCELIUM</b></td><td>A living ecosystem of sounding organisms that you plant, feed and prune</td><td>Generative synthesis and sampling</td><td><span class="tag ok">approved</span> 0.4.3</td></tr>
 <tr><td><b>SEDIMENT</b></td><td>A two-minute memory of what you play in, which you dig through, loop and erode</td><td>Live sampling and granular playback</td><td><span class="tag ok">approved</span> 0.5.0</td></tr>
-<tr><td><b>ORBITAL</b></td><td>Objects in orbit around a sun; their paths and near misses make the music</td><td>Physics-driven events</td><td><span class="tag plan">planned</span> next (0.6.x)</td></tr>
-<tr><td><b>RESONANCE</b></td><td>A virtual sculpture of resonating objects you strike, bow and couple</td><td>Physical modelling and resonators</td><td><span class="tag plan">planned</span></td></tr>
-<tr><td><b>PRISM</b></td><td>A lens that splits sound BIOME is already making into bands and transforms them</td><td>Spectral processing</td><td><span class="tag plan">planned</span>, last</td></tr>
+<tr><td><b>ORBITAL</b></td><td>Objects in orbit around a sun; their paths and near misses make the music</td><td>Physics-driven events</td><td><span class="tag ok">approved</span> 0.6.0</td></tr>
+<tr><td><b>RESONANCE</b></td><td>A virtual sculpture of resonating objects you strike, bow and couple</td><td>Physical modelling and resonators</td><td><span class="tag ok">approved</span> 0.8.0</td></tr>
+<tr><td><b>PRISM</b></td><td>A lens that splits sound BIOME is already making into bands and transforms them</td><td>Spectral processing</td><td><span class="tag test">being built</span> (separate branch, not in this version)</td></tr>
 </table>
 
 <p>The guiding idea from the design specification: BIOME should feel like an instrument you explore, not
@@ -74,16 +77,20 @@ software you operate. Every instrument is played from the same places (the Launc
 Control's strips, the touch screen), and navigation is the same in all of them, so the differences you feel
 are in how the pads and lights respond to the music, not in where the buttons are.</p>
 
-<p>BIOME is developed and tested on a Mac. The Mac mini is now its instrument computer; a Raspberry Pi 5 with a
-Pisound is still the long-term option and will be decided later (Stage 8).</p>
+<p>BIOME is developed and tested on a Mac. The Mac mini is its instrument computer and the target for every listening
+test; a Raspberry Pi 5 with a Pisound was an earlier plan and is kept only as history.</p>
 
 <h2>What is new in this version</h2>
 <ul>
-<li><b>0.6.0a1, two instruments at once</b> <span class="tag test">in testing</span>: one instrument can keep
-playing in the background (the "bed") while you play another in front. See chapter 11.</li>
-<li><b>0.5.0, SEDIMENT finished</b> <span class="tag ok">approved</span> 5 December 2026.</li>
-<li>Since 0.4.x: the sample grid with recording, deleting and trimming on the pads; your own access code for
-the phone page; updates from GitHub on the mini.</li>
+<li><b>0.8.1, RESONANCE</b> <span class="tag ok">approved 0.8.0</span>: struck sculpture, bowing, coupling,
+Rhythm mode, live input; 0.8.1 adds Rain. Chapter 15.</li>
+<li><b>0.7.0, playing live</b> <span class="tag ok">approved</span>: record BIOME's output, eight scenes (that can
+bring organisms and objects back), and the iPad as a second player. Chapter 16.</li>
+<li><b>0.6.0, ORBITAL</b> <span class="tag ok">approved</span>: objects orbiting a sun. Chapter 14.</li>
+<li><b>Background bed</b> <span class="tag ok">approved</span>: one instrument keeps playing behind another.
+Chapter 11.</li>
+<li>Earlier: SEDIMENT (0.5.0), the sample grid with recording and trimming, your own access code for the phone
+page, updates from GitHub on the mini.</li>
 </ul>
 </section>
 
@@ -128,7 +135,7 @@ the current value), and presets glide between settings.</li>
 playing can never pile up and overload the computer.</li>
 <li><b>Self-repair.</b> If the audio server stops, BIOME restarts it within a few seconds, keeping volume and
 mute. If audio cannot start at all, the window and controllers still work and say why.</li>
-<li><b>Lanes</b> (new in 0.6.0a1): each instrument plays into its own lane, mixed in before the effects, the
+<li><b>Lanes</b> (since 0.6.0a1; a fourth lane since 0.7.0): each instrument plays into its own lane, mixed in before the effects, the
 recorder and the safety stage. That is what lets two instruments sound at once.</li>
 </ul>
 
@@ -157,7 +164,7 @@ or any other project.</p>
 
 <table class="data">
 <tr><th>Item</th><th>Role</th><th>Notes</th></tr>
-<tr><td>Mac mini (Late 2014, macOS Monterey 12.7.6, <code>mini.local</code>)</td><td>The instrument computer: every milestone is tested here</td><td>Code is deployed to it from the MacBook (chapter 16)</td></tr>
+<tr><td>Mac mini (Late 2014, macOS Monterey 12.7.6, <code>mini.local</code>)</td><td>The instrument computer: every milestone is tested here</td><td>Code is deployed to it from the MacBook (chapter 19)</td></tr>
 <tr><td>MacBook Pro 14" (M1 Pro)</td><td>Development, deploying to the mini</td><td>Can also run BIOME itself with <code>./run_mac.sh</code></td></tr>
 <tr><td>Behringer UMC22</td><td>Audio in and out</td><td>Set as the Mac's default input and output, both at 48 kHz</td></tr>
 <tr><td>Novation Launchpad Pro MK3</td><td>The main pad controller</td><td>Programmer mode, velocity and polyphonic pressure (set Aftertouch to polyphonic on the device's Setup page)</td></tr>
@@ -183,7 +190,7 @@ microphone cannot feed back by accident. Use headphones if you do.</li>
 <h1><span class="n">4</span>The screen</h1>
 
 <figure><img src="images/mycelium-field.png" class="shot"><figcaption>The play screen with MYCELIUM's picture
-(rendered from 0.6.0a1). Top: the instrument button, status lights, audio load (DSP) and MUTE. Left: the
+(rendered from 0.8.1). Top: the instrument button, status lights, audio load (DSP) and MUTE. Left: the
 instrument's picture. Right: level meters, what is happening, Presets and All notes off. Bottom: the message line
 and the Controls, Samples and System buttons.</figcaption></figure>
 
@@ -210,7 +217,7 @@ the one the Launchpad's arrows are on.</figcaption></figure>
 
 <h2>The Instruments page</h2>
 <figure><img src="images/instruments-bed.png" class="shot"><figcaption>The Instruments page with SEDIMENT in front
-and MYCELIUM playing in the background. ORBITAL, PRISM and RESONANCE are still silent placeholders.</figcaption></figure>
+and MYCELIUM playing in the background. ORBITAL and RESONANCE are playable; PRISM is still a placeholder in this version.</figcaption></figure>
 <p>Tap a tile to switch: the current instrument fades out within about a second, the next starts, and each
 instrument keeps its own settings. "Keep current playing" and "Stop background" are for the background bed
 (chapter 11).</p>
@@ -357,7 +364,7 @@ original stays. <b>Note</b> (or Fixed Length again) cancels.</li>
 <!-- =============================================================== -->
 <section>
 <h1><span class="n">9</span>The System page</h1>
-<figure><img src="images/system-tall.png" class="shot"><figcaption>The System page (rendered from 0.6.0a1 in the
+<figure><img src="images/system-tall.png" class="shot"><figcaption>The System page (rendered from 0.8.1 in the
 cloud, so it shows "no sample rate" and no update buttons; on the mini these show real values).</figcaption></figure>
 <table class="data">
 <tr><th>Setting</th><th>What it does</th></tr>
@@ -370,7 +377,7 @@ cloud, so it shows "no sample rate" and no update buttons; on the mini these sho
 <tr><td>Screen updates</td><td>How often the screen redraws (15 or 30 a second); the sound is not affected</td></tr>
 <tr><td>Phone and iPad page</td><td>On/off, the address and your access code (chapter 10)</td></tr>
 <tr><td>Choose access code</td><td>Type 4 to 8 digits; it stays until you change it. Leave it empty for a new random code</td></tr>
-<tr><td>Check for update, Download, Restart into, Go back</td><td>Updates from GitHub, on the mini (chapter 16)</td></tr>
+<tr><td>Check for update, Download, Restart into, Go back</td><td>Updates from GitHub, on the mini (chapter 19)</td></tr>
 <tr><td>Diagnostics (right side)</td><td>Version, audio state and sample rate, audio load, late messages, slowest control pass, memory, controllers, the sample library summary and recent messages</td></tr>
 </table>
 <p>Input gain and dry monitoring are on the screen only, never on the phone page, because of the feedback risk.</p>
@@ -397,8 +404,8 @@ the phone page yet.</p>
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">11</span>Two instruments at once: the background bed <span class="tag test">in testing</span></h1>
-<p class="note">Built as 0.6.0a1 on 5 December 2026 and tested in the cloud; waiting for your test on the mini.
+<h1><span class="n">11</span>Two instruments at once: the background bed <span class="tag ok">approved</span></h1>
+<p class="note">Built as 0.6.0a1 on 5 December 2026 and since approved on the mini.
 Your idea: "set up a MYCELIUM seed bed and then move to SEDIMENT to add some sampled loops over what it
 develops."</p>
 
@@ -426,10 +433,8 @@ background tile says "Playing in the background".</p>
 <li>The delay and reverb follow the instrument in front.</li>
 <li>If the computer stays too busy (audio load over 85% for 5 seconds), the background fades out and a message
 says why. Please note what the mini's audio load shows with two instruments.</li>
-<li>Next step, <b>BG-B</b> <span class="tag plan">planned</span>: SEDIMENT can record the background instrument
-into its memory, so you can dig through what MYCELIUM played.</li>
-<li>Seen while making this manual: in the cloud rendering, the long "SEDIMENT + MYCELIUM" label runs into the
-status lights at the top of the window. Worth a look on the mini's screen.</li>
+<li><b>SEDIMENT can record the background instrument</b> into its memory (0.6.0a2), so you can dig through what the background played.</li>
+<li>With a background instrument the top bar is wide at 800x480; it fits the mini's own window.</li>
 </ul>
 </section>
 
@@ -590,7 +595,126 @@ with their length.</p>
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">14</span>The test voice</h1>
+<h1><span class="n">14</span>ORBITAL <span class="tag ok">approved 0.6.0</span></h1>
+<figure><img src="images/orbital-picture.png" class="shot"><figcaption>ORBITAL with six objects, trails and closest-pass rings (MYCELIUM behind it).</figcaption></figure>
+<p>Objects circle a sun in the middle of the pads. Each one hums all the time and plays a note when it passes
+closest to the sun, and when it collides with another. You play by placing, throwing and steering objects, then
+listen to what the orbits make. Approved on the mini on 10 December 2026.</p>
+<ul>
+<li><b>Objects:</b> press an empty pad to place one; a harder press launches it faster. Up to eight, in four
+colour families: <b>Bell, Pluck, Glass and Low</b>. The row under the grid chooses the family for the next object.</li>
+<li><b>Select</b> an object by pressing it: the screen shows its family, speed, distance from the sun and sound.
+<b>Clear</b>, then its pad, removes it. An object that settles into the sun sinks in after about 5 seconds
+(<i>Sun absorbs after</i>, Space tab).</li>
+<li><b>Forces:</b> <b>Shift</b> + an empty pad places an attractor; Shift + it again turns it into a repulsor.
+Clear + pad removes it. Pressing a selected object's pad harder pushes it. <b>Fixed Length</b> locks an orbit into
+a circle, <b>Play</b> freezes everything, <b>Duplicate</b> copies the selected object.</li>
+<li><b>Notes:</b> Scale and Key are on the Controls page (Notes tab). <b>Quantise</b> (left column, fifth
+button) lines notes up to the Tempo (Launch Control track left and right). Quantise is off at start.</li>
+<li><b>Launch Control:</b> tap <b>Shift</b> for the second knob layer: Eccentricity (round or stretched
+orbits), Drift and Envelope (short or long notes) for each family. Strip 6 bottom is Spatial movement; strip 7
+middle is Diffusion (each note becomes a soft, slightly detuned cluster) and bottom is Pitch range. Upper buttons
+mute a family; Shift + upper switches the family to its sample; lower buttons lock a family's orbits. Strip 8
+middle is Global activity.</li>
+<li><b>Sounds:</b> on the Samples page the <b>Sound for:</b> row gives each family (Bell, Pluck, Glass, Low) its
+own library sound. Choose the voice, then a sound, then <b>Use for</b>.</li>
+<li><b>On the screen:</b> tap to place or select, drag and let go to throw (a dashed line shows the throw).
+Buttons beside the picture: Attractor, Clear, Freeze, Lock orbit, Duplicate. A faint ring marks where an object
+last passed closest.</li>
+<li><b>Presets:</b> Still orbit, Slow bells, Pluck lattice, Glass storm, Deep marimba, Drift fog, Sample walk.</li>
+</ul>
+<p>An hour-long soak passed in the cloud (0 late messages, no leaked voices), and you approved it on the mini.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">15</span>RESONANCE <span class="tag ok">approved 0.8.0</span></h1>
+<figure><img src="images/resonance-picture.png" class="shot"><figcaption>RESONANCE: sixteen objects, glowing as they ring; the buttons on the left are Material, Silence, Silence all, Freeze, Rhythm, Record and Clear loop.</figcaption></figure>
+<p>A sculpture of sixteen struck objects, each a block of 2 x 2 pads. Press a pad and an object rings; it nudges
+its neighbours; you can bow it, freeze it, or turn the whole sculpture into a rhythm kit that develops by itself.
+Approved on the mini on 12 December 2026 (DSP about 8 to 10% with two instruments); 0.8.1 is a small follow-up
+(Rain). A fuller guide is <code>docs/RESONANCE-player-guide.md</code>.</p>
+<h2>The pads</h2>
+<ul>
+<li>Within a block the pad says <b>where</b> you strike: lower pads near the centre (warm), upper pads near the
+edge (bright). Harder is louder. Pitch follows Key and Scale: bottom-left is lowest, each row up is higher.</li>
+<li><b>Shift + pad</b> changes the object's material: Wood, Glass, Metal, Membrane, String, Stone.</li>
+<li><b>Clear, then a pad</b> silences that one object. <b>Hold a pad and press harder</b> to bow it so it keeps
+singing. <b>Freeze</b> keeps everything ringing until you press it again.</li>
+<li><b>Coupling</b> (strip 2 middle): a strike moves its four neighbours a little later, and they pass it on,
+weaker. Energy transfer and Energy movement shape how far and how.</li>
+</ul>
+<h2>What strikes the objects</h2>
+<ul>
+<li><b>Strike with</b> Click or Sample (Launch Control lower 2). To choose the sample: Samples page, tap a sound,
+then <b>Use for Strike</b>.</li>
+<li><b>Live input</b> (lower 1, off at every start; use headphones) makes objects that already sound ring along
+with what comes in. <b>Input strikes</b> (lower 3) lets a sudden sound, such as a clap, strike the selected object;
+Input strike sensitivity is strip 5 middle. The input is never recorded into the loop.</li>
+</ul>
+<h2>Rhythm mode</h2>
+<p><b>Shift + Record</b> (or Launch Control lower 4) turns it on: the sculpture becomes a short, crisp kit (ticks on
+the top row, then snaps, blocks and kicks). Press <b>Record</b>, play pads, press Record again: the hits loop on the
+Tempo (1, 2 or 4 bars) and Record again adds more. <b>Clear</b> clears the loop. <b>Quantise</b> steps Free, 1/16,
+1/8, 1/4, 1 bar; <b>Fixed Length</b> steps 1, 2, 4 bars. <b>Development</b> (strip 8 bottom, or the row under the
+grid) makes the loop develop by itself: ratchets, dropouts, late hits, glitches and crawling runs. At 0 the loop plays
+exactly as you played it. <b>Rain</b> and <b>Rain density</b> (knob layer 2) add scattered hits and are off by default.
+Scenes keep the loop.</p>
+<h2>Launch Control</h2>
+<ul>
+<li>Strips 1-4 top: Tension, Damping, Stiffness, Excitation. Middle: Energy movement, Coupling, Energy transfer,
+Modulation. Bottom: Brightness, Ring, Harmonicity, Noise. The knob lights wear the colour of the selected object's material.</li>
+<li><b>Shift</b> (hold, or tap to latch) gives layer 2: Ratchet, Dropout, Displacement, Glitch; Crawl, sample slice
+length and start, Tempo; Stone level, Key, Scale, Loop level.</li>
+<li>Faders 1-5: levels of Wood, Glass, Metal, Membrane, String; 6 delay; 7 reverb; 8 master (Shift + fader 8: the
+background level, up to +6 dB). Upper 1-6 mute a material; upper 7 <b>Silence all</b> (also silences the
+background instrument); upper 8 resets Development.</li>
+</ul>
+<h2>Presets and company</h2>
+<p>Eight presets: Glass garden, Dry wood, Bowed metal, Stone hall, Strings and bells, Kit tight, Kit developing,
+Spiders. RESONANCE plays well in front of or behind MYCELIUM or ORBITAL (Shift when you pick the other
+instrument, chapter 11). The phone and iPad page draws the sculpture and plays it (tap; hold to bow).</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">16</span>Playing live: recording, scenes and the iPad <span class="tag ok">approved 0.7.0</span></h1>
+<p>The performance stage, approved piece by piece on the mini on 10 and 11 December 2026.</p>
+<h2>Recording what you hear</h2>
+<p>The <b>REC</b> button beside MUTE, on the screen and on the phone and iPad page, records what BIOME sends to
+the speakers as a 24-bit stereo WAV, with the running time on the button. Press again to stop. Files go to
+<code>~/Music/BIOME Recordings</code>, named like <code>BIOME 2026-12-10 21-04-42.wav</code>, apart from your sample
+library. The take includes the master volume and Mute, so it is exactly what is heard. It stops by itself after
+2 hours or when the disk is nearly full, and refuses to start below 500 MB free. (The line-in recorder on the
+Samples page is a different thing and is unchanged.)</p>
+<h2>Scenes</h2>
+<p>Eight scenes, each a whole-rig snapshot: the front instrument, the background instrument (or none), every
+setting of both, their chosen sounds and the background level. Master volume and Mute are never in a scene.
+Recalling one changes the rig over the <b>Swap fade</b> (System page).</p>
+<ul>
+<li><b>Launchpad Pro:</b> right-hand buttons 1 to 6 are scenes 1 to 6. Tap to recall; <b>Shift</b> + tap to save
+(a second Shift + tap within 4 seconds replaces a saved scene). Dim: empty; blue: saved; white: last recalled.</li>
+<li><b>Screen:</b> the <b>Scenes</b> button under Presets. Tap a scene to recall; Save, Rename, Clear (Clear and
+replacing a saved slot ask for a second tap).</li>
+<li><b>Phone and iPad:</b> the Scenes tab recalls scenes 1 to 8 and has <b>Save here</b>.</li>
+<li>Scenes are kept in <code>scenes.json</code> beside your settings, written safely; a damaged file is left alone
+and the slots start empty. There are no scene buttons on the Launchpad X or Launch Control yet.</li>
+</ul>
+<h2>Scenes that keep what is alive</h2>
+<p>One switch on the System page, <b>Scenes keep what's alive</b> (off by default), brings MYCELIUM's organisms and
+ORBITAL's objects back with a scene. With it on, a recall <b>blends</b>: the old instances keep sounding while the
+new ones fade in over the Swap fade, on a fourth audio lane. If the audio load is above about 68%, no lane is
+free, or SEDIMENT or the test voice is involved, it falls back to a short quiet dip instead.</p>
+<h2>The iPad as a second player</h2>
+<p>The phone and iPad page (chapter 10) now also draws and plays ORBITAL: tap to place or select, drag from an
+object to throw it, and use the Attractor, Clear, Freeze, Lock orbit and Duplicate buttons. It also plays
+RESONANCE. Switching instruments, input gain, deleting and files stay on the main screen. Everything stays behind
+your access code, on the local network only.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">17</span>The test voice</h1>
 <p>The Stage 0 test tone, kept as a simple check that sound, pads and knobs work. Pads play one note each (rows
 in fourths from C2); velocity sets the level and pressure opens the filter; up to 8 voices. The Launch Control's
 top row shapes it (cutoff, width, movement rate and depth, attack, release, pressure amount, transpose); fader 1
@@ -599,25 +723,22 @@ is its level. Presets: Soft swell, Low drone, Bright pluck. The play button on t
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">15</span>What comes next <span class="tag plan">planned</span></h1>
-<p>Agreed with you on 5 December 2026 (design spec revisions R10 and R11). One milestone at a time, each stopping
-for your test.</p>
+<h1><span class="n">18</span>What comes next <span class="tag plan">planned</span></h1>
+<p>Done and approved: the background bed, ORBITAL, the performance stage (recording, scenes, the iPad as a second
+player) and RESONANCE. One milestone at a time, each stopping for your test.</p>
 <table class="data">
 <tr><th>Order</th><th>Step</th><th>What it brings</th></tr>
-<tr><td>1</td><td><b>BG-A</b> <span class="tag test">in testing</span></td><td>One instrument keeps playing in the background (0.6.0a1, chapter 11)</td></tr>
-<tr><td>2</td><td><b>BG-B</b></td><td>SEDIMENT can record the background instrument into its memory</td></tr>
-<tr><td>3</td><td><b>ORBITAL</b> (OR-A to OR-F, 0.6.x)</td><td>The pads are space with a sun in the middle; up to 8 objects in four families; each hums, and plays a note at its closest pass; orbits and collisions. Shift + pad makes an attractor (again: a repulsor); Clear then pad removes; soft bouncing edges; new objects start in orbit; Quantise off at start; regions after 0.6.0. Ideas from CHRONOS (time and clock) go inside it</td></tr>
-<tr><td>4</td><td><b>Performance stage</b></td><td>Short and gig-focused: scenes, recording BIOME's own output, bringing back a living MYCELIUM field</td></tr>
-<tr><td>5</td><td><b>RESONANCE</b></td><td>The directly played instrument: resonating objects you excite by touch, sound or input, with RIPPLE and LATTICE folded in</td></tr>
-<tr><td>6</td><td><b>PRISM</b></td><td>Reshaped as a lens that splits and transforms sound BIOME is already making; last, after a load check on the mini</td></tr>
+<tr><td>Now</td><td><b>PRISM</b> <span class="tag test">being built</span></td><td>A lens that splits sound BIOME is already making (or the line in) into eight bands and transforms them: freeze, stretch, smear, scatter. Sources are separate switches; the line in is off at every start. Not part of this version</td></tr>
+<tr><td>Next</td><td><b>Mixer</b></td><td>A level and mute for every instrument on the Instruments page, so four or five can play at once (the engine needs a fifth lane)</td></tr>
+<tr><td>Later</td><td>Connections stage</td><td>Climate and modulation between instruments, Digitone MIDI, terrain morphing</td></tr>
 <tr><td>Later</td><td>Shared features</td><td>TERRAIN, ENTANGLE and WEATHER become features every instrument can use; GHOST and RELAY wait</td></tr>
-<tr><td>Stage 7-8</td><td>Refinement and final hardware</td><td>Long improvisation sessions, then the decision between the Mac mini and a Raspberry Pi 5 with Pisound and touchscreen</td></tr>
+<tr><td>Much later</td><td>FRAMED visuals, refinement</td><td>An optional audience visualiser, long improvisation sessions</td></tr>
 </table>
 </section>
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">16</span>The Mac mini: deploy, updates and everyday commands</h1>
+<h1><span class="n">19</span>The Mac mini: deploy, updates and everyday commands</h1>
 <p>The mini is BIOME's instrument computer. It never has its own edited copy of the code: every release on it is an
 exact copy of a commit, kept in its own folder, so you can always go back.</p>
 
@@ -671,7 +792,7 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">17</span>Troubleshooting</h1>
+<h1><span class="n">20</span>Troubleshooting</h1>
 <table class="data">
 <tr><th>Problem</th><th>What to do</th></tr>
 <tr><td>"could not run at the requested sample rate", or no audio after changing devices</td><td>In Audio MIDI Setup set the input and output to 48,000 Hz (for the UMC22, both "USB Audio CODEC" entries). On the mini avoid HDMI audio</td></tr>
@@ -690,7 +811,7 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">18</span>Development log</h1>
+<h1><span class="n">21</span>Development log</h1>
 <p>BIOME was built in small milestones, each stopped for your test and approval. Version numbers: <b>a</b> and
 <b>b</b> are work in progress, <b>rc</b> a release candidate, and a plain number an approved release. All dates are
 2026.</p>
@@ -705,7 +826,10 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 <tr><td>MYCELIUM second growth</td><td>SG-A Movement, SG-B Contest, AO-A output chooser, NAV-A navigation, layout v2, SG-C strip slots, SG-D Spore cloud, SG-D2 grain mode and tabs, SG-E Wanderer and Resonator, SG-F release candidate, WEB-A phone page, own knobs per voice, NAV-B calmer growth and page buttons</td><td>0.3.6 to 0.4.3rc1</td><td>4 Dec (0.4.3 stable)</td></tr>
 <tr><td>Updates</td><td>UPD-A updates from GitHub on the mini</td><td>0.4.4rc1</td><td>5 Dec (with 0.5.0)</td></tr>
 <tr><td>3 SEDIMENT</td><td>SD-A memory, SD-B playing, SD-C fossils and loops, SD-D shaping, layout 2, SD-E picture, SD-F release candidate; sample grid SP-A, SP-B, SP-C trimming; own access code</td><td>0.5.0a1 to 0.5.0</td><td>5 Dec</td></tr>
-<tr><td>Two instruments at once</td><td>BG-A background bed</td><td>0.6.0a1</td><td><span class="tag test">in testing</span></td></tr>
+<tr><td>Two instruments at once</td><td>BG-A background bed</td><td>0.6.0a1 to 0.6.0a2</td><td>6 Dec</td></tr>
+<tr><td>4 ORBITAL</td><td>OR-A objects, OR-B notes, sun absorbs, OR-C forces, OR-D shaping, a sound for each voice, OR-E picture and touch, release candidate</td><td>0.6.0a3 to 0.6.0</td><td>10 Dec</td></tr>
+<tr><td>Performance (GIG)</td><td>GIG-A master recording, GIG-B scenes, GIG-C what is alive, GIG-D the iPad as a second player</td><td>0.7.0a1 to 0.7.0</td><td>10 to 11 Dec</td></tr>
+<tr><td>5 RESONANCE</td><td>RS-A sculpture, RS-B coupling and bowing, RS-C materials, live input and phone page, RS-D Rhythm mode, RS-E the loop develops, RS-F presets and soak</td><td>0.8.0a1 to 0.8.0</td><td>12 Dec (0.8.1 follow-up)</td></tr>
 </table>
 
 <h2>Every version</h2>
@@ -717,7 +841,7 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 <h2>How it was tested</h2>
 <ul>
 <li><b>Automatic tests</b> run in the cloud with a real SuperCollider server (on a silent dummy sound card): 531
-tests at 0.6.0a1.</li>
+tests at 0.6.0a1; 881 at 0.8.1, all passing, including the real-server ones.</li>
 <li><b>Soak tests</b> play BIOME by itself for an hour with simulated controllers and screen touches, and check for
 late messages, slow passes and voices left over. Each instrument's release candidate passed one: MYCELIUM
 (autonomous), SEDIMENT (worst pass 59.5 ms, no late messages) and the bed (a 2-minute trial).</li>
@@ -739,7 +863,7 @@ machine). Your 60-minute Mac soak passed with 30 late messages and one 436 ms co
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">19</span>Where things are kept</h1>
+<h1><span class="n">22</span>Where things are kept</h1>
 <table class="data">
 <tr><th>What</th><th>Where</th></tr>
 <tr><td>Your sounds</td><td><code>~/Music/BIOME Samples</code> (Recorded, Imported, Fossils, Trimmed inside)</td></tr>
