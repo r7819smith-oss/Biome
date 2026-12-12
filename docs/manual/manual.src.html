@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>BIOME Player's Manual</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<section class="cover">
+  <div class="cover-mark">BIOME</div>
+  <div class="cover-sub">Player's manual and development log</div>
+  <div class="cover-meta">
+    <p>Covers BIOME <b>0.8.1</b> (12 December 2026)</p>
+    <p>MYCELIUM 0.4.3 and SEDIMENT 0.5.0 approved · two instruments at once in testing</p>
+  </div>
+  <img class="cover-img" src="images/mycelium-field.png" alt="">
+  <div class="cover-foot">Written from the repository's own documents (README, DESIGN_SPEC, ARCHITECTURE,
+  DEVELOPMENT, CHANGELOG, TESTING, MAC_MINI) and the controller mapping files. The source of this manual is
+  <code>docs/manual/</code> in the BIOME repository.</div>
+</section>
+
+<section class="toc">
+<h1>Contents</h1>
+<ol>
+  <li>What BIOME is</li>
+  <li>How BIOME is built</li>
+  <li>Your setup: computers, sound and controllers</li>
+  <li>The screen</li>
+  <li>Getting around: navigation on the Launchpad</li>
+  <li>The Launch Control XL 3</li>
+  <li>Presets</li>
+  <li>The sample library and the sample grid</li>
+  <li>The System page</li>
+  <li>The phone and iPad page</li>
+  <li>Two instruments at once: the background bed</li>
+  <li>MYCELIUM</li>
+  <li>SEDIMENT</li>
+  <li>ORBITAL</li>
+  <li>RESONANCE</li>
+  <li>Playing live: recording, scenes and the iPad</li>
+  <li>The test voice</li>
+  <li>What comes next: PRISM and beyond</li>
+  <li>The Mac mini: deploy, updates and everyday commands</li>
+  <li>Troubleshooting</li>
+  <li>Development log</li>
+  <li>Where things are kept</li>
+</ol>
+<div class="key">
+  <p><b>How to read the status marks.</b> <span class="tag ok">approved</span> means you have played it and
+  approved it. <span class="tag test">in testing</span> means it is built and passes the automatic tests in the
+  cloud, but you have not tried it on your own hardware yet. <span class="tag plan">planned</span> means agreed
+  but not built.</p>
+</div>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">1</span>What BIOME is</h1>
+
+<p>BIOME is a standalone instrument for ambient music, electroacoustic composition, sound exploration and
+improvisation. It holds five sound environments that share one set of controllers, one screen, one sample
+library and one audio safety stage, but each has its own musical idea, its own way of playing and its own
+picture.</p>
+
+<table class="data">
+<tr><th>Instrument</th><th>The idea</th><th>Sound process</th><th>Status</th></tr>
+<tr><td><b>MYCELIUM</b></td><td>A living ecosystem of sounding organisms that you plant, feed and prune</td><td>Generative synthesis and sampling</td><td><span class="tag ok">approved</span> 0.4.3</td></tr>
+<tr><td><b>SEDIMENT</b></td><td>A two-minute memory of what you play in, which you dig through, loop and erode</td><td>Live sampling and granular playback</td><td><span class="tag ok">approved</span> 0.5.0</td></tr>
+<tr><td><b>ORBITAL</b></td><td>Objects in orbit around a sun; their paths and near misses make the music</td><td>Physics-driven events</td><td><span class="tag ok">approved</span> 0.6.0</td></tr>
+<tr><td><b>RESONANCE</b></td><td>A virtual sculpture of resonating objects you strike, bow and couple</td><td>Physical modelling and resonators</td><td><span class="tag ok">approved</span> 0.8.0</td></tr>
+<tr><td><b>PRISM</b></td><td>A lens that splits sound BIOME is already making into bands and transforms them</td><td>Spectral processing</td><td><span class="tag test">being built</span> (separate branch, not in this version)</td></tr>
+</table>
+
+<p>The guiding idea from the design specification: BIOME should feel like an instrument you explore, not
+software you operate. Every instrument is played from the same places (the Launchpad's pads, the Launch
+Control's strips, the touch screen), and navigation is the same in all of them, so the differences you feel
+are in how the pads and lights respond to the music, not in where the buttons are.</p>
+
+<p>BIOME is developed and tested on a Mac. The Mac mini is its instrument computer and the target for every listening
+test; a Raspberry Pi 5 with a Pisound was an earlier plan and is kept only as history.</p>
+
+<h2>What is new in this version</h2>
+<ul>
+<li><b>0.8.1, RESONANCE</b> <span class="tag ok">approved 0.8.0</span>: struck sculpture, bowing, coupling,
+Rhythm mode, live input; 0.8.1 adds Rain. Chapter 15.</li>
+<li><b>0.7.0, playing live</b> <span class="tag ok">approved</span>: record BIOME's output, eight scenes (that can
+bring organisms and objects back), and the iPad as a second player. Chapter 16.</li>
+<li><b>0.6.0, ORBITAL</b> <span class="tag ok">approved</span>: objects orbiting a sun. Chapter 14.</li>
+<li><b>Background bed</b> <span class="tag ok">approved</span>: one instrument keeps playing behind another.
+Chapter 11.</li>
+<li>Earlier: SEDIMENT (0.5.0), the sample grid with recording and trimming, your own access code for the phone
+page, updates from GitHub on the mini.</li>
+</ul>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">2</span>How BIOME is built</h1>
+
+<p>You do not need this chapter to play, but it explains why BIOME behaves as it does (why it never jumps in
+level, why the screen can stall without the sound stopping, and why a crash of the audio server is
+survivable).</p>
+
+<h2>Two programs working together</h2>
+<div class="arch">
+  <div class="box py"><b>BIOME (Python)</b>
+    <div class="inner">
+      <div class="mini">Screen<br><small>draws pictures, sends your touches</small></div>
+      <div class="arrow">⇄</div>
+      <div class="mini strong">Control thread<br><small>owns all state: instruments, parameters, presets, LEDs</small></div>
+      <div class="arrow">⇄</div>
+      <div class="mini">MIDI<br><small>Launchpad, Launch Control</small></div>
+    </div>
+  </div>
+  <div class="down">control messages (OSC, on the computer only) ↓ &nbsp;&nbsp; ↑ levels and analysis</div>
+  <div class="box sc"><b>SuperCollider audio server (scsynth)</b>
+    <div class="chain">input → instruments, each in its own lane → mix → delay and reverb → recorder → <b>safety stage</b> → output</div>
+  </div>
+</div>
+
+<ul>
+<li><b>All sound is made in SuperCollider's audio server.</b> BIOME's Python program never touches audio
+itself; it sends the server short instructions ("start this voice", "move this setting there"). This keeps the
+sound steady even when the screen is busy.</li>
+<li><b>One control thread owns everything.</b> The screen, the phone page and the controllers all ask it to do
+things; none of them changes the music directly. That is why touching the screen and a knob at the same time
+never fight.</li>
+<li><b>The safety stage is always last.</b> It removes DC offset, applies the master volume (−18 dB at start),
+fades in at start, mutes within about 10 ms, and limits the output to −1 dBFS. Every sound, from every
+instrument, passes through it.</li>
+<li><b>Nothing jumps.</b> Knobs glide to their new value, faders use soft takeover (they only act once they pass
+the current value), and presets glide between settings.</li>
+<li><b>Bounded voices.</b> Each instrument has limits on how many sounds can play or fade at once, so fast
+playing can never pile up and overload the computer.</li>
+<li><b>Self-repair.</b> If the audio server stops, BIOME restarts it within a few seconds, keeping volume and
+mute. If audio cannot start at all, the window and controllers still work and say why.</li>
+<li><b>Lanes</b> (since 0.6.0a1; a fourth lane since 0.7.0): each instrument plays into its own lane, mixed in before the effects, the
+recorder and the safety stage. That is what lets two instruments sound at once.</li>
+</ul>
+
+<h2>Where the layout lives</h2>
+<p>Which knob does what is not written into the program. It is in plain text files in
+<code>config/controllers/mappings/</code>: <code>global.json</code> for the controls that are the same everywhere
+(navigation, mute, master volume, presets, recording) and one file per instrument
+(<code>mycelium.json</code>, <code>sediment.json</code>). Moving a control means editing those files, not the code.
+Platform differences (Mac, Mac mini, Pi) live in <code>config/*.json</code>.</p>
+
+<h2>Software</h2>
+<table class="data">
+<tr><th>Part</th><th>Version</th><th>Why</th></tr>
+<tr><td>Python</td><td>3.12</td><td>The MIDI library has no build for newer Python yet</td></tr>
+<tr><td>SuperCollider</td><td>current stable (3.14.1 on the mini)</td><td>The audio server; BIOME starts and stops it itself</td></tr>
+<tr><td>PySide6 (window)</td><td>6.12.1 on the MacBook, 6.9.3 on the mini</td><td>6.12 needs macOS 14; the mini runs macOS 12</td></tr>
+<tr><td>python-osc, mido, python-rtmidi</td><td>1.10.3, 1.3.3, 1.5.8</td><td>Talking to the audio server and to the controllers</td></tr>
+</table>
+<p>BIOME reads sound files itself (no extra sound-file library), and it does not depend on Slowmorph, GENVOLVE
+or any other project.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">3</span>Your setup: computers, sound and controllers</h1>
+
+<table class="data">
+<tr><th>Item</th><th>Role</th><th>Notes</th></tr>
+<tr><td>Mac mini (Late 2014, macOS Monterey 12.7.6, <code>mini.local</code>)</td><td>The instrument computer: every milestone is tested here</td><td>Code is deployed to it from the MacBook (chapter 19)</td></tr>
+<tr><td>MacBook Pro 14" (M1 Pro)</td><td>Development, deploying to the mini</td><td>Can also run BIOME itself with <code>./run_mac.sh</code></td></tr>
+<tr><td>Behringer UMC22</td><td>Audio in and out</td><td>Set as the Mac's default input and output, both at 48 kHz</td></tr>
+<tr><td>Novation Launchpad Pro MK3</td><td>The main pad controller</td><td>Programmer mode, velocity and polyphonic pressure (set Aftertouch to polyphonic on the device's Setup page)</td></tr>
+<tr><td>Novation Launch Control XL 3</td><td>Knobs, faders and buttons</td><td>BIOME uses its DAW mode; encoders turn in relative steps, so they never jump</td></tr>
+<tr><td>Novation Launchpad X</td><td>Optional alternative</td><td>Supported in code; fewer buttons, so some jobs are on the screen only; not yet tested on hardware</td></tr>
+</table>
+
+<h2>Sound in and out</h2>
+<ul>
+<li><b>Input and output must run at the same sample rate.</b> Set both to 48,000 Hz in Audio MIDI Setup. If they
+differ, SuperCollider will not start.</li>
+<li>On the mini, <b>do not use HDMI audio</b>: the audio server starts but never answers on it.</li>
+<li>The mini's own line-in and speaker also work (both at 48 kHz) once something is plugged into the line-in
+socket. Choose them on the System page (Sound in, Sound out).</li>
+<li>BIOME never passes the input straight to the output unless you turn on <b>Dry monitoring</b>, so a
+microphone cannot feed back by accident. Use headphones if you do.</li>
+<li>The first time BIOME uses the input, macOS asks whether Terminal may use the microphone: say OK.</li>
+</ul>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">4</span>The screen</h1>
+
+<figure><img src="images/mycelium-field.png" class="shot"><figcaption>The play screen with MYCELIUM's picture
+(rendered from 0.8.1). Top: the instrument button, status lights, audio load (DSP) and MUTE. Left: the
+instrument's picture. Right: level meters, what is happening, Presets and All notes off. Bottom: the message line
+and the Controls, Samples and System buttons.</figcaption></figure>
+
+<table class="data">
+<tr><th>Part</th><th>What it does</th></tr>
+<tr><td>Instrument button (top left)</td><td>Opens the Instruments page. With a background instrument playing it shows both names, front first (for example "SEDIMENT + MYCELIUM")</td></tr>
+<tr><td>Status lights</td><td>Audio, Launch Control, Launchpad: green when connected. DSP: the audio server's load; amber or red when the computer is working hard</td></tr>
+<tr><td>MUTE</td><td>Silences everything within about 10 ms. Keyboard: <kbd>M</kbd></td></tr>
+<tr><td>Picture</td><td>Each instrument's own picture, which you can touch to play</td></tr>
+<tr><td>Controls / Picture</td><td>Swaps the picture for the instrument's settings as bars in tabs (and back). Chord on the Launchpad does the same</td></tr>
+<tr><td>Meters</td><td>Input left and right (after input gain) and output left and right</td></tr>
+<tr><td>Presets</td><td>Opens the Presets page (chapter 7)</td></tr>
+<tr><td>All notes off</td><td>Releases everything that is sounding</td></tr>
+<tr><td>Samples, System</td><td>Open those pages (chapters 8 and 9)</td></tr>
+</table>
+
+<p><b>Bars:</b> drag left or right; a bar moves only by the distance you drag, so touching one never makes it
+jump. <b>Keyboard:</b> <kbd>M</kbd> mute, <kbd>F</kbd> full screen, <kbd>Esc</kbd> leave a page or full screen.
+Closing the window fades out and stops everything safely.</p>
+
+<figure><img src="images/mycelium-controls-drone.png" class="shot"><figcaption>Controls view: the settings in
+tabs. MYCELIUM has Field, Moves, Sound and Strips, then a coloured tab per species. The highlighted bar is
+the one the Launchpad's arrows are on.</figcaption></figure>
+
+<h2>The Instruments page</h2>
+<figure><img src="images/instruments-bed.png" class="shot"><figcaption>The Instruments page with SEDIMENT in front
+and MYCELIUM playing in the background. ORBITAL and RESONANCE are playable; PRISM is still a placeholder in this version.</figcaption></figure>
+<p>Tap a tile to switch: the current instrument fades out within about a second, the next starts, and each
+instrument keeps its own settings. "Keep current playing" and "Stop background" are for the background bed
+(chapter 11).</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">5</span>Getting around: navigation on the Launchpad</h1>
+
+<p>The Launchpad Pro's top row and the two arrows at the top of the left column are navigation in every
+instrument. Buttons are lit brightly when they do something at that moment and dimly otherwise. Each page button
+pressed again returns to the instrument.</p>
+
+{{LP_GLOBAL}}
+
+<table class="data">
+<tr><th>Button (printed label)</th><th>Job</th></tr>
+<tr><td>◄ ► ▲ ▼</td><td>Move whatever the screen shows: on the picture, a white square on the field (hides after 10 s); on Controls, the highlighted bar (◄ ► change tab); on the Instruments page, the cursor; on the Samples page, the selected slot</td></tr>
+<tr><td>Session</td><td><b>OK</b>: act on the square, grab the highlighted bar (then ◄ ► change its value), switch to the instrument under the cursor, or play the selected sound</td></tr>
+<tr><td>Note</td><td><b>Back</b>: clear the square, let go of a bar, close a page, cancel a question</td></tr>
+<tr><td>Chord</td><td>Picture or Controls on the main screen</td></tr>
+<tr><td>Custom</td><td>Samples page (the sample grid)</td></tr>
+<tr><td>Sequencer</td><td>Presets page</td></tr>
+<tr><td>Projects</td><td>Instruments page: the instruments light up on the top pad row; press one to switch</td></tr>
+<tr><td>Record (bottom of left column)</td><td>Record line in to the sample library (on the Samples page it arms the selected slot instead)</td></tr>
+<tr><td>Right column, bottom two</td><td>All notes off, then Mute</td></tr>
+<tr><td>Shift (top-left corner)</td><td>Each instrument's modifier: freeze in MYCELIUM, keep a fossil in SEDIMENT; on the Instruments page, keep the current instrument playing</td></tr>
+</table>
+
+<h2>Launchpad X</h2>
+<p>The X has fewer buttons: the four arrows move, Session is OK, Note is Back, Custom opens Samples and Capture
+MIDI opens Presets. With no Chord, Sequencer or Projects buttons, OK while playing acts on the field square, or
+opens the page used last. Its side buttons 7 and 8 are All notes off and Mute. MYCELIUM's species and freeze are
+on the screen; SEDIMENT's fossils 1-6 are on its side buttons 1-6.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">6</span>The Launch Control XL 3</h1>
+
+<p>Each instrument lays out the eight strips in its own way (see its chapter), but some controls are the same
+everywhere:</p>
+<table class="data">
+<tr><th>Control</th><th>Job, in every instrument</th></tr>
+<tr><td>Fader 8</td><td>Master volume (soft takeover: move it past the current value to pick it up)</td></tr>
+<tr><td>Lower button 7</td><td>All notes off</td></tr>
+<tr><td>Lower button 8</td><td>Mute</td></tr>
+<tr><td>Page up / page down</td><td>Previous / next preset</td></tr>
+<tr><td>Record</td><td>Record line in to the sample library</td></tr>
+<tr><td>Shift, tapped</td><td>Switches the knobs to their second layer (knob lights go paler); tap again to go back. A tap latches because the Launch Control keeps Shift + turn for its own display and sends BIOME nothing</td></tr>
+<tr><td>Shift held + fader 8</td><td>Background level, when an instrument plays in the background (<span class="tag test">in testing</span>; please check whether the Launch Control sends the fader while its Shift is held. Launchpad Shift + fader 8 works too)</td></tr>
+</table>
+<p>While you move a knob or fader, the picture shows its name and value in its colour.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">7</span>Presets</h1>
+<p>Each instrument has its own presets. Open the page with <b>Presets</b> on the screen or <b>Sequencer</b> on
+the Launchpad; step through them with the Launch Control's page up and page down.</p>
+<ul>
+<li><b>Recall</b> glides the sound to the new settings rather than jumping. <b>Defaults</b> returns to the
+instrument's starting settings.</li>
+<li><b>Save</b> overwrites your current preset; <b>Save as new</b> names it for you; you can also rename,
+duplicate or delete.</li>
+<li>Master volume is never part of a preset.</li>
+<li>Presets remember the sounds an instrument uses (MYCELIUM's species sounds) and SEDIMENT's fossils.</li>
+<li>Your presets are kept in <code>~/Library/Application Support/BIOME/presets/</code>, never in the code, so
+updates never touch them.</li>
+</ul>
+<table class="data">
+<tr><th>Instrument</th><th>Factory presets</th></tr>
+<tr><td>MYCELIUM</td><td>Sparse dew, Dense mat, Pulse colony, Glass garden, Still pond, Field walk, Grain garden</td></tr>
+<tr><td>SEDIMENT</td><td>Clear water, Slow strata, Crumbling, Reverse tide, Dust and echo, Deep layers, Short memory</td></tr>
+<tr><td>Test voice</td><td>Soft swell, Low drone, Bright pluck</td></tr>
+</table>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">8</span>The sample library and the sample grid</h1>
+
+<p>All instruments share one sample library: the folder <code>~/Music/BIOME Samples</code>. Subfolders become
+categories. BIOME reads WAV and AIFF files at any sample rate (it plays them at the right pitch; files with more
+than two channels play their first two). Short sounds are loaded whole; sounds over 20 seconds stream from disk.
+The sample memory limit is 256 MB on the Mac. BIOME also has five short demo sounds of its own.</p>
+
+<p>Folders BIOME creates inside the library: <b>Recorded</b> (your line-in recordings), <b>Imported</b> (copies
+of imported files), <b>Fossils</b> (SEDIMENT's kept moments, as stereo WAV) and <b>Trimmed</b> (trimmed copies).</p>
+
+<figure><img src="images/samples-grid.png" class="shot"><figcaption>The Samples page: 64 slots, the same on the
+screen and on the Launchpad's pads, each sound in its own colour.</figcaption></figure>
+
+<h2>Choosing and listening</h2>
+<p>Open the grid with <b>Custom</b> on the Launchpad (or Samples on the screen). The first time, it fills itself
+from the library: demo sounds first, then your recordings and imports. Your files stay where they are; the grid
+is just a small list (<code>sample-grid.json</code>) kept beside BIOME's settings.</p>
+<ul>
+<li><b>Press a pad</b> (or tap a tile) to select it and hear it; again to stop. The selected one pulses.</li>
+<li>The arrows move around the grid. <b>Session</b> plays the selected slot; pressed again while it plays, it
+gives the sound to the voice the screen names ("Use for Mist"). <b>Shift + ◄ ►</b> choose that voice.</li>
+<li><b>Note</b> or <b>Custom</b> returns to playing; the instrument keeps sounding while you browse.</li>
+<li>On the screen, hold a tile to rename or delete the sound. Your own sounds go to the Trash (you can put them
+back); demo sounds only leave their slot.</li>
+<li>The <b>Audition level</b> bar sets how loud sounds play here (−18 to +6 dB); BIOME remembers it.</li>
+</ul>
+
+<h2>Recording into a slot (no holding needed)</h2>
+<ol>
+<li>Select a pad.</li>
+<li>Press <b>Record</b> (bottom of the left column): the slot is <b>armed</b>. The whole grid becomes an input level
+meter (green rising, amber, red at the top) and the slot blinks. You hear the input at −12 dB (or your dry
+monitoring level if higher), so you know what you are about to record. Press another pad to move the target.</li>
+<li>Press <b>Record</b> again: recording starts (the slot blinks fast red).</li>
+<li>Press <b>Record</b> a third time: it stops, and the take stays in that slot.</li>
+</ol>
+<p><b>Note</b> cancels while armed. Recording over a slot that has a sound keeps the old file in the library.</p>
+
+<h2>Deleting</h2>
+<p>Select a pad, press <b>Clear</b>: it asks "Delete …?" (the pad blinks orange). <b>Clear</b> again or
+<b>Session</b> deletes; <b>Note</b> cancels.</p>
+
+<h2>Importing</h2>
+<p>Press <b>Import</b> on the screen, or drag files or folders onto the window. Files are copied into
+<b>Imported</b>; the first goes into the selected slot if it is empty, the rest into the next empty slots. A full
+slot is never overwritten.</p>
+
+<h2>Trimming a sound</h2>
+<figure class="half"><img src="images/trim.png" class="shot"><figcaption>Trimming on the screen: drag the green
+start and red end lines.</figcaption></figure>
+<p>Select a sound and press <b>Fixed Length</b> (or <b>Trim</b> on the screen). The 64 pads become the sound from
+start (top left) to end (bottom right), lit by how loud each part is; the kept part is bright. The sound loops
+between the start (green pad) and the end (red pad) while you change them.</p>
+<ul>
+<li><b>Press a pad</b>: the nearer of start or end moves there. <b>Shift + pad</b> always moves the end.</li>
+<li><b>◄ ►</b> fine-tune the blinking one (an eighth of a pad; with Shift a whole pad); <b>▲ ▼</b> switch
+between start and end.</li>
+<li><b>Session</b> saves a copy, "<i>name</i> trim.wav", in the Trimmed folder, and it takes the slot; the
+original stays. <b>Note</b> (or Fixed Length again) cancels.</li>
+<li>Sounds up to 5 minutes long can be trimmed.</li>
+</ul>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">9</span>The System page</h1>
+<figure><img src="images/system-tall.png" class="shot"><figcaption>The System page (rendered from 0.8.1 in the
+cloud, so it shows "no sample rate" and no update buttons; on the mini these show real values).</figcaption></figure>
+<table class="data">
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Sound out</td><td>Tap to step through the Mac's outputs, or "the Mac's setting". BIOME follows the Mac's output when you plug in headphones or change it in Sound settings (a short gap while the audio server restarts). If the chosen output is unplugged, BIOME uses the Mac's setting and says so</td></tr>
+<tr><td>Sound in</td><td>The same for the input: the Mac's setting, the UMC22 ("USB Audio CODEC") or the mini's own line-in. If a pair cannot run together, BIOME goes back to the last pair that worked and says so</td></tr>
+<tr><td>Input gain</td><td>Level of the input going into BIOME (the input meters show it after the gain)</td></tr>
+<tr><td>Dry monitoring</td><td>Sends the input straight to the outputs. Off at first: with speakers it can feed back, so use headphones</td></tr>
+<tr><td>Background level <span class="tag test">in testing</span></td><td>How loud the background instrument is: −6 dB to start; off at the bottom</td></tr>
+<tr><td>Picture</td><td>On: the instrument's picture on the play screen. Off: the bars only, which saves processing</td></tr>
+<tr><td>Screen updates</td><td>How often the screen redraws (15 or 30 a second); the sound is not affected</td></tr>
+<tr><td>Phone and iPad page</td><td>On/off, the address and your access code (chapter 10)</td></tr>
+<tr><td>Choose access code</td><td>Type 4 to 8 digits; it stays until you change it. Leave it empty for a new random code</td></tr>
+<tr><td>Check for update, Download, Restart into, Go back</td><td>Updates from GitHub, on the mini (chapter 19)</td></tr>
+<tr><td>Diagnostics (right side)</td><td>Version, audio state and sample rate, audio load, late messages, slowest control pass, memory, controllers, the sample library summary and recent messages</td></tr>
+</table>
+<p>Input gain and dry monitoring are on the screen only, never on the phone page, because of the feedback risk.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">10</span>The phone and iPad page</h1>
+<figure><img src="images/ipad-controls.png" class="shot"><figcaption>MYCELIUM on an iPad (from 0.4.1rc2): the field
+on the left, and the Controls, Presets and Sounds panels on the right.</figcaption></figure>
+<ol>
+<li>On the System page switch <b>Phone and iPad page</b> on. It shows an address such as
+<code>http://mini.local:8765</code>.</li>
+<li>Open that address in Safari on an iPhone or iPad on the same Wi-Fi.</li>
+<li>Type your access code once (set it with <b>Choose access code</b>). A changed code asks each phone once more.</li>
+</ol>
+<p>The page fits the screen without scrolling: the field (tap a square to plant, as on the screen), the species
+and Freeze, small meters, Mute, and three panels: <b>Controls</b> (the same tabs as the Controls page, plus a
+Main tab for the volume), <b>Presets</b> (recall, defaults, save, save as new) and <b>Sounds</b> (the same 64 tiles
+as the sample grid: tap to hear, then "Use for …"). It only answers devices on your home network, and only after
+the code. It is off until you switch it on, and BIOME remembers the choice. SEDIMENT's picture is not drawn on
+the phone page yet.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">11</span>Two instruments at once: the background bed <span class="tag ok">approved</span></h1>
+<p class="note">Built as 0.6.0a1 on 5 December 2026 and since approved on the mini.
+Your idea: "set up a MYCELIUM seed bed and then move to SEDIMENT to add some sampled loops over what it
+develops."</p>
+
+<figure><img src="images/sediment-picture.png" class="shot"><figcaption>SEDIMENT in front, MYCELIUM in the
+background: the instrument button shows both names and the message line says which is where.</figcaption></figure>
+
+<h2>On the Launchpad</h2>
+<ol>
+<li>Play the first instrument (for example plant a MYCELIUM seed bed and let it grow).</li>
+<li>Press <b>Projects</b> (Instruments page). Hold <b>Shift</b> (top-left) and press another instrument's pad
+(or OK). The one you were playing carries on by itself, a little quieter; the new one is in front with the pads,
+knobs and lights.</li>
+<li><b>Background level:</b> hold Shift and move fader 8, or use the System page. −6 dB to start; off at the bottom.</li>
+<li><b>Back and forth:</b> on the Instruments page the background instrument's pad is brighter. Press it to bring
+it to the front (the other fades out). With Shift held, the two change places.</li>
+<li><b>Stop it:</b> on the Instruments page press <b>Clear</b>, then the background instrument's pad.</li>
+</ol>
+<h2>On the screen</h2>
+<p>On the Instruments page tap <b>Keep current playing</b>, then a tile. <b>Stop background</b> fades it out. The
+background tile says "Playing in the background".</p>
+<h2>Good to know</h2>
+<ul>
+<li>One background instrument at a time.</li>
+<li>Mute and All notes off act on both.</li>
+<li>The delay and reverb follow the instrument in front.</li>
+<li>If the computer stays too busy (audio load over 85% for 5 seconds), the background fades out and a message
+says why. Please note what the mini's audio load shows with two instruments.</li>
+<li><b>SEDIMENT can record the background instrument</b> into its memory (0.6.0a2), so you can dig through what the background played.</li>
+<li>With a background instrument the top bar is wide at 800x480; it fits the mini's own window.</li>
+</ul>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">12</span>MYCELIUM <span class="tag ok">approved 0.4.3</span></h1>
+<p class="lead">Living sound ecosystems. Sounding organisms grow on an 8 x 8 field. You plant them, feed them and
+prune them; they spread, mutate, move, fight and die, and the field slowly plays and changes itself.</p>
+
+<h2>The field</h2>
+<ul>
+<li><b>Plant:</b> press an empty pad (or tap the screen) to plant the chosen species there. Velocity sets how
+strong it starts.</li>
+<li><b>Pitch:</b> each column is a note of the scale; each row up is two scale notes higher, from C2 at the
+bottom left (in the chosen key). Organisms sit left to right in the stereo field by column.</li>
+<li><b>Select:</b> press an organism. The screen then shows its energy, age and what its neighbours do to it
+("Neighbours: brighter, fed").</li>
+<li><b>Feed:</b> press harder on an organism (pressure feeds it).</li>
+<li><b>Remove:</b> hold an organism for 0.6 seconds, or hold <b>Clear</b> and press it to remove it at once.</li>
+<li><b>Freeze:</b> hold <b>Shift</b> and press an organism: it stops changing.</li>
+<li><b>Copy:</b> hold <b>Duplicate</b> and press an organism: a copy appears on a free square beside it.</li>
+</ul>
+
+<h2>The ecosystem</h2>
+<table class="data">
+<tr><th>Behaviour</th><th>What happens</th><th>Controlled by</th></tr>
+<tr><td>Growth and life</td><td>Organisms fade in as they grow and out as they weaken. A dying one leaves a four-second fading tail</td><td>Growth (down to 0.05: very slow, with fade-ins up to 30 s), Lifespan, Population limit</td></tr>
+<tr><td>Spreading</td><td>Grown organisms infect neighbouring squares with weaker, mutated copies; some take hold</td><td>Spread, Mutation, Resources</td></tr>
+<tr><td>Spores</td><td>Natural deaths leave spores that regrow while few organisms live, so a field left alone never dies out</td><td>Resources</td></tr>
+<tr><td>Harmony</td><td>Neighbours pull each other into tune; crowded organisms weaken</td><td>Harmony (harmonic attraction)</td></tr>
+<tr><td>Neighbour reactions</td><td>Drones feed, Mists darken, Blooms brighten, Plucks and Pulses excite. Faint lines on the screen show who reacts</td><td>automatic</td></tr>
+<tr><td>Movement</td><td>Now and then an organism glides to a free square over 3 seconds; its sound moves across the stereo field, and its note changes when it arrives</td><td>Movement (0 = still), Movement on/off</td></tr>
+<tr><td>Contest</td><td>Neighbouring groups of different species roll dice (d20, plus a little for energy, plus 3 for each extra member). The loser's organisms next to the winner turn into the winner's species over 15 seconds, colour and sound crossfading. One species may rule for a while, never predictably. Each roll appears in the message line</td><td>Contest (how often), Contest on/off</td></tr>
+<tr><td>Build-up</td><td>After a preset, the defaults or an empty field, MYCELIUM can start calm and reach full activity over the time you set. Organisms you plant yourself are never removed by it</td><td>Build-up (Field tab, 0-10 minutes, off by default)</td></tr>
+</table>
+
+<h2>The eight species</h2>
+<table class="data species">
+<tr><th>Species</th><th>Colour</th><th>Sound</th><th>Its own knobs (layer 1 / layer 2)</th></tr>
+<tr><td><b>Drone</b></td><td><span class="sw" style="background:#78c846"></span>moss green</td><td>Soft growing tones</td><td>Motion, Shimmer, Sub / Drift, Width, Fade</td></tr>
+<tr><td><b>Mist</b></td><td><span class="sw" style="background:#6e96dc"></span>blue-grey</td><td>Breathing filtered noise</td><td>Breath, Air, Focus / Width, Swell, Detune</td></tr>
+<tr><td><b>Pluck</b></td><td><span class="sw" style="background:#f08c28"></span>amber</td><td>Resonant plucks now and then</td><td>Activity, Ring, Body / Echo, Width, Detune</td></tr>
+<tr><td><b>Pulse</b></td><td><span class="sw" style="background:#e64682"></span>rose</td><td>Soft rhythmic pulses in time with each other; with Chaos up they bounce like dropped balls</td><td>Chaos, Gate, Swing / Accent, Width, Tone</td></tr>
+<tr><td><b>Bloom</b></td><td><span class="sw" style="background:#96e1d2"></span>pale teal</td><td>Slowly evolving glassy harmonics</td><td>Motion, Chord, Unfold / Width, Fade, Detune</td></tr>
+<tr><td><b>Spore cloud</b></td><td><span class="sw" style="background:#b978eb"></span>violet</td><td>Tiny grains of a sound from the library, pitched by where it grows; more energy, more grains</td><td>Density, Grain size, Octave / Spray, Position, Pitch scatter</td></tr>
+<tr><td><b>Wanderer</b></td><td><span class="sw" style="background:#cdc8b9"></span>pale stone</td><td>Walks slowly through a recording (up to 5 minutes)</td><td>Drift, Smear, Reach / Pitch scatter, Reverse, Width</td></tr>
+<tr><td><b>Resonator</b></td><td><span class="sw" style="background:#ebcd3c"></span>gold</td><td>Strikes tuned resonators with short slices of a sound</td><td>Strikes, Ring, Metal / Damping, Width, Detune</td></tr>
+</table>
+<ul>
+<li><b>Grain mode:</b> any species can play grains of a sound instead of its synth. Switch with Shift + the
+strip's upper button (on the second knob layer), or the species' Sound switch on its Controls tab. In grains,
+the knobs are Density, Grain size, Octave / Spray, Position, Pitch scatter.</li>
+<li><b>Choosing sounds:</b> on the Samples page, select a sound and "Use for …" the species. Presets remember a
+sound for every species.</li>
+<li>Tone and Octave for each species are on its Controls tab.</li>
+</ul>
+
+<h2>Strip slots</h2>
+<p>MYCELIUM's five Launch Control strips each play one species, Drone, Mist, Pluck, Pulse and Bloom by default,
+saved in presets. Knobs, fader, buttons and lights follow the species and take its colour. To change a strip:
+hold a species button (row under the Launchpad grid) and press another strip's seed button, and the two strips
+swap; or on the Launch Control, hold Shift and press page up/down to step the species on the strip you touched
+last; or use the Strips tab. A species is never on two strips at once.</p>
+
+{{LP_MYCELIUM}}
+{{LC_MYCELIUM}}
+
+<h2>Key, scale and tempo</h2>
+<p>Scales: minor pentatonic, major pentatonic, Dorian and the harmonic series. Step the scale with
+<b>Quantise</b> on the Launchpad or the Launch Control's track ◄ ►; with Shift, Quantise steps the key. Key,
+scale, Pulse tempo and the effects are also on the Sound tab.</p>
+
+<h2>The picture</h2>
+<p>Organisms are drawn as coloured circles with a halo for their energy, on ground that follows the Resources
+setting; a soft halo shows the reverb. The panel beside the field shows contests under way, with their rolls
+and how far each conversion has gone, and how many contests have been won.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">13</span>SEDIMENT <span class="tag ok">approved 0.5.0</span></h1>
+<p class="lead">Audio memory and erosion. SEDIMENT listens to the input and keeps the last two minutes. The
+Launchpad is a map of that memory; you play moments of it back as clouds of grains, loop them, keep the best as
+fossils, and let the older layers wear away.</p>
+
+<h2>The memory</h2>
+<ul>
+<li>The <b>top row</b> is the newest 15 seconds; each row below is 15 seconds older. Sound enters at the top right
+and settles down the grid.</li>
+<li>A pad lights by how loud that moment was, from dark earth (quiet) to ochre (bright sound). Silence is dark.</li>
+<li><b>Memory length</b> (30-120 s) rescales the grid. <b>Memory in</b> sets how much of the input is recorded.</li>
+<li>While SEDIMENT's layers are loud, the input is recorded a little quieter, so speakers playing into a
+microphone cannot build up.</li>
+</ul>
+
+<h2>Playing</h2>
+<ul>
+<li><b>Press a lit pad:</b> that moment comes back as a cloud of small grains, looping a short stretch around it.
+Hold to keep it going; let go and it fades out (Release). A firmer press is denser and slightly louder.</li>
+<li><b>Four layers</b> can play at once, each in its colour (teal, rose, violet, green). The held pad pulses in its
+layer's colour and the light follows that moment down the grid as it ages. A fifth press takes over the quietest
+layer.</li>
+<li><b>Loop between two pads:</b> hold a pad and press another in the same row: that layer loops the stretch
+between them, and its other end glows.</li>
+<li><b>Touch the picture:</b> touch a band to bring that moment back (as the pad under it), or a gold stone to play
+a fossil.</li>
+</ul>
+
+<h2>Fossils</h2>
+<ul>
+<li><b>While a pad is playing, press Shift</b>: what it plays is kept as a fossil (the whole loop if you are
+looping, up to 30 s). Shift + pad also keeps that moment.</li>
+<li>The row under the grid holds eight fossils, lit gold. Press one to play it like a pad. Shift or Clear + a fossil
+button forgets it. Fader 5 is the fossil level.</li>
+<li>A silent moment is not kept ("Nothing kept: … is silent there"). A new fossil's button flashes white.</li>
+<li>Each fossil is also saved as a stereo WAV in the library's <b>Fossils</b> folder, so any instrument can use it.
+Presets remember fossils.</li>
+</ul>
+
+<h2>The left column</h2>
+<table class="data">
+<tr><th>Printed label</th><th>SEDIMENT job</th></tr>
+<tr><td>Clear</td><td>Hold + pad stops that layer; hold + fossil forgets it</td></tr>
+<tr><td>Duplicate</td><td><b>Latch</b>: pads keep playing after you let go; press again to stop</td></tr>
+<tr><td>Quantise</td><td><b>Reverse</b>: the next presses play backwards</td></tr>
+<tr><td>Fixed Length</td><td><b>Loop length</b>: free, 1, 2 or 4 beats at the Tempo (brighter for longer)</td></tr>
+<tr><td>Play</td><td><b>Hold still</b>: the map stops moving so you can find a sound; recording carries on underneath (also the Launch Control's Play)</td></tr>
+</table>
+
+{{LP_SEDIMENT}}
+{{LC_SEDIMENT}}
+
+<h2>Shaping</h2>
+<table class="data">
+<tr><th>Setting</th><th>What it does</th></tr>
+<tr><td>Speed, Grain size, Scatter</td><td>Per layer: how fast it reads, how long the grains are, how far they scatter</td></tr>
+<tr><td>Direction, Tone, Width</td><td>Per layer (Shift layer): forwards through slow to backwards; dark to thin; stereo width</td></tr>
+<tr><td>Erosion</td><td>Older moments wear: grains drop out, the sound darkens and crumbles, older rows dim. Fossils never wear</td></tr>
+<tr><td>Resample</td><td>What you play is written back into the memory, building layers; capped well below feedback and limited</td></tr>
+<tr><td>Saturation</td><td>Soft saturation: warmth, then grit</td></tr>
+<tr><td>Movement</td><td>Layers drift slowly around the stereo field</td></tr>
+<tr><td>Pitch drift</td><td>A slow wander, up to a semitone</td></tr>
+<tr><td>Diffusion</td><td>Smears each layer's sound into a soft blur (all-pass diffusion)</td></tr>
+<tr><td>Tempo</td><td>For Loop length; 90 bpm to start; track ◄ ► on the Launch Control</td></tr>
+</table>
+<p>At most 8 released layers fade out together; one more cuts the oldest fade short, so fast playing with a long
+Release cannot pile up voices.</p>
+
+<figure><img src="images/sediment-controls.png" class="shot"><figcaption>SEDIMENT's Controls tabs: Memory, Shaping,
+Layer 1-4 and Space.</figcaption></figure>
+
+<h2>The picture</h2>
+<p>A cross-section of earth: eight bands, newest at the top, laid out like the pads. Each band draws the sound's
+waveform in earth to ochre (brighter sound is more ochre). With Erosion up, older bands go paler and crumble into
+specks. Playing layers glow in their colours over the moment they read. Fossils are gold stones down the left
+with their length.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">14</span>ORBITAL <span class="tag ok">approved 0.6.0</span></h1>
+<figure><img src="images/orbital-picture.png" class="shot"><figcaption>ORBITAL with six objects, trails and closest-pass rings (MYCELIUM behind it).</figcaption></figure>
+<p>Objects circle a sun in the middle of the pads. Each one hums all the time and plays a note when it passes
+closest to the sun, and when it collides with another. You play by placing, throwing and steering objects, then
+listen to what the orbits make. Approved on the mini on 10 December 2026.</p>
+<ul>
+<li><b>Objects:</b> press an empty pad to place one; a harder press launches it faster. Up to eight, in four
+colour families: <b>Bell, Pluck, Glass and Low</b>. The row under the grid chooses the family for the next object.</li>
+<li><b>Select</b> an object by pressing it: the screen shows its family, speed, distance from the sun and sound.
+<b>Clear</b>, then its pad, removes it. An object that settles into the sun sinks in after about 5 seconds
+(<i>Sun absorbs after</i>, Space tab).</li>
+<li><b>Forces:</b> <b>Shift</b> + an empty pad places an attractor; Shift + it again turns it into a repulsor.
+Clear + pad removes it. Pressing a selected object's pad harder pushes it. <b>Fixed Length</b> locks an orbit into
+a circle, <b>Play</b> freezes everything, <b>Duplicate</b> copies the selected object.</li>
+<li><b>Notes:</b> Scale and Key are on the Controls page (Notes tab). <b>Quantise</b> (left column, fifth
+button) lines notes up to the Tempo (Launch Control track left and right). Quantise is off at start.</li>
+<li><b>Launch Control:</b> tap <b>Shift</b> for the second knob layer: Eccentricity (round or stretched
+orbits), Drift and Envelope (short or long notes) for each family. Strip 6 bottom is Spatial movement; strip 7
+middle is Diffusion (each note becomes a soft, slightly detuned cluster) and bottom is Pitch range. Upper buttons
+mute a family; Shift + upper switches the family to its sample; lower buttons lock a family's orbits. Strip 8
+middle is Global activity.</li>
+<li><b>Sounds:</b> on the Samples page the <b>Sound for:</b> row gives each family (Bell, Pluck, Glass, Low) its
+own library sound. Choose the voice, then a sound, then <b>Use for</b>.</li>
+<li><b>On the screen:</b> tap to place or select, drag and let go to throw (a dashed line shows the throw).
+Buttons beside the picture: Attractor, Clear, Freeze, Lock orbit, Duplicate. A faint ring marks where an object
+last passed closest.</li>
+<li><b>Presets:</b> Still orbit, Slow bells, Pluck lattice, Glass storm, Deep marimba, Drift fog, Sample walk.</li>
+</ul>
+<p>An hour-long soak passed in the cloud (0 late messages, no leaked voices), and you approved it on the mini.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">15</span>RESONANCE <span class="tag ok">approved 0.8.0</span></h1>
+<figure><img src="images/resonance-picture.png" class="shot"><figcaption>RESONANCE: sixteen objects, glowing as they ring; the buttons on the left are Material, Silence, Silence all, Freeze, Rhythm, Record and Clear loop.</figcaption></figure>
+<p>A sculpture of sixteen struck objects, each a block of 2 x 2 pads. Press a pad and an object rings; it nudges
+its neighbours; you can bow it, freeze it, or turn the whole sculpture into a rhythm kit that develops by itself.
+Approved on the mini on 12 December 2026 (DSP about 8 to 10% with two instruments); 0.8.1 is a small follow-up
+(Rain). A fuller guide is <code>docs/RESONANCE-player-guide.md</code>.</p>
+<h2>The pads</h2>
+<ul>
+<li>Within a block the pad says <b>where</b> you strike: lower pads near the centre (warm), upper pads near the
+edge (bright). Harder is louder. Pitch follows Key and Scale: bottom-left is lowest, each row up is higher.</li>
+<li><b>Shift + pad</b> changes the object's material: Wood, Glass, Metal, Membrane, String, Stone.</li>
+<li><b>Clear, then a pad</b> silences that one object. <b>Hold a pad and press harder</b> to bow it so it keeps
+singing. <b>Freeze</b> keeps everything ringing until you press it again.</li>
+<li><b>Coupling</b> (strip 2 middle): a strike moves its four neighbours a little later, and they pass it on,
+weaker. Energy transfer and Energy movement shape how far and how.</li>
+</ul>
+<h2>What strikes the objects</h2>
+<ul>
+<li><b>Strike with</b> Click or Sample (Launch Control lower 2). To choose the sample: Samples page, tap a sound,
+then <b>Use for Strike</b>.</li>
+<li><b>Live input</b> (lower 1, off at every start; use headphones) makes objects that already sound ring along
+with what comes in. <b>Input strikes</b> (lower 3) lets a sudden sound, such as a clap, strike the selected object;
+Input strike sensitivity is strip 5 middle. The input is never recorded into the loop.</li>
+</ul>
+<h2>Rhythm mode</h2>
+<p><b>Shift + Record</b> (or Launch Control lower 4) turns it on: the sculpture becomes a short, crisp kit (ticks on
+the top row, then snaps, blocks and kicks). Press <b>Record</b>, play pads, press Record again: the hits loop on the
+Tempo (1, 2 or 4 bars) and Record again adds more. <b>Clear</b> clears the loop. <b>Quantise</b> steps Free, 1/16,
+1/8, 1/4, 1 bar; <b>Fixed Length</b> steps 1, 2, 4 bars. <b>Development</b> (strip 8 bottom, or the row under the
+grid) makes the loop develop by itself: ratchets, dropouts, late hits, glitches and crawling runs. At 0 the loop plays
+exactly as you played it. <b>Rain</b> and <b>Rain density</b> (knob layer 2) add scattered hits and are off by default.
+Scenes keep the loop.</p>
+<h2>Launch Control</h2>
+<ul>
+<li>Strips 1-4 top: Tension, Damping, Stiffness, Excitation. Middle: Energy movement, Coupling, Energy transfer,
+Modulation. Bottom: Brightness, Ring, Harmonicity, Noise. The knob lights wear the colour of the selected object's material.</li>
+<li><b>Shift</b> (hold, or tap to latch) gives layer 2: Ratchet, Dropout, Displacement, Glitch; Crawl, sample slice
+length and start, Tempo; Stone level, Key, Scale, Loop level.</li>
+<li>Faders 1-5: levels of Wood, Glass, Metal, Membrane, String; 6 delay; 7 reverb; 8 master (Shift + fader 8: the
+background level, up to +6 dB). Upper 1-6 mute a material; upper 7 <b>Silence all</b> (also silences the
+background instrument); upper 8 resets Development.</li>
+</ul>
+<h2>Presets and company</h2>
+<p>Eight presets: Glass garden, Dry wood, Bowed metal, Stone hall, Strings and bells, Kit tight, Kit developing,
+Spiders. RESONANCE plays well in front of or behind MYCELIUM or ORBITAL (Shift when you pick the other
+instrument, chapter 11). The phone and iPad page draws the sculpture and plays it (tap; hold to bow).</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">16</span>Playing live: recording, scenes and the iPad <span class="tag ok">approved 0.7.0</span></h1>
+<p>The performance stage, approved piece by piece on the mini on 10 and 11 December 2026.</p>
+<h2>Recording what you hear</h2>
+<p>The <b>REC</b> button beside MUTE, on the screen and on the phone and iPad page, records what BIOME sends to
+the speakers as a 24-bit stereo WAV, with the running time on the button. Press again to stop. Files go to
+<code>~/Music/BIOME Recordings</code>, named like <code>BIOME 2026-12-10 21-04-42.wav</code>, apart from your sample
+library. The take includes the master volume and Mute, so it is exactly what is heard. It stops by itself after
+2 hours or when the disk is nearly full, and refuses to start below 500 MB free. (The line-in recorder on the
+Samples page is a different thing and is unchanged.)</p>
+<h2>Scenes</h2>
+<p>Eight scenes, each a whole-rig snapshot: the front instrument, the background instrument (or none), every
+setting of both, their chosen sounds and the background level. Master volume and Mute are never in a scene.
+Recalling one changes the rig over the <b>Swap fade</b> (System page).</p>
+<ul>
+<li><b>Launchpad Pro:</b> right-hand buttons 1 to 6 are scenes 1 to 6. Tap to recall; <b>Shift</b> + tap to save
+(a second Shift + tap within 4 seconds replaces a saved scene). Dim: empty; blue: saved; white: last recalled.</li>
+<li><b>Screen:</b> the <b>Scenes</b> button under Presets. Tap a scene to recall; Save, Rename, Clear (Clear and
+replacing a saved slot ask for a second tap).</li>
+<li><b>Phone and iPad:</b> the Scenes tab recalls scenes 1 to 8 and has <b>Save here</b>.</li>
+<li>Scenes are kept in <code>scenes.json</code> beside your settings, written safely; a damaged file is left alone
+and the slots start empty. There are no scene buttons on the Launchpad X or Launch Control yet.</li>
+</ul>
+<h2>Scenes that keep what is alive</h2>
+<p>One switch on the System page, <b>Scenes keep what's alive</b> (off by default), brings MYCELIUM's organisms and
+ORBITAL's objects back with a scene. With it on, a recall <b>blends</b>: the old instances keep sounding while the
+new ones fade in over the Swap fade, on a fourth audio lane. If the audio load is above about 68%, no lane is
+free, or SEDIMENT or the test voice is involved, it falls back to a short quiet dip instead.</p>
+<h2>The iPad as a second player</h2>
+<p>The phone and iPad page (chapter 10) now also draws and plays ORBITAL: tap to place or select, drag from an
+object to throw it, and use the Attractor, Clear, Freeze, Lock orbit and Duplicate buttons. It also plays
+RESONANCE. Switching instruments, input gain, deleting and files stay on the main screen. Everything stays behind
+your access code, on the local network only.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">17</span>The test voice</h1>
+<p>The Stage 0 test tone, kept as a simple check that sound, pads and knobs work. Pads play one note each (rows
+in fourths from C2); velocity sets the level and pressure opens the filter; up to 8 voices. The Launch Control's
+top row shapes it (cutoff, width, movement rate and depth, attack, release, pressure amount, transpose); fader 1
+is its level. Presets: Soft swell, Low drone, Bright pluck. The play button on the screen holds a note.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">18</span>What comes next <span class="tag plan">planned</span></h1>
+<p>Done and approved: the background bed, ORBITAL, the performance stage (recording, scenes, the iPad as a second
+player) and RESONANCE. One milestone at a time, each stopping for your test.</p>
+<table class="data">
+<tr><th>Order</th><th>Step</th><th>What it brings</th></tr>
+<tr><td>Now</td><td><b>PRISM</b> <span class="tag test">being built</span></td><td>A lens that splits sound BIOME is already making (or the line in) into eight bands and transforms them: freeze, stretch, smear, scatter. Sources are separate switches; the line in is off at every start. Not part of this version</td></tr>
+<tr><td>Next</td><td><b>Mixer</b></td><td>A level and mute for every instrument on the Instruments page, so four or five can play at once (the engine needs a fifth lane)</td></tr>
+<tr><td>Later</td><td>Connections stage</td><td>Climate and modulation between instruments, Digitone MIDI, terrain morphing</td></tr>
+<tr><td>Later</td><td>Shared features</td><td>TERRAIN, ENTANGLE and WEATHER become features every instrument can use; GHOST and RELAY wait</td></tr>
+<tr><td>Much later</td><td>FRAMED visuals, refinement</td><td>An optional audience visualiser, long improvisation sessions</td></tr>
+</table>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">19</span>The Mac mini: deploy, updates and everyday commands</h1>
+<p>The mini is BIOME's instrument computer. It never has its own edited copy of the code: every release on it is an
+exact copy of a commit, kept in its own folder, so you can always go back.</p>
+
+<h2>Testing a new milestone (from the MacBook)</h2>
+<p>In Terminal on the MacBook, one command at a time. Until PR 2 (the Mac mini setup) is merged, the script lives in
+<code>.worktrees/macmini/</code>:</p>
+<pre>cd ~/Biome</pre>
+<pre>.worktrees/macmini/deploy/macmini/macmini.sh deploy</pre>
+<pre>.worktrees/macmini/deploy/macmini/macmini.sh restart</pre>
+<p>After PR 2 merges, the same commands are <code>deploy/macmini/macmini.sh deploy</code> and so on. Deploy fetches the
+latest milestone build from GitHub, copies it to the mini, prepares it, makes it current and restarts BIOME if it
+was running. Someone must be logged in on the mini's screen, because BIOME is started in a Terminal window there
+(macOS refuses audio to programs started straight over SSH).</p>
+
+<table class="data">
+<tr><th>Command (after <code>macmini.sh</code>)</th><th>Does</th></tr>
+<tr><td><code>deploy</code></td><td>Copy the latest build to a new release folder and make it current</td></tr>
+<tr><td><code>start</code>, <code>stop</code>, <code>restart</code></td><td>Start BIOME on the mini's screen (<code>start --fullscreen</code>), ask it to quit, or both</td></tr>
+<tr><td><code>status</code></td><td>Which releases are current, stable and previous; whether BIOME runs</td></tr>
+<tr><td><code>logs</code>, <code>perf</code>, <code>diag</code></td><td>The end of the log; CPU and memory every 5 seconds; everything for a problem report</td></tr>
+<tr><td><code>rollback</code></td><td>Back to the previous release</td></tr>
+<tr><td><code>use stable</code></td><td>Back to the last approved release</td></tr>
+<tr><td><code>mark-stable</code></td><td>Remember the current release as known good (after you approve a milestone)</td></tr>
+<tr><td><code>push-samples</code></td><td>Copy new files from the MacBook's sample library to the mini (never deletes or overwrites)</td></tr>
+<tr><td><code>test</code>, <code>soak 60 --window --autonomous</code></td><td>The automatic tests; the hour-long endurance test</td></tr>
+<tr><td><code>ssh</code></td><td>A shell on the mini</td></tr>
+</table>
+
+<h2>Updates from GitHub, on the mini itself <span class="tag ok">approved</span></h2>
+<ol>
+<li>System page: <b>Check for update</b>, then <b>Download</b> (prepares the new version beside the current one;
+playing is not touched).</li>
+<li><b>Restart into</b> the new version (tap twice; it fades out first).</li>
+<li>If the new version does not start properly within about 90 seconds, the mini goes back to the one that was
+playing by itself. <b>Go back</b> returns to the previous version at any time.</li>
+</ol>
+<p>A little after BIOME starts it checks by itself; when a newer build is waiting, the System button reads
+<b>Update</b>. This needs a read-only GitHub key once, set up with <code>python -m biome --github-key</code> on the mini.</p>
+
+<h2>Running BIOME on the MacBook</h2>
+<table class="data">
+<tr><th>Command (in <code>~/Biome</code>)</th><th>Does</th></tr>
+<tr><td><code>./run_mac.sh</code></td><td>Open BIOME's window (<code>--fullscreen</code> for full screen)</td></tr>
+<tr><td><code>./run_mac.sh --check</code></td><td>Check Python, SuperCollider and the sound files are found</td></tr>
+<tr><td><code>./run_mac.sh audio</code></td><td>Audio engine check with a test tone</td></tr>
+<tr><td><code>./run_mac.sh midi</code></td><td>MIDI monitor: shows every pad, knob, fader and button</td></tr>
+<tr><td><code>./run_mac.sh play</code></td><td>The same sound and controllers without the window</td></tr>
+<tr><td><code>./update_mac.sh</code></td><td>Fetch the latest version (stops without touching anything if you changed BIOME files)</td></tr>
+</table>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">20</span>Troubleshooting</h1>
+<table class="data">
+<tr><th>Problem</th><th>What to do</th></tr>
+<tr><td>"could not run at the requested sample rate", or no audio after changing devices</td><td>In Audio MIDI Setup set the input and output to 48,000 Hz (for the UMC22, both "USB Audio CODEC" entries). On the mini avoid HDMI audio</td></tr>
+<tr><td>The window says "Audio restarting"</td><td>The audio server stopped; BIOME restarts it within a few seconds. If it keeps happening, send the log (<code>macmini.sh logs</code>)</td></tr>
+<tr><td>The window says "Audio off"</td><td>Read the reason beside it. Choosing a device on the System page always tries again</td></tr>
+<tr><td>No sound</td><td>Check MUTE, master volume (fader 8), the interface's output knob and the Mac's Sound settings</td></tr>
+<tr><td>Input meters stay empty</td><td>Allow microphone access for Terminal (System Settings, Privacy &amp; Security, Microphone), then restart BIOME</td></tr>
+<tr><td>A fader does nothing</td><td>Soft takeover: move it past the current value</td></tr>
+<tr><td>Knobs act strangely</td><td>Check whether the second layer is latched (paler lights): tap Shift</td></tr>
+<tr><td>DSP figure amber or red</td><td>The computer is busy: fewer notes or layers, picture off, or close other apps. With a background instrument, BIOME fades it out after 5 s over 85%</td></tr>
+<tr><td>A controller stays in an odd mode after a crash</td><td>Unplug and replug it, or run <code>./run_mac.sh midi</code> and quit with Ctrl-C</td></tr>
+<tr><td>"BIOME is already running"</td><td>Another BIOME is open; quit it first</td></tr>
+<tr><td>Something new does not work as expected</td><td><code>macmini.sh use stable</code> returns to the last approved build</td></tr>
+</table>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">21</span>Development log</h1>
+<p>BIOME was built in small milestones, each stopped for your test and approval. Version numbers: <b>a</b> and
+<b>b</b> are work in progress, <b>rc</b> a release candidate, and a plain number an approved release. All dates are
+2026.</p>
+
+<h2>Stages at a glance</h2>
+<table class="data">
+<tr><th>Stage</th><th>Milestones</th><th>Versions</th><th>Approved</th></tr>
+<tr><td>0 Technical validation</td><td>0A foundation, 0B audio engine, 0C MIDI, 0D controllers play, 0E window, 0F release candidate</td><td>0.0.1 to 0.1.0</td><td>2 Dec</td></tr>
+<tr><td>1 Shared framework</td><td>1A instrument contract, 1B home screen and switching, 1C presets, 1D performance screen, System page and input, 1E release candidate</td><td>0.1.1 to 0.2.0</td><td>2 Dec</td></tr>
+<tr><td>2 MYCELIUM</td><td>2A ecosystem, 2B sound, 2C spreading, 2D Pulse and Bloom, 2E effects and presets, 2G performance layout, 2F release candidate</td><td>0.2.1 to 0.3.0</td><td>3 Dec</td></tr>
+<tr><td>Shared sample library</td><td>SL-A index, SL-B load and stream, SL-C Samples page, SL-D record and import, rename and delete</td><td>0.3.1 to 0.3.5</td><td>3 Dec</td></tr>
+<tr><td>MYCELIUM second growth</td><td>SG-A Movement, SG-B Contest, AO-A output chooser, NAV-A navigation, layout v2, SG-C strip slots, SG-D Spore cloud, SG-D2 grain mode and tabs, SG-E Wanderer and Resonator, SG-F release candidate, WEB-A phone page, own knobs per voice, NAV-B calmer growth and page buttons</td><td>0.3.6 to 0.4.3rc1</td><td>4 Dec (0.4.3 stable)</td></tr>
+<tr><td>Updates</td><td>UPD-A updates from GitHub on the mini</td><td>0.4.4rc1</td><td>5 Dec (with 0.5.0)</td></tr>
+<tr><td>3 SEDIMENT</td><td>SD-A memory, SD-B playing, SD-C fossils and loops, SD-D shaping, layout 2, SD-E picture, SD-F release candidate; sample grid SP-A, SP-B, SP-C trimming; own access code</td><td>0.5.0a1 to 0.5.0</td><td>5 Dec</td></tr>
+<tr><td>Two instruments at once</td><td>BG-A background bed</td><td>0.6.0a1 to 0.6.0a2</td><td>6 Dec</td></tr>
+<tr><td>4 ORBITAL</td><td>OR-A objects, OR-B notes, sun absorbs, OR-C forces, OR-D shaping, a sound for each voice, OR-E picture and touch, release candidate</td><td>0.6.0a3 to 0.6.0</td><td>10 Dec</td></tr>
+<tr><td>Performance (GIG)</td><td>GIG-A master recording, GIG-B scenes, GIG-C what is alive, GIG-D the iPad as a second player</td><td>0.7.0a1 to 0.7.0</td><td>10 to 11 Dec</td></tr>
+<tr><td>5 RESONANCE</td><td>RS-A sculpture, RS-B coupling and bowing, RS-C materials, live input and phone page, RS-D Rhythm mode, RS-E the loop develops, RS-F presets and soak</td><td>0.8.0a1 to 0.8.0</td><td>12 Dec (0.8.1 follow-up)</td></tr>
+</table>
+
+<h2>Every version</h2>
+<table class="data log">
+<tr><th>Version</th><th>Milestone</th><th>What it added</th></tr>
+{{VERSION_LOG}}
+</table>
+
+<h2>How it was tested</h2>
+<ul>
+<li><b>Automatic tests</b> run in the cloud with a real SuperCollider server (on a silent dummy sound card): 531
+tests at 0.6.0a1; 881 at 0.8.1, all passing, including the real-server ones.</li>
+<li><b>Soak tests</b> play BIOME by itself for an hour with simulated controllers and screen touches, and check for
+late messages, slow passes and voices left over. Each instrument's release candidate passed one: MYCELIUM
+(autonomous), SEDIMENT (worst pass 59.5 ms, no late messages) and the bed (a 2-minute trial).</li>
+<li><b>Your tests</b> on the MacBook and then the mini, following each milestone's checklist in
+<code>TESTING.md</code>, are what make a version approved. Sound, touch and MIDI behaviour count as tested only when
+you have confirmed them.</li>
+</ul>
+
+<h2>Things to watch</h2>
+<ul>
+<li>Short audio-load peaks of about 50% seen in some cloud soak runs (not yet explained; probably the cloud
+machine). Your 60-minute Mac soak passed with 30 late messages and one 436 ms control pass.</li>
+<li>The mini's audio load with two instruments at once (BG-A).</li>
+<li><code>biome --check</code> on the mini says the window needs macOS 14, but it works with PySide6 6.9.3. Harmless.</li>
+<li>No touchscreen has been tried yet; multi-touch (two bars at once) is not supported yet.</li>
+<li>No automatic start at login or kiosk mode on the mini until you approve it.</li>
+</ul>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">22</span>Where things are kept</h1>
+<table class="data">
+<tr><th>What</th><th>Where</th></tr>
+<tr><td>Your sounds</td><td><code>~/Music/BIOME Samples</code> (Recorded, Imported, Fossils, Trimmed inside)</td></tr>
+<tr><td>Settings (audio devices, access code, levels)</td><td><code>~/Library/Application Support/BIOME/settings.json</code></td></tr>
+<tr><td>Your presets</td><td><code>~/Library/Application Support/BIOME/presets/</code></td></tr>
+<tr><td>Sample grid</td><td><code>sample-grid.json</code> beside the settings</td></tr>
+<tr><td>Releases on the mini</td><td><code>~/BIOME/releases/</code>, with <code>current</code>, <code>previous</code> and <code>stable</code> links; logs in <code>~/BIOME/logs/</code></td></tr>
+<tr><td>Controller layouts</td><td><code>config/controllers/mappings/</code> in the repository</td></tr>
+<tr><td>Factory presets</td><td><code>presets/</code> in the repository</td></tr>
+<tr><td>Project documents</td><td>README, DESIGN_SPEC (with its revision log), ARCHITECTURE, DEVELOPMENT, CHANGELOG, TESTING, HARDWARE, and MAC_MINI (PR 2)</td></tr>
+</table>
+<p>Nothing you make (sounds, presets, settings) is inside the release folders, so deploys, updates and rollbacks
+never touch it.</p>
+</section>
+
+</body>
+</html>
