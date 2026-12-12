@@ -169,6 +169,29 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PR-A PRISM separation on the Mac mini (0.9.0a1)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.9.0a1. Choose PRISM (instrument selector or the screen). Line in is OFF at start.
+
+1. PRISM plays a looped sound (Pluck rain from the sample library) through eight bands. On the screen you see eight bars, low to high, each with the source's level as an outline and the output filled. All bands open should sound like the original sound itself.
+2. Launchpad: eight rows of light, bottom row lowest. Hold the left pad of a row: you hear only that band (solo). Release: all back. The other columns do nothing yet (they say so once).
+3. The row under the Launchpad grid, and Launch Control upper buttons 1-8, mute bands. Clear (Pro MK3 left_3, Launch Control lower 3) brings everything back.
+4. Launch Control faders 1-7 are the levels of bands 1-7 (fader 8 is still master volume); strip 8 top knob is band 8. Bottom knobs 1-8 place each band in the stereo picture. Can you pull the sound apart and put it back together? Do the faders feel right (a level of one half is a quarter of the amplitude)?
+5. Top knobs 1-4: Source level, Output level, Band shift (moves every band edge up or down an octave; the screen shows the new edges in Hz), Sound speed (changes pitch as well).
+6. Samples page: tap another sound, Use for Source. Does PRISM change to it? Does a long or a loud sound stay safe?
+7. Line in (Launch Control lower 2, or the screen chip): the screen warns about feedback. Headphones first. Speak or play into the line in: do the bands follow? Try it with the Sound switched off (lower 1) and with it on.
+8. Look for: clicks at the loop point, harshness in the top band, bands that do not add back to the original, anything too quiet or loud next to MYCELIUM or ORBITAL, the picture lagging behind the sound.
+
+Not built yet (by plan): the operations (PR-B onwards), listening to another instrument (PR-D, the Instrument source), scenes and the phone page for PRISM (PR-E).
+
 ## RS-F RESONANCE release candidate on the Mac mini (0.8.0rc1)
 
 Deploy on the MacBook, each on its own line:

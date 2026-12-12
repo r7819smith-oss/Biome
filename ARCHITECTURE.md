@@ -126,7 +126,7 @@ against what each controller was last sent and flushed at most `led_max_rate_hz`
 | `biome/core/session.py` | `PlaySession` is now the framework around the active instrument: encoders, faders and soft takeover, mute, all off, master volume, LED sending, disconnects |
 | `config/controllers/mappings/global.json` | Shared controls: mute, all off, master volume fader, encoder and fader settings |
 | `config/controllers/mappings/<instrument>.json` | The instrument's pads, encoders and faders. Combined with `global.json`; a control may not be assigned twice |
-| `biome/instruments/placeholders.py` (1B) | MYCELIUM, SEDIMENT, ORBITAL, PRISM, RESONANCE as silent placeholders (now only PRISM and RESONANCE) with their spec colours; each has a near-empty mapping file |
+| `biome/instruments/placeholders.py` (1B) | MYCELIUM, SEDIMENT, ORBITAL, PRISM, RESONANCE as silent placeholders (none left since PRISM, 0.9.0a1; the class stays for a future instrument) with their spec colours; each has a near-empty mapping file |
 | `PlaySession.select()` (1B) | Instrument switching (AD-22) and the Launchpad selector |
 | `biome/ui/home.py` (1B) | Home screen: one static tile per instrument |
 | `biome/core/presets.py` (1C) | `PresetStore`: factory presets (`presets/<instrument>/`, read only) and user presets (beside the settings file); versioned JSON; save, rename, duplicate, delete (AD-23) |
@@ -1012,6 +1012,19 @@ blocks); each strike is one `biome_res_modal` synth (gated, frees itself, six mo
 DynKlank), at most one per object (a new strike releases the last) and 24 strikes a second.
 Only the objects' energy (for the lights) runs in Python; no audio feedback paths. Coupling
 between objects, when it arrives (RS-B), is control-side bounded energy hand-offs.
+
+PRISM (0.9.0a1, PR-A): `biome/instruments/prism.py` runs ONE long-lived synth, `biome_prism`
+(sc/synthdefs), for as long as the instrument is active; Python only sends changed values
+(`_push`: levels, positions, source switches) and never touches audio. The SynthDef adds three
+sources (`s_sample`: a looped mono buffer from the sample bank; `s_live`: the engine's input bus,
+off at every start; `s_lens`: another lane's bus, wired in PR-D), splits them into eight bands
+with Linkwitz-Riley crossovers (two LPF/HPF in series) and phase-aligns the bands with all-pass
+filters so they sum flat (checked in a non-real-time render: sum within 0.2 dB in every band, each
+band 24 dB/octave), applies level and position per band, limits the sum, and reports 16 envelope
+levels 20 times a second on `/biome/prism` (engine `prism_levels`, read by the control thread
+for the lights and the picture). Lane use: PRISM uses one lane like every instrument; as a lens
+(PR-D) it will only read another lane's bus (no change to that lane's level), which keeps the coming
+mixer stage simple. The synth is a single, fixed-cost chain whatever the settings.
 
 RESONANCE RS-B (0.8.0a2): coupling runs on the control thread as a bounded queue of
 sympathetic strikes (4 hops, 0.2 s refractory per object, 16 a second, 32 queued), never as

@@ -1,6 +1,410 @@
 {
-  "_note": "PRISM is not built yet: this placeholder mapping only names the pad controllers, so its pads can show its colour. Its real assignments arrive with the instrument. Shared controls (mute, all off, master volume, instrument selector) are in global.json.",
+  "_note": "PRISM mapping (Stage 6, PR-A; plan approved by Roy 2026-12-12). Pads: rows are bands (the top row is the highest, the bottom the lowest), columns are operations; in PR-A the left pad of a row (Original) is Solo while held and the other columns arrive in PR-B and PR-C. The row under the Launchpad grid (track_select_1-8) mutes bands 1-8; Clear (Pro MK3 left_3, Launch Control lower 3) brings every band back. Launch Control: faders 1-7 are the levels of bands 1-7 (fader 8 is master volume, global.json); strip 8 top knob is band 8's level; bottom knobs of strips 1-8 are the bands' stereo positions; top knobs of strips 1-4 are Source level, Output level, Band shift and Sound speed; upper buttons 1-8 mute bands 1-8; lower 1 Sound (the looped library sound) on/off, lower 2 Line in on/off (off at every start; headphones advised), lower 3 Clear. The middle row is kept for the operations' own controls (PR-B onwards). Shared controls are in global.json.",
   "pads": {
-    "devices": ["Launchpad Pro MK3", "Launchpad X"]
+    "devices": [
+      "Launchpad Pro MK3",
+      "Launchpad X"
+    ]
+  },
+  "encoders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 1,
+        "parameter": "prism.in_level",
+        "colour": [
+          200,
+          200,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 2,
+        "parameter": "prism.level",
+        "colour": [
+          200,
+          200,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 3,
+        "parameter": "prism.shift",
+        "colour": [
+          200,
+          200,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 4,
+        "parameter": "prism.speed",
+        "colour": [
+          200,
+          200,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 8,
+        "parameter": "prism.band_8",
+        "colour": [
+          245,
+          150,
+          195
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 1,
+        "parameter": "prism.pos_1",
+        "colour": [
+          150,
+          70,
+          215
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 2,
+        "parameter": "prism.pos_2",
+        "colour": [
+          85,
+          100,
+          235
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 3,
+        "parameter": "prism.pos_3",
+        "colour": [
+          60,
+          170,
+          235
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 4,
+        "parameter": "prism.pos_4",
+        "colour": [
+          55,
+          210,
+          170
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 5,
+        "parameter": "prism.pos_5",
+        "colour": [
+          160,
+          220,
+          70
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 6,
+        "parameter": "prism.pos_6",
+        "colour": [
+          240,
+          195,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 7,
+        "parameter": "prism.pos_7",
+        "colour": [
+          240,
+          125,
+          70
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 8,
+        "parameter": "prism.pos_8",
+        "colour": [
+          245,
+          150,
+          195
+        ]
+      }
+    ]
+  },
+  "faders": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "strip": 1,
+        "parameter": "prism.band_1"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 2,
+        "parameter": "prism.band_2"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 3,
+        "parameter": "prism.band_3"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 4,
+        "parameter": "prism.band_4"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 5,
+        "parameter": "prism.band_5"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 6,
+        "parameter": "prism.band_6"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 7,
+        "parameter": "prism.band_7"
+      }
+    ]
+  },
+  "buttons": {
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 1,
+        "action": "mute_1",
+        "colour": [
+          150,
+          70,
+          215
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_1",
+        "action": "under_1",
+        "colour": [
+          150,
+          70,
+          215
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 2,
+        "action": "mute_2",
+        "colour": [
+          85,
+          100,
+          235
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_2",
+        "action": "under_2",
+        "colour": [
+          85,
+          100,
+          235
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 3,
+        "action": "mute_3",
+        "colour": [
+          60,
+          170,
+          235
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_3",
+        "action": "under_3",
+        "colour": [
+          60,
+          170,
+          235
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 4,
+        "action": "mute_4",
+        "colour": [
+          55,
+          210,
+          170
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_4",
+        "action": "under_4",
+        "colour": [
+          55,
+          210,
+          170
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 5,
+        "action": "mute_5",
+        "colour": [
+          160,
+          220,
+          70
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_5",
+        "action": "under_5",
+        "colour": [
+          160,
+          220,
+          70
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 6,
+        "action": "mute_6",
+        "colour": [
+          240,
+          195,
+          60
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_6",
+        "action": "under_6",
+        "colour": [
+          240,
+          195,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 7,
+        "action": "mute_7",
+        "colour": [
+          240,
+          125,
+          70
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_7",
+        "action": "under_7",
+        "colour": [
+          240,
+          125,
+          70
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 8,
+        "action": "mute_8",
+        "colour": [
+          245,
+          150,
+          195
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_8",
+        "action": "under_8",
+        "colour": [
+          245,
+          150,
+          195
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 1,
+        "action": "sample",
+        "colour": [
+          200,
+          200,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 2,
+        "action": "live",
+        "colour": [
+          205,
+          120,
+          90
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 3,
+        "action": "clear",
+        "colour": [
+          110,
+          40,
+          20
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_3",
+        "action": "clear",
+        "colour": [
+          110,
+          40,
+          20
+        ]
+      }
+    ]
   }
 }

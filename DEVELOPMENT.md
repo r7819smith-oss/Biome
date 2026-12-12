@@ -2,6 +2,19 @@
 
 ## Current milestone
 
+**PRISM PR-A: separation (0.9.0a1), WAITING FOR ROY'S TEST (TESTING.md "PR-A").** Branch
+claude/project-thread-k4px0j, off RESONANCE 0.8.0 (o4asuv). Roy approved the PRISM proposal on
+2026-12-12 and added line-in running as well as, or instead of, the instruments (source switches:
+Sound, Line in, Instrument; DESIGN_SPEC R17). Built: eight bands from a looped library sound or the
+line in, with per-band level, mute, solo and position; the picture; the Launchpad and Launch Control
+maps; engine meters. The Instrument source (PR-D) is wired in the SynthDef but not offered. Cloud
+checks: unit tests, an offline render showing the bands sum flat and separate at 24 dB/octave, and a
+real-server test of the SynthDef (heard, bounded, ends). Plan (PRISM proposal): PR-B Freeze, Stretch,
+Pitch shift and a CPU check on the mini; PR-C Smear, Pulse, Scatter, Regenerate; PR-D the lens over
+the background instrument (Blend, Replace); PR-E scenes, phone page, shift layer; PR-F presets, soak,
+guide. After PRISM: the mixer stage (Instruments page level and mute per instrument, four or five
+instruments at once; the engine has four lanes today).
+
 **RESONANCE is FINISHED (0.8.0, same code as 0.8.0rc1).** Roy approved RS-A to RS-F on the mini on
 2026-12-12; DSP stays around 8-10% with two instruments running. Open items: the master recorder
 node left after a one-hour recording (cloud soak, unexplained); whether front Clear should stop

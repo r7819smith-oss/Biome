@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 0.9.0a1 (PRISM PR-A: separation, 2026-12-12)
+
+- Roy approved the PRISM proposal (DESIGN_SPEC R17) and added: PRISM can run on the line in as
+  well as, or instead of, the instruments. Each source is its own switch (Sound, Line in, and
+  Instrument from PR-D). Line in is off at every start and warns about feedback when switched on;
+  it stays off the phone page.
+- PRISM is a real instrument (it was a placeholder): eight bands from a looped library sound or
+  the line in, each with its own level, mute, solo and stereo position, a Band shift that moves
+  every band edge an octave either way, Source and Output level, Sound speed, shared reverb and delay.
+- Launchpad Pro MK3: rows are bands (top row highest), lit by each band's output; the left pad of a
+  row is Solo while held; the row under the grid mutes; Clear (left_3) resets. Launch Control XL 3:
+  faders 1-7 band levels (fader 8 stays master volume), strip 8 top knob band 8, bottom knobs
+  positions, top knobs 1-4 Source level, Output level, Band shift, Sound speed, upper buttons
+  mute, lower 1 Sound, 2 Line in, 3 Clear.
+- Picture: eight bars with the source outlined and the output filled, edges in Hz, position dots,
+  M and S marks; tap a band to mute it; chips Sound, Line in, Solo, Clear.
+- New SynthDef `biome_prism` (Linkwitz-Riley crossovers with all-pass phase alignment; flat sum
+  checked in an offline render) and engine hooks (`/biome/prism` meters).
+- The placeholder instruments are gone (tests that used PRISM as a placeholder now test PRISM).
+- Not built yet: the operations (PR-B to PR-C), the Instrument source (PR-D), scenes and the
+  phone page (PR-E).
+
 ## 0.8.0 (RESONANCE finished, 2026-12-12)
 
 - Roy approved 0.8.0rc1 on the mac mini (DSP about 8-10% with two instruments). Same code as rc1.

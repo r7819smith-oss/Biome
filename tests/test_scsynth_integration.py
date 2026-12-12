@@ -242,6 +242,38 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=3), "release did not end it")
         self.assertEqual(self.engine.failures, [])
 
+    def test_prism_splits_a_sound_into_bands_and_stays_bounded(self):
+        """PR-A: a looped library sound is heard through the eight bands, the band meters
+        report, a muted band (level 0) lowers its output meter, Line in runs alone on the
+        (silent) input, and release ends the synth."""
+        from pathlib import Path
+        path = Path(__file__).resolve().parent.parent / "samples" / "demo" / "Pluck rain.wav"
+        ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
+        self.engine.set_master_db(0)
+        self.engine.buffer_load(802, str(path), [0])
+        time.sleep(0.5)
+        node = self.engine.synth_on("biome_prism", {"buf": 802, "s_sample": 1, "in_level": 1.0,
+                                                    "amp": 1.0, "attack": 0.05})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.003), "the sound is heard")
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and not any(self.engine.prism_levels):
+            time.sleep(0.05)
+        self.assertTrue(any(self.engine.prism_levels), "band meters report")
+        self.assertEqual(len(self.engine.prism_levels), 16)
+        self.assertLessEqual(max(self.engine.output_levels), ceiling + 1e-3)
+        # bands 1-8 all closed: silence; one open again: heard
+        self.engine.synth_set(node, {f"g{i}": 0.0 for i in range(1, 9)})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "all bands muted is silent")
+        self.engine.synth_set(node, {"g5": 1.0})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.001, timeout=3), "one band alone is heard")
+        # Line in alone (the silent input here), then the sound off: nothing, and no errors
+        self.engine.synth_set(node, {"s_live": 1.0, "s_sample": 0.0, **{f"g{i}": 1.0 for i in range(1, 9)}})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "silent line in is silent")
+        self.engine.synth_release(node, 0.1)
+        time.sleep(0.5)
+        self.engine.client.send("/b_free", 802)
+        self.assertEqual(self.engine.failures, [])
+
     def test_input_stage_takes_gain_and_dry_level(self):
         """1D: biome_input runs in the output group and accepts its controls."""
         self.engine.set_input(12, -6)

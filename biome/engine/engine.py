@@ -89,6 +89,9 @@ class AudioEngine:
         self.memory_events: queue.SimpleQueue = queue.SimpleQueue()
         self.fossil_events: queue.SimpleQueue = queue.SimpleQueue()   # SD-C
         self.memory_node: int | None = None
+        # PRISM's band meters (PR-A): eight source levels then eight output levels, 0-1.
+        self.prism_levels: tuple = (0.0,) * 16
+        self.prism_time = 0.0
         self._sample_nodes: set[int] = set()
         audio = config["audio"]
         # First private audio bus comes after the hardware output and input buses.
@@ -113,6 +116,7 @@ class AudioEngine:
         self.client.add_handler("/done", self._on_done)
         self.client.add_handler("/n_end", self._on_node_end)
         self.client.add_handler("/biome/sed", self._on_memory)
+        self.client.add_handler("/biome/prism", self._on_prism)
         if self.client.request("/notify", (1,), "/done", 2.0,
                                match=lambda p: p and p[0] == "/notify") is None:
             raise RuntimeError("The audio server did not accept BIOME as a client.")
@@ -363,6 +367,13 @@ class AudioEngine:
                                                   buf=(100, 899), start=(0.0, 1.0),
                                                   slen=(0.03, 1.5), dry=(0.0, 1.0))
     RESONANCE_SYNTHS = ("biome_res_modal", "biome_res_modal_s")
+    # PRISM (PR-A): a source split into eight bands. Switches 0/1, levels 0-1 (the instrument
+    # combines level, mute and solo), positions -1 to 1; the SynthDef clamps the same ranges.
+    INSTRUMENT_SYNTHS["biome_prism"] = {
+        "s_sample": (0.0, 1.0), "s_live": (0.0, 1.0), "s_lens": (0.0, 1.0),
+        "lens_bus": (0, 4096), "buf": (100, 899), "rate": (0.25, 2.0), "in_level": (0.0, 1.0),
+        "amp": (0.0, 1.0), "shift": (0.0, 1.0), "attack": (0.05, 30.0), "release": (0.05, 30.0),
+        **{f"g{i}": (0.0, 1.0) for i in range(1, 9)}, **{f"p{i}": (-1.0, 1.0) for i in range(1, 9)}}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -400,8 +411,8 @@ class AudioEngine:
                 del self._synth_defs[old]
         if synthdef == "biome_sed_layer":          # SD-D: also onto the resample bus
             args += ["fb_bus", self.resample_bus]
-        elif synthdef in self.RESONANCE_SYNTHS:    # RS-C: it may listen to the live input
-            args += ["in_bus", self.input_bus]
+        elif synthdef in self.RESONANCE_SYNTHS or synthdef == "biome_prism":
+            args += ["in_bus", self.input_bus]      # RS-C, PR-A: it may listen to the live input
         self.client.send_bundle(self.latency + at, [
             ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus,
              "clock_bus", self.CLOCK_BUS, *args)])
@@ -670,6 +681,12 @@ class AudioEngine:
         if len(params) >= 5 and self.memory_node is not None and int(params[0]) == self.memory_node:
             self.memory_events.put((float(params[2]), float(params[3]), float(params[4]),
                                     time.monotonic()))
+
+    def _on_prism(self, _address: str, params: list) -> None:
+        # SendReply params: node id, reply id, then 8 source and 8 output band levels.
+        if len(params) >= 18:
+            self.prism_levels = tuple(max(0.0, min(1.0, float(v))) for v in params[2:18])
+            self.prism_time = time.monotonic()
 
     # Replies from scsynth --------------------------------------------------
 

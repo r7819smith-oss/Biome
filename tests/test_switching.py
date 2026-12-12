@@ -82,9 +82,9 @@ class SwitchingTests(unittest.TestCase):
         self.assertFalse(self.s.switching)
         self.assertEqual(self.s.instrument.id, "prism")
         self.assertEqual(len(self.engine.of("kill")), 2, "long release tails ended after the fade")
-        self.assertEqual(self.s.params.ids(), ["master.volume", "input.gain", "input.dry", "bed.level", "bed.fade"])
-        self.assertEqual(len(set(self.pad_leds().values())), 1, "placeholder shows one dim colour")
-        self.assertNotEqual(set(self.pad_leds().values()), {(0, 0, 0)})
+        self.assertTrue({"master.volume", "input.gain", "input.dry", "bed.level", "bed.fade",
+                         "prism.level"} <= set(self.s.params.ids()))
+        self.assertNotEqual(set(self.pad_leds().values()), {(0, 0, 0)}, "PRISM lights its bands")
 
     def test_parameters_are_kept_and_master_volume_is_shared(self):
         self.s.set_from_screen("voice.cutoff", 3000)
@@ -223,7 +223,7 @@ class SwitchingTests(unittest.TestCase):
             if m.type == "sysex":
                 changed[m.data[7]] = tuple(m.data[8:11])
         driver = self.midi.driver(LCX)
-        for strip in range(8):                           # the test voice's encoder lights
+        for strip in (4, 5, 6):                          # the test voice's lights; PRISM leaves these dark
             self.assertEqual(changed.get(driver.led_index("encoder", strip, 0)), (0, 0, 0))
 
     def test_shutdown_and_audio_restart_during_a_switch(self):
@@ -254,8 +254,9 @@ class ControlThreadSwitchTests(unittest.TestCase):
             self.assertTrue(wait_for(lambda: c.snapshot().instrument == "PRISM"))
             snap = c.snapshot()
             self.assertFalse(snap.selector_open or snap.switching)
-            self.assertEqual([p.id for p in snap.params], ["master.volume", "input.gain", "input.dry", "bed.level", "bed.fade"])
-            self.assertTrue(snap.visual.get("placeholder"))
+            ids = [p.id for p in snap.params]
+            self.assertTrue({"master.volume", "prism.level", "prism.band_1"} <= set(ids))
+            self.assertTrue(snap.visual.get("prism"))
         finally:
             c.stop()
 
@@ -308,7 +309,7 @@ class HomeScreenTests(unittest.TestCase):
         self.assertIs(w.pages.currentWidget(), w.system)
         self.assertTrue(self.until(lambda: self.control.snapshot().page == "system"))
 
-    def test_choose_a_placeholder_and_come_back(self):
+    def test_choose_prism_and_come_back(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
         w = self.window
@@ -320,12 +321,9 @@ class HomeScreenTests(unittest.TestCase):
         QTest.mouseClick(w.home.tiles["prism"], Qt.LeftButton)
         self.assertTrue(self.until(lambda: w.home_button.text == "PRISM"
                                    and w.pages.currentWidget() is w.play_page))
-        self.assertEqual(list(w.sliders), ["master.volume"], "input bars are on the System page")
-        self.assertTrue(self.until(lambda: w.picture.visual.get("placeholder")), "picture says so")
-        w.toggle_controls()
-        self.assertTrue(w.notice.isVisibleTo(w))
-        w.toggle_controls()
-        self.assertFalse(w.note.isVisibleTo(w), "no hold-to-play note for a placeholder")
+        self.assertIn("master.volume", w.sliders)
+        self.assertTrue(self.until(lambda: w.picture.visual.get("prism")), "PRISM draws its bands")
+        self.assertFalse(w.note.isVisibleTo(w), "no hold-to-play note for PRISM")
         QTest.mouseClick(w.home_button, Qt.LeftButton)
         self.assertTrue(self.until(lambda: w.pages.currentWidget() is w.home))
         QTest.mouseClick(w.home.tiles["test_voice"], Qt.LeftButton)

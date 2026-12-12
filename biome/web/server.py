@@ -49,7 +49,8 @@ COOKIE = "biome_remote"
 MAX_BODY = 4096
 WRONG_LIMIT = 5             # wrong codes from one device before it must wait
 WRONG_WAIT_S = 60.0
-LEFT_OUT = ("input.gain", "input.dry", "resonance.input", "resonance.input_strike")   # stay off the page (feedback risk)
+LEFT_OUT = ("input.gain", "input.dry", "resonance.input", "resonance.input_strike",
+            "prism.live")   # stay off the page (feedback risk)
 
 # Visual state the page draws (picture.py's field and pads); anything else stays home.
 VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "gain",

@@ -82,6 +82,8 @@ class InstrumentPicture(QWidget):
             self._space(p, r)
         elif "sculpt" in self.visual:
             self._sculpt(p, r)
+        elif "prism" in self.visual:
+            self._prism(p, r)
         elif "held" in self.visual:
             self._pads(p, r)
         else:
@@ -518,6 +520,98 @@ class InstrumentPicture(QWidget):
             p.drawText(QRectF(info_left, top, r.right() - info_left - 8 * self.scale, cell * 8),
                        Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, "\n".join(v["info"]))
 
+    def _prism_areas(self, r: QRectF) -> tuple:
+        """(left, top, band width, bar height, label height) of PRISM's eight bands."""
+        left, top, cell = self._grid(r)
+        return left, top, cell, cell * 6.9, cell * 1.1
+
+    def _prism(self, p: QPainter, r: QRectF) -> None:
+        """PRISM: eight bands side by side, low to high. Behind each, the level of the
+        source in that band (an outline); in front, what comes out (filled, in the band's
+        colour); muted bands are grey, solo bands carry an S. Under each: its number and the
+        edges in Hz, with its stereo position as a dot on a line. Tap a band to mute it."""
+        v = self.visual
+        left, top, w, h, label_h = self._prism_areas(r)
+        colours = v.get("colours", ())
+        edges = v.get("edges", ())
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(14, 14, 16))
+        p.drawRoundedRect(QRectF(left, top, w * 8, h + label_h), w * 0.2, w * 0.2)
+        if v.get("armed"):
+            p.setPen(QPen(QColor(theme.ACCENT), max(2.0, 3 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(left, top, w * 8, h + label_h), w * 0.2, w * 0.2)
+        p.setFont(_font(theme.BASE_FONT * 0.8 * self.scale))
+        for i, src, out, muted, solo, pos, level in v.get("bands", ()):
+            c = colours[i] if i < len(colours) else (200, 200, 200)
+            x = left + i * w
+            bar = QRectF(x + w * 0.14, top + w * 0.1, w * 0.72, h - w * 0.1)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(26, 26, 30))
+            p.drawRoundedRect(bar, w * 0.08, w * 0.08)
+            base = (110, 110, 118) if muted else c
+            k = 0.35 if muted else 1.0
+            # the source: an outline at its level (always a thin line, so a quiet source shows)
+            top_src = bar.bottom() - max(2.0, bar.height() * src)
+            p.setPen(QPen(QColor(base[0], base[1], base[2], 170), max(1.0, 1.5 * self.scale)))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(QRectF(bar.left(), top_src, bar.width(), bar.bottom() - top_src), w * 0.06, w * 0.06)
+            # what comes out
+            top_out = bar.bottom() - bar.height() * out
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(int(base[0] * k), int(base[1] * k), int(base[2] * k)))
+            if out > 0.005:
+                p.drawRoundedRect(QRectF(bar.left() + 3, top_out, bar.width() - 6, bar.bottom() - top_out - 1),
+                                  w * 0.05, w * 0.05)
+            # this band's level setting, a short line across the bar
+            y_level = bar.bottom() - bar.height() * level
+            p.setPen(QPen(QColor(theme.TEXT), max(1.0, 1.5 * self.scale)))
+            p.drawLine(QPointF(bar.left() - 2, y_level), QPointF(bar.left() + w * 0.1, y_level))
+            if solo or muted:
+                p.setPen(QColor(theme.ACCENT) if solo else QColor(220, 80, 80))
+                p.drawText(QRectF(bar.left(), bar.top(), bar.width(), w * 0.4), Qt.AlignCenter,
+                           "S" if solo else "M")
+            # labels: number, edges, position
+            y0 = top + h + w * 0.02
+            p.setPen(QColor(theme.TEXT))
+            p.drawText(QRectF(x, y0, w, w * 0.34), Qt.AlignCenter, str(i + 1))
+            if len(edges) == 9:
+                lo, hi = edges[i], edges[i + 1]
+                fmt = (lambda f: f"{f / 1000:.3g}k" if f >= 1000 else f"{f}")
+                p.setPen(QColor(theme.TEXT_DIM))
+                p.setFont(_font(theme.BASE_FONT * 0.62 * self.scale))
+                p.drawText(QRectF(x, y0 + w * 0.3, w, w * 0.3), Qt.AlignCenter, f"{fmt(lo)}-{fmt(hi)}")
+                p.setFont(_font(theme.BASE_FONT * 0.8 * self.scale))
+            line_y = y0 + w * 0.82
+            p.setPen(QPen(QColor(60, 60, 68), max(1.0, 1.5 * self.scale)))
+            p.drawLine(QPointF(x + w * 0.2, line_y), QPointF(x + w * 0.8, line_y))
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(c[0], c[1], c[2]))
+            p.drawEllipse(QPointF(x + w * (0.5 + 0.3 * pos), line_y), w * 0.06, w * 0.06)
+        self._chips = {}
+        width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
+        sample_on, live_on = v.get("sources", (True, False))
+        if width > 60 * self.scale:
+            chips = [("Sound", "sample", sample_on), ("Line in", "live", live_on),
+                     ("Solo", "solo", v.get("armed")), ("Clear", "clear", False)]
+            gap = 6 * self.scale
+            height = min(w * 0.78, 40 * self.scale)
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            for n, (label, name, on) in enumerate(chips):
+                rect = QRectF(r.left() + 8 * self.scale, top + n * (height + gap), width, height)
+                p.setPen(QPen(QColor(theme.TEXT), max(1.0, 2 * self.scale)))
+                p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))
+                p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
+                p.setPen(QColor(theme.PANEL) if on else QColor(theme.TEXT))
+                p.drawText(rect, Qt.AlignCenter, label)
+                self._chips[(name, True)] = rect
+        info_left = left + 8 * w + 12 * self.scale
+        if r.right() - info_left > 60 * self.scale and v.get("info"):
+            p.setPen(QColor(theme.TEXT_DIM))
+            p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
+            p.drawText(QRectF(info_left, top, r.right() - info_left - 8 * self.scale, w * 8),
+                       Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, "\n".join(v["info"]))
+
     # MYCELIUM (2A) ------------------------------------------------------------------
 
     def _grid(self, r: QRectF) -> tuple[float, float, float]:
@@ -678,13 +772,20 @@ class InstrumentPicture(QWidget):
                 else:
                     self.touched.emit("fossil", (hit[1], True))
             return
-        if "field" not in self.visual and "space" not in self.visual and "sculpt" not in self.visual:
+        if "field" not in self.visual and "space" not in self.visual and "sculpt" not in self.visual \
+                and "prism" not in self.visual:
             return super().mousePressEvent(e)
         pos = e.position()
         for (name, value), rect in self._chips.items():
             if rect.contains(pos):
                 self.touched.emit(name, value)
                 return
+        if "prism" in self.visual:                    # PR-A: a tap on a band
+            left, top, w, h, label_h = self._prism_areas(QRectF(self.rect()).adjusted(1, 1, -1, -1))
+            i = int((pos.x() - left) // w)
+            if 0 <= i < 8 and top <= pos.y() <= top + h + label_h:
+                self.touched.emit("band", i)
+            return
         cell = self._cell_at(pos)
         if cell is not None:
             self._pressed_cell = cell
