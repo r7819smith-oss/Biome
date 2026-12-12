@@ -490,6 +490,7 @@ class InstrumentPicture(QWidget):
         width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
         if width > 60 * self.scale:
             chips = [("Material", "material", v.get("material")), ("Silence", "damp", v.get("damp")),
+                     ("Silence all", "silence_all", False),
                      ("Unfreeze" if v.get("frozen") else "Freeze", "freeze", v.get("frozen")),
                      ("Rhythm", "rhythm", rhythm[0]),
                      ("Stop rec" if rhythm[1] else "Record", "loop_record", rhythm[1]),

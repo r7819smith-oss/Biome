@@ -102,7 +102,8 @@ LOOP_BARS = (1, 2, 4)
 SECOND = {"tension": "ratchet", "damping": "dropout", "stiffness": "displacement",
           "excitation": "glitch", "movement": "crawl", "coupling": "sample_length",
           "transfer": "sample_start", "modulation": "tempo", "bright": "level_6", "ring": "key",
-          "harmonic": "scale", "noise": "loop_level"}      # knob layer 2 (Launch Control Shift)
+          "harmonic": "scale", "noise": "loop_level",
+          "energy": "rain", "random": "density"}          # strip 8 top and middle: Rain, Rain density      # knob layer 2 (Launch Control Shift)
 DEVELOPMENT_STEPS = (0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0)   # the row under the Launchpad grid
 SOUND_KNOBS = ("tension", "damping", "stiffness", "excitation", "movement", "coupling", "transfer",
                "modulation", "bright", "ring", "harmonic", "noise")        # strips 1-4: LED = the voice
@@ -165,6 +166,7 @@ class Resonance(Instrument):
         self.layer2 = False                              # ... or latched by a quick tap
         self._shift_down: float | None = None
         self._shift_used = False
+        self._rain_due = 0.0
         self._pending: list = []                         # RS-E: (due beat, obj, velocity, place)
         self._beat = 0.0                                 # beats since Rhythm mode started
         self._gap_until = 0.0                            # glitch: silence until this beat
@@ -241,6 +243,8 @@ class Resonance(Instrument):
             Parameter("resonance.displacement", "Displacement (hits drift off and back on the beat)",
                       0.0, 1.0, 0.5),
             Parameter("resonance.glitch", "Glitch (stutters and sudden gaps)", 0.0, 1.0, 0.5),
+            Parameter("resonance.rain", "Rain (tiny random hits under everything; 0 is off)", 0.0, 1.0, 0.0),
+            Parameter("resonance.density", "Rain density (how often the drops fall)", 0.0, 1.0, 0.35),
             Parameter("resonance.crawl", "Crawl (a hit sets off a run across the grid)", 0.0, 1.0, 0.5),
             Parameter("resonance.sample_level", "Sample heard in the strike", 0.0, 1.0, 0.7),
             Parameter("resonance.sample_length", "Sample slice length", 0.03, 1.5, 0.3, curve="exp",
@@ -280,7 +284,7 @@ class Resonance(Instrument):
                 ("Rhythm", None, ("resonance.rhythm", "resonance.tempo", "resonance.loop_bars",
                                   "resonance.loop_quantise", "resonance.loop_level", "resonance.development",
                                   "resonance.ratchet", "resonance.dropout", "resonance.displacement",
-                                  "resonance.glitch", "resonance.crawl")),
+                                  "resonance.glitch", "resonance.crawl", "resonance.rain", "resonance.density")),
                 ("Sources", None, ("resonance.exciter", "resonance.input", "resonance.input_strike",
                                    "resonance.input_sensitivity", "resonance.input_level",
                                    "resonance.sample_level", "resonance.sample_length",
@@ -334,6 +338,7 @@ class Resonance(Instrument):
         dt = min(0.1, max(0.0, now - self._last))
         self._last = now
         self._run_loop(dt)
+        self._run_rain(dt)
         self._run_queue(now)
         self._input_strike(now)
         self._screen_bow(now)
@@ -380,6 +385,23 @@ class Resonance(Instrument):
             self._pending = [p for p in self._pending if p[0] > self._beat]
             for _, obj, velocity, place in due:
                 self._play_loop_hit(obj, velocity, place)
+
+    def _run_rain(self, dt: float) -> None:
+        """RS-F follow-up (Roy): Rain, a sparse random scatter of tiny hits under everything in
+        Rhythm mode. Rain is how loud the drops are (0 is off); Rain density is how often they
+        fall (about one every three seconds up to eight a second). At most three a pass."""
+        rain = self.params.value("resonance.rain")
+        if not self.rhythm or rain <= 0.0:
+            self._rain_due = 0.0
+            return
+        rate = 0.3 + self.params.value("resonance.density") ** 2 * 7.7
+        self._rain_due += dt * rate
+        for _ in range(min(3, int(self._rain_due))):
+            self._rain_due -= 1.0
+            obj = self._rng.randrange(OBJECTS)
+            velocity = 0.06 + rain * self._rng.uniform(0.1, 0.4)
+            self.strike(obj, self._rng.random(), velocity, replay=True, record=False)
+        self._rain_due = min(self._rain_due, 3.0)
 
     def _play_loop_hit(self, obj: int, velocity: float, place: float) -> None:
         x, y = (obj % BLOCKS) * 2 + (1 if place >= 0.5 else 0), \
@@ -487,7 +509,7 @@ class Resonance(Instrument):
                 self.layer2 = not self.layer2
                 self.log("Knob layer 2 (strips 1-4): top Ratchet, Dropout, Displacement, Glitch; middle "
                          "Crawl, Sample slice length, Sample slice start, Tempo; bottom Stone level, "
-                         "Key, Scale, Loop level. Tap Shift to go back." if self.layer2 else "Knob layer 1")
+                         "Key, Scale, Loop level; strip 8 top Rain, middle Rain density. Tap Shift to go back." if self.layer2 else "Knob layer 1")
 
     @property
     def second_layer(self) -> bool:
@@ -508,7 +530,7 @@ class Resonance(Instrument):
         now controls: Stone for the Stone level, orange for the rhythm effects, silver for the
         sample slice, violet for Tempo, Key and Scale. Other knobs keep their mapped colours."""
         name = pid[len("resonance."):] if pid.startswith("resonance.") else ""
-        if name not in SECOND and name not in SOUND_KNOBS:
+        if name not in SECOND:
             return colour
         if self.second_layer and name in SECOND:
             target = SECOND[name]
@@ -519,6 +541,8 @@ class Resonance(Instrument):
             if target in ("tempo", "key", "scale"):
                 return (90, 60, 120)
             return (100, 45, 30)                     # ratchet, dropout, displacement, glitch, crawl, loop level
+        if name not in SOUND_KNOBS:                  # strip 8 top and middle keep their own colours in layer 1
+            return colour
         obj = self.selected if self.selected is not None else 0
         material = self.material_of(obj) if self.selected is not None else 0
         return tuple(c // 2 for c in MATERIAL_COLOURS[material])
@@ -904,7 +928,12 @@ class Resonance(Instrument):
                     self._stop(obj, DAMP_RELEASE_S)
                     self.energy[obj] = 0.0
                     self.bow[obj] = 0.0
-            self.log("Everything silenced.")
+            bed = getattr(self.host, "bed", None)           # Roy 12-12: it silences the background too
+            if bed is not None and bed is not self:
+                bed.release_all()
+                self.log(f"Everything silenced, including {type(bed).name} playing in the background.")
+            else:
+                self.log("Everything silenced.")
         elif action.startswith("under_") and pressed:       # the row under the Launchpad grid
             n = int(action.rsplit("_", 1)[1])
             if self.rhythm:
@@ -1035,6 +1064,8 @@ class Resonance(Instrument):
             self.toggle_record()
         elif name == "loop_clear":
             self.clear_loop()
+        elif name == "silence_all":
+            self.handle_button("silence_all", True)
         elif name == "develop_reset":
             self.reset_development()
         elif name == "loop_quantise":
@@ -1100,11 +1131,14 @@ class Resonance(Instrument):
                      "loop ready" if len(loop) else "no loop yet")
             lines.append(f"Rhythm: {state}, {len(loop)} hits, {self.params.value('resonance.tempo'):.0f} bpm")
             lines.append(f"Length {loop.bars} bar{'s' if loop.bars > 1 else ''}, Quantise {self.quantise_name()}")
+            if self.params.value("resonance.rain") > 0:
+                lines.append(f"Rain {self.params.value('resonance.rain'):.0%}, density "
+                             f"{self.params.value('resonance.density'):.0%}")
             dev = self.params.value("resonance.development")
             lines.append(f"Development {dev:.0%}" + ("" if dev > 0 else " (the loop plays as recorded)"))
         if self.second_layer:
             lines.append("KNOB LAYER 2 (strips 1-4): Ratchet, Dropout, Displacement, Glitch / Crawl, "
-                         "Slice length, Slice start, Tempo / Stone level, Key, Scale, Loop level")
+                         "Slice length, Slice start, Tempo / Stone level, Key, Scale, Loop level; strip 8: Rain, Rain density")
         if self.frozen:
             lines.append("Frozen")
         if self.clearing:

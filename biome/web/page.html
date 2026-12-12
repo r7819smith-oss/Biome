@@ -596,7 +596,7 @@ function orbitalChips(v, box) {
 
 function sculptChips(v, box) {
   const rh = v.rhythm || [false, false, false, 0, 0, 2];
-  const list = [["Material", "material", v.material], ["Silence", "damp", v.damp],
+  const list = [["Material", "material", v.material], ["Silence", "damp", v.damp], ["Silence all", "silence_all", false],
     [v.frozen ? "Unfreeze" : "Freeze", "freeze", v.frozen], ["Rhythm", "rhythm", rh[0]],
     [rh[1] ? "Stop rec" : "Record", "loop_record", rh[1]], ["Clear loop", "loop_clear", false]];
   if (rh[0] && rh.length > 6) list.push(["Quantise " + rh[6], "loop_quantise", false],

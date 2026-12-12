@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.8.1 (RESONANCE: Rain and Silence all, 2026-12-12)
+
+- Rain and Rain density for Rhythm mode (knob layer 2, strip 8 top and middle). Off by default.
+- Silence all (Launch Control upper 7, screen and phone chip) also silences the background
+  instrument, and says so.
 ## 0.8.0 (RESONANCE finished, 2026-12-12)
 
 - Roy approved 0.8.0rc1 on the mac mini (DSP about 8-10% with two instruments). Same code as rc1.

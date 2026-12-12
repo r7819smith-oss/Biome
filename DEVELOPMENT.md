@@ -2,6 +2,16 @@
 
 ## Current milestone
 
+**RESONANCE 0.8.1: Rain, Rain density and Silence all reaches the background.** Roy (12-12) said yes to both
+open items. **Rain** (Rhythm mode only): a sparse random scatter of tiny kit hits under everything,
+never recorded into the loop, working with or without a loop; Rain is how loud the drops are (0 is
+off, the default), **Rain density** how often they fall (about one every three seconds up to eight a
+second, at most three per pass). Both are on knob layer 2, strip 8 top and middle (Launch Control
+Shift: Global energy becomes Rain, Random variation becomes Rain density), in Controls > Rhythm and in
+the Spiders preset. **Silence all** (Launch Control upper 7 and a new "Silence all" chip on the screen
+and phone) now also silences the background instrument and says so on screen. The Pro MK3 Clear button
+keeps its jobs (clear the loop in Rhythm mode; arm "silence one object"). WAITING FOR ROY'S TEST.
+
 **RESONANCE is FINISHED (0.8.0, same code as 0.8.0rc1).** Roy approved RS-A to RS-F on the mini on
 2026-12-12; DSP stays around 8-10% with two instruments running. Open items: a recorder node
 left after the one-hour cloud soak: not a leak, the simulated hands had pressed Record and left a

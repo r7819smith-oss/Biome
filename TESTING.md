@@ -169,6 +169,21 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RESONANCE 0.8.1: Rain and Silence all
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-o4asuv
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.8.1.
+
+1. Rhythm mode on. Tap or hold Launch Control Shift: strip 8 top is now Rain, middle Rain density (the screen says so). Raise Rain: tiny random ticks should fall under everything; Density sets how often. Rain is off at 0 and works with or without a recorded loop. Does it sound like rain, not a metronome? Too loud or too sparse at the ends?
+2. Play MYCELIUM (or ORBITAL) behind RESONANCE, then press Launch Control upper 7 (or the screen's Silence all): both should fall silent, and the screen log says the background instrument was silenced. The Pro MK3 Clear button keeps its old jobs.
+
 ## RS-F RESONANCE release candidate on the Mac mini (0.8.0rc1)
 
 Deploy on the MacBook, each on its own line:

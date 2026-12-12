@@ -389,6 +389,58 @@ class DevelopTests(Base):
         self.assertIn(1, self.r.muted)
 
 
+class RainAndSilenceTests(Base):
+    def rhythm_on(self):
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+
+    def drops(self, seconds):
+        n = len(self.strikes())
+        self.run_for(seconds)
+        return len(self.strikes()) - n
+
+    def test_rain_is_off_by_default_and_needs_rhythm_mode(self):
+        self.rhythm_on()
+        self.assertEqual(self.drops(10.0), 0)
+        self.s.params["resonance.rain"].set(0.8)
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.assertEqual(self.drops(10.0), 0, "only in Rhythm mode")
+
+    def test_rain_falls_quietly_denser_with_density_and_is_never_recorded(self):
+        self.rhythm_on()
+        self.s.params["resonance.rain"].set(0.6)
+        self.s.params["resonance.density"].set(0.1)
+        few = self.drops(20.0)
+        self.s.params["resonance.density"].set(1.0)
+        many = self.drops(20.0)
+        self.assertGreater(few, 0)
+        self.assertGreater(many, few * 3)
+        self.assertLessEqual(many, 20 * 16, "bounded by the strike limit")
+        self.r.handle_touch("loop_record", True)
+        self.run_for(5.0)
+        self.assertEqual(len(self.r.loop), 0, "rain is not remembered")
+
+    def test_layer_2_strip_8_is_rain_and_density_and_silence_all_reaches_the_background(self):
+        self.r.handle_button("shift", True)
+        self.assertEqual(self.r.resolve("resonance.energy"), "resonance.rain")
+        self.assertEqual(self.r.resolve("resonance.random"), "resonance.density")
+        self.r.handle_button("shift", False)
+        self.r.handle_button("shift", True)
+        self.r.handle_button("shift", False)
+
+        class Bed:
+            cleared = 0
+            name = "MYCELIUM"
+
+            def release_all(self):
+                Bed.cleared += 1
+        self.r.host.bed = Bed()
+        self.r.handle_touch("silence_all", True)
+        self.assertEqual(Bed.cleared, 1)
+        self.assertTrue(any("MYCELIUM" in t and "background" in t for t in self.logged))
+
+
 class KnobColourTests(Base):
     def test_knobs_wear_the_selected_voice_and_follow_layer_2(self):
         r = self.r
