@@ -1,11 +1,13 @@
-# PRISM: player's guide, one page (0.9.0a5)
+# PRISM: player's guide, one page (0.9.0a6)
 
 PRISM splits a sound into eight frequency bands, lowest at the bottom of the Launchpad, highest at the top. Each band can be turned down, muted, soloed, placed in the stereo picture, and given one operation that changes what it does. All eight are heard together again at the end.
 
 ## Sources (what gets split)
 - **Sound**: a looped library sound (default Pluck rain). Choose another: Samples page, tap a sound, Use for Source. Launch Control lower 1, or the Sound chip on the screen.
 - **Line in**: whatever comes into the audio input (lower 2). Off at every start. Use headphones: a microphone near the speakers can feed back.
-- Either alone, or both together. The other instruments are not split yet (a later build).
+- **Instrument**: the other instrument that is playing (the one behind PRISM, or the one in front if PRISM is behind). Pro MK3 left_6, Launch Control lower 5. Off at start.
+  - **Blend** (default) keeps hearing that instrument as well. **Replace** (Pro MK3 left_7, lower 6) lets you hear it only through the bands.
+- Any mix of the three sources.
 
 ## Pads (Launchpad Pro MK3 or X)
 Each row is a band. Each column is an operation. Press a pad, the operation stays on until you press Original in that row.
@@ -36,7 +38,7 @@ Each row is a band. Each column is an operation. Press a pad, the operation stay
 - **Top knobs 1-8**: amount of the band's operation (Pitch: the middle is no change).
 - **Middle knobs 1-8**: Movement, which depends on the operation. Pulse: how fast (1 to 8 pulses a beat). Scatter: how far the grains stray in pitch. Regenerate: the delay time, short to long. Others: nothing.
 - **Bottom knobs 1-8**: stereo position of each band.
-- **Upper buttons**: mute bands. **Lower 1** Sound, **2** Line in, **3** Clear, **4** Keep amount.
+- **Upper buttons**: mute bands. **Lower 1** Sound, **2** Line in, **3** Clear, **4** Keep amount, **5** Instrument, **6** Blend/Replace.
 
 ## Shift layer (Launch Control Shift: hold it, or tap once to latch, tap again to leave)
 - Top knobs: **1** Source level, **2** Output level, **3** Band shift (moves every crossover an octave down to up), **4** Sound speed, **5** Tempo (for Pulse).

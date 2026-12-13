@@ -221,6 +221,11 @@ class Instrument:
     def device_disconnected(self, device: str) -> None:
         """A controller was unplugged: release whatever it was holding."""
 
+    def silences_other(self) -> bool:
+        """PRISM's Replace (PR-D): True while this instrument takes the other playing instrument
+        over, so the session mutes that instrument's lane (it is heard only through this one)."""
+        return False
+
     def release_all(self) -> None:
         """Release (fade out) every sounding note. Used by "all off" and shutdown."""
 

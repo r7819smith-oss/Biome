@@ -48,7 +48,7 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 	// each source is its own switch (Roy: line in alone, line in with an instrument, or an
 	// instrument alone); they add, and the limiter at the end keeps the sum safe
 	src = (sample * Lag.kr(s_sample.clip(0, 1), 0.3)) + (live * Lag.kr(s_live.clip(0, 1), 0.3))
-		+ (InFeedback.ar(lens_bus, 2) * Lag.kr(s_lens.clip(0, 1), 0.3));
+		+ (InFeedback.ar(lens_bus, 2) * (2 * in_level.clip(0, 1)) * Lag.kr(s_lens.clip(0, 1), 0.3));
 	src = LeakDC.ar(Sanitize.ar(src), 0.9995);          // DC blocker with its corner near 4 Hz
 
 	// the seven crossovers, in Hz, moved together by `shift` (one octave down to one up)

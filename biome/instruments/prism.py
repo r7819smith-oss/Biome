@@ -147,6 +147,10 @@ class Prism(Instrument):
                       labels=("Off", "On")),
             Parameter("prism.live", "Line in (a source: headphones advised)", 0, 1, 0, step=1,
                       labels=("Off", "On")),
+            Parameter("prism.lens", "Instrument (a source: the other instrument playing, split into bands)",
+                      0, 1, 0, step=1, labels=("Off", "On")),
+            Parameter("prism.replace", "Instrument heard (Blend: as well as through the bands; "
+                      "Replace: only through them)", 0, 1, 0, step=1, labels=("Blend", "Replace")),
             Parameter("prism.in_level", "Source level", 0.0, 1.0, 0.5),
             Parameter("prism.level", "Output level", 0.0, 1.0, 0.7),
             Parameter("prism.speed", "Sound speed", 0.25, 2.0, 1.0, curve="exp"),
@@ -185,7 +189,7 @@ class Prism(Instrument):
                 "in (off at start; headphones advised).")
 
     def control_groups(self) -> tuple:
-        return (("Source", None, ("prism.sample", "prism.live", "prism.in_level", "prism.speed",
+        return (("Source", None, ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.in_level", "prism.speed",
                                   "prism.level", "prism.shift")),
                 ("Levels", None, tuple(f"prism.band_{i + 1}" for i in range(BANDS))),
                 ("Position", None, tuple(f"prism.pos_{i + 1}" for i in range(BANDS))),
@@ -246,6 +250,23 @@ class Prism(Instrument):
         return bool(int(self.params.value("prism.live")))
 
     @property
+    def lens_on(self) -> bool:
+        return bool(int(self.params.value("prism.lens")))
+
+    @property
+    def replace_on(self) -> bool:
+        return bool(int(self.params.value("prism.replace")))
+
+    def lens_bus(self):
+        """The lane bus of the other instrument playing (a background instrument when PRISM is in
+        front, or the front one when PRISM is the background), or None."""
+        find = getattr(self.host, "other_bus", None)
+        return find(self.host) if callable(find) else None
+
+    def silences_other(self) -> bool:
+        return self.lens_on and self.replace_on and self.lens_bus() is not None
+
+    @property
     def keep_on(self) -> bool:
         return bool(int(self.params.value("prism.keep")))
 
@@ -266,11 +287,13 @@ class Prism(Instrument):
     def _wanted(self) -> dict:
         v = self.params.value
         buf = self.sound.buffer() if self.sample_on else None
+        lens_bus = self.lens_bus()
         if buf is not None:
             self._buf = buf
         want = {"s_sample": 1.0 if buf is not None else 0.0,
                 "s_live": 1.0 if self.live_on else 0.0,
-                "s_lens": 0.0,                                # PR-D
+                "s_lens": 1.0 if lens_bus is not None and self.lens_on else 0.0,
+                "lens_bus": float(lens_bus if lens_bus is not None else 0),
                 "buf": float(self._buf),
                 "rate": v("prism.speed"), "in_level": v("prism.in_level"),
                 "amp": v("prism.level"), "shift": v("prism.shift")}
@@ -320,6 +343,14 @@ class Prism(Instrument):
     def parameter_changed(self, pid: str) -> None:
         if pid.startswith("prism."):
             self._off = False
+        if pid in ("prism.lens", "prism.replace"):
+            apply = getattr(self.host, "_apply_lanes", None)
+            if callable(apply):
+                apply()
+            if pid == "prism.lens" and self.lens_on:
+                self.log("PRISM splits the other instrument playing" if self.lens_bus() is not None else
+                         "Instrument source on: start another instrument in the background (Instruments "
+                         "page) and PRISM will split it.")
         if pid == "prism.live" and self.live_on:
             self.log(FEEDBACK_WARNING)
         if pid == "prism.sample" and self.sample_on:
@@ -513,6 +544,10 @@ class Prism(Instrument):
             self.clear_bands()
         elif action == "sample":
             self.host.set_from_screen("prism.sample", 1 - int(self.sample_on))
+        elif action == "lens":
+            self.host.set_from_screen("prism.lens", 1 - int(self.lens_on))
+        elif action == "replace":
+            self.host.set_from_screen("prism.replace", 1 - int(self.replace_on))
         elif action == "live":
             self.host.set_from_screen("prism.live", 1 - int(self.live_on))
             if not self.live_on:
@@ -529,6 +564,10 @@ class Prism(Instrument):
             return colour if self.sample_on else dim
         if action == "live":
             return colour if self.live_on else dim
+        if action == "lens":
+            return colour if self.lens_on else dim
+        if action == "replace":
+            return colour if self.replace_on else dim
         if action == "clear":
             return colour if (self.muted or self.solo) else dim
         if action == "modifier":
@@ -567,6 +606,10 @@ class Prism(Instrument):
             self.handle_button("sample", True)
         elif name == "live":
             self.handle_button("live", True)
+        elif name == "lens":
+            self.handle_button("lens", True)
+        elif name == "replace":
+            self.handle_button("replace", True)
         elif name == "pad":
             x, y, pressed = value
             self.handle_pad(SimpleNamespace(kind="press" if pressed else "release", x=int(x),
@@ -630,6 +673,10 @@ class Prism(Instrument):
             sources.append("sound " + self.sound.rel.rsplit("/", 1)[-1].rsplit(".", 1)[0])
         if self.live_on:
             sources.append("LINE IN")
+        if self.lens_on:
+            other = self.lens_bus() is not None
+            sources.append(("the other instrument" + (" (replaced)" if self.replace_on else ""))
+                           if other else "instrument (none playing)")
         lines.append("Source: " + (" + ".join(sources) if sources else "none (switch Sound or Line in on)"))
         if self.live_on:
             lines.append("Line in is live: use headphones, or keep the input away from the speakers.")
@@ -672,7 +719,7 @@ class Prism(Instrument):
             "ops": OP_SHORT,
             "colours": BAND_COLOURS,
             "edges": tuple(round(e) for e in edges),
-            "sources": (self.sample_on, self.live_on),
+            "sources": (self.sample_on, self.live_on, self.lens_on, self.replace_on),
             "armed": self.solo_armed, "keep": self.keep_on,
             "info": self._info(),
         }

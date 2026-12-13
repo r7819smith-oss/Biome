@@ -1,6 +1,16 @@
 # CHANGELOG
 
-## Unreleased (with PRISM PR-D)
+## 0.9.0a6 (PRISM PR-D: the Instrument source, with the RESONANCE live input fix, 2026-12-13)
+
+- Roy approved 0.9.0a5. PR-D: **Instrument** is a third source switch (Pro MK3 left_6, Launch Control lower 5,
+  screen chip; off at start): PRISM splits the other instrument playing, read from its lane bus (the
+  background one when PRISM is in front, the front one when PRISM is the background) with
+  `InFeedback`. Source level scales it like the others. **Replace** (left_7, lower 6, chip; default Blend):
+  the session mutes that instrument's lane (`Instrument.silences_other`, `PlaySession._apply_lanes`), so it
+  is heard only through the bands; Blend keeps it as well. With nothing else playing it says so.
+- Real-server test `test_prism_splits_another_instruments_lane`; session tests in test_bed.py.
+- Mini DSP (Roy): PRISM 18% with every band Original, 20-23% Scatter 100% on all, 22-25% with ORBITAL or
+  MYCELIUM behind. Baseline is structural (every band runs its whole chain); a trim awaits Roy's yes.
 
 - RESONANCE live input fix: `biome_res_modal` (and `_s`) read the input bus with `In.ar`, which is silent
   because the input stage runs after the sources (the same bug PRISM had in 0.9.0a1); now `InFeedback.ar`.

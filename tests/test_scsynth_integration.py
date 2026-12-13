@@ -270,6 +270,29 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertGreater(on, max(0.003, off * 3), f"the live input rings the object ({on} vs {off})")
         self.assertEqual(self.engine.failures, [])
 
+    def test_prism_splits_another_instruments_lane(self):
+        """0.9.0a6 (PR-D): the Instrument source reads another lane's bus. With that lane's own
+        level at 0 (Replace) the tone is heard only through PRISM's bands."""
+        from biome.engine.engine import SOURCES_GROUP
+        self.engine.set_master_db(0)
+        bus = self.engine.lane_buses[1]
+        self.engine.set_lane_amp(1, 0.0, lag=0.0)
+        self.engine.client.send("/s_new", "biome_test_tone_in", 4997, 0, SOURCES_GROUP,
+                                "out", bus, "freq", 440.0, "amp", 0.2)
+        time.sleep(0.5)
+        self.assertLess(max(self.engine.output_levels), 1e-3, "the lane is muted: silence")
+        node = self.engine.synth_on("biome_prism", {"s_sample": 0, "s_live": 0, "s_lens": 1,
+                                                    "lens_bus": bus, "in_level": 0.5, "amp": 1.0,
+                                                    "attack": 0.05})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.01), "PRISM hears the lane")
+        self.engine.synth_set(node, {"s_lens": 0.0})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "source off: silent")
+        self.engine.synth_release(node, 0.1)
+        self.engine.client.send("/n_free", 4997)
+        self.engine.set_lane_amp(1, 1.0, lag=0.0)
+        time.sleep(0.4)
+        self.assertEqual(self.engine.failures, [])
+
     def test_prism_splits_a_sound_into_bands_and_stays_bounded(self):
         """PR-A: a looped library sound is heard through the eight bands, the band meters
         report, a muted band (level 0) lowers its output meter, Line in runs alone on the

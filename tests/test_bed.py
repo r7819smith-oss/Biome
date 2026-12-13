@@ -301,3 +301,74 @@ class MemorySourceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrismLensTests(unittest.TestCase):
+    """PRISM PR-D (0.9.0a6): the Instrument source and Replace."""
+    setUp = BedTests.setUp
+    advance = BedTests.advance
+
+    def prism_sets(self):
+        return [c[2] for c in self.engine.calls if c[0] == "synth_set" and "s_lens" in c[2]]
+
+    def start(self):
+        myc = self.s.instrument
+        self.s.select("prism", keep=True)         # MYCELIUM behind, PRISM in front
+        self.advance(2.0)
+        return myc, self.s.instrument
+
+    def test_the_instrument_source_listens_to_the_other_lane(self):
+        myc, prism = self.start()
+        synth = [c for c in self.engine.of("synth_on") if c[2] == "biome_prism"][-1]
+        self.assertEqual(synth[3]["s_lens"], 0.0, "off until switched on")
+        self.s.set_from_screen("prism.lens", 1)
+        self.advance(0.2)
+        self.assertEqual(prism._sent["s_lens"], 1.0)
+        self.assertEqual(prism._sent["lens_bus"], float(self.engine.lane_buses[myc.host.lane]))
+        self.assertEqual(self.engine.lane_amps[myc.host.lane], self.s.bed_amp(), "Blend: still heard as well")
+
+    def test_replace_silences_the_other_instrument_and_blend_brings_it_back(self):
+        myc, prism = self.start()
+        self.s.set_from_screen("prism.lens", 1)
+        self.s.set_from_screen("prism.replace", 1)
+        self.advance(0.2)
+        self.assertEqual(self.engine.lane_amps[myc.host.lane], 0.0)
+        self.s.set_from_screen("prism.replace", 0)
+        self.advance(0.2)
+        self.assertGreater(self.engine.lane_amps[myc.host.lane], 0.0)
+        self.s.set_from_screen("prism.replace", 1)
+        self.s.set_from_screen("prism.lens", 0)       # Replace without the source does nothing
+        self.advance(0.2)
+        self.assertGreater(self.engine.lane_amps[myc.host.lane], 0.0)
+
+    def test_with_nothing_else_playing_it_says_so_and_stays_silent_on_that_source(self):
+        self.s.select("prism")
+        self.advance(2.0)
+        prism = self.s.instrument
+        self.s.set_from_screen("prism.lens", 1)
+        self.advance(0.2)
+        self.assertEqual(prism._sent["s_lens"], 0.0)
+        self.assertTrue(any("start another instrument" in l for l in self.log))
+        self.assertTrue(any("none playing" in l for l in prism.visual_state()["info"]))
+
+    def test_prism_in_the_background_can_split_the_front_instrument(self):
+        self.s.select("prism")
+        self.advance(2.0)
+        prism = self.s.instrument
+        self.s.set_from_screen("prism.lens", 1)
+        self.s.select("mycelium", keep=True)           # PRISM behind, MYCELIUM in front
+        self.advance(2.0)
+        front = self.s.instrument
+        self.assertIs(self.s.bed, prism)
+        self.assertEqual(prism._sent["lens_bus"], float(self.engine.lane_buses[front.host.lane]))
+
+    def test_lens_buttons_and_chips(self):
+        myc, prism = self.start()
+        self.s.handle(ev(LPP, "press", "left_6", 127))
+        self.s.handle(ev(LPP, "release", "left_6", 0))
+        self.s.handle(ev(LPP, "press", "left_7", 127))
+        self.s.handle(ev(LPP, "release", "left_7", 0))
+        self.assertEqual((prism.params.value("prism.lens"), prism.params.value("prism.replace")), (1, 1))
+        prism.handle_touch("replace", None)
+        self.assertEqual(prism.params.value("prism.replace"), 0)
+        self.assertEqual(prism.visual_state()["sources"][2], True)

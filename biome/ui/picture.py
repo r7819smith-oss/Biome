@@ -600,9 +600,10 @@ class InstrumentPicture(QWidget):
             p.drawEllipse(QPointF(x + w * (0.5 + 0.3 * pos), line_y), w * 0.06, w * 0.06)
         self._chips = {}
         width = min(left - r.left() - 12 * self.scale, 150 * self.scale)
-        sample_on, live_on = v.get("sources", (True, False))
+        sample_on, live_on, lens_on, replace_on = (tuple(v.get("sources", (True, False))) + (False, False))[:4]
         if width > 60 * self.scale:
             chips = [("Sound", "sample", sample_on), ("Line in", "live", live_on),
+                     ("Instrument", "lens", lens_on), ("Replace" if replace_on else "Blend", "replace", replace_on),
                      ("Solo", "solo", v.get("armed")), ("Keep amount", "keep", v.get("keep")),
                      ("Clear", "clear", False)]
             gap = 6 * self.scale

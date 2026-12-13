@@ -169,6 +169,23 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PR-D PRISM Instrument source, and the RESONANCE live input fix on the Mac mini (0.9.0a6)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. Play MYCELIUM (or ORBITAL, SEDIMENT, RESONANCE), then choose PRISM and keep the first one behind it. In PRISM press Instrument
+   (Pro MK3 left_6, Launch Control lower 5, or the screen chip). Sound off: you hear the other instrument split into bands;
+   try Stretch or Freeze on a band, mute bands. Source level changes how hard PRISM is fed.
+2. Replace (left_7, lower 6): the other instrument is heard only through the bands (mute every band: silence).
+   Blend: as well. 3. Swap roles (PRISM behind, other in front): Instrument still follows the other one.
+4. Mini DSP with Instrument on and Scatter on all bands.
+5. RESONANCE live input (fix): RESONANCE Live input on, sound into the line in, dry monitoring down, strike an object:
+   the input should now ring it (before, silent).
+
 ## PR-C follow-up (0.9.0a5): faders, solo, Keep amount
 
 Deploy (each on its own line):

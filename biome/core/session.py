@@ -363,6 +363,12 @@ class PlaySession:
             e.set_lane_amp(self.instrument.host.lane, 1.0, lag=lag)
         if self.bed is not None and isinstance(self.bed.host, Seat):
             e.set_lane_amp(self.bed.host.lane, self.bed_amp(), lag=lag)
+        front, bed = self.instrument, self.bed       # PRISM's Replace: the other one is heard only through it
+        if bed is not None and isinstance(front.host, Seat) and isinstance(bed.host, Seat):
+            if front.silences_other():
+                e.set_lane_amp(bed.host.lane, 0.0, lag=lag)
+            elif bed.silences_other():
+                e.set_lane_amp(front.host.lane, 0.0, lag=lag)
 
     def other_bus(self, seat) -> int | None:
         """BG-B: the lane bus of the other instrument playing (the background one for
