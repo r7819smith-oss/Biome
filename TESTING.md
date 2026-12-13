@@ -169,7 +169,7 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
-## PR-A PRISM separation on the Mac mini (0.9.0a1)
+## PR-A PRISM separation on the Mac mini (0.9.0a1, line-in fix 0.9.0a2)
 
 Deploy on the MacBook, each on its own line:
 
@@ -179,7 +179,7 @@ Deploy on the MacBook, each on its own line:
 
     .worktrees/macmini/deploy/macmini/macmini.sh status
 
-System should say 0.9.0a1. Choose PRISM (instrument selector or the screen). Line in is OFF at start.
+System should say 0.9.0a2. Choose PRISM (instrument selector or the screen). Line in is OFF at start.
 
 1. PRISM plays a looped sound (Pluck rain from the sample library) through eight bands. On the screen you see eight bars, low to high, each with the source's level as an outline and the output filled. All bands open should sound like the original sound itself.
 2. Launchpad: eight rows of light, bottom row lowest. Hold the left pad of a row: you hear only that band (solo). Release: all back. The other columns do nothing yet (they say so once).
@@ -188,6 +188,8 @@ System should say 0.9.0a1. Choose PRISM (instrument selector or the screen). Lin
 5. Top knobs 1-4: Source level, Output level, Band shift (moves every band edge up or down an octave; the screen shows the new edges in Hz), Sound speed (changes pitch as well).
 6. Samples page: tap another sound, Use for Source. Does PRISM change to it? Does a long or a loud sound stay safe?
 7. Line in (Launch Control lower 2, or the screen chip): the screen warns about feedback. Headphones first. Speak or play into the line in: do the bands follow? Try it with the Sound switched off (lower 1) and with it on.
+7b. 0.9.0a2: with Dry monitoring off, the line in should now be heard only through the bands: mute all bands (or Clear then mute) and it goes quiet; hold one row and you hear only that part of what you play or sing. If you still hear it with every band muted, that is dry monitoring (System page): turn it down.
+7c. To tell the library sound from a background instrument: switch Sound off (Launch Control lower 1). If sound continues, it is an instrument still playing in the background (it is not processed until PR-D). Stop it from the Instruments page, or all-off (Launch Control lower 7).
 8. Look for: clicks at the loop point, harshness in the top band, bands that do not add back to the original, anything too quiet or loud next to MYCELIUM or ORBITAL, the picture lagging behind the sound.
 
 Not built yet (by plan): the operations (PR-B onwards), listening to another instrument (PR-D, the Instrument source), scenes and the phone page for PRISM (PR-E).

@@ -20,7 +20,7 @@
 // filters (BAllPass, Q 0.707) at the crossovers below the one that made it, so that all
 // eight bands have the same phase and sum flat (Linkwitz-Riley crossovers sum to an
 // all-pass of this kind). Bounded: levels are clipped to 0-1, the sum passes a limiter.
-// UGens: In, PlayBuf-like BufRd with Phasor, LPF, HPF, BAllPass, Amplitude, Pan2, XFade2,
+// UGens: InFeedback, BufRd with Phasor, LPF, HPF, BAllPass, Amplitude, Pan2, XFade2,
 // Limiter, LeakDC, Sanitize, SendReply, EnvGen (SuperCollider help).
 SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack = 0.5, release = 1.0,
 		s_sample = 1, s_live = 0, s_lens = 0, lens_bus = 0, buf = 0, rate = 1, in_level = 0.5,
@@ -36,11 +36,15 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 	edge = sin(edge * 0.5pi);
 	sample = BufRd.ar(1, buf, ph, 0, 2) * edge;
 	sample = (sample * 2 * in_level.clip(0, 1)) ! 2;
-	live = In.ar(in_bus, 2) * (2 * in_level.clip(0, 1));
+	// InFeedback, not In: BIOME's input stage writes this bus later in the node order than
+	// the sources group this synth runs in, and In.ar returns silence for a bus that has not
+	// been written yet this block (0.9.0a1 heard nothing from the line in). The delay is one
+	// block (64 samples, about 1.3 ms).
+	live = InFeedback.ar(in_bus, 2) * (2 * in_level.clip(0, 1));
 	// each source is its own switch (Roy: line in alone, line in with an instrument, or an
 	// instrument alone); they add, and the limiter at the end keeps the sum safe
 	src = (sample * Lag.kr(s_sample.clip(0, 1), 0.3)) + (live * Lag.kr(s_live.clip(0, 1), 0.3))
-		+ (In.ar(lens_bus, 2) * Lag.kr(s_lens.clip(0, 1), 0.3));
+		+ (InFeedback.ar(lens_bus, 2) * Lag.kr(s_lens.clip(0, 1), 0.3));
 	src = LeakDC.ar(Sanitize.ar(src), 0.9995);          // DC blocker with its corner near 4 Hz
 
 	// the seven crossovers, in Hz, moved together by `shift` (one octave down to one up)

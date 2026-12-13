@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.9.0a2 (PRISM PR-A fix: the line in goes through the bands, 2026-12-13)
+
+- Roy tested 0.9.0a1: the line in was heard only through dry monitoring and did not reach the
+  bands. Cause: BIOME's input stage writes the input bus after the sources group in the server's
+  node order, and `In.ar` returns silence for a bus not yet written in the current block, so PRISM
+  (a source-group synth) read silence. PRISM now reads the input bus (and the coming lens bus)
+  with `InFeedback.ar` (one block, about 1.3 ms, later). New real-server test: a tone written where
+  the input stage writes is heard through the bands and each band's mute removes it (it failed
+  before the fix); test SynthDef `biome_test_tone_in`.
+- The screen says that an instrument playing in the background is heard as it is and is not
+  split until the Instrument source (PR-D).
+- Same pattern to check elsewhere: RESONANCE's live-input excitation (`biome_res_modal` reads
+  `in_bus` with `In.ar` from the sources group) may be silent for the same reason. Not changed.
+
 ## 0.9.0a1 (PRISM PR-A: separation, 2026-12-12)
 
 - Roy approved the PRISM proposal (DESIGN_SPEC R17) and added: PRISM can run on the line in as

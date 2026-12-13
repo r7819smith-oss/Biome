@@ -274,6 +274,29 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.engine.client.send("/b_free", 802)
         self.assertEqual(self.engine.failures, [])
 
+    def test_prism_hears_the_line_in_through_its_bands(self):
+        """0.9.0a2: the input stage runs after the sources, so PRISM must read the input bus
+        with InFeedback; with In.ar it heard silence (Roy: the line in only played through
+        dry monitoring). A tone written where the input stage writes is heard through the
+        bands, and muting every band silences it."""
+        from biome.engine.engine import OUTPUT_GROUP
+        self.engine.set_master_db(0)
+        self.engine.client.send("/s_new", "biome_test_tone_in", 4999, 1, OUTPUT_GROUP,
+                                "out", self.engine.input_bus, "freq", 440.0, "amp", 0.2)
+        node = self.engine.synth_on("biome_prism", {"s_sample": 0, "s_live": 1, "in_level": 0.5,
+                                                    "amp": 1.0, "attack": 0.05})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.01), "the line in goes through PRISM")
+        self.engine.synth_set(node, {f"g{i}": 0.0 for i in range(1, 9)})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "all bands muted: silent")
+        self.engine.synth_set(node, {"g3": 1.0})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.005, timeout=3), "440 Hz is in band 4 or 3")
+        self.engine.synth_set(node, {"g3": 0.0, "g4": 0.0, "g5": 0.0})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "outside its band it is gone")
+        self.engine.synth_release(node, 0.1)
+        self.engine.client.send("/n_free", 4999)
+        time.sleep(0.4)
+        self.assertEqual(self.engine.failures, [])
+
     def test_input_stage_takes_gain_and_dry_level(self):
         """1D: biome_input runs in the output group and accepts its controls."""
         self.engine.set_input(12, -6)

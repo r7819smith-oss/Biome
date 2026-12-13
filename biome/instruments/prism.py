@@ -425,6 +425,9 @@ class Prism(Instrument):
             lines.append("Solo: " + ", ".join(str(b + 1) for b in sorted(self.solos())))
         if self.solo_armed:
             lines.append("Solo: tap a band to solo it")
+        lines.append("")
+        lines.append("An instrument playing in the background is heard as it is: PRISM only splits "
+                     "its own sources (Sound, Line in) until the Instrument source arrives (PR-D).")
         return tuple(lines)
 
     def visual_state(self) -> dict:

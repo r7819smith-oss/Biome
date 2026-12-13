@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**PRISM PR-A: separation (0.9.0a1), WAITING FOR ROY'S TEST (TESTING.md "PR-A").** Branch
+**PRISM PR-A: separation (0.9.0a2; a1 had a silent line in, fixed with InFeedback), WAITING FOR ROY'S TEST (TESTING.md "PR-A").** Branch
 claude/project-thread-k4px0j, off RESONANCE 0.8.0 (o4asuv). Roy approved the PRISM proposal on
 2026-12-12 and added line-in running as well as, or instead of, the instruments (source switches:
 Sound, Line in, Instrument; DESIGN_SPEC R17). Built: eight bands from a looped library sound or the
