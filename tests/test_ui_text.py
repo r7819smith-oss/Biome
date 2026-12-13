@@ -4,7 +4,10 @@ import unittest
 from PySide6.QtGui import QFontMetrics, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
-from biome.ui.widgets import fit_text, short_name
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QMouseEvent
+
+from biome.ui.widgets import ParamSlider, fit_text, short_name
 
 APP = QApplication.instance() or QApplication([])
 
@@ -26,6 +29,24 @@ class FitTextTests(unittest.TestCase):
         self.assertEqual(short, "Mute")
         self.assertEqual(p.font().pixelSize(), 14, "short text keeps its size")
         p.end()
+
+
+class SwitchTests(unittest.TestCase):
+    def test_an_on_off_control_is_a_switch_that_a_tap_flips(self):
+        w = ParamSlider("prism.live", "Line in")
+        w.switch = True
+        w.resize(300, 44)
+        w.show_value(0.0, "Off")
+        got = []
+        w.moved.connect(lambda pid, pos: got.append((pid, pos)))
+        tap = QMouseEvent(QEvent.MouseButtonPress, QPointF(20, 10), Qt.LeftButton, Qt.LeftButton, Qt.NoModifier)
+        w.mousePressEvent(tap)
+        self.assertEqual(got, [("prism.live", 1.0)])
+        w.mousePressEvent(tap)
+        self.assertEqual(got[-1], ("prism.live", 0.0))
+        self.assertFalse(w.dragging, "nothing to drag")
+        image = QImage(300, 44, QImage.Format_ARGB32)
+        w.render(image)                                   # paints without errors
 
 
 if __name__ == "__main__":

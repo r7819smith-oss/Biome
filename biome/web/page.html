@@ -617,7 +617,7 @@ function orbitalChips(v, box) {
 
 function prismChips(v, box) {
   const src = v.sources || [true, false, false, false], keep = !!v.keep;
-  const list = [["Sound", "sample", src[0]], ["Instrument", "lens", src[2]],
+  const list = [["Sound", "sample", src[0]], ["Line in", "live", src[1]], ["Instrument", "lens", src[2]],
     [src[3] ? "Replace" : "Blend", "replace", src[3]], ["Keep amount", "keep", keep], ["Clear", "clear", false]];
   const key = "prism|" + list.map(([l, , on]) => `${l}${on ? 1 : 0}`).join("|");
   box.classList.remove("hidden"); $("info").classList.remove("hidden");

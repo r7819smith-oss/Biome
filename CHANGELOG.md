@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.9.0a10 (iPad Line in, switches on the mini screen, 2026-12-13)
+
+- Roy's test of 0.9.0a9. PRISM's **Line in** switch is on the iPad/iPhone page again (chip and Controls entry);
+  switching it on shows the feedback warning in the page's message line. Input gain, Dry monitoring, RESONANCE's
+  Input strikes and the hidden ringing switch stay off the page.
+- **Switches on the mini**: a control with exactly two choices (Off/On, Blend/Replace, Synth/Grains...) is drawn as a
+  switch on the Controls page and a tap flips it, instead of a bar to drag (`ParamView.labels`,
+  `ParamSlider.switch`).
+- Line-in noise (Roy, all instruments, built-in line in): no change to the shared input stage since 0.8.1;
+  the checks sent to Roy are in TESTING.md.
+
 ## 0.9.0a9 (scenes blend, readable labels, no iPad zoom, 2026-12-13)
 
 - Roy's test of 0.9.0a8. **Scenes bleed**: PRISM and RESONANCE were never marked as able to run twice

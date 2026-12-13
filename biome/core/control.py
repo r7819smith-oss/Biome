@@ -62,6 +62,7 @@ class ParamView:
     value: float
     position: float     # 0-1
     text: str           # value with unit, e.g. "1200 Hz"
+    labels: tuple = ()  # the names of a stepped control's choices ("Off", "On"); empty for a bar
 
 
 @dataclass(frozen=True)
@@ -1065,7 +1066,8 @@ class ControlThread:
         return choices[session.nav.cursor].id if 0 <= session.nav.cursor < len(choices) else ""
 
     def _param_views(self) -> tuple:
-        return tuple(ParamView(p.id, p.name, p.value, p.normalized(), _value_text(p))
+        return tuple(ParamView(p.id, p.name, p.value, p.normalized(), _value_text(p),
+                     tuple(p.labels) if getattr(p, "labels", None) else ())
                      for p in (self.params[pid] for pid in self.params.ids()))
 
     def _publish(self, session, midi, engine) -> None:

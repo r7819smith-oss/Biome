@@ -291,6 +291,7 @@ class MainWindow(QWidget):
         self.sliders = {}
         ids = [v.id for v in snap.params if v.id not in INPUT_IDS]   # input: System page
         names = {v.id: v.name for v in snap.params}
+        switches = {v.id for v in snap.params if len(getattr(v, "labels", ())) == 2}
         placed = [(pid, row, col) for pid, row, col in LAYOUT if pid in names]
         if len(placed) != len(ids):              # not the test voice: two columns in order
             half = (len(ids) + 1) // 2
@@ -299,6 +300,7 @@ class MainWindow(QWidget):
         for pid, row, col in placed:
             slider = ParamSlider(pid, names[pid])
             slider.moved.connect(lambda p, pos: self.control.command("set_position", p, pos))
+            slider.switch = pid in switches
             slider.set_scale(self.scale)
             self.sliders[pid] = slider
         self._param_ids = tuple(v.id for v in snap.params)

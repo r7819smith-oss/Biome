@@ -49,8 +49,9 @@ COOKIE = "biome_remote"
 MAX_BODY = 4096
 WRONG_LIMIT = 5             # wrong codes from one device before it must wait
 WRONG_WAIT_S = 60.0
-LEFT_OUT = ("input.gain", "input.dry", "resonance.input", "resonance.input_strike",
-            "prism.live")   # stay off the page (feedback risk)
+LEFT_OUT = ("input.gain", "input.dry", "resonance.input", "resonance.input_strike")   # stay off the page
+# (feedback risk). PRISM's Line in switch is on the page since 0.9.0a10 (Roy asked); switching it on
+# shows the feedback warning in the page's message line.
 
 # Visual state the page draws (picture.py's field and pads); anything else stays home.
 VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "gain",
@@ -66,7 +67,7 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "prism", "bands", "ops", "edges", "sources", "keep")
 TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
                "rhythm", "loop_record", "loop_clear", "loop_quantise", "loop_length",
-               "loop_duplicate", "develop_reset", "keep", "lens", "replace", "sample")
+               "loop_duplicate", "develop_reset", "keep", "lens", "replace", "sample", "live")
 SCENE_NAME_MAX = 30
 PRESET_ACTIONS = ("preset_recall", "preset_defaults", "preset_save", "preset_save_new")
 

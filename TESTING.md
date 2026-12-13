@@ -169,6 +169,23 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## iPad Line in, switches on the mini, and the line-in noise (0.9.0a10)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. PRISM on the iPad: the Line in chip and the Line in control work; the page's message line shows the feedback warning.
+2. Mini Controls pages: every two-choice control is a switch (tap to flip).
+3. Line-in noise on the built-in input (all instruments, so not the code): with BIOME stopped, open Audio MIDI Setup or a
+   recorder on the same input: still noisy = macOS or the jack. Check System Settings > Sound > Input: which device is
+   selected (BIOME follows the Mac's default; a USB or Bluetooth device, an iPad or a display can take the default after a
+   restart), its Input volume (turn it down), the Input source if offered, and whether the output into the jack/speakers
+   is leaking back (headphone or speaker near the input, or a cable loop; try with the output unplugged). Audio MIDI Setup:
+   built-in at 48 kHz. BIOME System page: Input gain at 0 dB and the input meter reading low with no source.
+
 ## Scenes blend, labels, iPad zoom on the Mac mini and iPad (0.9.0a9)
 
 Deploy (each on its own line):

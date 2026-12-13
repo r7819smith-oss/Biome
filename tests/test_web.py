@@ -449,10 +449,17 @@ class ServedPrism(unittest.TestCase):
                         "band 1 now Stretch")
         for name in ("keep", "lens", "replace", "sample", "clear"):
             self.assertEqual(self.call("/command", {"name": "touch", "args": [name, True]})[0], 200, name)
-        self.assertEqual(self.call("/command", {"name": "touch", "args": ["live", True]})[0], 400)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["live", True]})[0], 200)
 
-    def test_line_in_cannot_be_switched_from_the_page(self):
-        self.assertEqual(self.call("/command", {"name": "set", "args": ["prism.live", 1]})[0], 400)
+    def test_line_in_is_on_the_page_for_prism_but_gain_and_monitoring_are_not(self):
+        """0.9.0a10 (Roy: the iPad missed Line in on/off); the warning shows in the page's messages."""
+        ids = [p["id"] if isinstance(p, dict) else p[0] for p in json.loads(self.call("/state")[2])["params"]]
+        self.assertIn("prism.live", ids)
+        self.assertNotIn("input.gain", ids)
+        self.assertEqual(self.call("/command", {"name": "set", "args": ["prism.live", 1]})[0], 200)
+        self.assertTrue(wait_for(lambda: any("Line in is on" in m for m in json.loads(self.call("/state")[2])["messages"]), 3))
+        self.assertEqual(self.call("/command", {"name": "set", "args": ["prism.live", 0]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "set", "args": ["input.gain", 1]})[0], 400)
 
 
 if __name__ == "__main__":
