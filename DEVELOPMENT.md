@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**0.9.0a10 (iPad Line in, switches on the mini; line-in noise checks sent), WAITING FOR ROY'S TEST (TESTING.md "iPad Line in..."). 0.9.0a9 approved (bleed, labels, zoom). PR-E and RESONANCE Strike with Input approved/working per Roy. PR-D approved (0.9.0a6). PR-C approved (0.9.0a5). Open: PRISM trim (baseline 18% on the mini) awaits Roy's yes.**
+**PRISM 0.9.0rc1 (PR-F: eight presets, soak, safer bleed with a 45% DSP limit), WAITING FOR ROY'S TEST (TESTING.md "PR-F"). 0.9.0a9 approved; 0.9.0a10 (iPad Line in, switches) reported fine. PR-E and RESONANCE Strike with Input approved/working per Roy. PR-D approved (0.9.0a6). PR-C approved (0.9.0a5). Open: PRISM trim (baseline 18% on the mini) awaits Roy's yes.**
 Roy approved PR-B (0.9.0a3) on 2026-12-13 and will send the PR-B DSP numbers with this test. Built: pad
 columns 5-8, Movement knobs (middle row), Tempo (Shift layer strip 5). Cloud checks: unit tests (941 or so),
 offline renders per operation, a real-server test of all eight operations (bounded). CPU in the cloud is

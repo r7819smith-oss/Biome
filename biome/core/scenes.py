@@ -361,8 +361,8 @@ class ScenePlayer:
                 if s.blend_to(self.scene.front, self.scene.bed, self.fade, self.scene.bed_level):
                     self.ops, self.blended = [], True
                 else:
-                    self.log("Not blending (an instrument cannot run twice, no free lane, or "
-                             "the computer is busy): the old sound fades out, then the new.")
+                    self.log(f"Not blending: {s.blend_refused or 'it could not be done'}. "
+                             "The old sound fades out, then the new.")
             if self.ops:
                 op = self.ops.pop(0)
                 if op[0] == "stop":

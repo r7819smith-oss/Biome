@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 0.9.0rc1 (PRISM PR-F: presets, soak, guide, and a safer bleed, 2026-12-13)
+
+- **Safer bleed** (Roy: with "Scenes keep what's alive" on, DSP rose to 53% while switching and the sound glitched;
+  with it off nothing happened). A scene now bleeds only if the load plus the new instruments' cost stays under
+  45% (was: load under 68%). Each instrument may state `dsp_cost` (% of the mini; PRISM 24, others 8). When it would pass,
+  the log says "Not blending: the computer would reach about 52% (now 20%, limit 45%). The old sound fades out, then
+  the new." and the fade-out-then-in is used. (`PlaySession.blend_block`, `BLEED_MAX_DSP`.) Cloud measurement: DSP returns to
+  idle within seconds after instances are released; no start-up spike found. A cheaper bleed (pausing idle PRISM bands)
+  needs the PRISM trim, which still waits for Roy's yes.
+- **Eight factory presets** (presets/prism): Clean split, Stretched bed, Frozen halo, Pitch ladder, Smear cloud, Pulse grid,
+  Scatter dust, Echo bloom. A preset never changes the sources (Sound, Line in, Instrument, Blend/Replace, Keep amount are
+  `not_in_presets`, which scenes also leave alone, as for SEDIMENT's source). This corrects 0.9.0a7's note: scenes keep PRISM's bands,
+  not its source switches.
+- `scripts/soak_test.py --prism`: PRISM in front with MYCELIUM, then ORBITAL swapping in and out every 90 s, pads, presets, source
+  chips and knobs by the screen.
+- docs/PRISM-player-guide.md updated.
+
 ## 0.9.0a10 (iPad Line in, switches on the mini screen, 2026-12-13)
 
 - Roy's test of 0.9.0a9. PRISM's **Line in** switch is on the iPad/iPhone page again (chip and Controls entry);

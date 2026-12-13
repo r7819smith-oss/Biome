@@ -106,6 +106,23 @@ class StoreTests(unittest.TestCase):
             for pid, v in values.items():
                 self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
 
+    def test_prism_factory_presets(self):
+        """PR-F: eight PRISM presets, each naming every parameter, all in range; none turns on a source."""
+        from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
+        from biome.instruments.prism import Prism
+        reg = build_parameters(Prism)
+        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS and pid not in Prism.not_in_presets]
+        factory = [p for p in self.store.list("prism") if p.kind == "factory"]
+        self.assertEqual(len(factory), 8)
+        for info in factory:
+            self.assertEqual(info.problem, "")
+            values = self.store.load(info, "prism")
+            self.assertEqual(sorted(values), sorted(own), info.name)
+            for pid, v in values.items():
+                self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
+        for pid in ("prism.live", "prism.lens", "prism.replace"):
+            self.assertIn(pid, Prism.not_in_presets, "a preset never switches a source on")
+
     def test_save_list_load(self):
         info = self.store.save(TV, "  Night   air ", {"voice.cutoff": 900.0})
         self.assertEqual(info.name, "Night air")

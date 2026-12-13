@@ -42,6 +42,9 @@ MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "contro
 
 OFF = (0, 0, 0)
 
+BLEED_MAX_DSP = 45.0     # 0.9.0a11: a scene may bleed only if the load would stay under this (%) (Roy's mini
+                         # glitched at 53% with PRISM twice; the old limit was 68%)
+DEFAULT_DSP_COST = 8.0   # what one more copy of an instrument adds, % of the mini, unless it says (`dsp_cost`)
 BUSY_DSP = 85.0          # BG-A: average audio load (%) the background may not hold...
 BUSY_S = 5.0             # ...for longer than this, or it fades out
 
@@ -172,6 +175,7 @@ class PlaySession:
         self._pending = None                 # instrument class waiting for the fade to end
         self.bed = None                      # BG-A: the instrument playing in the background
         self._fading_out: list = []          # BG-A: (instrument, time its fade ends)
+        self.blend_refused: str | None = None   # 0.9.0a11: why the last bleed did not happen
         self._blend_out: list = []           # 0.7.0a6: (instrument, end) still sounding while
                                              # a scene's new instruments fade in
         self._busy_since: float | None = None
@@ -436,23 +440,31 @@ class PlaySession:
         return True
 
     def can_blend(self, front_id: str, bed_id) -> bool:
+        return self.blend_block(front_id, bed_id) is None
+
+    def blend_block(self, front_id: str, bed_id) -> str | None:
         """0.7.0a6: could a scene with these two instruments bleed into what plays now?
         Every instrument involved (now and then) must be able to run twice at once, a lane
-        must be free for each new one, and the computer must not already be busy."""
+        must be free for each new one, and the computer must stay under BLEED_MAX_DSP with
+        the new ones added to what plays (0.9.0a11). None if it can; else why not."""
         e = self.engine
         if not hasattr(e, "set_lane_amp") or not hasattr(e, "lane_buses") or self.switching:
-            return False
+            return "the instruments are still changing"
         by_id = {c.id: c for c in self.choices}
         want = [by_id.get(front_id)] + ([by_id.get(bed_id)] if bed_id else [])
         have = [type(self.instrument)] + ([type(self.bed)] if self.bed is not None else [])
         if any(c is None or not getattr(c, "can_blend", False) for c in want + have):
-            return False
+            return "an instrument in it cannot run twice at once"
         if any(not isinstance(i.host, Seat) for i in (self.instrument, self.bed) if i is not None):
-            return False
+            return "an instrument is not on its own lane"
         free = getattr(e, "LANES", 3) - len(self._seats()) - 1      # the front has a lane too
         if free < len(want):
-            return False
-        return float(getattr(e, "dsp_avg", 0.0) or 0.0) < BUSY_DSP * 0.8
+            return "no lane is free"
+        load = float(getattr(e, "dsp_avg", 0.0) or 0.0)
+        projected = load + sum(float(getattr(c, "dsp_cost", DEFAULT_DSP_COST)) for c in want)
+        if projected >= BLEED_MAX_DSP:
+            return f"the computer would reach about {projected:.0f}% (now {load:.0f}%, limit {BLEED_MAX_DSP:.0f}%)"
+        return None
 
     def blend_to(self, front_id: str, bed_id, fade: float, bed_level=None) -> bool:
         """0.7.0a6 (Roy: "bleeding between the two"): the instruments playing now keep
@@ -460,7 +472,9 @@ class PlaySession:
         `fade`; new instances of the scene's instruments start on free lanes and fade in
         over the same time. The caller then puts the scene's settings and living things
         into the new ones. Returns False (nothing changed) if it cannot be done."""
-        if not self.can_blend(front_id, bed_id):
+        why = self.blend_block(front_id, bed_id)
+        self.blend_refused = why
+        if why is not None:
             return False
         by_id = {c.id: c for c in self.choices}
         front_cls, bed_cls = by_id[front_id], by_id.get(bed_id) if bed_id else None

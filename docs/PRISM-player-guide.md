@@ -1,4 +1,4 @@
-# PRISM: player's guide, one page (0.9.0a7)
+# PRISM: player's guide, one page (0.9.0rc1)
 
 PRISM splits a sound into eight frequency bands, lowest at the bottom of the Launchpad, highest at the top. Each band can be turned down, muted, soloed, placed in the stereo picture, and given one operation that changes what it does. All eight are heard together again at the end.
 
@@ -52,7 +52,13 @@ Eight bars: outline is what goes in, the filled bar what comes out. Under each b
 The page draws the same 8 x 8 grid (rows are bands, columns are operations) and you play it by touch: tap a pad, hold the first pad for a momentary solo. Chips: Sound, Instrument, Blend/Replace, Keep amount, Clear. Line in is not on the page, because of feedback. Mute, levels and stereo positions stay on the controllers and the BIOME screen.
 
 ## Scenes
-A scene remembers PRISM's operations, amounts, levels, positions, sources, Instrument, Blend/Replace and Keep amount, and the sound it plays. Mutes and solos come back when "Scenes keep what's alive" is on.
+A scene remembers PRISM's operations, amounts, levels, positions and the sound it plays. The source switches (Sound, Line in, Instrument, Blend/Replace, Keep amount) are left as you have them. Mutes and solos come back when "Scenes keep what's alive" is on.
+
+## Presets
+Eight factory presets on the Presets page: Clean split, Stretched bed, Frozen halo, Pitch ladder, Smear cloud, Pulse grid, Scatter dust, Echo bloom. A preset sets the bands (operations, amounts, levels, positions) and the effects, never the sources: Sound, Line in, Instrument, Blend/Replace and Keep amount stay as you have them.
+
+## Computer load
+PRISM costs about 18% of the Mac mini when idle, and 20 to 25% with Scatter on every band. Scenes that bleed into each other run both PRISMs for the Swap fade, so BIOME only does it when the total would stay under 45%; otherwise it fades out and then in, and the log says why.
 
 ## Good starting points
 1. Sound on, press Stretch (column 3) on a middle row, hard: a long cloud under the rest.

@@ -330,6 +330,21 @@ class ResonanceWatch:
         return self.over == 0 and self.samples > 0 and self.peak <= 1.0
 
 
+class PrismWatch(ResonanceWatch):
+    """PR-F: follows the synths while PRISM, MYCELIUM and ORBITAL come and go. PRISM is one long-lived
+    synth, so the limit is small."""
+
+    MAX_SYNTHS = 3 + 4 + 2 + 16 + 1 + 8 + 16 + 8
+
+    def watch(self, s, synths: int) -> None:
+        super().watch(s, synths)
+
+    def report(self) -> bool:
+        print(f"PRISM soak: most synths {self.most_synths} (limit {self.MAX_SYNTHS}), output peak "
+              f"{self.peak:.3f}, over the limit {self.over} times, pairs seen {sorted(map(str, self.seen))}.")
+        return self.over == 0 and self.samples > 0 and self.peak <= 1.0
+
+
 class OrbitalWatch:
     """Follows ORBITAL's objects and synths (OR-A)."""
 
@@ -483,6 +498,8 @@ def main() -> int:
                     help="simulated playing of ORBITAL (OR-A)")
     ap.add_argument("--resonance", action="store_true",
                     help="RESONANCE in front, MYCELIUM then ORBITAL in the background (RS-F)")
+    ap.add_argument("--prism", action="store_true",
+                    help="PRISM in front, MYCELIUM then ORBITAL in the background; pads, presets, sources (PR-F)")
     ap.add_argument("--scenes", action="store_true",
                     help="four saved scenes (different pairs of instruments), recalled at random (GIG-B)")
     ap.add_argument("--record", action="store_true",
@@ -546,6 +563,12 @@ def main() -> int:
         time.sleep(2.5)
         threading.Thread(target=resonance_player, args=(backend, stop, random.Random(args.seed)),
                          daemon=True).start()
+    elif args.prism:
+        random.seed(args.seed)
+        plant_mycelium(control)
+        time.sleep(5)
+        control.command("select_instrument", "prism", True)           # MYCELIUM plays on behind
+        time.sleep(2.5)
     elif args.orbital:
         control.command("select_instrument", "orbital")
         time.sleep(2.5)
@@ -641,7 +664,7 @@ def main() -> int:
     field = FieldWatch() if args.autonomous else None
     sed = SedimentWatch(args.bed) if args.sediment else None
     orb = OrbitalWatch() if args.orbital else None
-    res = ResonanceWatch() if args.resonance else None
+    res = ResonanceWatch() if args.resonance else PrismWatch() if args.prism else None
     next_swap, swapped = time.monotonic() + 90, False
     next_tone = time.monotonic() + 4
     tone_engine, tone_started, restarts = None, 0, 0
@@ -703,11 +726,28 @@ def main() -> int:
             if now >= next_swap:                         # RESONANCE and ORBITAL change places
                 next_swap = now + 90
                 swapped = not swapped
-                control.command("select_instrument", "orbital" if swapped else "resonance", True)
+                control.command("select_instrument", "orbital" if swapped else ("prism" if args.prism else "resonance"), True)
             if now >= next_screen:
                 next_screen = now + screen_rng.uniform(1, 6)
                 screen_actions += 1
-                if s.instrument_id == "resonance":
+                if s.instrument_id == "prism":
+                    r = screen_rng.random()
+                    if r < 0.5:                          # operations by pad, or a tap on a band
+                        x, y = screen_rng.randrange(8), screen_rng.randrange(8)
+                        control.command("touch", "pad", (x, y, True))
+                        control.command("touch", "pad", (x, y, False))
+                    elif r < 0.62:
+                        control.command("preset_recall", screen_rng.choice(
+                            ("Clean split", "Stretched bed", "Frozen halo", "Pitch ladder", "Smear cloud",
+                             "Pulse grid", "Scatter dust", "Echo bloom")), "factory")
+                    elif r < 0.75:
+                        control.command("touch", screen_rng.choice(("sample", "lens", "replace", "keep", "clear")), True)
+                    else:
+                        pid = screen_rng.choice(("prism.in_level", "prism.level", "prism.shift", "prism.speed",
+                                                 "prism.tempo", "prism.band_1", "prism.band_4", "prism.band_8"))
+                        control.command("set", pid, screen_rng.uniform(60, 180) if pid == "prism.tempo"
+                                        else screen_rng.uniform(0.1, 1.0))
+                elif s.instrument_id == "resonance":
                     r = screen_rng.random()
                     if r < 0.45:
                         x, y = screen_rng.randrange(8), screen_rng.randrange(8)

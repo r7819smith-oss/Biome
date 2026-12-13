@@ -169,6 +169,20 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PRISM PR-F: presets, and the safer bleed on the Mac mini (0.9.0rc1)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. PRISM, Presets page: eight factory presets (Clean split ... Echo bloom). Recall each; none should switch Line in on.
+2. "Scenes keep what's alive" on. Switch between scenes with PRISM in them while the DSP figure is above about 20%:
+   the log should say "Not blending: the computer would reach about N%" and use the old fade out then in. With the DSP lower
+   it bleeds as before. Watch for the glitch: it should no longer appear.
+3. If Scatter dust or Echo bloom push DSP too far, tell me the figure.
+
 ## iPad Line in, switches on the mini, and the line-in noise (0.9.0a10)
 
 Deploy (each on its own line):

@@ -159,7 +159,7 @@ class RecallTests(unittest.TestCase):
         for pid, value in scene.bed_values.items():
             self.assertAlmostEqual(bed_reg.value(pid), value, places=3, msg=pid)
 
-    def test_a_scene_brings_back_prism_with_its_bands_and_instrument_source(self):
+    def test_a_scene_brings_back_prism_with_its_bands_and_leaves_the_sources(self):
         self.s.select("prism", keep=True)
         self.settle(3)
         self.assertEqual(self.roles(), ("prism", "mycelium"))
@@ -182,9 +182,10 @@ class RecallTests(unittest.TestCase):
         prism = self.s.instrument
         self.assertEqual(self.roles(), ("prism", "mycelium"))
         v = self.s.params.value
-        self.assertEqual((v("prism.op_3"), v("prism.lens"), v("prism.replace"), v("prism.keep")), (2, 1, 1, 0))
+        self.assertEqual(v("prism.op_3"), 2)
+        self.assertEqual((v("prism.lens"), v("prism.replace"), v("prism.keep")), (0, 0, 1),
+                         "the sources are routing, like SEDIMENT's: scenes and presets leave them as they are")
         self.assertAlmostEqual(v("prism.it_3"), 0.8, places=2)
-        self.assertEqual(self.s.engine.lane_amps[self.s.bed.host.lane], 0.0, "Replace: the other is silenced")
 
     def test_a_scene_without_a_background_stops_it(self):
         self.s.select("orbital", keep=True)
@@ -422,6 +423,25 @@ class RecallTests(unittest.TestCase):
         self.assertTrue(self.player.blended, self.log[-3:])
         self.assertEqual(self.roles(), ("prism", "resonance"))
         self.assertEqual(len(self.s._blend_out), 2, "the old pair keeps sounding while it fades out")
+
+    def test_it_does_not_blend_when_the_load_would_pass_the_bleed_limit_and_says_why(self):
+        """0.9.0a11 (Roy: DSP 53% with two PRISMs, then a glitch): the new instruments' cost is added first."""
+        self.s.select("resonance")
+        self.settle(3)
+        self.s.select("prism", keep=True)
+        self.settle(3)
+        scene = capture(self.s, "Bleed")
+        self.player.keep_alive = True
+        self.s.engine.dsp_avg = 20.0            # fine now, but PRISM (24) and RESONANCE (8) would make 52
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.assertFalse(self.player.blended)
+        self.assertTrue(any("Not blending: the computer would reach about 52%" in m for m in self.log), self.log[-4:])
+        self.s.engine.dsp_avg = 4.0             # 36 in all: blends
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.assertTrue(self.player.blended)
+        self.s.engine.dsp_avg = 0.0
 
     def test_it_does_not_blend_when_the_computer_is_busy_or_lanes_are_short(self):
         self.s.select("orbital")
