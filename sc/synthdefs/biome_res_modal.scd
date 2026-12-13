@@ -101,7 +101,7 @@ var make = { |name, sampled|
 		};
 		exc = LPF.ar(exc, hard.clip(0, 1).linexp(0, 1, 1200, 14000) * (0.5 + br));
 		rub = LPF.ar(PinkNoise.ar, 2500) * bw * (0.6 + (0.4 * LFNoise1.kr(11).abs)) * 0.008;
-		live = Limiter.ar(HPF.ar(In.ar(in_bus, 2).sum * 0.5, 80) * Lag.kr(in_amt.clip(0, 1), 0.2) * 0.04,
+		live = Limiter.ar(HPF.ar(InFeedback.ar(in_bus, 2).sum * 0.5, 80) * Lag.kr(in_amt.clip(0, 1), 0.2) * 0.04,
 			0.2, 0.01);
 		sig = DynKlank.ar(`[ratios.collect { |r| (r * fm).clip(20, 14000) },
 			amps.collect { |a, k| a * ((ratios[k] * f) < 12000) }, decays], (exc * 0.02) + rub + live);

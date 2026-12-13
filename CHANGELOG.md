@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Unreleased (with PRISM PR-D)
+
+- RESONANCE live input fix: `biome_res_modal` (and `_s`) read the input bus with `In.ar`, which is silent
+  because the input stage runs after the sources (the same bug PRISM had in 0.9.0a1); now `InFeedback.ar`.
+  Real-server test `test_resonance_objects_hear_the_live_input` (fails with the old synthdef).
+
 ## 0.9.0a5 (PRISM: faders, solo, keep amount, guide, 2026-12-13)
 
 - From Roy's PR-C test. Band faders use a decibel taper (80% travel = unity, 100% = +12 dB, bottom

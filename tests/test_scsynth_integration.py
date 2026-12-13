@@ -242,6 +242,34 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=3), "release did not end it")
         self.assertEqual(self.engine.failures, [])
 
+    def test_resonance_objects_hear_the_live_input(self):
+        """0.9.0a6: like PRISM (0.9.0a2), RESONANCE read the input bus with In.ar, which is
+        silent because the input stage runs after the sources; now InFeedback. A tone at the
+        object's pitch rings it when in_amt is up, and does nothing when in_amt is 0."""
+        from biome.engine.engine import OUTPUT_GROUP
+
+        def sustained(in_amt):
+            node = self.engine.synth_on("biome_res_modal", {"freq": 440.0, "amp": 0.25, "material": 1,
+                                                            "in_amt": in_amt, "damping": 1.0})
+            time.sleep(3.0)                     # the strike itself has died away by now
+            peak = 0.0
+            end = time.monotonic() + 1.0
+            while time.monotonic() < end:
+                peak = max(peak, max(self.engine.output_levels))
+                time.sleep(0.01)
+            self.engine.synth_release(node, 0.05)
+            time.sleep(0.5)
+            return peak
+
+        self.engine.set_master_db(0)
+        self.engine.client.send("/s_new", "biome_test_tone_in", 4998, 1, OUTPUT_GROUP,
+                                "out", self.engine.input_bus, "freq", 440.0, "amp", 0.3)
+        off, on = sustained(0.0), sustained(1.0)
+        self.engine.client.send("/n_free", 4998)
+        time.sleep(0.4)
+        self.assertGreater(on, max(0.003, off * 3), f"the live input rings the object ({on} vs {off})")
+        self.assertEqual(self.engine.failures, [])
+
     def test_prism_splits_a_sound_into_bands_and_stays_bounded(self):
         """PR-A: a looped library sound is heard through the eight bands, the band meters
         report, a muted band (level 0) lowers its output meter, Line in runs alone on the
