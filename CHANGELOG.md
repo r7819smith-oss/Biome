@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.9.0a5 (PRISM: faders, solo, keep amount, guide, 2026-12-13)
+
+- From Roy's PR-C test. Band faders use a decibel taper (80% travel = unity, 100% = +12 dB, bottom
+  silent; the synth's band gain range is 0-4) so the whole travel is useful; default level 80%.
+- Launch Control faders 1-8 are bands 1-8: PRISM's mapping assigns fader 8 with `"override": true`, which
+  `load_mapping` now accepts to take over a control global.json assigns (nothing else may double-assign).
+  With Shift, fader 7 is Output level and fader 8 Master volume. Band 8's knob on layer 2 is gone.
+- Keep amount (`prism.keep`, default on; Pro MK3 left_5, Launch Control lower 4, screen chip): a pad keeps
+  the hardest press (velocity or pressure) instead of falling to the lowest as the finger lifts.
+- Holding a row's first (Original) pad for 0.35 s solos the band while held; a tap sets Original (on release).
+  Solo (left_4) + row pad still latches. The screen text explains both.
+- docs/PRISM-player-guide.md: one-page player's guide.
+
 ## 0.9.0a4 (PRISM PR-C: Smear, Pulse, Scatter, Regenerate, 2026-12-13)
 
 - Roy approved PR-B (0.9.0a3). Pad columns 5-8 are now Smear, Pulse, Scatter, Regenerate (all eight

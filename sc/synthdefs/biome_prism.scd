@@ -8,7 +8,7 @@
 //   over 0.3 s; buf; rate 0.25-2 (sample speed); in_level 0-1 (0.5 is unity; the sample and
 //   the line in are brought up to twice that, no more); amp 0-1 (output level);
 //   shift 0-1 (0.5 as the spec's bands; moves every crossover down or up one octave);
-//   g1-g8 0-1: each band's level, already combined with mute and solo by the instrument;
+//   g1-g8 0-4 (4 = +12 dB): each band's level, already combined with mute and solo by the instrument;
 //   p1-p8 -1..1: each band's stereo position (0 leaves the source's own stereo image as it
 //     is; moving a band away from the centre places it);
 //   gate/attack/release: the fade in and out; the synth frees itself on release.
@@ -161,7 +161,7 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 	pans = [p1, p2, p3, p4, p5, p6, p7, p8];
 	inLevels = bands.collect { |b| Amplitude.kr((b[0] + b[1]) * 0.5, 0.01, 0.3) };
 	outs = worked.collect { |b, i|
-		var g = Lag.kr(gains[i].clip(0, 1), 0.05);
+		var g = Lag.kr(gains[i].clip(0, 4), 0.05);
 		var p = Lag.kr(pans[i].clip(-1, 1), 0.1);
 		var m = (b[0] + b[1]) * 0.5;
 		var placed = Pan2.ar(m, p);

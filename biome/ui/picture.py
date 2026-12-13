@@ -603,7 +603,8 @@ class InstrumentPicture(QWidget):
         sample_on, live_on = v.get("sources", (True, False))
         if width > 60 * self.scale:
             chips = [("Sound", "sample", sample_on), ("Line in", "live", live_on),
-                     ("Solo", "solo", v.get("armed")), ("Clear", "clear", False)]
+                     ("Solo", "solo", v.get("armed")), ("Keep amount", "keep", v.get("keep")),
+                     ("Clear", "clear", False)]
             gap = 6 * self.scale
             height = min(w * 0.78, 40 * self.scale)
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))

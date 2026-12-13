@@ -74,7 +74,8 @@ def load_mapping(instrument: str = "test_voice") -> dict:
     """The instrument's mapping file combined with the shared one (global.json).
 
     Encoder, fader and button assignments from both files are combined (the
-    instrument's first); the same physical control may not be assigned twice."""
+    instrument's first); the same physical control may not be assigned twice, unless
+    the instrument's assignment says "override": true (PRISM's eighth fader)."""
     shared, own = _read("global"), _read(instrument)
     merged = {"pads": own.get("pads", {"devices": []}),
               "selector": shared.get("selector", {"devices": [], "row": 1}),
@@ -82,8 +83,11 @@ def load_mapping(instrument: str = "test_voice") -> dict:
     for section in ("encoders", "faders", "buttons"):
         combined = dict(shared.get(section, {}))
         combined.update({k: v for k, v in own.get(section, {}).items() if k != "assign"})
-        combined["assign"] = list(own.get(section, {}).get("assign", [])) + \
-            list(shared.get(section, {}).get("assign", []))
+        mine = list(own.get(section, {}).get("assign", []))
+        where = lambda a: (a["device"], a.get("control"), a.get("row"), a.get("strip"))
+        taken = {where(a) for a in mine if a.get("override")}     # the instrument takes this control over
+        combined["assign"] = mine + [a for a in shared.get(section, {}).get("assign", [])
+                                     if where(a) not in taken]
         merged[section] = combined
     seen = set()
     for section in ("encoders", "faders", "buttons"):

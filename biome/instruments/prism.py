@@ -62,7 +62,10 @@ BAND_COLOURS = ((150, 70, 215), (85, 100, 235), (60, 170, 235), (55, 210, 170),
                 (160, 220, 70), (240, 195, 60), (240, 125, 70), (245, 150, 195))
 SOURCE_SOUND_DEFAULT = "Pluck rain.wav"
 SOURCE_SOUND_MAX_S = 120.0
-LEVEL_TAPER = 2.0               # a band's level 0-1 reaches the synth as level ** 2
+FADER_UNITY = 0.8               # a band fader at 80% of its travel is unity gain (0 dB)
+FADER_FLOOR_DB = -48.0          # ... and at the bottom -48 dB, then silence; 100% is +12 dB
+FADER_OFF = 0.02                # the lowest part of the travel is silent
+SOLO_HOLD_S = 0.35              # holding a row's first (Original) pad this long solos the band
 ATTACK_S = 0.5
 RELEASE_S = 0.6
 FEEDBACK_WARNING = ("Line in is on. Use headphones, or keep the input away from the speakers: "
@@ -77,7 +80,16 @@ REFREEZE_GAP_S = 0.15           # pressing Freeze on a frozen band takes a new p
 SHIFT_TAP_S = 0.5               # a Launch Control Shift press this short, alone, latches layer 2
 #: Knob layer 2 (Launch Control Shift): the top knobs' second meaning.
 SECOND = {"it_1": "in_level", "it_2": "level", "it_3": "shift", "it_4": "speed", "it_5": "tempo",
-          "it_8": "band_8"}
+          "band_7": "prism.level", "band_8": "master.volume"}    # a value with a dot is a whole id
+
+
+def fader_gain(position: float) -> float:
+    """A band fader's travel 0-1 as a gain: decibels, so the whole travel is useful. 80% is unity,
+    100% is +12 dB, 0% silence (the lowest 2% fade out, the rest runs from -48 dB)."""
+    if position <= FADER_OFF:
+        return 0.0
+    db = FADER_FLOOR_DB + position * (-FADER_FLOOR_DB / FADER_UNITY)
+    return 10 ** (db / 20) * min(1.0, (position - FADER_OFF) / 0.06)
 
 
 def band_of_row(y: int) -> int:
@@ -110,6 +122,9 @@ class Prism(Instrument):
         self.muted: set = set()
         self.solo: set = set()              # latched on the screen
         self.pressing: dict = {}            # (device, x, y) -> (band, operation) of a pad held down
+        self.peak: dict = {}                # (device, x, y) -> the hardest amount of that pad's press
+        self.original_down: dict = {}       # (device, x, y) -> (band, time) of a held Original pad
+        self.momentary: set = set()         # bands soloed while their Original pad is held
         self.solo_hold = False              # Pro MK3 Solo held: a row pad latches a solo
         self.modifier = False               # Pro MK3 Shift held: Pitch goes down
         self.shift = False                  # Launch Control Shift held (knob layer 2)
@@ -140,7 +155,7 @@ class Prism(Instrument):
         ]
         for i in range(BANDS):
             params.append(Parameter(f"prism.band_{i + 1}", f"Band {i + 1} level ({BAND_NAMES[i]})",
-                                    0.0, 1.0, 1.0))
+                                    0.0, 1.0, FADER_UNITY))
         for i in range(BANDS):
             params.append(Parameter(f"prism.pos_{i + 1}", f"Band {i + 1} position ({BAND_NAMES[i]})",
                                     -1.0, 1.0, 0.0))
@@ -153,6 +168,8 @@ class Prism(Instrument):
         for i in range(BANDS):
             params.append(Parameter(f"prism.it_{i + 1}", f"Band {i + 1} intensity ({BAND_NAMES[i]}; "
                                     "Pitch: the middle is no shift)", 0.0, 1.0, 0.5))
+        params.append(Parameter("prism.keep", "Keep amount (on: a pad keeps the hardest press you gave it; "
+                                "off: the amount follows the pressure)", 0, 1, 1, step=1, labels=("Off", "On")))
         params.append(Parameter("prism.tempo", "Tempo (Pulse)", 40.0, 200.0, 100.0, unit="bpm", step=1))
         return params
 
@@ -161,8 +178,8 @@ class Prism(Instrument):
         return ("PRISM: eight bands, the lowest on the bottom row of the Launchpad, the highest on the "
                 "top. Pad columns: Original, Freeze, Stretch, Pitch (more come later); press harder for "
                 "more, the operation stays on until you press Original. The row under the grid mutes "
-                "bands, Solo (hold) plus a row pad latches a solo, Clear brings everything back. Launch "
-                "Control: faders 1-7 band levels, top knobs intensity, bottom knobs stereo positions, "
+                "bands, hold a row's first pad to solo it, or Solo plus a row pad latches a solo, Clear brings everything back. Launch "
+                "Control: faders 1-8 band levels (Shift: fader 7 output, fader 8 master), top knobs intensity, bottom knobs stereo positions, "
                 "upper buttons mute; Shift gives the top knobs Source level, Output level, Band shift "
                 "and Sound speed. Sources: the looped sound (Samples page, Use for Source) and the line "
                 "in (off at start; headphones advised).")
@@ -187,6 +204,9 @@ class Prism(Instrument):
         self._active = False
         self.release_all()
         self.pressing.clear()
+        self.peak.clear()
+        self.original_down.clear()
+        self.momentary.clear()
         self.solo_hold = self.modifier = self.shift = self.layer2 = False
         self.solo_armed = False
 
@@ -225,8 +245,12 @@ class Prism(Instrument):
     def live_on(self) -> bool:
         return bool(int(self.params.value("prism.live")))
 
+    @property
+    def keep_on(self) -> bool:
+        return bool(int(self.params.value("prism.keep")))
+
     def solos(self) -> set:
-        return set(self.solo)
+        return self.solo | self.momentary
 
     def band_audible(self, i: int) -> bool:
         solos = self.solos()
@@ -237,7 +261,7 @@ class Prism(Instrument):
         A solo overrides the mutes."""
         if not self.band_audible(i):
             return 0.0
-        return self.params.value(f"prism.band_{i + 1}") ** LEVEL_TAPER
+        return fader_gain(self.params.value(f"prism.band_{i + 1}"))
 
     def _wanted(self) -> dict:
         v = self.params.value
@@ -281,6 +305,10 @@ class Prism(Instrument):
             if now >= due:
                 del self._refreeze[band]
                 self.host.set_from_screen(f"prism.op_{band + 1}", 1)
+        for key, (band, since) in list(self.original_down.items()):
+            if band not in self.momentary and now - since >= SOLO_HOLD_S:
+                self.momentary.add(band)
+                self.log(f"Band {band + 1} ({BAND_NAMES[band]}) solo while you hold the pad.")
         if self._active and not self._off:
             self._push()
         e = self.engine
@@ -325,6 +353,14 @@ class Prism(Instrument):
         key = (getattr(event, "device", "Screen"), x, y)
         if event.kind == "release":
             self.pressing.pop(key, None)
+            self.peak.pop(key, None)
+            down = self.original_down.pop(key, None)
+            if down is not None:
+                band, since = down
+                if band in self.momentary:          # it was a solo: let go of it
+                    self.momentary.discard(band)
+                else:                               # a tap: the band goes back to Original
+                    self.apply_operation(band, 0, 0.0)
             return
         if event.kind != "press":
             return
@@ -333,7 +369,11 @@ class Prism(Instrument):
         if self.solo_hold:                          # Solo (left_4) held: a row pad latches a solo
             self.toggle_solo(band)
             return
+        if x == 0:                                  # Original: a tap undoes, a hold solos (update)
+            self.original_down[key] = (band, self.clock())
+            return
         velocity = max(1, min(127, int(event.value or 100))) / 127
+        self.peak[key] = velocity
         self.apply_operation(band, x, velocity)
         self.pressing[key] = (band, x)
 
@@ -374,7 +414,15 @@ class Prism(Instrument):
         if held is None or held[1] == 0:
             return
         band, op = held
-        self.host.set_from_screen(f"prism.it_{band + 1}", self.intensity_for(op, event.value / 127))
+        amount = event.value / 127
+        if self.keep_on:                            # the hardest press so far is the amount
+            key = (getattr(event, "device", "Screen"), int(event.x), int(event.y)) \
+                if event.control == "pad" and event.x is not None else None
+            if key is None or key not in self.peak:
+                key = next(reversed(self.peak), None)
+            if key is not None:
+                amount = self.peak[key] = max(self.peak[key], amount)
+        self.host.set_from_screen(f"prism.it_{band + 1}", self.intensity_for(op, amount))
 
     def toggle_mute(self, band: int) -> None:
         if not 0 <= band < BANDS:
@@ -398,7 +446,10 @@ class Prism(Instrument):
     def clear_bands(self) -> None:
         self.muted.clear()
         self.solo.clear()
+        self.momentary.clear()
         self.pressing.clear()
+        self.peak.clear()
+        self.original_down.clear()
         self._refreeze.clear()
         self.solo_armed = False
         self._off = False
@@ -419,8 +470,8 @@ class Prism(Instrument):
             self._shift_down = None
             if tap:
                 self.layer2 = not self.layer2
-                self.log("Knob layer 2 (top knobs): strips 1-4 Source level, Output level, Band shift, "
-                         "Sound speed; strip 5 Tempo; strip 8 band 8 level. Tap Shift to go back." if self.layer2
+                self.log("Layer 2: top knobs 1-4 Source level, Output level, Band shift, Sound speed; "
+                         "knob 5 Tempo; fader 7 Output level, fader 8 Master volume. Tap Shift to go back." if self.layer2
                          else "Knob layer 1: the top knobs are each band's intensity.")
 
     @property
@@ -433,7 +484,9 @@ class Prism(Instrument):
         if not self.second_layer or not pid.startswith("prism."):
             return pid
         second = SECOND.get(pid[len("prism."):])
-        return f"prism.{second}" if second else pid
+        if not second:
+            return pid
+        return second if "." in second else f"prism.{second}"
 
     def handle_button(self, action: str, pressed: bool) -> None:
         if action != "shift" and pressed and self._shift_down is not None:
@@ -448,6 +501,11 @@ class Prism(Instrument):
             self.solo_hold = pressed
             return
         if not pressed:
+            return
+        if action == "keep":
+            self.host.set_from_screen("prism.keep", 1 - int(self.keep_on))
+            self.log("Keep amount on: a pad keeps the hardest press you gave it." if self.keep_on else
+                     "Keep amount off: the amount follows the pressure; lift and it falls to the lowest.")
             return
         if action.startswith(("mute_", "under_")):
             self.toggle_mute(int(action.rsplit("_", 1)[1]) - 1)
@@ -477,6 +535,8 @@ class Prism(Instrument):
             return colour if self.modifier else dim
         if action == "shift":
             return colour if self.second_layer else dim
+        if action == "keep":
+            return colour if self.keep_on else dim
         if action == "solo":
             return colour if (self.solo_hold or self.solo) else dim
         return colour
@@ -501,6 +561,8 @@ class Prism(Instrument):
             self.solo_armed = not self.solo_armed
         elif name == "clear":
             self.clear_bands()
+        elif name == "keep":
+            self.handle_button("keep", True)
         elif name == "sample":
             self.handle_button("sample", True)
         elif name == "live":
@@ -511,8 +573,10 @@ class Prism(Instrument):
                                             y=int(y), value=100, device="Screen"))
 
     def device_disconnected(self, device: str) -> None:
-        for key in [k for k in self.pressing if k[0] == device]:
+        for key in [k for k in list(self.pressing) + list(self.original_down) if k[0] == device]:
             self.pressing.pop(key, None)
+            self.peak.pop(key, None)
+            self.original_down.pop(key, None)
         self.modifier = self.shift = self.layer2 = self.solo_hold = False
         self._shift_down = None
 
@@ -580,9 +644,16 @@ class Prism(Instrument):
         if ops:
             lines.append("Operations: " + ", ".join(ops))
         if self.second_layer:
-            lines.append("KNOB LAYER 2 (top knobs): Source level, Output level, Band shift, Sound speed, Tempo / band 8 level")
+            lines.append("LAYER 2: top knobs Source level, Output level, Band shift, Sound speed, Tempo; "
+                         "fader 7 Output level, fader 8 Master volume")
         if self.solo_armed:
             lines.append("Solo: tap a band to solo it")
+        lines.append("")
+        lines.append("Solo a band: hold its first pad (Original), or hold Solo and press its row; "
+                     "tap the first pad to undo an operation.")
+        lines.append("Keep amount is " + ("ON: a pad keeps the hardest press you gave it (Keep button)."
+                                          if self.keep_on else
+                                          "OFF: the amount follows the pressure live (Keep button)."))
         lines.append("")
         lines.append("An instrument playing in the background is heard as it is: PRISM only splits "
                      "its own sources (Sound, Line in) until the Instrument source arrives (PR-D).")
@@ -602,7 +673,7 @@ class Prism(Instrument):
             "colours": BAND_COLOURS,
             "edges": tuple(round(e) for e in edges),
             "sources": (self.sample_on, self.live_on),
-            "armed": self.solo_armed,
+            "armed": self.solo_armed, "keep": self.keep_on,
             "info": self._info(),
         }
 

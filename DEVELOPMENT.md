@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**PRISM PR-C: Smear, Pulse, Scatter, Regenerate (0.9.0a4), WAITING FOR ROY'S TEST (TESTING.md "PR-C").**
+**PRISM PR-C follow-up 0.9.0a5 (faders, solo, Keep amount, guide), WAITING FOR ROY'S TEST (TESTING.md "PR-C follow-up"); PR-C itself works per Roy.**
 Roy approved PR-B (0.9.0a3) on 2026-12-13 and will send the PR-B DSP numbers with this test. Built: pad
 columns 5-8, Movement knobs (middle row), Tempo (Shift layer strip 5). Cloud checks: unit tests (941 or so),
 offline renders per operation, a real-server test of all eight operations (bounded). CPU in the cloud is

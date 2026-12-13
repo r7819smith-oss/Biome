@@ -169,6 +169,20 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PR-C follow-up (0.9.0a5): faders, solo, Keep amount
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+Listen for: (1) hold a row's first pad: that band solos while held, tap sets Original; (2) all eight Launch
+Control faders move one band each, whole travel useful (80% unchanged, top boost); (3) Shift + fader 8
+Master, Shift + fader 7 Output level; (4) a hit on Stretch stays at the hardness you played after you let
+go (Keep amount on), and falls with the pressure when Keep is off (left_5, lower 4); (5) docs/PRISM-player-guide.md
+matches what you find. Not tested on your hardware by me.
+
 ## PR-C PRISM Smear, Pulse, Scatter, Regenerate on the Mac mini (0.9.0a4)
 
 Deploy on the MacBook, each on its own line:

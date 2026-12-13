@@ -13,7 +13,8 @@ from biome.hal.controllers import load_profiles
 from biome.hal.midi import ControlEvent, MidiManager
 from biome.instruments import INSTRUMENTS
 from biome.instruments.placeholders import PLACEHOLDERS
-from biome.instruments.prism import BANDS, BAND_COLOURS, FEEDBACK_WARNING, Prism, band_of_row, crossovers
+from biome.instruments.prism import (BANDS, BAND_COLOURS, FADER_UNITY, FEEDBACK_WARNING, Prism, band_of_row,
+                                     crossovers, fader_gain)
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
 from test_session import FakeEngine
 
@@ -124,12 +125,94 @@ class PrismTests(Base):
         self.s.set_from_screen("prism.pos_4", -0.8)
         self.tick()
         sent = self.last_set()
-        self.assertAlmostEqual(sent["g4"], 0.25)
+        self.assertAlmostEqual(sent["g4"], 10 ** (-18 / 20), places=3)     # 50%: -18 dB
         self.assertAlmostEqual(sent["p4"], -0.8)
 
-    def test_launch_control_faders_set_band_levels_and_fader_8_stays_master(self):
-        assigned = {a["parameter"] for a in load_mapping("prism")["faders"]["assign"]} - {"master.volume"}
-        self.assertEqual(assigned, {f"prism.band_{i}" for i in range(1, 8)})
+    def test_fader_taper_uses_the_whole_travel(self):
+        self.assertEqual(fader_gain(0.0), 0.0)
+        self.assertAlmostEqual(fader_gain(FADER_UNITY), 1.0, places=3)
+        self.assertAlmostEqual(fader_gain(1.0), 4.0, delta=0.02)           # +12 dB
+        steps = [fader_gain(x / 20) for x in range(21)]
+        self.assertEqual(steps, sorted(steps), "never goes backwards")
+        self.assertGreater(fader_gain(0.5), 0.1, "the middle of the travel is clearly audible")
+        self.assertLess(fader_gain(0.05), 0.02)
+
+    def test_a_fresh_band_fader_sits_at_unity(self):
+        self.assertAlmostEqual(self.p.band_gain(0), 1.0, places=3)
+
+    def test_launch_control_has_a_fader_for_each_of_the_eight_bands(self):
+        faders = load_mapping("prism")["faders"]["assign"]
+        self.assertEqual({a["parameter"] for a in faders}, {f"prism.band_{i}" for i in range(1, 9)})
+        self.assertEqual(len(faders), 8, "master volume gave up fader 8")
+        self.assertEqual(self.s.fader_map[(LCX, 7)]["parameter"], "prism.band_8")
+
+    def test_an_instrument_may_take_a_shared_control_over_only_by_saying_so(self):
+        from biome.core import session as sess
+        orig = sess._read
+        def fake(name):
+            d = orig(name)
+            if name == "prism":
+                for a in d["faders"]["assign"]:
+                    a.pop("override", None)
+            return d
+        sess._read = fake
+        try:
+            with self.assertRaises(ValueError):
+                load_mapping("prism")
+        finally:
+            sess._read = orig
+
+    def test_shift_gives_the_last_two_faders_output_and_master(self):
+        self.assertEqual(self.p.resolve("prism.band_8"), "prism.band_8")
+        self.s.handle(ev(LCX, "press", "shift", 127))
+        self.assertEqual(self.p.resolve("prism.band_8"), "master.volume")
+        self.assertEqual(self.p.resolve("prism.band_7"), "prism.level")
+        self.assertEqual(self.p.resolve("prism.band_6"), "prism.band_6")
+        self.s.handle(ev(LCX, "release", "shift", 0))
+        self.s.handle(ev(LCX, "press", "shift", 127))               # a held press that does not latch
+        self.s.handle(ev(LCX, "release", "shift", 0))
+
+    def test_keep_amount_holds_the_hardest_press_and_follow_lets_it_fall(self):
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 5))
+        self.s.handle(ev(LPP, "pressure", "pad", 120, 2, 5))
+        self.s.handle(ev(LPP, "pressure", "pad", 5, 2, 5))          # the finger lifts: pressure falls
+        self.s.handle(ev(LPP, "release", "pad", 0, 2, 5))
+        self.tick()
+        self.assertAlmostEqual(self.p._sent["it3"], 120 / 127, places=2)
+        self.s.handle(ev(LPP, "press", "left_5", 127))              # Keep amount off
+        self.s.handle(ev(LPP, "release", "left_5", 0))
+        self.assertEqual(self.p.params.value("prism.keep"), 0)
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 5))
+        self.s.handle(ev(LPP, "pressure", "pad", 120, 2, 5))
+        self.s.handle(ev(LPP, "pressure", "pad", 5, 2, 5))
+        self.tick()
+        self.assertAlmostEqual(self.p._sent["it3"], 0.2, places=2, msg="follows the pressure")
+
+    def test_keep_amount_is_on_the_launch_control_too_and_explained_on_screen(self):
+        self.s.handle(ev(LCX, "press", "button_lower", 127, x=3))
+        self.s.handle(ev(LCX, "release", "button_lower", 0, x=3))
+        self.assertEqual(self.p.params.value("prism.keep"), 0)
+        self.assertTrue(any("Keep amount" in l for l in self.p.visual_state()["info"]))
+        self.assertTrue(any("hold its first pad" in l for l in self.p.visual_state()["info"]))
+
+    def test_holding_the_first_pad_solos_the_band_and_a_tap_sets_original(self):
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 6))           # band 2: Stretch
+        self.s.handle(ev(LPP, "release", "pad", 0, 2, 6))
+        self.s.handle(ev(LPP, "press", "pad", 100, 0, 6))           # hold Original in the same row
+        self.now += 0.1
+        self.tick()
+        self.assertEqual(self.p.solos(), set(), "not yet: it is still a tap")
+        self.now += 0.4
+        self.tick()
+        self.assertEqual(self.p.solos(), {1})
+        self.assertEqual(self.p.params.value("prism.op_2"), 2, "Stretch is kept while soloing")
+        self.s.handle(ev(LPP, "release", "pad", 0, 0, 6))
+        self.tick()
+        self.assertEqual(self.p.solos(), set())
+        self.assertEqual(self.p.params.value("prism.op_2"), 2)
+        self.s.handle(ev(LPP, "press", "pad", 100, 0, 6))           # a quick tap
+        self.s.handle(ev(LPP, "release", "pad", 0, 0, 6))
+        self.assertEqual(self.p.params.value("prism.op_2"), 0)
 
     def test_line_in_is_switched_on_with_a_feedback_warning(self):
         self.p.activate()
@@ -310,6 +393,7 @@ class PrismTests(Base):
         self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
         self.s.handle(ev(LPP, "release", "pad", 0, 2, 7))
         self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
+        self.s.handle(ev(LPP, "release", "pad", 0, 0, 7))
         self.tick()
         self.assertEqual(self.p._sent["op1"], 0.0)
 
@@ -396,7 +480,7 @@ class PrismTests(Base):
         self.assertEqual(self.p.resolve("prism.it_2"), "prism.level")
         self.assertEqual(self.p.resolve("prism.it_3"), "prism.shift")
         self.assertEqual(self.p.resolve("prism.it_4"), "prism.speed")
-        self.assertEqual(self.p.resolve("prism.it_8"), "prism.band_8")
+        self.assertEqual(self.p.resolve("prism.it_8"), "prism.it_8")
         self.assertEqual(self.p.resolve("prism.it_5"), "prism.tempo")
         self.assertEqual(self.p.resolve("prism.it_6"), "prism.it_6", "unlisted knobs stay")
         self.assertEqual(self.p.resolve("prism.pos_1"), "prism.pos_1")

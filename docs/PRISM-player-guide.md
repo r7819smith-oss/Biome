@@ -1,0 +1,53 @@
+# PRISM: player's guide, one page (0.9.0a5)
+
+PRISM splits a sound into eight frequency bands, lowest at the bottom of the Launchpad, highest at the top. Each band can be turned down, muted, soloed, placed in the stereo picture, and given one operation that changes what it does. All eight are heard together again at the end.
+
+## Sources (what gets split)
+- **Sound**: a looped library sound (default Pluck rain). Choose another: Samples page, tap a sound, Use for Source. Launch Control lower 1, or the Sound chip on the screen.
+- **Line in**: whatever comes into the audio input (lower 2). Off at every start. Use headphones: a microphone near the speakers can feed back.
+- Either alone, or both together. The other instruments are not split yet (a later build).
+
+## Pads (Launchpad Pro MK3 or X)
+Each row is a band. Each column is an operation. Press a pad, the operation stays on until you press Original in that row.
+
+| Column | Operation | What you hear |
+|---|---|---|
+| 1 | Original | the band as it is |
+| 2 | Freeze | the band held still like a photograph. Press again for a new picture |
+| 3 | Stretch | the band slowed down into a long smear, without changing pitch |
+| 4 | Pitch | the band moved up or down. Hold Shift (Pro MK3 top left corner) to go down |
+| 5 | Smear | the band's colours blurred together |
+| 6 | Pulse | the band chopped in time with Tempo |
+| 7 | Scatter | tiny grains from the last two seconds, each a little different in pitch |
+| 8 | Regenerate | the band fed back on itself into a growing echo |
+
+**How much:** how hard you hit the pad. With **Keep amount** on (the default) the pad keeps the hardest press you gave it, including pressing harder while holding it, so the amount does not fall when you let go. With it off, the amount follows the pressure live and ends low. Switch it with Pro MK3 left_5, Launch Control lower 4, or the Keep amount chip on the screen. You can always change the amount afterwards with the band's top knob (below).
+
+**Tap Original** to undo an operation. **Hold Original** (about a third of a second) to solo that band while you hold it.
+
+## Mute and solo
+- **Mute**: the row of pads under the grid, or the Launch Control upper buttons 1-8. Tap again to bring it back.
+- **Solo, momentary**: hold the first (Original) pad of a row.
+- **Solo, stays**: hold Solo (Pro MK3 left_4) and press a row pad. Press again to release. Several bands can be soloed.
+- **Clear** (Pro MK3 left_3, Launch Control lower 3): every band back to Original, unmuted, centred, no solo.
+
+## Launch Control XL
+- **Faders 1-8**: the level of bands 1-8. The whole travel is useful: 80% is unchanged, 100% is a boost of 12 dB, the bottom is silent.
+- **Top knobs 1-8**: amount of the band's operation (Pitch: the middle is no change).
+- **Middle knobs 1-8**: Movement, which depends on the operation. Pulse: how fast (1 to 8 pulses a beat). Scatter: how far the grains stray in pitch. Regenerate: the delay time, short to long. Others: nothing.
+- **Bottom knobs 1-8**: stereo position of each band.
+- **Upper buttons**: mute bands. **Lower 1** Sound, **2** Line in, **3** Clear, **4** Keep amount.
+
+## Shift layer (Launch Control Shift: hold it, or tap once to latch, tap again to leave)
+- Top knobs: **1** Source level, **2** Output level, **3** Band shift (moves every crossover an octave down to up), **4** Sound speed, **5** Tempo (for Pulse).
+- **Fader 7** Output level, **fader 8** Master volume (with a background instrument playing, Shift + fader 8 is the background level, as on every instrument; Master volume is then also on the screen's Controls page).
+- A fader needs to be moved to the value it has before it takes over, the screen says so.
+
+## Screen
+Eight bars: outline is what goes in, the filled bar what comes out. Under each bar the operation and amount. Tap a bar to mute, tap under it to step through the operations. M and S mark mute and solo. The text on the right says what is on and how Solo and Keep amount work.
+
+## Good starting points
+1. Sound on, press Stretch (column 3) on a middle row, hard: a long cloud under the rest.
+2. Freeze the top two rows, hold Original on the bottom row: bright held pad over a moving low end.
+3. Pulse on rows 3 and 4, Tempo on layer 2, Movement up for faster.
+4. Line in on, Regenerate on one band, and play or speak: that band rings after you stop.
