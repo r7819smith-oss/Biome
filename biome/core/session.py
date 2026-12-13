@@ -188,7 +188,7 @@ class PlaySession:
         self._diag_seen: set = set()
         self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
         self.preset_pad = None                 # set by the control thread: pad(index) recalls preset index
-        self.preset_slots = lambda: ((), -1)   # set by the control thread: (kinds of the usable presets, current index)
+        self.preset_slots = lambda: ((), -1, -1)   # set by the control thread: (kinds of the usable presets, current index, index waiting for a second Shift-tap)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
         self.scene_tap = None                  # (index, shift held): the control thread (GIG-B)
@@ -878,11 +878,13 @@ class PlaySession:
         factory ones dim in the instrument's colour, user ones dim white-blue, the
         current one bright white; pads with no preset are dark."""
         leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
-        kinds, current = self.preset_slots()
+        kinds, current, armed = self.preset_slots()
         base = tuple(c // 2 for c in type(self.instrument).palette[0])    # 0-255 to 0-127
         for i, kind in enumerate(kinds[:64]):
             colour = (0, 50, 80) if kind == "user" else tuple(max(8, c // 3) for c in base)
-            if i == current:
+            if i == armed:
+                colour = (127, 0, 0)                  # waiting for the second Shift-tap
+            elif i == current:
                 colour = (127, 127, 127)
             leds[driver.led_index("pad", i % 8, i // 8)] = colour
         return leds
@@ -1075,7 +1077,7 @@ class PlaySession:
                 and e.device in self.pad_devices:
             if e.kind == "press" and e.x is not None and e.y is not None:
                 if self.preset_pad:
-                    self.preset_pad(e.y * 8 + e.x)
+                    self.preset_pad(e.y * 8 + e.x, self.shift_held)
             elif e.kind == "release":
                 self.instrument.handle_pad(e)    # a pad held before the page opened
             return
@@ -1269,6 +1271,12 @@ class PlaySession:
         new values up again (soft takeover)."""
         now = self.clock()
         keep = getattr(self.instrument, "not_in_presets", ())   # routing, not sound (BG-B)
+        taken = set()
+        take = getattr(self.instrument, "take_step_glide", None)
+        if take is not None:
+            targets = {pid: values.get(pid, self.params[pid].default) for pid in self.params.ids()}
+            taken = take(targets, glide_s, now)
+        smooth = getattr(self.instrument, "smooth_steps", ())
         for pid in self.params.ids():
             if pid in SHARED_PARAMETER_IDS or pid in keep:
                 continue
@@ -1277,7 +1285,9 @@ class PlaySession:
             self.takeover.release_parameter(pid)
             self._glide.pop(pid, None)
             self._turning.discard(pid)
-            if glide_s <= 0 or p.step or target == p.value:
+            if pid in taken:
+                continue                                   # the instrument glides it itself
+            if glide_s <= 0 or (p.step and pid not in smooth) or target == p.value:
                 self._set(pid, target, gliding=True)
             else:
                 self._glide[pid] = (p.normalized(), p.normalized(target), now, glide_s, target)

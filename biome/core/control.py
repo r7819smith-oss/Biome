@@ -573,7 +573,7 @@ class ControlThread:
                               switch_fade_s=self._switch_fade_s)
         self.session = session
         session.preset_step = lambda step: self._preset_step(session, step)
-        session.preset_pad = lambda index: self._preset_pad(session, index)
+        session.preset_pad = lambda index, save=False: self._preset_pad(session, index, save)
         session.preset_slots = lambda: self._preset_slots(session)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
         self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
@@ -1010,11 +1010,44 @@ class ControlThread:
             self.log(str(exc))
         self._presets_for = None                        # re-read the list
 
-    def _preset_pad(self, session: PlaySession, index: int) -> None:
-        """A pad on the Presets page recalls that preset (like a recall from the screen)."""
-        usable = [p for p in self.presets.list(type(session.instrument).id) if not p.problem]
-        if 0 <= index < len(usable):
-            self._preset_command(session, "recall", (usable[index].name, usable[index].kind))
+    PRESET_CONFIRM_S = 4.0
+
+    def _preset_pad(self, session: PlaySession, index: int, save: bool = False) -> None:
+        """A pad on the Presets page recalls that preset (like a recall from the screen).
+        With Shift held (`save`): a dark pad saves the current settings as a new user
+        preset; a pad holding one of your own presets replaces it, but only on a second
+        Shift-tap within a few seconds; factory presets are never overwritten."""
+        iid = type(session.instrument).id
+        usable = [p for p in self.presets.list(iid) if not p.problem]
+        if not save:
+            self._preset_armed = None
+            if 0 <= index < len(usable):
+                self._preset_command(session, "recall", (usable[index].name, usable[index].kind))
+            return
+        now = session.clock()
+        if index >= len(usable):                                # a dark pad: save as new
+            self._preset_armed = None
+            self._preset_command(session, "save_new", ())
+            return
+        info = usable[index]
+        if info.kind != "user":
+            self._preset_armed = None
+            self.log(f"{info.name} is a factory preset and stays as it is: Shift-tap a dark pad to save a new one.")
+            return
+        armed = getattr(self, "_preset_armed", None)
+        if armed and armed[0] == (iid, info.name) and now - armed[1] <= self.PRESET_CONFIRM_S:
+            self._preset_armed = None
+            try:
+                new = self.presets.save(iid, info.name, session.instrument_values(), replace=info,
+                                        samples=session.instrument.sample_choices())
+                self._remember(session, new)
+                self.log(f"Replaced {new.name}")
+            except PresetError as exc:
+                self.log(str(exc))
+            self._presets_for = None
+        else:
+            self._preset_armed = ((iid, info.name), now)
+            self.log(f"Shift-tap {info.name} again within {int(self.PRESET_CONFIRM_S)} s to replace it with the current settings.")
 
     def _preset_slots(self, session: PlaySession) -> tuple:
         iid = type(session.instrument).id
@@ -1022,7 +1055,11 @@ class ControlThread:
         current = self._current.get(iid)
         here = (current[0].name, current[0].kind) if current else None
         names = [(p.name, p.kind) for p in usable]
-        return tuple(p.kind for p in usable), (names.index(here) if here in names else -1)
+        armed = getattr(self, "_preset_armed", None)
+        armed_at = -1
+        if armed and armed[0][0] == iid and session.clock() - armed[1] <= self.PRESET_CONFIRM_S:
+            armed_at = next((i for i, p in enumerate(usable) if p.name == armed[0][1]), -1)
+        return tuple(p.kind for p in usable), (names.index(here) if here in names else -1), armed_at
 
     def _preset_step(self, session: PlaySession, step: int) -> None:
         """A controller button steps through the instrument's presets (2G): factory

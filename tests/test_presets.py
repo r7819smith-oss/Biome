@@ -304,10 +304,28 @@ class ControlThreadPresetTests(unittest.TestCase):
         names = [p.name for p in self.snap().presets]
         self.c._preset_pad(self.c.session, 1)
         self.assertTrue(wait_for(lambda: self.snap().preset == names[1]))
-        kinds, current = self.c._preset_slots(self.c.session)
+        kinds, current, armed = self.c._preset_slots(self.c.session)
         self.assertEqual((len(kinds), current), (len(names), 1))
         self.c._preset_pad(self.c.session, 60)                   # no preset there: nothing
         self.assertEqual(self.snap().preset, names[1])
+
+    def test_shift_tap_saves_and_guards_overwrite(self):
+        c, s = self.c, self.c.session
+        n = len(self.snap().presets)
+        c._preset_pad(s, 1)                                      # recall a factory preset
+        self.assertTrue(wait_for(lambda: self.snap().preset != ""))
+        c._preset_pad(s, 1, True)                                # factory: refused
+        self.assertEqual(len(self.snap().presets), n)
+        c._preset_pad(s, 40, True)                               # dark pad: saved as new
+        self.assertTrue(wait_for(lambda: len(self.snap().presets) == n + 1 and self.snap().preset_kind == "user"))
+        c._preset_pad(s, n, True)                                # first tap on a user preset: only arms
+        self.assertEqual(c._preset_slots(s)[2], n)
+        c.command("set", "voice.cutoff", 777)
+        self.assertTrue(wait_for(lambda: self.snap().preset_modified))
+        c._preset_pad(s, n, True)                                # second tap: replaced
+        self.assertTrue(wait_for(lambda: not self.snap().preset_modified))
+        self.assertEqual(len(self.snap().presets), n + 1)
+        self.assertEqual(c._preset_slots(s)[2], -1)
 
     def test_presets_belong_to_their_instrument(self):
         c = self.c

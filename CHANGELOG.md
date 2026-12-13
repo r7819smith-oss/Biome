@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.9.0rc3 (operations glide, save from the pads, 2026-12-13)
+
+- Roy: some scene changes were instant even with a 20 s Swap fade. Cause: stepped parameters jump, and PRISM's per-band
+  **operation** (Original/Freeze/Stretch/...) is stepped. Now a recall or scene that changes a band's operation fades: the
+  old operation's amount fades to neutral over the first half of the fade, the operation switches there (inaudible), and
+  the new one's amount rises over the second half (to or from Original the whole fade is used). Works for PRISM as front
+  and as background (`take_step_glide`, `smooth_steps`); Tempo now glides too. A hand on the band's operation or amount
+  ends that band's glide. Still instant, on purpose: Sound/Line in/Instrument/Blend-Replace/Keep (routing, not part of
+  presets or scenes), mutes/solo (only restored with "keep what's alive"), and other instruments' stepped settings such
+  as transpose or choices (no meaningful in-between).
+- **Save from the pads:** on the Presets page, hold Shift and tap a dark pad to save the current settings as a new user
+  preset (it takes the next free slot, auto-named). Shift-tap one of your own presets: the pad turns red, Shift-tap it
+  again within 4 s to replace it. Factory presets are never overwritten. All instruments.
+
 ## 0.9.0rc2 (PRISM: a cheap bleed, 2026-12-13)
 
 - Roy: presets brilliant; scene shifts stayed at 18% with no glitch, but scenes no longer bled (the 45% limit counted a

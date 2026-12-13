@@ -120,6 +120,8 @@ class Prism(Instrument):
     def __init__(self, host):
         super().__init__(host)
         self.node = None                    # the one synth that does everything
+        self._opg: dict = {}                # band -> an operation change gliding in (see take_step_glide)
+        self._own = False
         self._sent: dict = {}               # what the synth was last given
         self._active = False
         self._off = False                   # all-off pressed: stay silent until touched again
@@ -321,7 +323,78 @@ class Prism(Instrument):
             e.synth_set(self.node, changed)
             self._sent.update(changed)
 
+    # A recall or scene that changes a band's operation does not jump (0.9.0): the old
+    # operation's amount fades to its neutral point over the first half of the fade, the
+    # operation switches there (nothing is heard of it), and the new one's amount rises
+    # to its value over the second half. Original has no amount, so to or from it the
+    # whole fade is used for the other side.
+    smooth_steps = ("prism.tempo",)         # a whole-number value that still glides
+
+    @staticmethod
+    def _neutral(op: int) -> float:
+        return 0.5 if op == 3 else 0.0      # Pitch: 0.5 is no shift
+
+    def take_step_glide(self, targets: dict, length: float, now: float) -> set:
+        """Called when a recall/scene sets `targets` (pid -> value) over `length` seconds.
+        Takes over the bands whose operation changes; returns the ids it now drives."""
+        taken = set()
+        if length <= 0:
+            self._opg.clear()
+            return taken
+        for i in range(BANDS):
+            op_id, it_id = f"prism.op_{i + 1}", f"prism.it_{i + 1}"
+            if op_id not in targets:
+                continue
+            old = int(self.params.value(op_id))
+            new = int(self.params[op_id]._clean(float(targets[op_id])))
+            self._opg.pop(i, None)
+            if new == old:
+                continue
+            it_target = self.params[it_id]._clean(float(targets.get(it_id, self.params[it_id].default)))
+            self._opg[i] = {"t0": now, "len": length, "old": old, "new": new,
+                            "a0": self.params.value(it_id), "a1": it_target}
+            taken.update((op_id, it_id))
+        return taken
+
+    def _advance_ops(self, now: float) -> None:
+        for i, g in list(self._opg.items()):
+            op_id, it_id = f"prism.op_{i + 1}", f"prism.it_{i + 1}"
+            el = now - g["t0"]
+            length, old, new = g["len"], g["old"], g["new"]
+            t_out = 0.0 if old == 0 else (length if new == 0 else length / 2)
+            t_in = 0.0 if new == 0 else length - t_out
+            if el >= length:
+                self._own_set(it_id, g["a1"])
+                self._own_set(op_id, new)
+                del self._opg[i]
+                continue
+            if el < t_out:
+                f = el / t_out
+                self._own_set(it_id, g["a0"] + (self._neutral(old) - g["a0"]) * f)
+            else:
+                if not g.get("switched"):
+                    g["switched"] = True
+                    self._own_set(it_id, self._neutral(new))
+                    self._own_set(op_id, new)
+                if t_in > 0:
+                    f = (el - t_out) / t_in
+                    self._own_set(it_id, self._neutral(new) + (g["a1"] - self._neutral(new)) * f)
+
+    def _own_set(self, pid: str, value: float) -> None:
+        self._own = True
+        try:
+            host_set = getattr(self.host, "_set", None)
+            if callable(host_set) and getattr(self.host, "instrument", None) is self:
+                host_set(pid, value, gliding=True)
+                self.parameter_changed(pid)
+            elif self.params[pid].set(value):
+                self.parameter_changed(pid)
+        finally:
+            self._own = False
+
     def update(self, now: float) -> None:
+        if self._opg:
+            self._advance_ops(now)
         if self.sound.old:
             self.sound.free_old(now)
         for band, due in list(self._refreeze.items()):
@@ -343,6 +416,8 @@ class Prism(Instrument):
     def parameter_changed(self, pid: str) -> None:
         if pid.startswith("prism."):
             self._off = False
+        if self._opg and not self._own and pid.startswith(("prism.op_", "prism.it_")):
+            self._opg.pop(int(pid.rsplit("_", 1)[1]) - 1, None)     # a hand on it ends its glide
         if pid in ("prism.lens", "prism.replace"):
             apply = getattr(self.host, "_apply_lanes", None)
             if callable(apply):

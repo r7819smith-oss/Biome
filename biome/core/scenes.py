@@ -450,12 +450,16 @@ class ScenePlayer:
         if s.bed is not None:
             reg = s.registry_for(type(s.bed))
             keep = getattr(s.bed, "not_in_presets", ())
+            take = getattr(s.bed, "take_step_glide", None)
+            taken = take({pid: scene.bed_values.get(pid, reg[pid].default) for pid in reg.ids()},
+                         0.0 if bed_alive else self.fade, now) if take else set()
+            smooth = getattr(s.bed, "smooth_steps", ())
             for pid in reg.ids():
-                if pid in SHARED_PARAMETER_IDS or pid in keep:
+                if pid in SHARED_PARAMETER_IDS or pid in keep or pid in taken:
                     continue
                 p = reg[pid]
                 target = p._clean(float(scene.bed_values.get(pid, p.default)))
-                if p.step or target == p.value or bed_alive:
+                if (p.step and pid not in smooth) or target == p.value or bed_alive:
                     if p.set(target):
                         s.bed.parameter_changed(pid)
                 else:

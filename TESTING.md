@@ -184,6 +184,11 @@ Deploy (each on its own line):
 3. A scene that swaps PRISM and another instrument between front and background: PRISM keeps playing and changes role.
 4. If you still see "Not blending", send me the log line.
 
+## 0.9.0rc3: slow operation changes, save from the pads
+
+1. With a long Swap fade (20 s), recall PRISM scenes that differ in band operations: each band's effect should fade down then the new one fade up across the fade, not switch at the start.
+2. Presets page: hold Shift and tap a dark pad: a new preset appears (next free pad, lit). Shift-tap one of yours: it turns red; Shift-tap again within 4 s: replaced. Shift-tap a factory preset: refused with a message.
+
 ## 0.9.0rc2: bleed that keeps PRISM, presets on the pads
 
 1. Scenes keep what's alive ON: recall a scene with PRISM to a scene with PRISM: DSP stays near 18-25%, PRISM does not dip, its settings glide over the Swap fade, other instruments crossfade. A refused bleed logs "Not blending: ...".

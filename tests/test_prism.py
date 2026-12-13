@@ -547,8 +547,8 @@ class PresetPadTests(Base):
 
     def test_pads_recall_presets_and_light_the_current_one(self):
         recalled = []
-        self.s.preset_pad = recalled.append
-        self.s.preset_slots = lambda: (("factory", "factory", "user"), 1)
+        self.s.preset_pad = lambda i, save=False: recalled.append(i)
+        self.s.preset_slots = lambda: (("factory", "factory", "user"), 1, -1)
         self.s.open_page("presets")
         self.press(LPP, "pad", 1, 0)
         self.press(LPP, "pad", 0, 1)                     # the ninth pad
@@ -559,3 +559,49 @@ class PresetPadTests(Base):
         self.assertNotEqual(leds[driver.led_index("pad", 0, 0)], (0, 0, 0))
         self.assertEqual(leds[driver.led_index("pad", 3, 0)], (0, 0, 0))
         self.assertEqual(leds[driver.led_index("pad", 2, 0)], (0, 50, 80))     # a user preset
+
+
+class OperationGlideTests(Base):
+    """0.9.0: a recall or scene that changes an operation fades through the neutral amount."""
+
+    def run_for(self, seconds, step=0.25):
+        t = 0.0
+        while t < seconds:
+            self.now += step
+            self.s.tick()
+            self.p.update(self.now)
+            t += step
+
+    def test_operation_change_glides_over_the_fade(self):
+        v = self.s.params.value
+        self.s._set("prism.op_3", 2)
+        self.s._set("prism.it_3", 0.8)
+        self.s.apply_values({"prism.op_3": 5, "prism.it_3": 0.6}, 8.0)
+        self.assertEqual(v("prism.op_3"), 2)                      # not yet
+        self.run_for(2.0)
+        self.assertEqual(v("prism.op_3"), 2)
+        self.assertLess(v("prism.it_3"), 0.8)                     # the old one is fading out
+        self.run_for(3.0)                                         # past the half
+        self.assertEqual(v("prism.op_3"), 5)
+        self.assertLess(v("prism.it_3"), 0.6)                     # new one rising
+        self.run_for(4.0)
+        self.assertEqual(v("prism.op_3"), 5)
+        self.assertAlmostEqual(v("prism.it_3"), 0.6, places=3)
+
+    def test_to_original_fades_out_then_switches(self):
+        v = self.s.params.value
+        self.s._set("prism.op_2", 6)
+        self.s._set("prism.it_2", 1.0)
+        self.s.apply_values({"prism.op_2": 0, "prism.it_2": 0.5}, 8.0)
+        self.run_for(4.0)
+        self.assertEqual(v("prism.op_2"), 6)
+        self.run_for(5.0)
+        self.assertEqual(v("prism.op_2"), 0)
+
+    def test_a_hand_on_the_band_ends_its_glide(self):
+        self.s._set("prism.op_4", 1)
+        self.s.apply_values({"prism.op_4": 4}, 8.0)
+        self.run_for(1.0)
+        self.s._set("prism.it_4", 0.3)                            # the player moves the amount
+        self.run_for(10.0)
+        self.assertEqual(self.s.params.value("prism.op_4"), 1)
