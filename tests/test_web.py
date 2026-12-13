@@ -451,6 +451,25 @@ class ServedPrism(unittest.TestCase):
             self.assertEqual(self.call("/command", {"name": "touch", "args": [name, True]})[0], 200, name)
         self.assertEqual(self.call("/command", {"name": "touch", "args": ["live", True]})[0], 200)
 
+    def test_the_mixer_is_in_the_state_and_validates_its_commands(self):
+        mix = json.loads(self.call("/state")[2])["mix"]
+        self.assertEqual([m[0] for m in mix], ["prism"])
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "mute"]})[0], 200)
+        self.assertTrue(wait_for(lambda: json.loads(self.call("/state")[2])["mix"][0][4], 3))
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "mute"]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "db", -6]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "db", 99]})[0], 400)
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["orbital", "mute"]})[0], 400, "not playing")
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "boom"]})[0], 400)
+
+    def test_a_tick_for_each_instrument_prism_can_hear(self):
+        hear = lambda: {h[0]: h for h in json.loads(self.call("/state")[2])["visual"]["hear"]}
+        self.assertEqual(set(hear()), {"test_voice", "mycelium", "sediment", "orbital", "resonance"})
+        self.assertTrue(hear()["mycelium"][2], "ticked by default")
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["from_mycelium", True]})[0], 200)
+        self.assertTrue(wait_for(lambda: not hear()["mycelium"][2], 3))
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["from_nothing", True]})[0], 200)
+
     def test_line_in_is_on_the_page_for_prism_but_gain_and_monitoring_are_not(self):
         """0.9.0a10 (Roy: the iPad missed Line in on/off); the warning shows in the page's messages."""
         ids = [p["id"] if isinstance(p, dict) else p[0] for p in json.loads(self.call("/state")[2])["params"]]

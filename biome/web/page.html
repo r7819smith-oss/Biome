@@ -161,6 +161,7 @@
         <button data-view="presets">Presets</button>
         <button data-view="scenes">Scenes</button>
         <button data-view="sounds">Sounds</button>
+        <button data-view="mixer">Mixer</button>
       </div>
       <div id="view-controls" class="view" style="display:flex; flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="tabs" class="row"></div>
@@ -178,6 +179,10 @@
         <div id="scenelist" class="body"></div>
         <div id="scenerow" class="row"><button id="scenesave" disabled>Choose a slot, then Save here</button></div>
         <div id="sceneline" style="font-size:12px; color:var(--dim)"></div>
+      </div>
+      <div id="view-mixer" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
+        <div id="mixlist" class="body" style="display:flex; flex-direction:column; gap:8px"></div>
+        <div id="mixline" style="font-size:12px; color:var(--dim)">Start more instruments on the Mac (Instruments page, Shift + its pad). Levels are in dB; M mutes, S solos, x stops a background one.</div>
       </div>
       <div id="view-sounds" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="slots" class="row"></div>
@@ -566,6 +571,7 @@ function render() {
   if (view === "controls") controls();
   if (view === "presets") presets();
   if (view === "scenes") scenes();
+  if (view === "mixer") mixer();
   if (view === "sounds") soundsView();
   const last = (s.messages || []).slice(-1)[0];
   $("messages").textContent = (last ? last + " · " : "") + `BIOME ${s.version} · load ${s.dsp[0]}%`;
@@ -619,6 +625,8 @@ function prismChips(v, box) {
   const src = v.sources || [true, false, false, false], keep = !!v.keep;
   const list = [["Sound", "sample", src[0]], ["Line in", "live", src[1]], ["Instrument", "lens", src[2]],
     [src[3] ? "Replace" : "Blend", "replace", src[3]], ["Keep amount", "keep", keep], ["Clear", "clear", false]];
+  // 0.10.0: a tick for every instrument PRISM can hear (dim while it is not playing)
+  (v.hear || []).forEach(([id, name, on, playing]) => list.push(["Hear " + name + (playing ? "" : " (not playing)"), "from_" + id, on]));
   const key = "prism|" + list.map(([l, , on]) => `${l}${on ? 1 : 0}`).join("|");
   box.classList.remove("hidden"); $("info").classList.remove("hidden");
   if (box.dataset.key === key) return;
@@ -763,6 +771,41 @@ function scenes() {
     `Save here (slot ${sceneSel + 1})`;
   $("sceneline").textContent = s.scene_busy ? "Changing the rig..." :
     s.scene_now >= 0 ? `Scene ${s.scene_now + 1} was the last one recalled or saved.` : "";
+}
+// 0.10.0: the mixer. One row for every instrument playing: level, Mute, Solo, Stop.
+function mixer() {
+  const box = $("mixlist"), list = (state && state.mix) || [];
+  const key = list.map((m) => m[0] + m[2]).join("|");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key; box.innerHTML = "";
+    list.forEach(([id, name, role]) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; align-items:center; gap:8px";
+      row.dataset.id = id;
+      const label = document.createElement("div");
+      label.style.cssText = "flex:0 0 28%; font-weight:bold"; label.textContent = name + (role === "front" ? " (front)" : "");
+      const slider = document.createElement("input");
+      slider.type = "range"; slider.min = -48; slider.max = 6; slider.step = 1; slider.style.flex = "1";
+      let last = 0;
+      slider.oninput = () => { const now = Date.now(); if (now - last > 80) { last = now; send("mix", id, "db", Number(slider.value)); } };
+      slider.onchange = () => send("mix", id, "db", Number(slider.value));
+      const value = document.createElement("div"); value.style.cssText = "flex:0 0 52px; text-align:right"; value.className = "mixval";
+      const m = document.createElement("button"); m.textContent = "M"; m.className = "mixm"; m.onclick = () => send("mix", id, "mute");
+      const so = document.createElement("button"); so.textContent = "S"; so.className = "mixs"; so.onclick = () => send("mix", id, "solo");
+      row.append(label, slider, value, m, so);
+      if (role !== "front") { const x = document.createElement("button"); x.textContent = "x"; x.onclick = () => send("mix", id, "stop"); row.append(x); }
+      box.appendChild(row);
+    });
+  }
+  list.forEach(([id, , , db, mute, solo]) => {
+    const row = [...box.children].find((r) => r.dataset.id === id);
+    if (!row) return;
+    const slider = row.querySelector("input");
+    if (document.activeElement !== slider) slider.value = db;
+    row.querySelector(".mixval").textContent = db <= -48 ? "off" : (db > 0 ? "+" : "") + db + " dB";
+    row.querySelector(".mixm").classList.toggle("on", mute);
+    row.querySelector(".mixs").classList.toggle("on", solo);
+  });
 }
 $("scenesave").onclick = () => {
   if (sceneSel < 0 || !state) return;

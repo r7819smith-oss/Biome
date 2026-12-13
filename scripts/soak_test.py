@@ -345,6 +345,18 @@ class PrismWatch(ResonanceWatch):
         return self.over == 0 and self.samples > 0 and self.peak <= 1.0
 
 
+class MixerWatch(ResonanceWatch):
+    """0.10.0: follows the synths while up to five instruments play and the mixer is played with.
+    The limit is generous (five instruments at their busiest); what matters is that it stays level."""
+
+    MAX_SYNTHS = 140
+
+    def report(self) -> bool:
+        print(f"Mixer soak: most synths {self.most_synths} (limit {self.MAX_SYNTHS}), output peak "
+              f"{self.peak:.3f}, over the limit {self.over} times, pairs seen {len(self.seen)}.")
+        return self.over == 0 and self.samples > 0 and self.peak <= 1.0
+
+
 class OrbitalWatch:
     """Follows ORBITAL's objects and synths (OR-A)."""
 
@@ -500,6 +512,8 @@ def main() -> int:
                     help="RESONANCE in front, MYCELIUM then ORBITAL in the background (RS-F)")
     ap.add_argument("--prism", action="store_true",
                     help="PRISM in front, MYCELIUM then ORBITAL in the background; pads, presets, sources (PR-F)")
+    ap.add_argument("--mixer", action="store_true",
+                    help="five instruments at once; levels, mutes, solos, stops and restarts at random (0.10.0)")
     ap.add_argument("--scenes", action="store_true",
                     help="four saved scenes (different pairs of instruments), recalled at random (GIG-B)")
     ap.add_argument("--record", action="store_true",
@@ -569,6 +583,13 @@ def main() -> int:
         time.sleep(5)
         control.command("select_instrument", "prism", True)           # MYCELIUM plays on behind
         time.sleep(2.5)
+    elif args.mixer:
+        random.seed(args.seed)
+        plant_mycelium(control)
+        time.sleep(5)
+        for iid in ("sediment", "orbital", "resonance", "prism"):    # five playing, PRISM in front
+            control.command("select_instrument", iid, True)
+            time.sleep(3)
     elif args.orbital:
         control.command("select_instrument", "orbital")
         time.sleep(2.5)
@@ -665,7 +686,8 @@ def main() -> int:
     field = FieldWatch() if args.autonomous else None
     sed = SedimentWatch(args.bed) if args.sediment else None
     orb = OrbitalWatch() if args.orbital else None
-    res = ResonanceWatch() if args.resonance else PrismWatch() if args.prism else None
+    res = ResonanceWatch() if args.resonance else PrismWatch() if args.prism else \
+        MixerWatch() if args.mixer else None
     next_swap, swapped = time.monotonic() + 90, False
     next_tone = time.monotonic() + 4
     tone_engine, tone_started, restarts = None, 0, 0
@@ -719,6 +741,33 @@ def main() -> int:
                     control.command("touch", "fossil", (screen_rng.randrange(8), False))
                 else:
                     control.command("set", "sediment.length", screen_rng.choice((30, 60, 120)))
+            time.sleep(0.02)
+            continue
+        if res and args.mixer:
+            res.watch(s, control.engine.synth_count if control.engine else -1)
+            now = time.monotonic()
+            if now >= next_screen:
+                next_screen = now + screen_rng.uniform(1, 4)
+                screen_actions += 1
+                playing = [m.id for m in s.mix]
+                r = screen_rng.random()
+                if r < 0.35 and playing:
+                    control.command("mix", screen_rng.choice(playing), "db", screen_rng.uniform(-30, 6))
+                elif r < 0.55 and playing:
+                    control.command("mix", screen_rng.choice(playing), screen_rng.choice(("mute", "solo")))
+                elif r < 0.65 and len(playing) > 2:
+                    control.command("mix", screen_rng.choice(playing), "stop")
+                elif r < 0.8:                          # start one that is not playing, behind the front one
+                    gone = [i for i in ("mycelium", "sediment", "orbital", "resonance", "test_voice") if i not in playing]
+                    if gone:
+                        control.command("select_instrument", screen_rng.choice(gone), True)
+                elif r < 0.9:
+                    control.command("touch", "from_" + screen_rng.choice(
+                        ("mycelium", "sediment", "orbital", "resonance")), True)
+                elif s.instrument_id == "prism":
+                    x, y = screen_rng.randrange(8), screen_rng.randrange(8)
+                    control.command("touch", "pad", (x, y, True))
+                    control.command("touch", "pad", (x, y, False))
             time.sleep(0.02)
             continue
         if res:
@@ -862,6 +911,11 @@ def main() -> int:
         bed_seen = control.snapshot().bed
         print(f"In the background at the end: {bed_seen or 'nothing'}.")
         control.command("stop_bed")
+    if args.mixer:                                    # stop everything that plays behind the front one
+        for m in control.snapshot().mix:
+            if m.role != "front":
+                control.command("mix", m.id, "stop")
+        print("Playing at the end:", [(m.id, m.role) for m in control.snapshot().mix])
     control.command("select_instrument", "test_voice")
     control.command("mute", False)
     control.command("all_off")

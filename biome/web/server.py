@@ -64,7 +64,7 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                # RESONANCE (RS-C): the sculpture of sixteen objects
                "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm",
                # PRISM (PR-E): eight bands by eight operations
-               "prism", "bands", "ops", "edges", "sources", "keep")
+               "prism", "bands", "ops", "edges", "sources", "keep", "hear")
 TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
                "rhythm", "loop_record", "loop_clear", "loop_quantise", "loop_length",
                "loop_duplicate", "develop_reset", "keep", "lens", "replace", "sample", "live")
@@ -306,6 +306,8 @@ class WebRemote:
             "rec": [bool(snap.master_rec[0]), int(snap.master_rec[1])],
             "scenes": [[v.name, v.front, v.bed, v.alive and v.has_state] for v in snap.scenes],
             "scene_now": snap.scene_now, "scene_busy": snap.scene_busy,
+            "mix": [[m.id, next((i.name for i in snap.instruments if i.id == m.id), m.id), m.role,
+                     round(m.db, 1), m.mute, m.solo] for m in snap.mix],
             "instrument": snap.instrument, "instrument_id": snap.instrument_id,
             "switching": snap.switching,
             "params": params, "groups": groups,
@@ -367,6 +369,10 @@ class WebRemote:
             self.control.command(name, args[0])
         elif name in ("toggle_mute", "master_record", "all_off", "preset_defaults", "preset_save") and not args:
             self.control.command(name)
+        elif name == "mix" and len(args) in (2, 3) and args[0] in {m.id for m in snap.mix} and \
+                args[1] in ("db", "mute", "solo", "stop") and \
+                (len(args) == 2 if args[1] != "db" else (len(args) == 3 and number(args[2], -48, 6))):
+            self.control.command(name, *args)
         elif name == "scene_recall" and len(args) == 1 and isinstance(args[0], int) and \
                 not isinstance(args[0], bool) and 0 <= args[0] < len(snap.scenes) and \
                 snap.scenes[args[0]].name:
@@ -390,7 +396,7 @@ class WebRemote:
             self.control.command(name, *args)
         elif name == "audition_stop" and not args:
             self.control.command(name)
-        elif name == "touch" and len(args) == 2 and args[0] in TOUCH_NAMES:
+        elif name == "touch" and len(args) == 2 and (args[0] in TOUCH_NAMES or str(args[0]).startswith("from_")):
             value = args[1]
             if args[0] == "pad":
                 if not (isinstance(value, list) and len(value) == 3 and

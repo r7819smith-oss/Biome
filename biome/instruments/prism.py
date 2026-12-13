@@ -103,6 +103,13 @@ def crossovers(shift: float) -> tuple:
     return tuple(min(18000.0, max(30.0, f * mult)) for f in BAND_EDGES[1:-1])
 
 
+# 0.10.0 (Roy: "choose which instruments it affects: one, several, all or just the line in"): a tick
+# for every other instrument that can play. PRISM hears the ticked ones that are playing (up to four).
+FROM_INSTRUMENTS = (("test_voice", "Test voice"), ("mycelium", "MYCELIUM"), ("sediment", "SEDIMENT"),
+                    ("orbital", "ORBITAL"), ("resonance", "RESONANCE"))
+LENS_SLOTS = 4
+
+
 class Prism(Instrument):
     id = "prism"
     name = "PRISM"
@@ -114,7 +121,8 @@ class Prism(Instrument):
     has_living_state = False   # a scene only changes its settings: they glide over the Swap fade
     dsp_cost = 24.0       # % of the Mac mini one copy adds at worst (Roy: 18% idle, 20-23% Scatter on all)
     can_blend = True      # 0.9.0a9: two copies may sound at once (a scene bleeding in)
-    not_in_presets = ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.keep")   # routing, not sound
+    not_in_presets = ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.keep") \
+        + tuple(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS)       # routing, not sound
     sample_slots = {"source": "Source sound"}               # the button reads "Use for Source"
 
     def __init__(self, host):
@@ -142,6 +150,7 @@ class Prism(Instrument):
         self.sound = GrainSound(self, "PRISM source", SOURCE_SOUND_DEFAULT, SOURCE_SOUND_MAX_S)
         self.meters = (0.0,) * 16           # band levels: source 0-7, output 8-15
         self._told_hold = False
+        self._told_empty = False
         self._buf = 100                     # the sound's buffer once it has loaded
 
     # Description --------------------------------------------------------------
@@ -149,13 +158,15 @@ class Prism(Instrument):
     @classmethod
     def parameters(cls) -> list:
         params = [
-            Parameter("prism.sample", "Sound", 0, 1, 1, step=1,
+            Parameter("prism.sample", "Sound", 0, 1, 0, step=1,
                       labels=("Off", "On")),
             Parameter("prism.live", "Line in", 0, 1, 0, step=1,
                       labels=("Off", "On")),
             Parameter("prism.lens", "Instrument",
-                      0, 1, 0, step=1, labels=("Off", "On")),
+                      0, 1, 1, step=1, labels=("Off", "On")),
             Parameter("prism.replace", "Instrument heard", 0, 1, 0, step=1, labels=("Blend", "Replace")),
+            *[Parameter(f"prism.from_{i}", f"Hear {n}", 0, 1, 1, step=1, labels=("Off", "On"))
+              for i, n in FROM_INSTRUMENTS],
             Parameter("prism.in_level", "Source level", 0.0, 1.0, 0.5),
             Parameter("prism.level", "Output level", 0.0, 1.0, 0.7),
             Parameter("prism.speed", "Sound speed", 0.25, 2.0, 1.0, curve="exp"),
@@ -191,7 +202,8 @@ class Prism(Instrument):
                 "in (off at start; headphones advised).")
 
     def control_groups(self) -> tuple:
-        return (("Source", None, ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.in_level", "prism.speed",
+        return (("Source", None, ("prism.sample", "prism.live", "prism.lens", "prism.replace",
+                                  *(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS), "prism.in_level", "prism.speed",
                                   "prism.level", "prism.shift")),
                 ("Levels", None, tuple(f"prism.band_{i + 1}" for i in range(BANDS))),
                 ("Position", None, tuple(f"prism.pos_{i + 1}" for i in range(BANDS))),
@@ -259,14 +271,31 @@ class Prism(Instrument):
     def replace_on(self) -> bool:
         return bool(int(self.params.value("prism.replace")))
 
+    def lens_sources(self) -> list:
+        """(instrument id, lane bus) of the ticked instruments that are playing now, up to four."""
+        find = getattr(self.host, "other_buses", None)
+        found = find(self.host) if callable(find) else []
+        return [(iid, bus) for iid, bus in found
+                if iid in dict(FROM_INSTRUMENTS) and int(self.params.value(f"prism.from_{iid}"))][:LENS_SLOTS]
+
     def lens_bus(self):
-        """The lane bus of the other instrument playing (a background instrument when PRISM is in
-        front, or the front one when PRISM is the background), or None."""
-        find = getattr(self.host, "other_bus", None)
-        return find(self.host) if callable(find) else None
+        """The lane bus of the first ticked instrument that is playing, or None."""
+        found = self.lens_sources()
+        return found[0][1] if found else None
+
+    def hear_state(self) -> tuple:
+        """(id, name, ticked, playing) for each instrument PRISM can hear."""
+        find = getattr(self.host, "other_buses", None)
+        playing = {i for i, _ in (find(self.host) if callable(find) else [])}
+        return tuple((i, n, bool(int(self.params.value(f"prism.from_{i}"))), i in playing)
+                     for i, n in FROM_INSTRUMENTS)
 
     def silences_other(self) -> bool:
         return self.lens_on and self.replace_on and self.lens_bus() is not None
+
+    def silences(self, other) -> bool:
+        """Replace: an instrument PRISM takes in is heard only through PRISM."""
+        return self.lens_on and self.replace_on and type(other).id in {i for i, _ in self.lens_sources()}
 
     @property
     def keep_on(self) -> bool:
@@ -289,12 +318,13 @@ class Prism(Instrument):
     def _wanted(self) -> dict:
         v = self.params.value
         buf = self.sound.buffer() if self.sample_on else None
-        lens_bus = self.lens_bus()
+        sources = self.lens_sources() if self.lens_on else []
+        lens_bus = sources[0][1] if sources else None
         if buf is not None:
             self._buf = buf
         want = {"s_sample": 1.0 if buf is not None else 0.0,
                 "s_live": 1.0 if self.live_on else 0.0,
-                "s_lens": 1.0 if lens_bus is not None and self.lens_on else 0.0,
+                "s_lens": 1.0 if lens_bus is not None else 0.0,
                 "lens_bus": float(lens_bus if lens_bus is not None else 0),
                 "buf": float(self._buf),
                 "rate": v("prism.speed"), "in_level": v("prism.in_level"),
@@ -306,6 +336,10 @@ class Prism(Instrument):
             want[f"it{i + 1}"] = v(f"prism.it_{i + 1}")
             want[f"mv{i + 1}"] = v(f"prism.mv_{i + 1}")
         want["tempo"] = v("prism.tempo")
+        for k in range(1, LENS_SLOTS):                  # the 2nd to 4th ticked instrument
+            have = k < len(sources)
+            want[f"s_lens{k + 1}"] = 1.0 if have else 0.0
+            want[f"lens_bus{k + 1}"] = float(sources[k][1] if have else 0)
         return want
 
     def _push(self) -> None:
@@ -406,6 +440,11 @@ class Prism(Instrument):
                 self.momentary.add(band)
                 self.log(f"Band {band + 1} ({BAND_NAMES[band]}) solo while you hold the pad.")
         if self._active and not self._off:
+            empty = not (self.sample_on or self.live_on or (self.lens_on and self.lens_sources()))
+            if empty and not self._told_empty:
+                self.log("PRISM has nothing to listen to yet: start another instrument in the background "
+                         "(Instruments page, Shift + its pad), or switch on Line in or Sound.")
+            self._told_empty = empty
             self._push()
         e = self.engine
         levels = getattr(e, "prism_levels", None) if e is not None else None
@@ -683,6 +722,9 @@ class Prism(Instrument):
             self.handle_button("live", True)
         elif name == "lens":
             self.handle_button("lens", True)
+        elif name.startswith("from_") and f"prism.{name}" in self.params:
+            pid = f"prism.{name}"                       # 0.10.0: a tick for one instrument
+            self.host.set_from_screen(pid, 1 - int(self.params.value(pid)))
         elif name == "replace":
             self.handle_button("replace", True)
         elif name == "pad":
@@ -796,6 +838,7 @@ class Prism(Instrument):
             "edges": tuple(round(e) for e in edges),
             "sources": (self.sample_on, self.live_on, self.lens_on, self.replace_on),
             "armed": self.solo_armed, "keep": self.keep_on,
+            "hear": self.hear_state(),
             "info": self._info(),
         }
 

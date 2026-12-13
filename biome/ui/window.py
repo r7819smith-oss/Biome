@@ -159,6 +159,7 @@ class MainWindow(QWidget):
         self.home = HomePage(control.snapshot().instruments or ())
         self.home.chosen.connect(self._choose_instrument)
         self.home.stop_background.connect(lambda: self.control.command("stop_bed"))
+        self.home.mixer.connect(lambda iid, what, value: self.control.command("mix", iid, what, value))
         self.home.back.connect(lambda: self._show_page(None))
         # Presets page (1C) and System page (1D).
         self.presets = PresetPage(control)
@@ -464,6 +465,7 @@ class MainWindow(QWidget):
             self._page_serial, self._page = snap.page_serial, snap.page
             self._follow_nav(snap)
         self.home.set_cursor(snap.nav_cursor)
+        self.home.set_mix(getattr(snap, "mix", ()))
         page = {"instruments": self.home, "presets": self.presets, "system": self.system,
                 "samples": self.samples, "scenes": self.scenes}.get(self._page, self.play_page)
         if self.pages.currentWidget() is not page:

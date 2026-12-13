@@ -22,14 +22,14 @@ LCX = "Launch Control XL 3"
 class LaneFake(MemoryEngine):
     """A fake engine with lanes, like AudioEngine's (AD-49)."""
 
-    LANES = 4
+    LANES = 6
     lane = AudioEngine.lane
 
     def __init__(self):
         super().__init__()
         self.mix_bus = 4
-        self.lane_buses = (10, 12, 14, 16)
-        self.lane_amps = [1.0] * 4
+        self.lane_buses = (10, 12, 14, 16, 18, 20)
+        self.lane_amps = [1.0] * 6
         self._lane_views = {}
         self.dsp_avg = 0.0
         self.sources = []
@@ -194,15 +194,105 @@ class BedTests(unittest.TestCase):
         self.assertEqual(self.s._fading_out, [])
         del sed
 
-    def test_one_background_at_a_time(self):
+    def test_a_second_keep_adds_another_player(self):
+        """0.10.0 (mixer): Shift + another instrument keeps the old background playing too."""
         myc = self.s.instrument
         self.s.select("sediment", keep=True)
         sed = self.s.instrument
         self.s.select("test_voice", keep=True)
         self.assertIs(self.s.bed, sed)
-        self.assertIn(myc, [i for i, _ in self.s._fading_out])
+        self.assertEqual(self.s.extras, [myc])
+        self.assertEqual(self.s._fading_out, [])
         lanes = {self.s.instrument.host.lane, sed.host.lane, myc.host.lane}
-        self.assertEqual(len(lanes), 3, "three lanes: front, background, fading")
+        self.assertEqual(len(lanes), 3, "three lanes: front, background, extra")
+        self.assertEqual(len(self.s.players()), 3)
+
+    def test_five_players_at_most_and_a_sixth_is_refused_with_a_reason(self):
+        for iid in ("sediment", "test_voice", "orbital", "resonance"):
+            self.s.select(iid, keep=True)
+        self.assertEqual(len(self.s.players()), 5)
+        self.assertFalse(self.s.select("prism", keep=True))
+        self.assertEqual(len(self.s.players()), 5, "never more than five")
+        self.assertTrue(any("was not started" in l for l in self.log))
+
+    def test_a_busy_computer_refuses_another_player(self):
+        self.engine.dsp_avg = 62.0
+        self.assertFalse(self.s.select("prism", keep=True))      # PRISM costs 24: 86% projected
+        self.assertEqual(type(self.s.instrument).id, "mycelium")
+        self.assertTrue(any("would reach" in l for l in self.log))
+
+    def test_mixer_pads_and_launch_control_strips(self):
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        self.s.open_selector(True)
+        row = self.s.selector_row
+        col = [c.id for c in self.s.choices].index("mycelium")
+        self.s.handle(ev(LPP, "press", "pad", 127, col, row + 1))       # mute row
+        self.assertTrue(self.s.mix_of("mycelium")["mute"])
+        self.assertEqual(self.engine.lane_amps[self.s.bed.host.lane], 0.0)
+        self.s.handle(ev(LPP, "press", "pad", 127, col, row + 2))       # solo row
+        self.assertTrue(self.s.mix_of("mycelium")["solo"])
+        self.s.handle(ev(LCX, "press", "button_upper", 127, col))        # LC upper button 2... mutes again
+        self.assertFalse(self.s.mix_of("mycelium")["mute"])
+        self.s.handle(ev(LPP, "press", "pad", 127, 7, row + 1))          # nothing playing there: ignored
+        sed = [c.id for c in self.s.choices].index("sediment")
+        self.s.handle(ev(LCX, "fader", "fader", 100, sed))
+        self.assertEqual(self.s.mix_of("sediment")["db"], 0.0, "soft takeover: the fader must reach the level first")
+        self.s.handle(ev(LCX, "fader", "fader", 113, sed))
+        self.s.handle(ev(LCX, "fader", "fader", 100, sed))
+        self.assertAlmostEqual(self.s.mix_of("sediment")["db"], self.s.fader_to_db(100 / 127), places=3)
+        leds = self.s.desired_leds(LPP)
+        driver = self.s.midi.driver(LPP)
+        self.assertEqual(leds[driver.led_index("pad", col, row + 2)], (127, 110, 0))
+        self.assertEqual(myc, self.s.bed)
+
+
+    def test_clear_and_a_pad_stops_an_extra_and_an_extra_can_come_to_the_front(self):
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        self.s.select("test_voice", keep=True)
+        self.assertEqual(self.s.extras, [myc])
+        self.assertTrue(self.s.stop_player(type(myc)))
+        self.assertEqual(self.s.extras, [])
+        self.s.select("mycelium", keep=True)             # brought back as the background...
+        self.s.select("sediment")                        # ...and the background one to the front
+        self.assertEqual(type(self.s.instrument).id, "sediment")
+
+    def test_mixer_level_mute_and_solo_set_the_lane_amps(self):
+        myc = self.s.instrument
+        self.s.select("sediment", keep=True)
+        self.s.select("test_voice", keep=True)
+        front, bed, extra = self.s.instrument, self.s.bed, myc
+        lane = lambda i: self.engine.lane_amps[i.host.lane]
+        self.s.set_mix("mycelium", db=-6.0)
+        self.assertAlmostEqual(lane(extra), 10 ** (-6 / 20), places=4)
+        self.s.set_mix("test_voice", mute=True)
+        self.assertEqual(lane(front), 0.0)
+        self.s.set_mix("test_voice", mute=False)
+        self.s.set_mix("sediment", solo=True)
+        self.assertEqual(lane(front), 0.0)
+        self.assertEqual(lane(extra), 0.0)
+        self.assertGreater(lane(bed), 0.0)
+        self.s.set_mix("sediment", solo=False)
+        self.assertGreater(lane(front), 0.0)
+        self.assertEqual(self.s.allow_new_player(type(front)) is None, True)
+        self.engine.dsp_avg = 65.0
+        self.assertIn("would reach", self.s.allow_new_player(type(front)))
+
+    def test_prism_hears_the_ticked_instruments_only(self):
+        self.s.select("sediment", keep=True)             # sediment in front, mycelium behind
+        self.s.select("orbital", keep=True)              # orbital front, sediment behind, mycelium extra
+        self.s.select("prism", keep=True)
+        prism = self.s.instrument
+        self.s.set_from_screen("prism.lens", 1)
+        self.s.set_from_screen("prism.from_sediment", 0)
+        self.s.tick()
+        ids = [i for i, _ in prism.lens_sources()]
+        self.assertEqual(sorted(ids), ["mycelium", "orbital"])
+        self.s.set_from_screen("prism.replace", 1)
+        self.s.tick()
+        quiet = [type(i).id for i in self.s.players() if prism.silences(i)]
+        self.assertEqual(sorted(quiet), ["mycelium", "orbital"], "Replace only mutes what PRISM takes in")
 
     def test_too_busy_fades_the_background_out(self):
         self.s.select("sediment", keep=True)
@@ -320,7 +410,8 @@ class PrismLensTests(unittest.TestCase):
     def test_the_instrument_source_listens_to_the_other_lane(self):
         myc, prism = self.start()
         synth = [c for c in self.engine.of("synth_on") if c[2] == "biome_prism"][-1]
-        self.assertEqual(synth[3]["s_lens"], 0.0, "off until switched on")
+        self.assertEqual(synth[3]["s_lens"], 1.0, "on by default since 0.10.0 (it hears what plays)")
+        self.s.set_from_screen("prism.lens", 0)
         self.s.set_from_screen("prism.lens", 1)
         self.advance(0.2)
         self.assertEqual(prism._sent["s_lens"], 1.0)
@@ -345,7 +436,6 @@ class PrismLensTests(unittest.TestCase):
         self.s.select("prism")
         self.advance(2.0)
         prism = self.s.instrument
-        self.s.set_from_screen("prism.lens", 1)
         self.advance(0.2)
         self.assertEqual(prism._sent["s_lens"], 0.0)
         self.assertTrue(any("start another instrument" in l for l in self.log))
@@ -364,6 +454,7 @@ class PrismLensTests(unittest.TestCase):
 
     def test_lens_buttons_and_chips(self):
         myc, prism = self.start()
+        self.s.set_from_screen("prism.lens", 0)
         self.s.handle(ev(LPP, "press", "left_6", 127))
         self.s.handle(ev(LPP, "release", "left_6", 0))
         self.s.handle(ev(LPP, "press", "left_7", 127))

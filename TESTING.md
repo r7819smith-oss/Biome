@@ -1,4 +1,16 @@
-# TESTING.md: BIOME testing procedures
+# TESTING
+
+## 0.10.0a1: the mixer and PRISM's instrument ticks (overnight build)
+
+System should say 0.10.0a1.
+1. Instruments page: with MYCELIUM playing, hold Shift and tap SEDIMENT, then Shift + ORBITAL, Shift + RESONANCE, Shift + PRISM. All five should sound (watch DSP; a sixth, or too much DSP, is refused with a message).
+2. Launchpad Instruments page: the rows below the instrument pads: first row mutes, second row solos, in each instrument's column. Red = muted, yellow = solo.
+3. Launch Control on the Instruments page: faders 1-6 set the level of the instrument in that column (move a fader to its level first: soft takeover), upper buttons mute, lower buttons solo.
+4. Screen: tiles of playing instruments show a level bar, M, S, and x (stops a background one). iPad: Mixer view.
+5. PRISM in front with the others behind: Controls page has Hear ... switches; untick MYCELIUM and PRISM should stop splitting it. Replace should mute only the instruments it hears.
+6. PRISM starts with Sound off and Instrument on; Line in off. If it starts alone, the log tells you to start another instrument.
+7. Clear then an instrument's pad stops it; stopping the background one promotes the next.
+.md: BIOME testing procedures
 
 ## Reporting status
 

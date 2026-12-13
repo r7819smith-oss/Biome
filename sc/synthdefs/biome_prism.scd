@@ -23,7 +23,8 @@
 // UGens: InFeedback, BufRd with Phasor, LPF, HPF, BAllPass, Amplitude, Pan2, XFade2,
 // Limiter, LeakDC, Sanitize, SendReply, EnvGen (SuperCollider help).
 SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack = 0.5, release = 1.0,
-		s_sample = 1, s_live = 0, s_lens = 0, lens_bus = 0, buf = 0, rate = 1, in_level = 0.5,
+		s_sample = 1, s_live = 0, s_lens = 0, lens_bus = 0, s_lens2 = 0, lens_bus2 = 0,
+		s_lens3 = 0, lens_bus3 = 0, s_lens4 = 0, lens_bus4 = 0, buf = 0, rate = 1, in_level = 0.5,
 		amp = 0.7, shift = 0.5,
 		g1 = 1, g2 = 1, g3 = 1, g4 = 1, g5 = 1, g6 = 1, g7 = 1, g8 = 1,
 		p1 = 0, p2 = 0, p3 = 0, p4 = 0, p5 = 0, p6 = 0, p7 = 0, p8 = 0,
@@ -48,7 +49,11 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 	// each source is its own switch (Roy: line in alone, line in with an instrument, or an
 	// instrument alone); they add, and the limiter at the end keeps the sum safe
 	src = (sample * Lag.kr(s_sample.clip(0, 1), 0.3)) + (live * Lag.kr(s_live.clip(0, 1), 0.3))
-		+ (InFeedback.ar(lens_bus, 2) * (2 * in_level.clip(0, 1)) * Lag.kr(s_lens.clip(0, 1), 0.3));
+		+ (InFeedback.ar(lens_bus, 2) * (2 * in_level.clip(0, 1)) * Lag.kr(s_lens.clip(0, 1), 0.3))
+		// 0.10.0: up to three more instruments heard at once (each its own lane bus)
+		+ (InFeedback.ar(lens_bus2, 2) * (2 * in_level.clip(0, 1)) * Lag.kr(s_lens2.clip(0, 1), 0.3))
+		+ (InFeedback.ar(lens_bus3, 2) * (2 * in_level.clip(0, 1)) * Lag.kr(s_lens3.clip(0, 1), 0.3))
+		+ (InFeedback.ar(lens_bus4, 2) * (2 * in_level.clip(0, 1)) * Lag.kr(s_lens4.clip(0, 1), 0.3));
 	src = LeakDC.ar(Sanitize.ar(src), 0.9995);          // DC blocker with its corner near 4 Hz
 
 	// the seven crossovers, in Hz, moved together by `shift` (one octave down to one up)

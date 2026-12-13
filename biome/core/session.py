@@ -47,6 +47,10 @@ BLEED_MAX_DSP = 45.0     # 0.9.0a11: a scene may bleed only if the load would st
 DEFAULT_DSP_COST = 8.0   # what one more copy of an instrument adds, % of the mini, unless it says (`dsp_cost`)
 BUSY_DSP = 85.0          # BG-A: average audio load (%) the background may not hold...
 BUSY_S = 5.0             # ...for longer than this, or it fades out
+MAX_PLAYERS = 5          # 0.10.0 (mixer): instruments playing at once (front, background and extras)
+PLAYERS_MAX_DSP = 70.0   # 0.10.0: another instrument may start only while the load plus its cost stays under this (%)
+MIX_FLOOR_DB = -48.0     # a mixer level at the bottom of its travel is off
+MIX_MAX_DB = 6.0         # the lane amp limit is 2.0 (+6 dB)
 
 
 class Seat:
@@ -174,6 +178,8 @@ class PlaySession:
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
         self.bed = None                      # BG-A: the instrument playing in the background
+        self.extras: list = []               # 0.10.0 (mixer): more background instruments, up to MAX_PLAYERS in all
+        self.mix: dict[str, dict] = {}       # 0.10.0: instrument id -> {"db", "mute", "solo"} (the mixer)
         self._fading_out: list = []          # BG-A: (instrument, time its fade ends)
         self.blend_refused: str | None = None   # 0.9.0a11: why the last bleed did not happen
         self._blend_out: list = []           # 0.7.0a6: (instrument, end) still sounding while
@@ -281,7 +287,7 @@ class PlaySession:
             self.nav.open(None)
         if self._pending is None and cls is type(self.instrument):
             return True
-        if self._pending is None and (keep or (self.bed is not None and cls is type(self.bed))):
+        if self._pending is None and (keep or cls in self.background_classes()):
             return self._select_with_bed(cls, keep)
         if self._pending is not None and cls is type(self.instrument):
             mapping, registry = self.mapping, self.params     # back to the one leaving
@@ -339,7 +345,7 @@ class PlaySession:
         return e.lane(lane) if hasattr(e, "lane_buses") else e
 
     def _seats(self) -> list:
-        others = [self.bed, self._leaving[0] if self._leaving else None]
+        others = [self.bed, self._leaving[0] if self._leaving else None, *self.extras]
         others += [inst for inst, _ in self._fading_out]
         others += [inst for inst, _ in self._blend_out]
         return [i.host for i in others if i is not None and isinstance(i.host, Seat)]
@@ -348,6 +354,99 @@ class PlaySession:
         used = {seat.lane for seat in self._seats()} | set(taken)
         lanes = getattr(self.engine, "LANES", 3)
         return next((i for i in range(lanes) if i not in used), 0)
+
+    # The mixer (0.10.0) -------------------------------------------------------------
+
+    def background_classes(self) -> list:
+        return [type(i) for i in ([self.bed] if self.bed is not None else []) + self.extras]
+
+    def players(self) -> list:
+        """Every instrument playing, in order: the front, the background, then the extras."""
+        out = [self.instrument] if not self.switching else []
+        if self.bed is not None:
+            out.append(self.bed)
+        return out + list(self.extras)
+
+    def player(self, iid: str):
+        return next((i for i in self.players() if type(i).id == iid), None)
+
+    def mix_of(self, iid: str) -> dict:
+        return self.mix.setdefault(iid, {"db": 0.0, "mute": False, "solo": False})
+
+    def mix_db(self, inst) -> float:
+        """The level the mixer gives an instrument, in dB (the background one is `bed.level`)."""
+        if inst is self.bed and "bed.level" in self.params:
+            return float(self.params.value("bed.level"))
+        return self.mix_of(type(inst).id)["db"]
+
+    def player_amp(self, inst) -> float:
+        """The lane level for one instrument: its mixer level, silenced by Mute, or by Solo
+        on another instrument."""
+        iid = type(inst).id
+        m = self.mix_of(iid)
+        soloing = any(self.mix_of(type(i).id)["solo"] for i in self.players())
+        if m["mute"] or (soloing and not m["solo"]):
+            return 0.0
+        if inst is self.bed:
+            return self.bed_amp()
+        db = m["db"]
+        return 0.0 if db <= MIX_FLOOR_DB else 10 ** (min(db, MIX_MAX_DB) / 20)
+
+    def set_mix(self, iid: str, db: float | None = None, mute: bool | None = None,
+                solo: bool | None = None) -> None:
+        m = self.mix_of(iid)
+        inst = self.player(iid)
+        if db is not None:
+            db = max(MIX_FLOOR_DB, min(MIX_MAX_DB, float(db)))
+            if inst is not None and inst is self.bed and "bed.level" in self.params:
+                self.params["bed.level"].set(db)
+            m["db"] = db
+        if mute is not None:
+            m["mute"] = bool(mute)
+        if solo is not None:
+            m["solo"] = bool(solo)
+        self.nav.changed()
+        self._apply_lanes()
+
+    def toggle_mix(self, iid: str, what: str) -> None:
+        m = self.mix_of(iid)
+        self.set_mix(iid, **{what: not m[what]})
+        name = next((c.name for c in self.choices if c.id == iid), iid)
+        self.log(f"{name} {'muted' if what == 'mute' and m['mute'] else 'unmuted' if what == 'mute' else ''}"
+                 if what == "mute" else f"{name}: solo {'on' if m['solo'] else 'off'}")
+
+    def mix_views(self) -> tuple:
+        from .control import MixView
+        out = []
+        for inst in self.players():
+            iid = type(inst).id
+            role = "front" if inst is self.instrument else ("background" if inst is self.bed else "extra")
+            m = self.mix_of(iid)
+            out.append(MixView(iid, role, float(self.mix_db(inst)), bool(m["mute"]), bool(m["solo"])))
+        return tuple(out)
+
+    def mix_command(self, iid: str, what: str, value=None) -> None:
+        """A mixer request from the screen or the page: level (dB), mute, solo or stop."""
+        inst = self.player(iid)
+        if inst is None:
+            return
+        if what == "db":
+            self.set_mix(iid, db=float(value))
+        elif what in ("mute", "solo"):
+            self.toggle_mix(iid, what)
+        elif what == "stop" and inst is not self.instrument:
+            self.stop_player(type(inst))
+
+    @staticmethod
+    def fader_to_db(position: float) -> float:
+        """A mixer fader (0-1): the bottom 2% is off, then -48 dB up to +6 dB at the top, 0 dB at 89%."""
+        if position < 0.02:
+            return MIX_FLOOR_DB
+        return MIX_FLOOR_DB + (MIX_MAX_DB - MIX_FLOOR_DB) * (position - 0.02) / 0.98
+
+    @staticmethod
+    def db_to_fader(db: float) -> float:
+        return 0.0 if db <= MIX_FLOOR_DB else 0.02 + 0.98 * (db - MIX_FLOOR_DB) / (MIX_MAX_DB - MIX_FLOOR_DB)
 
     def bed_amp(self) -> float:
         p = self.params["bed.level"] if "bed.level" in self.params else None
@@ -365,16 +464,15 @@ class PlaySession:
         if not hasattr(e, "set_lane_amp"):
             return
         lag = self._role_fade or 0.5
-        if isinstance(self.instrument.host, Seat):
-            e.set_lane_amp(self.instrument.host.lane, 1.0, lag=lag)
-        if self.bed is not None and isinstance(self.bed.host, Seat):
-            e.set_lane_amp(self.bed.host.lane, self.bed_amp(), lag=lag)
-        front, bed = self.instrument, self.bed       # PRISM's Replace: the other one is heard only through it
-        if bed is not None and isinstance(front.host, Seat) and isinstance(bed.host, Seat):
-            if front.silences_other():
-                e.set_lane_amp(bed.host.lane, 0.0, lag=lag)
-            elif bed.silences_other():
-                e.set_lane_amp(front.host.lane, 0.0, lag=lag)
+        quiet = set()                                # PRISM's Replace: what it takes in is heard only through it
+        for inst in self.players():
+            for other in self.players():
+                if other is not inst and inst.silences(other):
+                    quiet.add(id(other))
+        for inst in self.players():
+            if isinstance(inst.host, Seat):
+                amp = 0.0 if id(inst) in quiet else self.player_amp(inst)
+                e.set_lane_amp(inst.host.lane, amp, lag=lag)
 
     def other_bus(self, seat) -> int | None:
         """BG-B: the lane bus of the other instrument playing (the background one for
@@ -382,12 +480,20 @@ class PlaySession:
         e = self.engine
         if not hasattr(e, "lane_buses"):
             return None
-        for inst in (self.instrument, self.bed):
+        for inst in (self.instrument, self.bed, *self.extras):
             if inst is not None and isinstance(inst.host, Seat) and inst.host is not seat:
                 if inst is self.instrument and self.switching:
                     continue
                 return e.lane_buses[inst.host.lane]
         return None
+
+    def other_buses(self, seat) -> list:
+        """0.10.0: (instrument id, lane bus) of every other instrument playing."""
+        e = self.engine
+        if not hasattr(e, "lane_buses"):
+            return []
+        return [(type(inst).id, e.lane_buses[inst.host.lane]) for inst in self.players()
+                if isinstance(inst.host, Seat) and inst.host is not seat]
 
     def _fade_out(self, inst) -> None:
         inst.deactivate()
@@ -403,6 +509,19 @@ class PlaySession:
 
     def _change_roles(self, cls, keep: bool) -> bool:
         front = self.instrument
+        extra = next((x for x in self.extras if type(x) is cls), None)
+        if extra is not None:                          # an extra comes to the front
+            self.extras.remove(extra)
+            self._land_glides()
+            self._leave_controls()
+            if keep:
+                self.extras.append(front)
+            else:
+                self._fade_out(front)
+            self._use(cls, extra.host.params, extra.host.mapping, instance=extra)
+            self.log(f"{cls.name} back in front" + (f"; {type(front).name} plays in the "
+                                                    "background." if keep else "."))
+            return True
         if self.bed is not None and cls is type(self.bed):
             bed, self.bed = self.bed, None
             self._land_glides()
@@ -421,9 +540,18 @@ class PlaySession:
             self.log(f"Cannot switch to {cls.name}: its mapping file could not be read ({exc})")
             return False
         registry = self.registry_for(cls)
-        if self.bed is not None:                       # one background at a time
-            self.log(f"{type(self.bed).name} in the background fades out.")
-            self._fade_out(self.bed)
+        why = self.allow_new_player(cls)
+        if why is not None:                            # 0.10.0: the mixer's limits
+            self.log(f"{cls.name} was not started: {why}.")
+            return False
+        if self.bed is not None:                       # the old background becomes an extra
+            if len(self.players()) < MAX_PLAYERS:
+                self.extras.insert(0, self.bed)
+                self.log(f"{type(self.bed).name} keeps playing as well.")
+            else:
+                self.log(f"{type(self.bed).name} in the background fades out "
+                         f"({MAX_PLAYERS} instruments play at most).")
+                self._fade_out(self.bed)
         self._land_glides()
         self._leave_controls()
         self.bed = front
@@ -433,13 +561,39 @@ class PlaySession:
         return True
 
     def stop_bed(self) -> bool:
-        """Fade out the instrument playing in the background (Clear + its pad)."""
+        """Fade out the instrument playing in the background (Clear + its pad); the next
+        extra, if any, becomes the background one."""
         if self.bed is None:
             return False
         bed, self.bed = self.bed, None
         self._fade_out(bed)
         self.log(f"{type(bed).name} in the background fades out.")
+        if self.extras:
+            self.bed = self.extras.pop(0)
+        self._apply_lanes()
         return True
+
+    def stop_player(self, cls) -> bool:
+        """Clear + an instrument's pad: stop it if it plays behind the front one."""
+        if self.bed is not None and cls is type(self.bed):
+            return self.stop_bed()
+        extra = next((x for x in self.extras if type(x) is cls), None)
+        if extra is None:
+            return False
+        self.extras.remove(extra)
+        self._fade_out(extra)
+        self.log(f"{cls.name} in the background fades out.")
+        return True
+
+    def allow_new_player(self, cls) -> str | None:
+        """None if another instrument may start now, else why not (the mixer's DSP budget)."""
+        if len(self.players()) >= MAX_PLAYERS:
+            return f"{MAX_PLAYERS} instruments are playing, the most at once"
+        load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        projected = load + float(getattr(cls, "dsp_cost", DEFAULT_DSP_COST))
+        if projected >= PLAYERS_MAX_DSP:
+            return f"the computer would reach about {projected:.0f}% (now {load:.0f}%, limit {PLAYERS_MAX_DSP:.0f}%)"
+        return None
 
     def can_blend(self, front_id: str, bed_id) -> bool:
         return self.blend_block(front_id, bed_id) is None
@@ -555,6 +709,8 @@ class PlaySession:
                     self.log(f"{type(inst).name} did not stop cleanly ({exc}).")
             else:
                 inst.update(now)
+        for inst in self.extras:
+            inst.update(now)
         if self.bed is None:
             self._busy_since = None
             return
@@ -566,9 +722,10 @@ class PlaySession:
             self._busy_since = now
         elif now - self._busy_since >= BUSY_S:
             self._busy_since = None
-            name = type(self.bed).name
-            self.stop_bed()
-            self.log(f"The computer is too busy for two instruments (audio load {load:.0f}%): "
+            victim = self.extras[-1] if self.extras else self.bed
+            name = type(victim).name
+            self.stop_player(type(victim))
+            self.log(f"The computer is too busy for all these instruments (audio load {load:.0f}%): "
                      f"{name} in the background faded out.")
 
     @property
@@ -1012,6 +1169,34 @@ class PlaySession:
         if e.kind == "press" and e.control == "pad" and e.y == self.selector_row \
                 and e.x is not None and e.x < len(self.choices):
             self._choose(self.choices[e.x])
+        elif e.kind == "press" and e.control == "pad" and e.x is not None and e.x < len(self.choices) \
+                and e.y in (self.selector_row + 1, self.selector_row + 2):
+            # 0.10.0 (mixer): under each instrument's pad, one row mutes it, the next solos it
+            cls = self.choices[e.x]
+            if self.player(cls.id) is not None:
+                self.toggle_mix(cls.id, "mute" if e.y == self.selector_row + 1 else "solo")
+
+    def _mixer_event(self, e: ControlEvent) -> bool:
+        """0.10.0: on the Instruments page, Launch Control strip n belongs to the instrument in
+        column n: its fader sets the level, the upper button mutes, the lower one solos."""
+        x = e.x
+        if x is None or x >= len(self.choices[:8]):
+            return False
+        cls = self.choices[x]
+        inst = self.player(cls.id)
+        if e.control == "fader":
+            if inst is None:
+                return True
+            position = e.value / 127.0
+            m = self.mix_of(cls.id)
+            if self.takeover.move(("mix", e.device, x), position, self.db_to_fader(self.mix_db(inst))):
+                self.set_mix(cls.id, db=self.fader_to_db(position))
+            return True
+        if e.control in ("button_upper", "button_lower") and e.kind == "press":
+            if inst is not None:
+                self.toggle_mix(cls.id, "mute" if e.control == "button_upper" else "solo")
+            return True
+        return e.control in ("button_upper", "button_lower")
 
     def _choose(self, cls) -> None:
         """An instrument chosen on the Instruments page (pad or OK). BG-A: with Shift
@@ -1020,8 +1205,8 @@ class PlaySession:
         if self._chooser_clear:
             self._chooser_clear = False
             self.nav.changed()
-            if self.bed is not None and cls is type(self.bed):
-                self.stop_bed()
+            if self.stop_player(cls):
+                pass
             else:
                 self.log("Clear and then an instrument stops it only while it plays in "
                          "the background.")
@@ -1093,6 +1278,9 @@ class PlaySession:
                 self.instrument.handle_pressure(e)
             elif e.kind in ("press", "release"):
                 self.instrument.handle_pad(e)
+            return
+        if self.selector_open and not self.switching and e.control in ("fader", "button_upper", "button_lower") \
+                and self._mixer_event(e):
             return
         if e.control == "encoder":
             a = self.encoder_map.get((e.device, e.y, e.x))
@@ -1242,6 +1430,8 @@ class PlaySession:
         self.instrument.release_all()
         if self.bed is not None:
             self.bed.release_all()
+        for inst in self.extras:
+            inst.release_all()
         self.log("All voices released")
 
     def set_from_screen(self, pid: str, value: float) -> None:
@@ -1390,6 +1580,8 @@ class PlaySession:
             if self.bed is not None:
                 self._fade_out(self.bed)
                 self.bed = None
+            while self.extras:
+                self._fade_out(self.extras.pop())
             while self._fading_out:
                 self._fading_out.pop()[0].release_resources()
             while self._blend_out:
@@ -1476,9 +1668,20 @@ class PlaySession:
         leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
         for x, cls in enumerate(self.choices[:8]):
             r, g, b = (c // 2 for c in cls.palette[0])       # 0-255 to 0-127
-            div = 1 if cls is current else (2 if self.bed is not None and cls is type(self.bed)
+            div = 1 if cls is current else (2 if cls in self.background_classes()
                                             else (3 if cls.available else 6))
             leds[driver.led_index("pad", x, self.selector_row)] = (r // div, g // div, b // div)
+        for x, cls in enumerate(self.choices[:8]):         # 0.10.0: the mixer rows
+            if self.player(cls.id) is None:
+                continue
+            m = self.mix_of(cls.id)
+            r, g, b = (c // 2 for c in cls.palette[0])
+            if self.selector_row + 1 < 8:
+                leds[driver.led_index("pad", x, self.selector_row + 1)] = \
+                    (110, 0, 0) if m["mute"] else (r // 3, g // 3, b // 3)
+            if self.selector_row + 2 < 8:
+                leds[driver.led_index("pad", x, self.selector_row + 2)] = \
+                    (127, 110, 0) if m["solo"] else (20, 20, 8)
         if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
             # pulses between white and the instrument's own colour, so it stays recognisable
             phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S

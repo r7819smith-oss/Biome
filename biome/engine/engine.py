@@ -163,7 +163,7 @@ class AudioEngine:
 
     # Instrument lanes (BG-A, AD-49) --------------------------------------------
 
-    LANES = 4      # front, background, and (0.7.0a6) the two they bleed into on a scene change
+    LANES = 6      # 0.10.0: up to five instruments at once, and one spare for a scene to bleed into
 
     def lane(self, index: int) -> "LaneEngine":
         """The engine as instrument `index`'s lane sees it: the same in every way, except
@@ -373,7 +373,8 @@ class AudioEngine:
     # combines level, mute and solo), positions -1 to 1; the SynthDef clamps the same ranges.
     INSTRUMENT_SYNTHS["biome_prism"] = {
         "s_sample": (0.0, 1.0), "s_live": (0.0, 1.0), "s_lens": (0.0, 1.0),
-        "lens_bus": (0, 4096), "buf": (100, 899), "rate": (0.25, 2.0), "in_level": (0.0, 1.0),
+        "lens_bus": (0, 4096),
+        **{f"s_lens{k}": (0.0, 1.0) for k in (2, 3, 4)}, **{f"lens_bus{k}": (0, 4096) for k in (2, 3, 4)}, "buf": (100, 899), "rate": (0.25, 2.0), "in_level": (0.0, 1.0),
         "amp": (0.0, 1.0), "shift": (0.0, 1.0), "attack": (0.05, 30.0), "release": (0.05, 30.0),
         **{f"g{i}": (0.0, 4.0) for i in range(1, 9)}, **{f"p{i}": (-1.0, 1.0) for i in range(1, 9)},
         # PR-B: each band's operation (0 Original, 1 Freeze, 2 Stretch, 3 Pitch shift) and intensity

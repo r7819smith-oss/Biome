@@ -87,6 +87,7 @@ class PrismTests(Base):
         self.assertEqual(len(self.engine.of("synth_set")), before)
 
     def test_the_sound_plays_once_its_buffer_is_ready(self):
+        self.s.set_from_screen("prism.sample", 1)        # (it is off by default since 0.10.0)
         self.p.activate()
         self.tick()
         self.assertEqual(self.synths()[0][3]["s_sample"], 0.0, "no buffer yet: silent, not an error")
@@ -229,6 +230,7 @@ class PrismTests(Base):
         self.assertEqual(self.last_set()["s_live"], 0.0)
 
     def test_the_line_in_can_run_alone_or_with_the_sound(self):
+        self.s.set_from_screen("prism.sample", 1)
         self.p.activate()
         self.p.sound.buffer = lambda: 150
         self.s.set_from_screen("prism.live", 1)

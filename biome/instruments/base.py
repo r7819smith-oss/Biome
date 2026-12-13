@@ -231,6 +231,11 @@ class Instrument:
         over, so the session mutes that instrument's lane (it is heard only through this one)."""
         return False
 
+    def silences(self, other) -> bool:
+        """0.10.0: True while this instrument takes `other` (a playing instrument) over, so its
+        lane is muted (PRISM's Replace); `other` is heard only through this one."""
+        return False
+
     def release_all(self) -> None:
         """Release (fade out) every sounding note. Used by "all off" and shutdown."""
 

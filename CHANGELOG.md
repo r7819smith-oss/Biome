@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 0.10.0a1 (the mixer: five instruments at once, 2026-12-14, overnight build for Roy's test)
+
+- **Five instruments at once.** The engine has six lanes (five playing, one spare for scene bleeds). Shift + another
+  instrument on the Instruments page now keeps the old background instrument playing as an extra instead of fading it
+  out, up to five in all (front, background, extras: `PlaySession.extras`, `players()`). Clear, then an instrument's pad stops it
+  (stopping the background promotes the next extra). Choosing a playing instrument's pad brings it to the front.
+  A sixth, or one that would take the computer past 70% (instruments declare `dsp_cost`), is not started and the log says why.
+  If the computer stays above 85% for 5 s the newest extra fades out first.
+- **The mixer (Instruments page).** Each playing instrument has a level (-48 dB = off to +6 dB; the background one is still
+  `bed.level`), Mute and Solo.
+  - Launchpad: under each instrument's pad, the next row mutes and the one after solos (red = muted, yellow = solo).
+  - Launch Control: strip n belongs to the instrument in column n (fader = level with soft takeover, upper button = mute,
+    lower button = solo; strips 7-8 as before).
+  - Screen: each instrument tile shows a level bar, M, S and x (stop a background one) while it plays.
+  - iPad/phone: a Mixer view next to Scenes.
+  Mutes only silence; a muted instrument still uses DSP.
+- **PRISM hears chosen instruments (Roy).** A tick for each of the other instruments (Hear MYCELIUM, SEDIMENT, ORBITAL,
+  RESONANCE, Test voice; all ticked by default): PRISM splits the sum of the ticked ones that are playing, up to four. They are
+  switches on the Controls page and chips on the iPad. Instrument on/off stays the master switch; with Line in alone,
+  untick all or switch Instrument off. Replace now mutes only the instruments PRISM takes in.
+  The synthdef has three more inputs (`lens_bus2-4`, `s_lens2-4`).
+- **PRISM defaults to instruments (Roy):** Sound is off and Instrument is on at the start; Line in stays off. If nothing is
+  there to hear, the log says what to do.
+- Soak: `scripts/soak_test.py --mixer`.
+- Not in this build: scenes remember only the front and one background instrument; extras keep playing through a scene change.
+  Mixer levels, mutes and solos are not saved in scenes yet.
+
+
 ## 0.9.0 (PRISM final, 2026-12-13; same code as rc3 plus the sample-rate warning)
 
 ### Sample-rate warning

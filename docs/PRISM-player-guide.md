@@ -70,3 +70,10 @@ PRISM costs about 18% of the Mac mini when idle, and 20 to 25% with Scatter on e
 ## Line in: set 48 kHz
 
 Set the Mac's input and output to **48 kHz** (Audio MIDI Setup) and make both the same. The bit depth (16, 24 or 32) does not matter to BIOME: the audio server works in its own floating-point format; only the rate counts. A different rate (for example 44.1 kHz) can crackle on the line in even when the DSP load is low. The System page shows a WARNING line if BIOME sees different or non-48 kHz rates.
+
+## 0.10.0: what PRISM hears
+
+- PRISM now **starts on Instrument** (Sound off, Line in off). Start other instruments behind it (Instruments page, Shift + the instrument's pad) and PRISM splits what they play.
+- **Choose which instruments:** the Controls page (and the iPad chips) has a "Hear ..." tick for MYCELIUM, SEDIMENT, ORBITAL, RESONANCE and Test voice, all ticked at first. Untick any you don't want it to split; PRISM hears the sum of the ticked ones that are playing (up to four). For Line in alone: Instrument off (or all unticked), Line in on.
+- **Replace** mutes only the instruments PRISM is hearing (the ticked ones); Blend lets them sound as well.
+- The Sound loop is still there: switch Sound on.

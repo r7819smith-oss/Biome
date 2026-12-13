@@ -75,6 +75,16 @@ class InstrumentView:
 
 
 @dataclass(frozen=True)
+class MixView:
+    """0.10.0: one instrument's strip on the Instruments page (only instruments playing)."""
+    id: str
+    role: str           # "front", "background" or "extra"
+    db: float           # mixer level, -48 (off) to +6
+    mute: bool
+    solo: bool
+
+
+@dataclass(frozen=True)
 class PresetView:
     name: str
     kind: str           # "factory" or "user"
@@ -127,6 +137,7 @@ class Snapshot:
     screen_note: bool = False
     bed: str = ""                      # BG-A: the instrument playing in the background
     bed_id: str = ""
+    mix: tuple = ()                    # 0.10.0: MixView for every instrument playing
     messages: tuple = field(default=())   # recent status lines, newest last
     # Resource monitoring (0F)
     dsp_avg: float = 0.0               # scsynth average CPU load, %
@@ -789,6 +800,8 @@ class ControlThread:
                         self.log(str(exc))
                 elif name == "stop_bed":                # BG-A: fade the background out
                     session.stop_bed()
+                elif name == "mix":                     # 0.10.0: (id, "db"|"mute"|"solo"|"stop", value)
+                    session.mix_command(str(args[0]), str(args[1]), args[2] if len(args) > 2 else None)
                 elif name == "selector":                # True / False: open or close it
                     session.open_selector(bool(args[0]))
                 elif name == "page":                    # a page name, or None: playing (NAV-A)
@@ -1195,6 +1208,7 @@ class ControlThread:
             screen_note=self._screen_note,
             bed=type(session.bed).name if session and session.bed is not None else "",
             bed_id=type(session.bed).id if session and session.bed is not None else "",
+            mix=session.mix_views() if session else (),
             messages=tuple(self._messages),
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
             dsp_peak=float(getattr(engine, "dsp_peak", 0.0)) if engine else 0.0,

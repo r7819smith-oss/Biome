@@ -22,10 +22,13 @@ class InstrumentTile(QWidget):
     """A tap (mouse or finger) anywhere on the tile chooses the instrument."""
 
     chosen = Signal(str)
+    mixer = Signal(str, str, object)      # 0.10.0: (instrument id, "db"|"mute"|"solo"|"stop", value)
 
     def __init__(self, view, parent=None):
         super().__init__(parent)
         self.view = view
+        self.mix = None                 # MixView while the instrument plays (the mixer strip)
+        self._drag = False
         self.current = False
         self.cursor = False             # the Launchpad's cursor is on this tile (NAV-A)
         self.background = False         # BG-A: playing in the background
@@ -54,14 +57,65 @@ class InstrumentTile(QWidget):
             self.background = background
             self.update()
 
+    def set_mix(self, mix) -> None:
+        if mix != self.mix:
+            self.mix = mix
+            self.update()
+
+    # The strip: a level bar, Mute, Solo and (for a background instrument) Stop, bottom right.
+    def _strip(self) -> dict:
+        s, r = self.scale, QRectF(self.rect())
+        h, pad = 30 * s, 10 * s
+        top = r.bottom() - h - pad
+        box = 34 * s
+        x = r.right() - pad
+        rects = {}
+        if self.mix is not None and self.mix.role != "front":
+            x -= box
+            rects["stop"] = QRectF(x, top, box, h)
+            x -= 4 * s
+        x -= box
+        rects["solo"] = QRectF(x, top, box, h)
+        x -= 4 * s
+        x -= box
+        rects["mute"] = QRectF(x, top, box, h)
+        x -= 8 * s
+        left = max(r.left() + r.width() * 0.45, r.left() + pad)
+        rects["bar"] = QRectF(left, top, max(20 * s, x - left), h)
+        return rects
+
+    @staticmethod
+    def _db_at(rect, px) -> float:
+        from ..core.session import PlaySession
+        pos = (px - rect.left()) / max(1.0, rect.width())
+        return PlaySession.fader_to_db(max(0.0, min(1.0, pos)))
+
     def mousePressEvent(self, e):
+        pt = e.position().toPoint()
+        if self.mix is not None:
+            for name, rect in self._strip().items():
+                if rect.contains(pt.x(), pt.y()):
+                    self._drag = name == "bar"
+                    if name == "bar":
+                        self.mixer.emit(self.view.id, "db", self._db_at(rect, pt.x()))
+                    else:
+                        self.mixer.emit(self.view.id, name, None)
+                    return
         self.pressed = True
         self.update()
 
+    def mouseMoveEvent(self, e):
+        if self._drag and self.mix is not None:
+            self.mixer.emit(self.view.id, "db", self._db_at(self._strip()["bar"], e.position().x()))
+
     def mouseReleaseEvent(self, e):
+        if self._drag:
+            self._drag = False
+            return
+        was = self.pressed
         self.pressed = False
         self.update()
-        if self.rect().contains(e.position().toPoint()):
+        if was and self.rect().contains(e.position().toPoint()):
             self.chosen.emit(self.view.id)
 
     def paintEvent(self, _e):
@@ -100,8 +154,39 @@ class InstrumentTile(QWidget):
             line += "\nPlaying now"
         elif self.background:
             line += "\nPlaying in the background"
-        p.drawText(text_rect, Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap, line)
+        p.drawText(text_rect.adjusted(0, 0, -r.width() * 0.55 if self.mix is not None else 0, 0),
+                   Qt.AlignLeft | Qt.AlignBottom | Qt.TextWordWrap, line)
+        if self.mix is not None:
+            self._paint_strip(p, colour)
         p.end()
+
+    def _paint_strip(self, p, colour) -> None:
+        from ..core.session import PlaySession
+        s, m = self.scale, self.mix
+        rects = self._strip()
+        bar = rects["bar"]
+        p.setPen(QPen(QColor(theme.BORDER)))
+        p.setBrush(QColor(theme.TRACK))
+        p.drawRoundedRect(bar, 4 * s, 4 * s)
+        fill = QRectF(bar.left(), bar.top(), bar.width() * PlaySession.db_to_fader(m.db), bar.height())
+        p.setPen(Qt.NoPen)
+        p.setBrush(colour.darker(150) if m.mute else colour)
+        p.drawRoundedRect(fill, 4 * s, 4 * s)
+        p.setPen(QColor(theme.TEXT))
+        p.setFont(_font(theme.BASE_FONT * 0.8 * s))
+        text = "off" if m.db <= -48 else f"{m.db:+.0f} dB"
+        p.drawText(bar, Qt.AlignCenter, text)
+        for name, label, on, on_colour in (("mute", "M", m.mute, QColor(200, 40, 40)),
+                                           ("solo", "S", m.solo, QColor(220, 180, 0)),
+                                           ("stop", "×", False, QColor(theme.TRACK))):
+            if name not in rects:
+                continue
+            p.setPen(QPen(QColor(theme.BORDER)))
+            p.setBrush(on_colour if on else QColor(theme.TRACK))
+            p.drawRoundedRect(rects[name], 4 * s, 4 * s)
+            p.setPen(QColor(theme.TEXT))
+            p.setFont(_font(theme.BASE_FONT * 1.0 * s, bold=True))
+            p.drawText(rects[name], Qt.AlignCenter, label)
 
 
 class HomePage(QWidget):
@@ -110,6 +195,7 @@ class HomePage(QWidget):
     chosen = Signal(str)
     back = Signal()
     stop_background = Signal()
+    mixer = Signal(str, str, object)      # 0.10.0: forwarded from the tiles
 
     COLUMNS = 3
 
@@ -135,6 +221,7 @@ class HomePage(QWidget):
         for i, view in enumerate(views):
             tile = InstrumentTile(view)
             tile.chosen.connect(self.chosen.emit)
+            tile.mixer.connect(self.mixer.emit)
             self.tiles[view.id] = tile
             self.grid.addWidget(tile, i // self.COLUMNS, i % self.COLUMNS)
         outer = QVBoxLayout(self)
@@ -173,6 +260,11 @@ class HomePage(QWidget):
     def chose(self) -> None:
         """A tile was chosen: "Keep current playing" is for one choice only."""
         self.keep_button.set_checked(False)
+
+    def set_mix(self, views) -> None:
+        by_id = {v.id: v for v in views}
+        for iid, tile in self.tiles.items():
+            tile.set_mix(by_id.get(iid))
 
     def set_background(self, instrument_id: str) -> None:
         for iid, tile in self.tiles.items():
