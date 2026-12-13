@@ -240,9 +240,12 @@ class PrismTests(Base):
         self.tick()
         self.assertEqual((self.p._sent["s_sample"], self.p._sent["s_live"]), (0.0, 1.0), "line in alone")
 
-    def test_the_line_in_is_kept_off_the_phone_page(self):
+    def test_the_line_in_switch_is_on_the_phone_page_but_gain_and_monitoring_are_not(self):
+        """0.9.0a10: Roy asked for Line in on the iPad; the gain and dry monitoring stay home."""
         from biome.web.server import LEFT_OUT
-        self.assertIn("prism.live", LEFT_OUT)
+        self.assertNotIn("prism.live", LEFT_OUT)
+        self.assertIn("input.gain", LEFT_OUT)
+        self.assertIn("input.dry", LEFT_OUT)
 
     def test_clear_brings_every_band_back(self):
         self.p.activate()
