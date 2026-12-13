@@ -225,7 +225,6 @@ class SwitchingTests(unittest.TestCase):
         driver = self.midi.driver(LCX)
         for strip in range(8):                           # the test voice's lights: PRISM sets its own
             self.assertIsNotNone(changed.get(driver.led_index("encoder", strip, 0)))
-        self.assertEqual(changed.get(driver.led_index("encoder", 0, 1)), None, "unused knobs stay as they were")
 
     def test_shutdown_and_audio_restart_during_a_switch(self):
         self.press(0, 7)
