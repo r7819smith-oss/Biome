@@ -159,6 +159,33 @@ class RecallTests(unittest.TestCase):
         for pid, value in scene.bed_values.items():
             self.assertAlmostEqual(bed_reg.value(pid), value, places=3, msg=pid)
 
+    def test_a_scene_brings_back_prism_with_its_bands_and_instrument_source(self):
+        self.s.select("prism", keep=True)
+        self.settle(3)
+        self.assertEqual(self.roles(), ("prism", "mycelium"))
+        prism = self.s.instrument
+        self.s.set_from_screen("prism.op_3", 2)
+        self.s.set_from_screen("prism.it_3", 0.8)
+        self.s.set_from_screen("prism.lens", 1)
+        self.s.set_from_screen("prism.replace", 1)
+        self.s.set_from_screen("prism.keep", 0)
+        prism.muted = {5}
+        scene = capture(self.s, "Prism")
+        self.s.set_from_screen("prism.op_3", 0)
+        self.s.set_from_screen("prism.lens", 0)
+        self.s.set_from_screen("prism.replace", 0)
+        self.s.set_from_screen("prism.keep", 1)
+        prism.muted = set()
+        self.assertTrue(self.player.start(3, scene))
+        self.run_until_done()
+        self.settle(1)
+        prism = self.s.instrument
+        self.assertEqual(self.roles(), ("prism", "mycelium"))
+        v = self.s.params.value
+        self.assertEqual((v("prism.op_3"), v("prism.lens"), v("prism.replace"), v("prism.keep")), (2, 1, 1, 0))
+        self.assertAlmostEqual(v("prism.it_3"), 0.8, places=2)
+        self.assertEqual(self.s.engine.lane_amps[self.s.bed.host.lane], 0.0, "Replace: the other is silenced")
+
     def test_a_scene_without_a_background_stops_it(self):
         self.s.select("orbital", keep=True)
         self.settle(3)

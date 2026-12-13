@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.9.0a7 (PRISM PR-E: the phone and iPad page, scenes, 2026-12-13)
+
+- Roy approved 0.9.0a6 (PR-D). The phone/iPad page draws PRISM: eight rows (bands, top = highest) by eight
+  columns (operations), the chosen operation lit with its name and amount, every row brightening with that
+  band's output; tapping a pad is the same as a Launchpad pad (hold the first pad for a momentary solo).
+  Chips: Sound, Instrument, Blend/Replace, Keep amount, Clear. Line in stays off the page (feedback).
+  Mute, levels and positions stay on the controllers and the BIOME screen.
+- Scenes: a scene keeps PRISM's settings (operations, amounts, levels, positions, sources, Instrument,
+  Blend/Replace, Keep amount) and the source sound; recalling one with PRISM in front and Replace on silences the
+  other instrument again. Mutes and solos are living state and follow the existing "Scenes keep what's alive" switch.
+- The Shift layer (Source level, Output level, Band shift, Sound speed, Tempo, fader 7/8) was built in PR-B and 0.9.0a5.
+
 ## 0.9.0a6 (PRISM PR-D: the Instrument source, with the RESONANCE live input fix, 2026-12-13)
 
 - Roy approved 0.9.0a5. PR-D: **Instrument** is a third source switch (Pro MK3 left_6, Launch Control lower 5,

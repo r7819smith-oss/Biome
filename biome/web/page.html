@@ -301,6 +301,7 @@ function draw() {
   ctx.clearRect(0, 0, w, w);
   if (v.bodies !== undefined && !v.placeholder) { drawSpace(v, w, s); return; }
   if (v.nodes !== undefined && !v.placeholder) { drawSculpt(v, w, s); return; }
+  if (v.prism && !v.placeholder) { drawPrism(v, w, s); return; }
   if (v.placeholder || (!v.field && !v.held)) {
     ctx.fillStyle = "#9aa597"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = `700 ${28 * s}px -apple-system, sans-serif`;
@@ -438,6 +439,25 @@ function drawSpace(v, w, s) {
   }
 }
 
+// PRISM (PR-E): rows are bands (the top row the highest), columns are the eight operations --
+function drawPrism(v, w, s) {
+  const { left, top, cell } = grid(), col = v.colours || [], ops = v.ops || [];
+  ctx.fillStyle = "#0e0e10"; ctx.beginPath();
+  ctx.roundRect(left, top, cell * 8, cell * 8, cell * 0.2); ctx.fill();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `600 ${cell * 0.22}px -apple-system, sans-serif`;
+  (v.bands || []).forEach(([i, inn, out, muted, solo, pos, level, op, it]) => {
+    const y = 7 - i, c = col[i] || [200, 200, 200], dim = muted ? 0.3 : 1;
+    for (let x = 0; x < 8; x++) {
+      const on = x === op, k = (on ? 0.55 + 0.45 * out : 0.08 + 0.25 * out) * dim;
+      ctx.fillStyle = `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`;
+      ctx.beginPath(); ctx.roundRect(left + x * cell + 2, top + y * cell + 2, cell - 4, cell - 4, cell * 0.12); ctx.fill();
+      if (on && x > 0) { ctx.fillStyle = "#0c0c0e"; ctx.fillText(`${ops[x] || ""} ${Math.round(it * 100)}`, left + (x + 0.5) * cell, top + (y + 0.5) * cell); }
+    }
+    if (solo) { ctx.strokeStyle = "#e6ece3"; ctx.lineWidth = 2 * s;
+      ctx.strokeRect(left + 3, top + y * cell + 3, cell * 8 - 6, cell - 6); }
+  });
+}
+
 // RESONANCE (RS-C): the sculpture of sixteen objects, as on BIOME's screen (picture.py) -----
 function drawSculpt(v, w, s) {
   const { left, top, cell } = grid(), n = v.sculpt || 4, col = v.colours || [];
@@ -499,7 +519,7 @@ function padAt(e) {                       // pointer -> pad coordinates (fractio
 }
 canvas.addEventListener("pointerdown", (e) => {
   const v = state && state.visual;
-  if (!v || !(v.field || v.bodies !== undefined || v.nodes !== undefined)) return;
+  if (!v || !(v.field || v.bodies !== undefined || v.nodes !== undefined || v.prism)) return;
   const [fx, fy] = padAt(e), x = Math.floor(fx), y = Math.floor(fy);
   if (x < 0 || y < 0 || x > 7 || y > 7) return;
   canvas.setPointerCapture(e.pointerId);
@@ -594,6 +614,24 @@ function orbitalChips(v, box) {
   layout();
 }
 
+function prismChips(v, box) {
+  const src = v.sources || [true, false, false, false], keep = !!v.keep;
+  const list = [["Sound", "sample", src[0]], ["Instrument", "lens", src[2]],
+    [src[3] ? "Replace" : "Blend", "replace", src[3]], ["Keep amount", "keep", keep], ["Clear", "clear", false]];
+  const key = "prism|" + list.map(([l, , on]) => `${l}${on ? 1 : 0}`).join("|");
+  box.classList.remove("hidden"); $("info").classList.remove("hidden");
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.innerHTML = "";
+  list.forEach(([label, name, on]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (on) { b.style.background = "var(--accent, #6fb3a0)"; b.style.color = "#101310"; }
+    b.onclick = () => send("touch", name, true);
+    box.appendChild(b);
+  });
+  layout();
+}
+
 function sculptChips(v, box) {
   const rh = v.rhythm || [false, false, false, 0, 0, 2];
   const list = [["Material", "material", v.material], ["Silence", "damp", v.damp],
@@ -620,6 +658,7 @@ function chips() {
   const v = state.visual || {}, box = $("chips"), palette = v.palette || [];
   if (v.bodies !== undefined) { orbitalChips(v, box); return; }
   if (v.nodes !== undefined) { sculptChips(v, box); return; }
+  if (v.prism) { prismChips(v, box); return; }
   const key = palette.map((p) => p[0]).join("|");
   box.classList.toggle("hidden", !palette.length);
   $("info").classList.toggle("hidden", !palette.length);
@@ -659,6 +698,7 @@ function info() {
       parts.push(`${name} ${Math.round(energy * 100)}%, ${age}/${lifespan} s${frozen ? ", frozen" : ""}`);
     }
   }
+  if (v.prism && Array.isArray(v.info)) parts.push(v.info.filter((l) => l).slice(0, 3).join(", "));
   if (v.nodes !== undefined && Array.isArray(v.info)) parts.push(v.info.filter((l) => l).join(", "));
   if (v.bodies !== undefined) {
     parts.push(`${(v.bodies || []).length} objects${v.frozen ? ", frozen" : ""}`);

@@ -1,4 +1,4 @@
-# PRISM: player's guide, one page (0.9.0a6)
+# PRISM: player's guide, one page (0.9.0a7)
 
 PRISM splits a sound into eight frequency bands, lowest at the bottom of the Launchpad, highest at the top. Each band can be turned down, muted, soloed, placed in the stereo picture, and given one operation that changes what it does. All eight are heard together again at the end.
 
@@ -47,6 +47,12 @@ Each row is a band. Each column is an operation. Press a pad, the operation stay
 
 ## Screen
 Eight bars: outline is what goes in, the filled bar what comes out. Under each bar the operation and amount. Tap a bar to mute, tap under it to step through the operations. M and S mark mute and solo. The text on the right says what is on and how Solo and Keep amount work.
+
+## Phone and iPad
+The page draws the same 8 x 8 grid (rows are bands, columns are operations) and you play it by touch: tap a pad, hold the first pad for a momentary solo. Chips: Sound, Instrument, Blend/Replace, Keep amount, Clear. Line in is not on the page, because of feedback. Mute, levels and stereo positions stay on the controllers and the BIOME screen.
+
+## Scenes
+A scene remembers PRISM's operations, amounts, levels, positions, sources, Instrument, Blend/Replace and Keep amount, and the sound it plays. Mutes and solos come back when "Scenes keep what's alive" is on.
 
 ## Good starting points
 1. Sound on, press Stretch (column 3) on a middle row, hard: a long cloud under the rest.

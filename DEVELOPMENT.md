@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**PRISM PR-D 0.9.0a6 (Instrument source, Blend/Replace) + RESONANCE live input fix, WAITING FOR ROY'S TEST (TESTING.md "PR-D"). PR-C approved (0.9.0a5). Open: PRISM trim (baseline 18% on the mini) awaits Roy's yes.**
+**PRISM PR-E 0.9.0a7 (phone/iPad page, scenes), WAITING FOR ROY'S TEST (TESTING.md "PR-E"). PR-D approved (0.9.0a6). PR-C approved (0.9.0a5). Open: PRISM trim (baseline 18% on the mini) awaits Roy's yes.**
 Roy approved PR-B (0.9.0a3) on 2026-12-13 and will send the PR-B DSP numbers with this test. Built: pad
 columns 5-8, Movement knobs (middle row), Tempo (Shift layer strip 5). Cloud checks: unit tests (941 or so),
 offline renders per operation, a real-server test of all eight operations (bounded). CPU in the cloud is

@@ -414,5 +414,46 @@ class ServedResonance(unittest.TestCase):
         self.assertEqual(self.call("/command", {"name": "set", "args": ["resonance.input", 1]})[0], 400)
 
 
+class ServedPrism(unittest.TestCase):
+    """PRISM PR-E: the bands are drawn on the phone, pads choose operations, the chips work, and
+    Line in stays off the page."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = ControlThread(load_config(use_user_settings=False), engine=FakeEngine(),
+                              midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                               profiles=load_profiles()))
+        cls.c.start()
+        cls.c.command("select_instrument", "prism")
+        assert wait_for(lambda: cls.c.snapshot().instrument_id == "prism"
+                        and not cls.c.snapshot().switching, 4)
+        cls.r = WebRemote(cls.c, port=0, host="127.0.0.1", code="246810", log=lambda t: None)
+        assert cls.r.start()
+        cls.base = f"http://127.0.0.1:{cls.r.port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.r.stop()
+        cls.c.stop()
+
+    call = Served.call
+
+    def test_the_bands_are_in_the_state_and_pads_and_chips_work(self):
+        visual = json.loads(self.call("/state")[2])["visual"]
+        for key in ("prism", "bands", "ops", "colours", "sources", "keep"):
+            self.assertIn(key, visual)
+        self.assertEqual(len(visual["bands"]), 8)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["pad", [2, 7, True]]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["pad", [2, 7, False]]})[0], 200)
+        self.assertTrue(wait_for(lambda: json.loads(self.call("/state")[2])["visual"]["bands"][0][7] == 2, 3),
+                        "band 1 now Stretch")
+        for name in ("keep", "lens", "replace", "sample", "clear"):
+            self.assertEqual(self.call("/command", {"name": "touch", "args": [name, True]})[0], 200, name)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["live", True]})[0], 400)
+
+    def test_line_in_cannot_be_switched_from_the_page(self):
+        self.assertEqual(self.call("/command", {"name": "set", "args": ["prism.live", 1]})[0], 400)
+
+
 if __name__ == "__main__":
     unittest.main()

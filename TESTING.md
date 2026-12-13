@@ -169,6 +169,20 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PR-E PRISM phone/iPad page and scenes on the Mac mini (0.9.0a7)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. Open the phone/iPad page with PRISM in front: you should see an 8 x 8 grid of coloured rows. Tap pads: operations
+   switch on the mini and the pad shows the name and amount. Hold a row's first pad: momentary solo.
+2. Chips under the grid: Sound, Instrument, Blend/Replace, Keep amount, Clear. There is no Line in on the page.
+3. Scenes: set PRISM up (operations, Instrument source, Replace) with an instrument behind, save a scene (Shift + a
+   scene button, or the Scenes page), change things, recall it: it comes back, including Replace silencing the other one.
+
 ## PR-D PRISM Instrument source, and the RESONANCE live input fix on the Mac mini (0.9.0a6)
 
 Deploy (each on its own line):

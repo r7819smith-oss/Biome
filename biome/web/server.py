@@ -61,10 +61,12 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "sun", "bodies", "trails", "family_colours", "clearing", "forces", "locked",
                "frozen", "passes", "armed", "duplicating", "flashes",
                # RESONANCE (RS-C): the sculpture of sixteen objects
-               "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm")
+               "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm",
+               # PRISM (PR-E): eight bands by eight operations
+               "prism", "bands", "ops", "edges", "sources", "keep")
 TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
                "rhythm", "loop_record", "loop_clear", "loop_quantise", "loop_length",
-               "loop_duplicate", "develop_reset")
+               "loop_duplicate", "develop_reset", "keep", "lens", "replace", "sample")
 SCENE_NAME_MAX = 30
 PRESET_ACTIONS = ("preset_recall", "preset_defaults", "preset_save", "preset_save_new")
 
