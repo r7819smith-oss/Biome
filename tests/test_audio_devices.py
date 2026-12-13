@@ -236,3 +236,12 @@ class FollowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RateWarningTests(unittest.TestCase):
+    def test_warns_on_mismatch_or_wrong_rate(self):
+        from biome.hal.audio_devices import rate_warning
+        self.assertEqual(rate_warning({"A": 48000.0, "B": 48000.0}, 48000), "")
+        self.assertEqual(rate_warning({}, 48000), "")
+        self.assertIn("different rates", rate_warning({"A": 44100.0, "B": 48000.0}, 48000))
+        self.assertIn("44.1 kHz, not 48 kHz", rate_warning({"A": 44100.0, "B": 44100.0}, 48000))

@@ -65,3 +65,8 @@ PRISM costs about 18% of the Mac mini when idle, and 20 to 25% with Scatter on e
 2. Freeze the top two rows, hold Original on the bottom row: bright held pad over a moving low end.
 3. Pulse on rows 3 and 4, Tempo on layer 2, Movement up for faster.
 4. Line in on, Regenerate on one band, and play or speak: that band rings after you stop.
+
+
+## Line in: set 48 kHz
+
+Set the Mac's input and output to **48 kHz** (Audio MIDI Setup) and make both the same. The bit depth (16, 24 or 32) does not matter to BIOME: the audio server works in its own floating-point format; only the rate counts. A different rate (for example 44.1 kHz) can crackle on the line in even when the DSP load is low. The System page shows a WARNING line if BIOME sees different or non-48 kHz rates.

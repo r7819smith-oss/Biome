@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.9.0 (PRISM final, 2026-12-13; same code as rc3 plus the sample-rate warning)
+
+### Sample-rate warning
+
+- Roy: crackle on the line in with DSP under 20% went away after changing the Mac mini input from 44.1 kHz (32 bit) to
+  16 bit. BIOME now asks Core Audio what rate the input and output devices are set to (`audio_devices.nominal_rates`)
+  and the rate the audio server runs at; if they differ from each other or from 48 kHz, the System page shows a
+  "WARNING:" line under the version line and the log says the same. Nothing is changed automatically.
+  Advice added to the PRISM guide: set input and output to 48 kHz in Audio MIDI Setup. (macOS only; unverified on the mini.)
+
 ## 0.9.0rc3 (operations glide, save from the pads, 2026-12-13)
 
 - Roy: some scene changes were instant even with a 20 s Swap fade. Cause: stepped parameters jump, and PRISM's per-band

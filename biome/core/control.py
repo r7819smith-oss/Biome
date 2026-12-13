@@ -85,6 +85,7 @@ class PresetView:
 class Snapshot:
     audio: str = "starting"            # starting, running, failed, stopped
     audio_detail: str = ""
+    audio_warning: str = ""          # e.g. the devices run at different or wrong sample rates
     sample_rate: float | None = None
     muted: bool = False
     params: tuple = ()                 # ParamView, in registry order
@@ -216,6 +217,7 @@ class ControlThread:
         self._log_extra = log
         self._audio = "starting"
         self._audio_detail = ""
+        self._audio_warning = ""
         self._screen_note = False
         self._restart_at: float | None = None
         self._restarts: list[float] = []
@@ -511,10 +513,31 @@ class ControlThread:
                     else "the Mac's sound setting")
             self.log(f"Audio running: {pair}, {rate / 1000:g} kHz.")
             want = self.config["audio"].get("sample_rate")
+            self._audio_warning = self._check_device_rates(want or 48000, rate)
+            if self._audio_warning:
+                self.log(self._audio_warning)
             if want and abs(rate - want) > 1:
                 self.log(f"The audio devices run at {rate / 1000:g} kHz, not {want / 1000:g} kHz. "
                          "If the sound is gritty, set both to the same rate in Audio MIDI Setup.")
         return engine
+
+    def _check_device_rates(self, target: float, running: float) -> str:
+        """Roy, 2026-12-13: crackle on the line in went away when the Mac mini's input was
+        set from 44.1 kHz to another format. Compare what Audio MIDI Setup says the input
+        and output run at, and the rate the audio server really runs at."""
+        try:
+            from ..hal import audio_devices
+            names = [self._input_now, self._output_now]
+            if not any(names):
+                names = [n for n in audio_devices.defaults() if n]
+            rates = audio_devices.nominal_rates(names)
+            text = audio_devices.rate_warning(rates, target)
+            if not text and running and abs(running - target) > 1:
+                text = (f"The audio server runs at {running / 1000:g} kHz, not {target / 1000:g} kHz. "
+                        f"Set the input and output to {target / 1000:g} kHz in Audio MIDI Setup.")
+            return text
+        except Exception:                               # never stop the audio for a warning
+            return ""
 
     def _use_engine(self, session: PlaySession, engine) -> None:
         """Connect the session to a (new) engine, carrying over master volume and mute."""
@@ -1132,6 +1155,7 @@ class ControlThread:
         snap = Snapshot(
             audio=self._audio,
             audio_detail=self._audio_detail,
+            audio_warning=self._audio_warning,
             sample_rate=getattr(getattr(engine, "server", None), "sample_rate", None) if engine else None,
             muted=bool(session.engine.muted) if session else False,
             params=self._param_views(),

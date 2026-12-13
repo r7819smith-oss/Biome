@@ -432,6 +432,8 @@ class SystemPage(QWidget):
             f"Memory (peak): {snap.memory_mb:.0f} MB; internal errors: {snap.internal_errors}",
             f"Controllers: {connected}" + (f"; not found: {', '.join(missing)}" if missing else ""),
         ]
+        if getattr(snap, "audio_warning", ""):
+            lines.insert(1, "WARNING: " + snap.audio_warning)
         if snap.midi_error:
             lines.append(f"MIDI: {snap.midi_error}")
         self.info.setText("\n".join(lines))
