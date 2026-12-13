@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.9.0a4 (PRISM PR-C: Smear, Pulse, Scatter, Regenerate, 2026-12-13)
+
+- Roy approved PR-B (0.9.0a3). Pad columns 5-8 are now Smear, Pulse, Scatter, Regenerate (all eight
+  columns are operations). Each band has a Movement knob (Launch Control middle row, strips 1-8,
+  `prism.mv_N`) and the shared Tempo (`prism.tempo`, Launch Control Shift layer, strip 5).
+- Smear: the band's spectrum blurred across neighbouring frequencies (up to 48 bins), levelled back to the
+  band's own level. Pulse: the band gated in time with the tempo, depth = intensity, Movement picks
+  1, 2, 3, 4, 6 or 8 pulses a beat, each band a little later than the one below so the gates cascade.
+  Scatter: short grains read from anywhere in the last two seconds, each with its own pitch (Movement:
+  up to a fifth either way) and a separate left and right reader, so the grains land in different
+  places in the stereo picture. Regenerate: the band fed back through a delay (Movement: 20 ms to 600 ms),
+  intensity up to 0.9, softly clipped and made up so a steady tone does not get louder.
+- Checked in offline renders: Pulse at 120 bpm gates at 7.99 Hz with full depth; levels within 3 dB of the
+  original except a pure tone fully smeared (-6 dB); Scatter's left and right are uncorrelated; Regenerate
+  stays bounded.
+- CPU (cloud, JACK dummy, a rough guide): about 12-14% for PRISM with every band on Original, Freeze, Stretch,
+  Pitch, Smear, Pulse or Regenerate, 17% on Scatter, about three times 0.9.0a3 (5%) because every band now
+  always runs the seven-operation chain. The mini is the real check (System page DSP).
+- Screen: tapping under a band steps through all eight operations.
+
 ## 0.9.0a3 (PRISM PR-B: Freeze, Stretch, Pitch shift, 2026-12-13)
 
 - Roy approved PR-A (0.9.0a2). New: each band has an operation, chosen by the Launchpad pad

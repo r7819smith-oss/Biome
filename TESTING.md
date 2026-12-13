@@ -169,6 +169,28 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PR-C PRISM Smear, Pulse, Scatter, Regenerate on the Mac mini (0.9.0a4)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.9.0a4. Choose PRISM. (Please also send the PR-B DSP numbers if you have them.)
+
+1. Pad columns 5-8 in a row are Smear, Pulse, Scatter, Regenerate. Press harder for more, the operation stays on, Original undoes it. Launch Control top knob = intensity, middle knob = Movement.
+2. Smear: the band's tone blurs into a wash. Try it on a low band and a high band.
+3. Pulse: the band chops in time. Movement picks the rate (1, 2, 3, 4, 6, 8 pulses a beat), Tempo is Shift + strip 5 top knob (or the Controls page). Adjacent bands start a little apart, so all eight gives a cascade. Is it in time and click-free?
+4. Scatter: short grains of the last two seconds, spread in the stereo picture. Movement: how far the pitches stray. Is it a nice cloud or too harsh?
+5. Regenerate: the band feeds back through a delay (Movement is the time). Try a high intensity on a tone: it should ring and fade, never run away.
+6. Combine: different operations on different bands. Anything that clicks or drops out when you change operations quickly?
+7. CPU: System page DSP with all eight bands on Scatter (the heaviest in the cloud), then Regenerate, with MYCELIUM behind. Please send the numbers. Cloud figures are 12-17% for PRISM alone, which is three times PR-B; if the mini shows too much I will trim it.
+
+Not built yet (by plan): the Instrument source (PR-D), scenes and the phone page for PRISM (PR-E).
+
 ## PR-B PRISM operations on the Mac mini (0.9.0a3)
 
 Deploy on the MacBook, each on its own line:

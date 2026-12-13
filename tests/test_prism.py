@@ -326,13 +326,37 @@ class PrismTests(Base):
         self.tick()
         self.assertEqual(self.p._sent["op1"], 1.0, "then frozen again")
 
-    def test_columns_five_to_eight_wait_for_the_next_milestone(self):
+    def test_columns_five_to_eight_are_smear_pulse_scatter_regenerate(self):
         self.tick()
-        before = dict(self.p._sent)
-        self.s.handle(ev(LPP, "press", "pad", 100, 5, 3))
+        for column, op in ((4, 4), (5, 5), (6, 6), (7, 7)):
+            self.s.handle(ev(LPP, "press", "pad", 90, column, 4))      # band 4
+            self.s.handle(ev(LPP, "release", "pad", 0, column, 4))
+            self.tick()
+            self.assertEqual(self.p._sent["op4"], float(op))
+            self.assertAlmostEqual(self.p._sent["it4"], 90 / 127, places=2)
+        self.assertEqual([self.p.params["prism.op_4"].value_text()], ["Regenerate"])
+
+    def test_pressure_changes_every_operation_but_pitch_goes_both_ways(self):
+        for column in (4, 5, 6, 7):
+            self.s.handle(ev(LPP, "press", "pad", 40, column, 3))      # band 5
+            self.s.handle(ev(LPP, "pressure", "pad", 127, column, 3))
+            self.tick()
+            self.assertEqual(self.p._sent["it5"], 1.0)
+            self.s.handle(ev(LPP, "release", "pad", 0, column, 3))
+
+    def test_movement_knobs_and_tempo_reach_the_synth(self):
+        enc = {(a["strip"], a["row"]): a["parameter"] for a in load_mapping("prism")["encoders"]["assign"]
+               if a["device"] == LCX}
+        for strip in range(1, 9):
+            self.assertEqual(enc[(strip, 2)], f"prism.mv_{strip}")
+        self.s.set_from_screen("prism.mv_6", 0.9)
+        self.s.set_from_screen("prism.tempo", 140)
         self.tick()
-        self.assertEqual(self.p._sent, before)
-        self.assertTrue(any("next milestone" in m for m in self.logged))
+        self.assertAlmostEqual(self.p._sent["mv6"], 0.9)
+        self.assertEqual(self.p._sent["tempo"], 140.0)
+        self.s.handle(ev(LCX, "press", "shift", 127))
+        self.assertEqual(self.p.resolve("prism.it_5"), "prism.tempo")
+        self.s.handle(ev(LCX, "release", "shift", 0))
 
     def test_solo_button_plus_a_row_pad_latches_a_solo(self):
         self.tick()
@@ -373,7 +397,8 @@ class PrismTests(Base):
         self.assertEqual(self.p.resolve("prism.it_3"), "prism.shift")
         self.assertEqual(self.p.resolve("prism.it_4"), "prism.speed")
         self.assertEqual(self.p.resolve("prism.it_8"), "prism.band_8")
-        self.assertEqual(self.p.resolve("prism.it_5"), "prism.it_5", "unlisted knobs stay")
+        self.assertEqual(self.p.resolve("prism.it_5"), "prism.tempo")
+        self.assertEqual(self.p.resolve("prism.it_6"), "prism.it_6", "unlisted knobs stay")
         self.assertEqual(self.p.resolve("prism.pos_1"), "prism.pos_1")
         self.s.handle(ev(LCX, "release", "shift", 0))
         self.assertEqual(self.p.resolve("prism.it_1"), "prism.in_level", "a quick tap latches layer 2")
@@ -384,10 +409,9 @@ class PrismTests(Base):
     def test_the_screen_steps_a_bands_operation(self):
         self.p.handle_touch("operation", 2)
         self.assertEqual(self.ops()[2], 1)
-        self.p.handle_touch("operation", 2)
-        self.p.handle_touch("operation", 2)
-        self.p.handle_touch("operation", 2)
-        self.assertEqual(self.ops()[2], 0, "back to Original after Pitch")
+        for _ in range(7):
+            self.p.handle_touch("operation", 2)
+        self.assertEqual(self.ops()[2], 0, "back to Original after Regenerate")
 
     def test_the_pad_lights_show_each_rows_operation(self):
         self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
@@ -397,7 +421,7 @@ class PrismTests(Base):
         leds = self.p.led_state(LPP, driver)
         row = [sum(leds[driver.led_index("pad", x, 7)]) for x in range(8)]
         self.assertEqual(row.index(max(row)), 2, "the chosen operation is the brightest")
-        self.assertLess(row[6], row[0], "operations still to come are the dimmest")
+        self.assertGreater(row[6], 0, "every column is an operation now")
 
     def test_the_picture_names_the_operation(self):
         self.s.handle(ev(LPP, "press", "pad", 100, 1, 7))

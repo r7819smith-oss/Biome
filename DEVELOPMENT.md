@@ -2,6 +2,13 @@
 
 ## Current milestone
 
+**PRISM PR-C: Smear, Pulse, Scatter, Regenerate (0.9.0a4), WAITING FOR ROY'S TEST (TESTING.md "PR-C").**
+Roy approved PR-B (0.9.0a3) on 2026-12-13 and will send the PR-B DSP numbers with this test. Built: pad
+columns 5-8, Movement knobs (middle row), Tempo (Shift layer strip 5). Cloud checks: unit tests (941 or so),
+offline renders per operation, a real-server test of all eight operations (bounded). CPU in the cloud is
+about three times PR-B (12-17% against 5%): to watch on the mini; trimming ideas if needed (drop the
+second FFT chain by sharing, fewer scatter grains, smaller ring buffers).
+
 **PRISM PR-B: Freeze, Stretch, Pitch shift (0.9.0a3), WAITING FOR ROY'S TEST (TESTING.md "PR-B").**
 Roy approved PR-A (0.9.0a2) on 2026-12-13. Built: per-band operations (pad columns 1-4), velocity and
 pressure intensity, Shift knob layer (top knobs are intensity now; Source level, Output level, Band

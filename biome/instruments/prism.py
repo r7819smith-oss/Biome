@@ -20,10 +20,13 @@ Bands (provisional, as the spec): 20-80, 80-160, 160-320, 320-640, 640-1250, 125
 crossovers that add back to the source when every band is at full level. Python only sends
 levels, positions and switches (AD-3).
 
-Operations (PR-B): each band has one operation at a time, chosen by the pad column: 1
+Operations (PR-B, PR-C): each band has one operation at a time, chosen by the pad column: 1
 Original, 2 Freeze (hold the band's spectrum: a steady tone), 3 Stretch (the band slowed
-down, up to sixteen times), 4 Pitch shift (up to an octave either way). Columns 5-8 (Smear,
-Pulse, Scatter, Regenerate) come in PR-C. The pad's velocity sets the intensity, pressure
+down, up to sixteen times), 4 Pitch shift (up to an octave either way), 5 Smear (the spectrum
+blurred across neighbouring frequencies), 6 Pulse (gated in time with the tempo), 7 Scatter (short
+grains from the last two seconds, each with its own pitch and place in the stereo picture), 8
+Regenerate (the band fed back through a delay). Each has a Movement knob (the Launch Control's
+middle knob of that strip): Pulse rate, Scatter pitch stray, Regenerate delay time. The pad's velocity sets the intensity, pressure
 changes it while the pad is held, and the operation stays on when you let go (press Original to
 undo it). Pitch shift: the pad's pressure shifts up; hold the Launchpad's Shift (top left) for down.
 
@@ -35,7 +38,8 @@ solo, centred).
 Launch Control XL 3: faders 1-7 the levels of bands 1-7 (fader 8 stays master volume); top knobs
 of strips 1-8 each band's operation intensity; bottom knobs the bands' stereo positions; Shift
 (held, or a quick tap latches it) gives the top knobs their second meaning: strips 1-4 Source
-level, Output level, Band shift, Sound speed, strip 8 band 8's level; upper buttons 1-8 mute
+level, Output level, Band shift, Sound speed, strip 5 Tempo, strip 8 band 8's level; the middle
+knobs are each band's Movement; upper buttons 1-8 mute
 bands; lower 1 Sound on/off, lower 2 Line in on/off, lower 3 Clear.
 """
 
@@ -66,13 +70,14 @@ FEEDBACK_WARNING = ("Line in is on. Use headphones, or keep the input away from 
                     "Source level down first.")
 METER_STALE_S = 0.6             # without fresh meter replies the picture settles to silence
 OPERATIONS = ("Original", "Freeze", "Stretch", "Pitch", "Smear", "Pulse", "Scatter", "Regenerate")
-OPERATIONS_BUILT = 4            # PR-B: columns 1-4; Smear, Pulse, Scatter, Regenerate come in PR-C
+OPERATIONS_BUILT = 8            # PR-B built columns 1-4 (Original, Freeze, Stretch, Pitch), PR-C 5-8
 OP_SHORT = ("", "Frz", "Str", "Pch", "Sme", "Pul", "Sca", "Reg")
 MIN_INTENSITY = 0.2             # a soft press still does something
 REFREEZE_GAP_S = 0.15           # pressing Freeze on a frozen band takes a new picture after this gap
 SHIFT_TAP_S = 0.5               # a Launch Control Shift press this short, alone, latches layer 2
 #: Knob layer 2 (Launch Control Shift): the top knobs' second meaning.
-SECOND = {"it_1": "in_level", "it_2": "level", "it_3": "shift", "it_4": "speed", "it_8": "band_8"}
+SECOND = {"it_1": "in_level", "it_2": "level", "it_3": "shift", "it_4": "speed", "it_5": "tempo",
+          "it_8": "band_8"}
 
 
 def band_of_row(y: int) -> int:
@@ -115,7 +120,6 @@ class Prism(Instrument):
         self.solo_armed = False             # screen Solo: the next band tap latches a solo
         self.sound = GrainSound(self, "PRISM source", SOURCE_SOUND_DEFAULT, SOURCE_SOUND_MAX_S)
         self.meters = (0.0,) * 16           # band levels: source 0-7, output 8-15
-        self._told_ops = False
         self._told_hold = False
         self._buf = 100                     # the sound's buffer once it has loaded
 
@@ -142,10 +146,14 @@ class Prism(Instrument):
                                     -1.0, 1.0, 0.0))
         for i in range(BANDS):                       # PR-B
             params.append(Parameter(f"prism.op_{i + 1}", f"Band {i + 1} operation ({BAND_NAMES[i]})",
-                                    0, OPERATIONS_BUILT - 1, 0, step=1, labels=OPERATIONS[:OPERATIONS_BUILT]))
+                                    0, OPERATIONS_BUILT - 1, 0, step=1, labels=OPERATIONS))
+        for i in range(BANDS):                       # PR-C: what the middle knob does depends on the operation
+            params.append(Parameter(f"prism.mv_{i + 1}", f"Band {i + 1} movement ({BAND_NAMES[i]}; Pulse: "
+                                    "rate, Scatter: pitch stray, Regenerate: delay time)", 0.0, 1.0, 0.5))
         for i in range(BANDS):
             params.append(Parameter(f"prism.it_{i + 1}", f"Band {i + 1} intensity ({BAND_NAMES[i]}; "
                                     "Pitch: the middle is no shift)", 0.0, 1.0, 0.5))
+        params.append(Parameter("prism.tempo", "Tempo (Pulse)", 40.0, 200.0, 100.0, unit="bpm", step=1))
         return params
 
     @classmethod
@@ -165,7 +173,8 @@ class Prism(Instrument):
                 ("Levels", None, tuple(f"prism.band_{i + 1}" for i in range(BANDS))),
                 ("Position", None, tuple(f"prism.pos_{i + 1}" for i in range(BANDS))),
                 ("Operations", None, tuple(f"prism.op_{i + 1}" for i in range(BANDS))
-                 + tuple(f"prism.it_{i + 1}" for i in range(BANDS))),
+                 + tuple(f"prism.it_{i + 1}" for i in range(BANDS))
+                 + tuple(f"prism.mv_{i + 1}" for i in range(BANDS)) + ("prism.tempo",)),
                 ("Space", None, ("fx.reverb", "fx.reverb_size", "fx.delay", "fx.delay_time",
                                  "fx.delay_feedback", "master.volume")))
 
@@ -246,6 +255,8 @@ class Prism(Instrument):
             want[f"p{i + 1}"] = v(f"prism.pos_{i + 1}")
             want[f"op{i + 1}"] = v(f"prism.op_{i + 1}")
             want[f"it{i + 1}"] = v(f"prism.it_{i + 1}")
+            want[f"mv{i + 1}"] = v(f"prism.mv_{i + 1}")
+        want["tempo"] = v("prism.tempo")
         return want
 
     def _push(self) -> None:
@@ -322,12 +333,6 @@ class Prism(Instrument):
         if self.solo_hold:                          # Solo (left_4) held: a row pad latches a solo
             self.toggle_solo(band)
             return
-        if x >= OPERATIONS_BUILT:
-            if not self._told_ops:
-                self._told_ops = True
-                self.log("Smear, Pulse, Scatter and Regenerate (columns 5-8) arrive in the next "
-                         "milestone. Columns 1-4 are Original, Freeze, Stretch and Pitch.")
-            return
         velocity = max(1, min(127, int(event.value or 100))) / 127
         self.apply_operation(band, x, velocity)
         self.pressing[key] = (band, x)
@@ -355,7 +360,7 @@ class Prism(Instrument):
         else:
             self._refreeze.pop(band, None)
             self.host.set_from_screen(f"prism.op_{n}", op)
-        if not self._told_hold and op in (1, 2, 3):
+        if not self._told_hold and op > 0:
             self._told_hold = True
             self.log(f"Band {n} ({BAND_NAMES[band]}): {OPERATIONS[op]}. Press harder for more; it stays on "
                      "when you let go. Press Original in that row to undo it.")
@@ -415,7 +420,7 @@ class Prism(Instrument):
             if tap:
                 self.layer2 = not self.layer2
                 self.log("Knob layer 2 (top knobs): strips 1-4 Source level, Output level, Band shift, "
-                         "Sound speed; strip 8 band 8 level. Tap Shift to go back." if self.layer2
+                         "Sound speed; strip 5 Tempo; strip 8 band 8 level. Tap Shift to go back." if self.layer2
                          else "Knob layer 1: the top knobs are each band's intensity.")
 
     @property
@@ -575,7 +580,7 @@ class Prism(Instrument):
         if ops:
             lines.append("Operations: " + ", ".join(ops))
         if self.second_layer:
-            lines.append("KNOB LAYER 2 (top knobs): Source level, Output level, Band shift, Sound speed / band 8 level")
+            lines.append("KNOB LAYER 2 (top knobs): Source level, Output level, Band shift, Sound speed, Tempo / band 8 level")
         if self.solo_armed:
             lines.append("Solo: tap a band to solo it")
         lines.append("")

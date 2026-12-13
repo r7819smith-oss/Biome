@@ -28,9 +28,11 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 		g1 = 1, g2 = 1, g3 = 1, g4 = 1, g5 = 1, g6 = 1, g7 = 1, g8 = 1,
 		p1 = 0, p2 = 0, p3 = 0, p4 = 0, p5 = 0, p6 = 0, p7 = 0, p8 = 0,
 		op1 = 0, op2 = 0, op3 = 0, op4 = 0, op5 = 0, op6 = 0, op7 = 0, op8 = 0,
-		it1 = 0.5, it2 = 0.5, it3 = 0.5, it4 = 0.5, it5 = 0.5, it6 = 0.5, it7 = 0.5, it8 = 0.5|
+		it1 = 0.5, it2 = 0.5, it3 = 0.5, it4 = 0.5, it5 = 0.5, it6 = 0.5, it7 = 0.5, it8 = 0.5,
+		mv1 = 0.5, mv2 = 0.5, mv3 = 0.5, mv4 = 0.5, mv5 = 0.5, mv6 = 0.5, mv7 = 0.5, mv8 = 0.5,
+		tempo = 100|
 	var sample, live, src, n, ph, edge, mult, fc, rest, bands, split, lo, hi, gains, pans,
-		inLevels, outLevels, outs, sum, env, sig, ops, its, worked;
+		inLevels, outLevels, outs, sum, env, sig, ops, its, mvs, worked, fbIn, fbOut, beat;
 	n = BufFrames.kr(buf);
 	ph = Phasor.ar(0, rate.clip(0.25, 2) * BufRateScale.kr(buf), 0, n.max(1));
 	// the ends of the loop fade over 20 ms so the join does not click
@@ -67,17 +69,26 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 		(b - 2..0).do { |i| bands[b] = BAllPass.ar(bands[b], fc[i], 1.4142) };
 	};
 
-	// Operations (PR-B), one per band: 0 Original, 1 Freeze, 2 Stretch, 3 Pitch shift (4-7 are
-	// for later and pass the band through). `it` 0-1 is the intensity (the pad's pressure).
-	// Every band always has the same chain (a four-second ring buffer being written, a
-	// granular reader and a spectral freezer), so the cost does not depend on the settings.
+	// Operations, one per band: 0 Original, 1 Freeze, 2 Stretch, 3 Pitch shift (PR-B); 4 Smear,
+	// 5 Pulse, 6 Scatter, 7 Regenerate (PR-C). `it` 0-1 is the intensity (the pad's pressure) and
+	// `mv` 0-1 the operation's movement (Pulse: the rate; Scatter: how far pitches stray;
+	// Regenerate: the delay time; the others ignore it). Every band always has the same chain
+	// (a ring buffer being written, two granular readers, two spectral processors and a feedback
+	// delay), and the operation only chooses what is heard, so the cost does not depend on the
+	// settings.
+	fbOut = [];
 	ops = [op1, op2, op3, op4, op5, op6, op7, op8];
 	its = [it1, it2, it3, it4, it5, it6, it7, it8];
+	mvs = [mv1, mv2, mv3, mv4, mv5, mv6, mv7, mv8];
+	fbIn = LocalIn.ar(16);                       // each band's delayed output, for Regenerate
+	beat = Phasor.ar(0, tempo.clip(30, 240) / 60 / SampleRate.ir, 0, 4);     // four beats, then round
 	worked = bands.collect { |b, i|
 		var m = (b[0] + b[1]) * 0.5;
 		var op = ops[i].round.clip(0, 7);
 		var it = Lag.kr(its[i].clip(0, 1), 0.05);
+		var mv = Lag.kr(mvs[i].clip(0, 1), 0.05);
 		var isFrz = (op |==| 1), isStr = (op |==| 2), isPch = (op |==| 3);
+		var isSme = (op |==| 4), isPul = (op |==| 5), isSca = (op |==| 6), isReg = (op |==| 7);
 		var n = 262144;                                     // frames of the ring buffer
 		var lb = LocalBuf(n, 1).clear;
 		var wp = Phasor.ar(0, 1, 0, n);
@@ -97,16 +108,54 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 		var ref = Lag.kr(A2K.kr(BufRd.ar(1, lb, ptr * n, 0, 1).squared), 0.2).sqrt;
 		var got = Lag.kr(A2K.kr(raw.squared), 0.2).sqrt;
 		var g = raw * Lag.kr((ref / (got + 0.0001)).clip(0.25, 8), 0.1);
+		// Scatter: short grains read from anywhere in the last two seconds, each with its own
+		// pitch (as far as `mv` allows, up to a fifth either way); the left and the right are two
+		// separate readers, so the grains land at different places in the stereo picture.
+		var scat = { |seed|
+			var jit = LFNoise0.ar(50);
+			var sptr = (wp - ((0.4 + ((jit * 0.5 + 0.5) * 1.6 * it)) * SampleRate.ir)).wrap(0, n) / n;
+			var sfs = 2 ** (LFNoise0.kr(50) * mv * (7 / 12));
+			var sraw = Warp1.ar(1, lb, sptr, sfs, 0.06, -1, 4, 0.3, 2);
+			var sref = Lag.kr(A2K.kr(BufRd.ar(1, lb, sptr * n, 0, 1).squared), 0.2).sqrt;
+			var sgot = Lag.kr(A2K.kr(sraw.squared), 0.2).sqrt;
+			sraw * Lag.kr((sref / (sgot + 0.0001)).clip(0.25, 8), 0.1)
+		};
+		var sc = [scat.value(1), scat.value(2)];
 		// Freeze: an FFT whose magnitudes are held, with the phases re-scrambled each frame so
 		// the held sound is a steady tone, not a stutter.
 		var ch = FFT(LocalBuf(2048), m, 0.5, 1);
 		var ch2 = PV_MagFreeze(ch, isFrz * (it > 0.02));
 		var ch3 = PV_Diffuser(ch2, Impulse.kr(35));
 		var f = IFFT(ch3, 1);
+		// Smear: the magnitudes are blurred across neighbouring bins (up to 48), phases kept.
+		var sch = FFT(LocalBuf(2048), m, 0.5, 1);
+		var sch2 = PV_MagSmear(sch, (it * 48).clip(0, 48));
+		var sme0 = IFFT(sch2, 1);
+		// blurring the magnitudes loses level (most for a steady tone), so it is brought back to
+		// the band's own level (measured RMS, limited to a quarter and twenty times)
+		var sme = sme0 * Lag.kr((Lag.kr(A2K.kr(m.squared), 0.3).sqrt / (Lag.kr(A2K.kr(sme0.squared), 0.3).sqrt + 0.0001)).clip(0.25, 20), 0.2);
+		// Pulse: the band is gated in time with the tempo; `mv` picks 1, 2, 3, 4, 6 or 8 pulses
+		// a beat, each band a little later than the one below so the gates cascade; `it` is depth.
+		var steps = Select.kr((mv * 5.999).floor, [1, 2, 3, 4, 6, 8]);
+		var x = (beat * steps) + (i / 8);
+		var open = (x - x.floor) < 0.5;
+		var gate = LagUD.ar(open, 0.003, 0.012);
+		var pulse = 1 - (isPul * it * (1 - gate));
+		// Regenerate: the band feeds back through a delay (`mv`: 20 ms to 600 ms); `it` is how
+		// much comes back (up to 0.9, softly clipped, made up so a steady tone is not louder).
+		var fbk = Lag.kr(isReg * it * 0.9, 0.1);
+		var y = b + (fbIn[[2 * i, (2 * i) + 1]] * fbk);
+		var dt = (0.02 * (30 ** mv)) - 0.0015;
+		var yc = (y * (1 - (fbk * fbk)).sqrt).tanh;
 		var wF = Lag.kr(isFrz * (it * 8).clip(0, 1), 0.1);
 		var wG = Lag.kr((isStr * (it * 8).clip(0, 1)) + (isPch * (((it - 0.5).abs * 16).clip(0, 1))), 0.1);
-		(b * (1 - wF - wG)) + ((((f * 2.2) * wF) + (g * wG)) ! 2)
+		var wS = Lag.kr(isSme * (it * 8).clip(0, 1), 0.1);
+		var wC = Lag.kr(isSca * (it * 8).clip(0, 1), 0.1);
+		fbOut = fbOut.add(LeakDC.ar(DelayC.ar(y, 0.7, dt.max(0.0)).tanh));
+		(yc * pulse * (1 - wF - wG - wS - wC))
+			+ ((((f * 2.2) * wF) + (g * wG) + (sme * wS)) ! 2) + (sc * wC)
 	};
+	LocalOut.ar(fbOut.flat);
 
 	gains = [g1, g2, g3, g4, g5, g6, g7, g8];
 	pans = [p1, p2, p3, p4, p5, p6, p7, p8];

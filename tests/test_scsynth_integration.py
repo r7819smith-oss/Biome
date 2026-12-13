@@ -284,7 +284,7 @@ class ScsynthIntegrationTests(unittest.TestCase):
         return max(readings[1:] or readings)
 
     def test_prism_operations_sound_stay_bounded_and_have_a_fixed_cost(self):
-        """PR-B: Freeze, Stretch and Pitch shift on every band are heard, stay under the
+        """PR-B, PR-C: every operation on every band is heard, stay under the
         ceiling, and cost about the same as Original (every band always runs the same chain).
         The CPU figures are the cloud's (JACK dummy), only a rough guide."""
         from pathlib import Path
@@ -298,10 +298,11 @@ class ScsynthIntegrationTests(unittest.TestCase):
         time.sleep(1.5)
         base = self.dsp()
         figures = {"Original": base}
-        for name, op, it in (("Freeze", 1, 1.0), ("Stretch", 2, 0.6), ("Pitch up", 3, 1.0), ("Pitch down", 3, 0.0)):
-            args = {}
+        for name, op, it in (("Freeze", 1, 1.0), ("Stretch", 2, 0.6), ("Pitch up", 3, 1.0), ("Pitch down", 3, 0.0),
+                             ("Smear", 4, 0.8), ("Pulse", 5, 1.0), ("Scatter", 6, 0.8), ("Regenerate", 7, 1.0)):
+            args = {"tempo": 120}
             for i in range(1, 9):
-                args.update({f"op{i}": op, f"it{i}": it})
+                args.update({f"op{i}": op, f"it{i}": it, f"mv{i}": 0.5})
             self.engine.synth_set(node, args)
             time.sleep(1.5)
             self.assertTrue(self.wait_for_output(lambda level: level > 0.001, timeout=4), f"{name} is heard")

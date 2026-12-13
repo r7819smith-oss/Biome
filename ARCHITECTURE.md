@@ -1030,6 +1030,10 @@ plus 8 FFT buffers: about 9 MB of the 64 MB real-time memory; with scsynth's def
 buffers fail to allocate), a Warp1 reader (Stretch: reader lags a growing amount up to 3 s;
 Pitch: freqScale), levelled to the sound it reads (RMS of the ring buffer at the same place), and
 an FFT freezer (PV_MagFreeze then PV_Diffuser); the operation only chooses the mix, so the cost is fixed.
+PRISM PR-C (0.9.0a4): each band also has a second FFT (PV_MagSmear), two mono Warp1 scatter readers
+(Warp1 needs a buffer with as many channels as its numChannels, so stereo scatter is two readers), a
+tempo-synced gate from one shared Phasor, and a feedback delay: one LocalIn(16)/LocalOut(16) pair
+carries the eight stereo delayed signals (a synth has a single local bus space).
 
 RESONANCE RS-B (0.8.0a2): coupling runs on the control thread as a bounded queue of
 sympathetic strikes (4 hops, 0.2 s refractory per object, 16 a second, 32 queued), never as

@@ -1,5 +1,5 @@
 {
-  "_note": "PRISM mapping (Stage 6; PR-A 0.9.0a1, PR-B 0.9.0a3; plan approved by Roy 2026-12-12). Pads: rows are bands (the top row is the highest, the bottom the lowest); columns are operations: 1 Original, 2 Freeze, 3 Stretch, 4 Pitch (5-8 Smear, Pulse, Scatter, Regenerate arrive in PR-C). A pad's velocity sets the intensity, pressure changes it while held, the operation stays on until Original is pressed in that row. Pitch: the middle intensity is no shift; pressure shifts up, Shift (Pro MK3 top left corner) held shifts down. The row under the grid (track_select_1-8) mutes bands 1-8. Solo (Pro MK3 left_4) held + a row pad latches a solo on that band. Clear (Pro MK3 left_3, Launch Control lower 3) brings every band back. Launch Control: faders 1-7 are the levels of bands 1-7 (fader 8 is master volume, global.json); top knobs of strips 1-8 are the bands' operation intensity; bottom knobs of strips 1-8 are the bands' stereo positions; the middle row is kept for the operations' movement controls (PR-C). Shift (held, or a quick tap latches) gives the top knobs a second layer: strips 1-4 Source level, Output level, Band shift, Sound speed; strip 8 band 8's level. Upper buttons 1-8 mute bands 1-8; lower 1 Sound (the looped library sound) on/off, lower 2 Line in on/off (off at every start; headphones advised), lower 3 Clear. Shared controls are in global.json.",
+  "_note": "PRISM mapping (Stage 6; PR-A 0.9.0a1, PR-B 0.9.0a3; plan approved by Roy 2026-12-12). Pads: rows are bands (the top row is the highest, the bottom the lowest); columns are operations: 1 Original, 2 Freeze, 3 Stretch, 4 Pitch 5 Smear, 6 Pulse, 7 Scatter, 8 Regenerate (PR-C, 0.9.0a4). A pad's velocity sets the intensity, pressure changes it while held, the operation stays on until Original is pressed in that row. Pitch: the middle intensity is no shift; pressure shifts up, Shift (Pro MK3 top left corner) held shifts down. The row under the grid (track_select_1-8) mutes bands 1-8. Solo (Pro MK3 left_4) held + a row pad latches a solo on that band. Clear (Pro MK3 left_3, Launch Control lower 3) brings every band back. Launch Control: faders 1-7 are the levels of bands 1-7 (fader 8 is master volume, global.json); top knobs of strips 1-8 are the bands' operation intensity; bottom knobs of strips 1-8 are the bands' stereo positions; the middle knobs are each band's Movement (Pulse rate, Scatter pitch stray, Regenerate delay time). Shift (held, or a quick tap latches) gives the top knobs a second layer: strips 1-4 Source level, Output level, Band shift, Sound speed; strip 5 Tempo; strip 8 band 8's level. Upper buttons 1-8 mute bands 1-8; lower 1 Sound (the looped library sound) on/off, lower 2 Line in on/off (off at every start; headphones advised), lower 3 Clear. Shared controls are in global.json.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -178,6 +178,94 @@
         "row": 3,
         "strip": 8,
         "parameter": "prism.pos_8",
+        "colour": [
+          245,
+          150,
+          195
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 1,
+        "parameter": "prism.mv_1",
+        "colour": [
+          150,
+          70,
+          215
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 2,
+        "parameter": "prism.mv_2",
+        "colour": [
+          85,
+          100,
+          235
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 3,
+        "parameter": "prism.mv_3",
+        "colour": [
+          60,
+          170,
+          235
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 4,
+        "parameter": "prism.mv_4",
+        "colour": [
+          55,
+          210,
+          170
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 5,
+        "parameter": "prism.mv_5",
+        "colour": [
+          160,
+          220,
+          70
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "prism.mv_6",
+        "colour": [
+          240,
+          195,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 7,
+        "parameter": "prism.mv_7",
+        "colour": [
+          240,
+          125,
+          70
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 8,
+        "parameter": "prism.mv_8",
         "colour": [
           245,
           150,
