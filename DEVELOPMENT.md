@@ -2,6 +2,14 @@
 
 ## Current milestone
 
+**PRISM PR-B: Freeze, Stretch, Pitch shift (0.9.0a3), WAITING FOR ROY'S TEST (TESTING.md "PR-B").**
+Roy approved PR-A (0.9.0a2) on 2026-12-13. Built: per-band operations (pad columns 1-4), velocity and
+pressure intensity, Shift knob layer (top knobs are intensity now; Source level, Output level, Band
+shift, Sound speed, band 8 level moved to layer 2), Solo on Pro MK3 left_4. Cloud checks: unit tests,
+offline renders (levels within 3 dB, pitch accurate), a real-server test of every operation (bounded)
+and CPU (about 5% in the cloud for every operation; the mini is the real check). RESONANCE live-input
+question (same In.ar ordering bug as PRISM PR-A) is still open with Roy.
+
 **PRISM PR-A: separation (0.9.0a2; a1 had a silent line in, fixed with InFeedback), WAITING FOR ROY'S TEST (TESTING.md "PR-A").** Branch
 claude/project-thread-k4px0j, off RESONANCE 0.8.0 (o4asuv). Roy approved the PRISM proposal on
 2026-12-12 and added line-in running as well as, or instead of, the instruments (source switches:

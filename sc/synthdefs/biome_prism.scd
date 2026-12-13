@@ -26,9 +26,11 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 		s_sample = 1, s_live = 0, s_lens = 0, lens_bus = 0, buf = 0, rate = 1, in_level = 0.5,
 		amp = 0.7, shift = 0.5,
 		g1 = 1, g2 = 1, g3 = 1, g4 = 1, g5 = 1, g6 = 1, g7 = 1, g8 = 1,
-		p1 = 0, p2 = 0, p3 = 0, p4 = 0, p5 = 0, p6 = 0, p7 = 0, p8 = 0|
+		p1 = 0, p2 = 0, p3 = 0, p4 = 0, p5 = 0, p6 = 0, p7 = 0, p8 = 0,
+		op1 = 0, op2 = 0, op3 = 0, op4 = 0, op5 = 0, op6 = 0, op7 = 0, op8 = 0,
+		it1 = 0.5, it2 = 0.5, it3 = 0.5, it4 = 0.5, it5 = 0.5, it6 = 0.5, it7 = 0.5, it8 = 0.5|
 	var sample, live, src, n, ph, edge, mult, fc, rest, bands, split, lo, hi, gains, pans,
-		inLevels, outLevels, outs, sum, env, sig;
+		inLevels, outLevels, outs, sum, env, sig, ops, its, worked;
 	n = BufFrames.kr(buf);
 	ph = Phasor.ar(0, rate.clip(0.25, 2) * BufRateScale.kr(buf), 0, n.max(1));
 	// the ends of the loop fade over 20 ms so the join does not click
@@ -65,10 +67,51 @@ SynthDef(\biome_prism, { |out = 0, gate = 1, in_bus = 0, clock_bus = 0, attack =
 		(b - 2..0).do { |i| bands[b] = BAllPass.ar(bands[b], fc[i], 1.4142) };
 	};
 
+	// Operations (PR-B), one per band: 0 Original, 1 Freeze, 2 Stretch, 3 Pitch shift (4-7 are
+	// for later and pass the band through). `it` 0-1 is the intensity (the pad's pressure).
+	// Every band always has the same chain (a four-second ring buffer being written, a
+	// granular reader and a spectral freezer), so the cost does not depend on the settings.
+	ops = [op1, op2, op3, op4, op5, op6, op7, op8];
+	its = [it1, it2, it3, it4, it5, it6, it7, it8];
+	worked = bands.collect { |b, i|
+		var m = (b[0] + b[1]) * 0.5;
+		var op = ops[i].round.clip(0, 7);
+		var it = Lag.kr(its[i].clip(0, 1), 0.05);
+		var isFrz = (op |==| 1), isStr = (op |==| 2), isPch = (op |==| 3);
+		var n = 262144;                                     // frames of the ring buffer
+		var lb = LocalBuf(n, 1).clear;
+		var wp = Phasor.ar(0, 1, 0, n);
+		var wr = BufWr.ar(m, lb, wp);
+		// Stretch: the reader follows the writer more slowly (1 down to a sixteenth); how far
+		// it has fallen behind grows until three seconds, then it starts again near live.
+		// Pitch shift: the grains are read faster or slower (it 0.5 is no shift, 1 is an octave up).
+		var r = 1 + (isStr * ((1 / (1 + (it * 15))) - 1));
+		var fs = 2 ** (isPch * ((it - 0.5) * 2));
+		var reset = HPZ1.kr(op).abs > 0;
+		var lag = Phasor.ar(K2A.ar(reset), (1 - r) / SampleRate.ir, 0, 3.0);
+		var ptr = (wp - ((0.35 + lag) * SampleRate.ir)).wrap(0, n) / n;
+		var raw = Warp1.ar(1, lb, ptr, fs, 0.1, -1, 4, 0.1, 2);
+		// Warp1's level depends on how alike its overlapping grains are (a steady tone adds up,
+		// noise does not), so it is brought to the level of the sound it is reading, measured (RMS)
+		// from the ring buffer at the same place (limited to a quarter and eight times).
+		var ref = Lag.kr(A2K.kr(BufRd.ar(1, lb, ptr * n, 0, 1).squared), 0.2).sqrt;
+		var got = Lag.kr(A2K.kr(raw.squared), 0.2).sqrt;
+		var g = raw * Lag.kr((ref / (got + 0.0001)).clip(0.25, 8), 0.1);
+		// Freeze: an FFT whose magnitudes are held, with the phases re-scrambled each frame so
+		// the held sound is a steady tone, not a stutter.
+		var ch = FFT(LocalBuf(2048), m, 0.5, 1);
+		var ch2 = PV_MagFreeze(ch, isFrz * (it > 0.02));
+		var ch3 = PV_Diffuser(ch2, Impulse.kr(35));
+		var f = IFFT(ch3, 1);
+		var wF = Lag.kr(isFrz * (it * 8).clip(0, 1), 0.1);
+		var wG = Lag.kr((isStr * (it * 8).clip(0, 1)) + (isPch * (((it - 0.5).abs * 16).clip(0, 1))), 0.1);
+		(b * (1 - wF - wG)) + ((((f * 2.2) * wF) + (g * wG)) ! 2)
+	};
+
 	gains = [g1, g2, g3, g4, g5, g6, g7, g8];
 	pans = [p1, p2, p3, p4, p5, p6, p7, p8];
 	inLevels = bands.collect { |b| Amplitude.kr((b[0] + b[1]) * 0.5, 0.01, 0.3) };
-	outs = bands.collect { |b, i|
+	outs = worked.collect { |b, i|
 		var g = Lag.kr(gains[i].clip(0, 1), 0.05);
 		var p = Lag.kr(pans[i].clip(-1, 1), 0.1);
 		var m = (b[0] + b[1]) * 0.5;

@@ -528,8 +528,9 @@ class InstrumentPicture(QWidget):
     def _prism(self, p: QPainter, r: QRectF) -> None:
         """PRISM: eight bands side by side, low to high. Behind each, the level of the
         source in that band (an outline); in front, what comes out (filled, in the band's
-        colour); muted bands are grey, solo bands carry an S. Under each: its number and the
-        edges in Hz, with its stereo position as a dot on a line. Tap a band to mute it."""
+        colour); muted bands are grey, solo bands carry an S, a band with an operation shows it
+        and its intensity at the top. Under each: its number and the edges in Hz, with its stereo
+        position as a dot on a line. Tap a band to mute it; tap under it to step its operation."""
         v = self.visual
         left, top, w, h, label_h = self._prism_areas(r)
         colours = v.get("colours", ())
@@ -542,7 +543,8 @@ class InstrumentPicture(QWidget):
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(QRectF(left, top, w * 8, h + label_h), w * 0.2, w * 0.2)
         p.setFont(_font(theme.BASE_FONT * 0.8 * self.scale))
-        for i, src, out, muted, solo, pos, level in v.get("bands", ()):
+        ops = v.get("ops", ())
+        for i, src, out, muted, solo, pos, level, op, it in v.get("bands", ()):
             c = colours[i] if i < len(colours) else (200, 200, 200)
             x = left + i * w
             bar = QRectF(x + w * 0.14, top + w * 0.1, w * 0.72, h - w * 0.1)
@@ -571,6 +573,14 @@ class InstrumentPicture(QWidget):
                 p.setPen(QColor(theme.ACCENT) if solo else QColor(220, 80, 80))
                 p.drawText(QRectF(bar.left(), bar.top(), bar.width(), w * 0.4), Qt.AlignCenter,
                            "S" if solo else "M")
+            if op and op < len(ops):                   # PR-B: the operation, and how much, at the top
+                p.setPen(QColor(theme.ACCENT))
+                p.drawText(QRectF(bar.left(), bar.top() + w * 0.3, bar.width(), w * 0.3), Qt.AlignCenter, ops[op])
+                p.drawText(QRectF(bar.left(), bar.top() + w * 0.58, bar.width(), w * 0.3), Qt.AlignCenter,
+                           f"{it * 24 - 12:+.0f} st" if op == 3 else f"{it:.0%}")
+                p.setPen(QPen(QColor(base[0], base[1], base[2]), max(2.0, 3 * self.scale)))
+                p.setBrush(Qt.NoBrush)
+                p.drawRoundedRect(bar, w * 0.08, w * 0.08)
             # labels: number, edges, position
             y0 = top + h + w * 0.02
             p.setPen(QColor(theme.TEXT))
@@ -783,8 +793,10 @@ class InstrumentPicture(QWidget):
         if "prism" in self.visual:                    # PR-A: a tap on a band
             left, top, w, h, label_h = self._prism_areas(QRectF(self.rect()).adjusted(1, 1, -1, -1))
             i = int((pos.x() - left) // w)
-            if 0 <= i < 8 and top <= pos.y() <= top + h + label_h:
-                self.touched.emit("band", i)
+            if 0 <= i < 8 and top <= pos.y() <= top + h:
+                self.touched.emit("band", i)                 # a tap on the bar mutes it
+            elif 0 <= i < 8 and top + h < pos.y() <= top + h + label_h:
+                self.touched.emit("operation", i)            # a tap under it: its next operation
             return
         cell = self._cell_at(pos)
         if cell is not None:

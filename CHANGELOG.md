@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 0.9.0a3 (PRISM PR-B: Freeze, Stretch, Pitch shift, 2026-12-13)
+
+- Roy approved PR-A (0.9.0a2). New: each band has an operation, chosen by the Launchpad pad
+  column (1 Original, 2 Freeze, 3 Stretch, 4 Pitch; 5-8 wait for PR-C). Velocity sets the
+  intensity, pressure changes it while the pad is held, and the operation stays on after you let go
+  (Original undoes it; Freeze pressed on a frozen band takes a new picture). Pitch: the middle
+  intensity is no shift, pressure goes up to an octave, Shift (Pro MK3 top left) held goes down.
+- Freeze: an FFT whose magnitudes are held, phases re-scrambled each frame so it is a steady tone.
+  Stretch: the band is played back from a ring buffer more slowly (up to sixteen times; the reader
+  starts again near live after three seconds). Pitch shift: the same granular reader, plus or
+  minus an octave. Every band always runs the same chain, so the cost does not depend on the
+  settings. Wet levels are matched to the dry (within about 3 dB; offline render), pitch is accurate
+  (440 Hz becomes 879 and 221 Hz).
+- Launch Control: top knobs of strips 1-8 are the bands' intensity. Shift (held, or a quick tap
+  latches it) gives the top knobs Source level, Output level, Band shift, Sound speed (strips 1-4) and
+  band 8's level (strip 8). These moved from the top knobs of 0.9.0a1. Solo is now Pro MK3 left_4 held +
+  a row pad (the left pad is Original now).
+- Picture: the operation and its intensity at the top of each band; tap under a band to step its
+  operation (Original, Freeze, Stretch, Pitch). Pad lights: each row shows its chosen operation.
+- Each PRISM synth uses about 9 MB of the server's real-time memory (a ring buffer per band;
+  BIOME starts scsynth with 64 MB).
+- CPU in the cloud (JACK dummy, a rough guide): about 5% with every band on Original, Freeze,
+  Stretch or Pitch alike. The mini is the real check: read DSP on the System page.
+
 ## 0.9.0a2 (PRISM PR-A fix: the line in goes through the bands, 2026-12-13)
 
 - Roy tested 0.9.0a1: the line in was heard only through dry monitoring and did not reach the

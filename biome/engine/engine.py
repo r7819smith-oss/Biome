@@ -373,7 +373,9 @@ class AudioEngine:
         "s_sample": (0.0, 1.0), "s_live": (0.0, 1.0), "s_lens": (0.0, 1.0),
         "lens_bus": (0, 4096), "buf": (100, 899), "rate": (0.25, 2.0), "in_level": (0.0, 1.0),
         "amp": (0.0, 1.0), "shift": (0.0, 1.0), "attack": (0.05, 30.0), "release": (0.05, 30.0),
-        **{f"g{i}": (0.0, 1.0) for i in range(1, 9)}, **{f"p{i}": (-1.0, 1.0) for i in range(1, 9)}}
+        **{f"g{i}": (0.0, 1.0) for i in range(1, 9)}, **{f"p{i}": (-1.0, 1.0) for i in range(1, 9)},
+        # PR-B: each band's operation (0 Original, 1 Freeze, 2 Stretch, 3 Pitch shift) and intensity
+        **{f"op{i}": (0, 7) for i in range(1, 9)}, **{f"it{i}": (0.0, 1.0) for i in range(1, 9)}}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses

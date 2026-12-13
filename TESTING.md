@@ -169,6 +169,29 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PR-B PRISM operations on the Mac mini (0.9.0a3)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.9.0a3. Choose PRISM. Use the looped sound first, then the line in (headphones).
+
+1. Launchpad: each row is a band (bottom lowest). Columns 1-4 are Original, Freeze, Stretch, Pitch; the chosen one is bright. Press Freeze on a row: that band's sound holds as a steady tone. Hit harder: more of it (velocity), then press harder while holding (pressure). Let go: it stays. Original in that row undoes it. Press Freeze again on a frozen band: it takes a new picture.
+2. Stretch: the band slows (up to sixteen times). Does it sound like slow motion, not just a delay? Do not worry about the restart every few seconds at high intensity, tell me if it bothers you.
+3. Pitch: pressure shifts up, up to an octave; hold Shift (top left corner) while pressing for down. Does it follow cleanly? Is the delay (about a third of a second) a problem with the line in?
+4. Launch Control: top knobs of strips 1-8 trim each band's intensity (the middle of Pitch is no shift). Hold Shift (or tap it to latch): strips 1-4 are Source level, Output level, Band shift, Sound speed; strip 8 band 8's level. Faders 1-7 levels, bottom knobs positions.
+5. Solo is now Pro MK3 left_4 held + a row pad (latches); the row under the grid mutes; Clear resets everything including operations.
+6. Screen: tap a bar to mute, tap under a bar to step its operation. The picture shows the operation and its intensity.
+7. CPU: System page DSP with all eight bands on Freeze, then Stretch, then Pitch, plus MYCELIUM in the background. Please tell me the numbers (cloud shows about 5% for PRISM alone, the same for every operation).
+8. Look for: clicks or dropouts when changing operations, harshness (Freeze on the top band), level jumps between Original and an operation, anything unstable with the line in.
+
+Not built yet (by plan): Smear, Pulse, Scatter, Regenerate (PR-C), the Instrument source (PR-D), scenes and the phone page for PRISM (PR-E).
+
 ## PR-A PRISM separation on the Mac mini (0.9.0a1, line-in fix 0.9.0a2)
 
 Deploy on the MacBook, each on its own line:

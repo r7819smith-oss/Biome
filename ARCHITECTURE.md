@@ -1025,6 +1025,11 @@ levels 20 times a second on `/biome/prism` (engine `prism_levels`, read by the c
 for the lights and the picture). Lane use: PRISM uses one lane like every instrument; as a lens
 (PR-D) it will only read another lane's bus (no change to that lane's level), which keeps the coming
 mixer stage simple. The synth is a single, fixed-cost chain whatever the settings.
+PRISM PR-B (0.9.0a3): each band runs a ring buffer (LocalBuf, 262144 frames, about 1 MB, 8 of them
+plus 8 FFT buffers: about 9 MB of the 64 MB real-time memory; with scsynth's default 8 MB the
+buffers fail to allocate), a Warp1 reader (Stretch: reader lags a growing amount up to 3 s;
+Pitch: freqScale), levelled to the sound it reads (RMS of the ring buffer at the same place), and
+an FFT freezer (PV_MagFreeze then PV_Diffuser); the operation only chooses the mix, so the cost is fixed.
 
 RESONANCE RS-B (0.8.0a2): coupling runs on the control thread as a bounded queue of
 sympathetic strikes (4 hops, 0.2 s refractory per object, 16 a second, 32 queued), never as

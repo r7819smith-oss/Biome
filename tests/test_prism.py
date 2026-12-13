@@ -113,39 +113,9 @@ class PrismTests(Base):
         self.tick()
         self.assertEqual(self.last_set()["g8"], 0.0)
 
-    def test_holding_the_left_pad_of_a_row_solos_that_band(self):
-        self.p.activate()
-        self.tick()
-        self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))        # the bottom row is band 1
-        self.tick()
-        sent = self.p._sent
-        self.assertEqual(sent["g1"], 1.0)
-        for i in range(2, BANDS + 1):
-            self.assertEqual(sent[f"g{i}"], 0.0)
-        self.s.handle(ev(LPP, "release", "pad", 0, 0, 7))
-        self.tick()
-        for i in range(1, BANDS + 1):
-            self.assertEqual(self.p._sent[f"g{i}"], 1.0)
-
-    def test_a_solo_overrides_a_mute(self):
-        self.p.activate()
-        self.press(LPP, "track_select_1")
-        self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
-        self.tick()
-        self.assertEqual(self.p._sent["g1"], 1.0)
-
     def test_top_row_is_the_highest_band(self):
         self.assertEqual(band_of_row(0), 7)
         self.assertEqual(band_of_row(7), 0)
-
-    def test_other_columns_wait_for_the_next_milestone(self):
-        self.p.activate()
-        self.tick()
-        before = len(self.engine.of("synth_set"))
-        self.s.handle(ev(LPP, "press", "pad", 100, 3, 2))
-        self.tick()
-        self.assertEqual(len(self.engine.of("synth_set")), before)
-        self.assertTrue(any("next milestones" in m for m in self.logged))
 
     def test_band_levels_are_tapered_and_positions_pass_through(self):
         self.p.activate()
@@ -282,6 +252,164 @@ class PrismTests(Base):
 
     def test_band_colours_are_spectral_and_distinct(self):
         self.assertEqual(len(set(BAND_COLOURS)), BANDS)
+
+
+    # PR-B: operations -------------------------------------------------------------
+
+    def ops(self):
+        return [int(self.p.params.value(f"prism.op_{i}")) for i in range(1, 9)]
+
+    def test_a_pad_column_chooses_the_bands_operation_and_velocity_its_intensity(self):
+        self.tick()
+        self.s.handle(ev(LPP, "press", "pad", 127, 1, 7))          # bottom row = band 1, column 2 = Freeze
+        self.tick()
+        self.assertEqual(self.ops()[0], 1)
+        self.assertEqual(self.p._sent["op1"], 1.0)
+        self.assertEqual(self.p._sent["it1"], 1.0)
+        self.s.handle(ev(LPP, "release", "pad", 0, 1, 7))
+        self.tick()
+        self.assertEqual(self.p._sent["op1"], 1.0, "the operation stays on when the pad is let go")
+        self.s.handle(ev(LPP, "press", "pad", 64, 2, 0))           # top row = band 8, column 3 = Stretch
+        self.tick()
+        self.assertEqual(self.ops()[7], 2)
+        self.assertAlmostEqual(self.p._sent["it8"], 64 / 127, places=2)
+
+    def test_pressure_changes_the_intensity_while_held(self):
+        self.s.handle(ev(LPP, "press", "pad", 40, 2, 5))           # band 3, Stretch
+        self.s.handle(ev(LPP, "pressure", "pad", 120, 2, 5))
+        self.tick()
+        self.assertAlmostEqual(self.p._sent["it3"], 120 / 127, places=2)
+        self.s.handle(ev(LPP, "release", "pad", 0, 2, 5))
+        self.s.handle(ev(LPP, "pressure", "pad", 10, 2, 5))
+        self.tick()
+        self.assertAlmostEqual(self.p._sent["it3"], 120 / 127, places=2, msg="no pressure effect after release")
+
+    def test_channel_pressure_follows_the_pad_held(self):
+        self.s.handle(ev("Launchpad X", "press", "pad", 40, 1, 4))
+        self.s.handle(ev("Launchpad X", "pressure", "pads", 100))
+        self.tick()
+        self.assertAlmostEqual(self.p._sent["it4"], 100 / 127, places=2)
+
+    def test_pitch_goes_up_with_pressure_and_down_with_shift(self):
+        self.s.handle(ev(LPP, "press", "pad", 127, 3, 6))          # band 2, Pitch
+        self.tick()
+        self.assertEqual(self.p._sent["op2"], 3.0)
+        self.assertEqual(self.p._sent["it2"], 1.0, "full pressure: an octave up")
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LPP, "press", "pad", 127, 3, 5))          # band 3, with Shift held
+        self.tick()
+        self.assertEqual(self.p._sent["it3"], 0.0, "an octave down")
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+
+    def test_a_soft_press_still_does_something(self):
+        self.s.handle(ev(LPP, "press", "pad", 1, 1, 7))
+        self.tick()
+        self.assertGreaterEqual(self.p._sent["it1"], 0.2)
+
+    def test_original_undoes_an_operation(self):
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.s.handle(ev(LPP, "release", "pad", 0, 2, 7))
+        self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
+        self.tick()
+        self.assertEqual(self.p._sent["op1"], 0.0)
+
+    def test_freeze_on_a_frozen_band_takes_a_new_picture(self):
+        self.s.handle(ev(LPP, "press", "pad", 100, 1, 7))
+        self.s.handle(ev(LPP, "release", "pad", 0, 1, 7))
+        self.tick()
+        self.s.handle(ev(LPP, "press", "pad", 100, 1, 7))
+        self.tick()
+        self.assertEqual(self.p._sent["op1"], 0.0, "briefly off so the freeze lets go")
+        for _ in range(12):
+            self.tick(2)
+            self.now += 0.02
+        self.tick()
+        self.assertEqual(self.p._sent["op1"], 1.0, "then frozen again")
+
+    def test_columns_five_to_eight_wait_for_the_next_milestone(self):
+        self.tick()
+        before = dict(self.p._sent)
+        self.s.handle(ev(LPP, "press", "pad", 100, 5, 3))
+        self.tick()
+        self.assertEqual(self.p._sent, before)
+        self.assertTrue(any("next milestone" in m for m in self.logged))
+
+    def test_solo_button_plus_a_row_pad_latches_a_solo(self):
+        self.tick()
+        self.s.handle(ev(LPP, "press", "left_4", 127))
+        self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
+        self.s.handle(ev(LPP, "release", "pad", 0, 0, 7))
+        self.s.handle(ev(LPP, "release", "left_4", 0))
+        self.tick()
+        sent = self.p._sent
+        self.assertEqual(sent["g1"], 1.0)
+        for i in range(2, BANDS + 1):
+            self.assertEqual(sent[f"g{i}"], 0.0)
+        self.assertEqual(self.ops()[0], 0, "a solo press does not change the operation")
+        self.s.handle(ev(LPP, "press", "left_4", 127))               # again: it lets go
+        self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
+        self.s.handle(ev(LPP, "release", "left_4", 0))
+        self.tick()
+        for i in range(1, BANDS + 1):
+            self.assertEqual(self.p._sent[f"g{i}"], 1.0)
+
+    def test_a_solo_overrides_a_mute(self):
+        self.press(LPP, "track_select_1")
+        self.s.handle(ev(LPP, "press", "left_4", 127))
+        self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
+        self.tick()
+        self.assertEqual(self.p._sent["g1"], 1.0)
+
+    def test_the_top_knobs_are_intensity_and_shift_gives_the_second_layer(self):
+        enc = {(a["strip"], a["row"]): a["parameter"] for a in load_mapping("prism")["encoders"]["assign"]
+               if a["device"] == LCX}
+        for strip in range(1, 9):
+            self.assertEqual(enc[(strip, 1)], f"prism.it_{strip}")
+            self.assertEqual(enc[(strip, 3)], f"prism.pos_{strip}")
+        self.assertEqual(self.p.resolve("prism.it_1"), "prism.it_1")
+        self.s.handle(ev(LCX, "press", "shift", 127))
+        self.assertEqual(self.p.resolve("prism.it_1"), "prism.in_level")
+        self.assertEqual(self.p.resolve("prism.it_2"), "prism.level")
+        self.assertEqual(self.p.resolve("prism.it_3"), "prism.shift")
+        self.assertEqual(self.p.resolve("prism.it_4"), "prism.speed")
+        self.assertEqual(self.p.resolve("prism.it_8"), "prism.band_8")
+        self.assertEqual(self.p.resolve("prism.it_5"), "prism.it_5", "unlisted knobs stay")
+        self.assertEqual(self.p.resolve("prism.pos_1"), "prism.pos_1")
+        self.s.handle(ev(LCX, "release", "shift", 0))
+        self.assertEqual(self.p.resolve("prism.it_1"), "prism.in_level", "a quick tap latches layer 2")
+        self.s.handle(ev(LCX, "press", "shift", 127))
+        self.s.handle(ev(LCX, "release", "shift", 0))
+        self.assertEqual(self.p.resolve("prism.it_1"), "prism.it_1", "and again releases it")
+
+    def test_the_screen_steps_a_bands_operation(self):
+        self.p.handle_touch("operation", 2)
+        self.assertEqual(self.ops()[2], 1)
+        self.p.handle_touch("operation", 2)
+        self.p.handle_touch("operation", 2)
+        self.p.handle_touch("operation", 2)
+        self.assertEqual(self.ops()[2], 0, "back to Original after Pitch")
+
+    def test_the_pad_lights_show_each_rows_operation(self):
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.s.handle(ev(LPP, "release", "pad", 0, 2, 7))
+        self.tick()
+        driver = self.midi.driver(LPP)
+        leds = self.p.led_state(LPP, driver)
+        row = [sum(leds[driver.led_index("pad", x, 7)]) for x in range(8)]
+        self.assertEqual(row.index(max(row)), 2, "the chosen operation is the brightest")
+        self.assertLess(row[6], row[0], "operations still to come are the dimmest")
+
+    def test_the_picture_names_the_operation(self):
+        self.s.handle(ev(LPP, "press", "pad", 100, 1, 7))
+        self.tick()
+        band = self.p.visual_state()["bands"][0]
+        self.assertEqual((band[7], band[8] > 0.5), (1, True))
+        self.assertEqual(self.p.visual_state()["ops"][1], "Frz")
+
+    def test_clear_also_puts_every_band_back_to_original(self):
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.press(LPP, "left_3")
+        self.assertEqual(self.ops(), [0] * 8)
 
 
 class PrismSynthDefTests(unittest.TestCase):

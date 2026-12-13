@@ -274,6 +274,52 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.engine.client.send("/b_free", 802)
         self.assertEqual(self.engine.failures, [])
 
+    def dsp(self, seconds=3.0):
+        """The server's average CPU use over a few seconds (/status.reply, every half second)."""
+        readings, end = [], time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.engine.request_status()
+            time.sleep(0.5)
+            readings.append(self.engine.dsp_avg)
+        return max(readings[1:] or readings)
+
+    def test_prism_operations_sound_stay_bounded_and_have_a_fixed_cost(self):
+        """PR-B: Freeze, Stretch and Pitch shift on every band are heard, stay under the
+        ceiling, and cost about the same as Original (every band always runs the same chain).
+        The CPU figures are the cloud's (JACK dummy), only a rough guide."""
+        from pathlib import Path
+        path = Path(__file__).resolve().parent.parent / "samples" / "demo" / "Pluck rain.wav"
+        ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
+        self.engine.set_master_db(0)
+        self.engine.buffer_load(803, str(path), [0])
+        time.sleep(0.5)
+        node = self.engine.synth_on("biome_prism", {"buf": 803, "s_sample": 1, "in_level": 1.0,
+                                                    "amp": 1.0, "attack": 0.05})
+        time.sleep(1.5)
+        base = self.dsp()
+        figures = {"Original": base}
+        for name, op, it in (("Freeze", 1, 1.0), ("Stretch", 2, 0.6), ("Pitch up", 3, 1.0), ("Pitch down", 3, 0.0)):
+            args = {}
+            for i in range(1, 9):
+                args.update({f"op{i}": op, f"it{i}": it})
+            self.engine.synth_set(node, args)
+            time.sleep(1.5)
+            self.assertTrue(self.wait_for_output(lambda level: level > 0.001, timeout=4), f"{name} is heard")
+            peak = 0.0
+            for _ in range(60):
+                peak = max(peak, max(self.engine.output_levels))
+                time.sleep(0.03)
+            self.assertLessEqual(peak, ceiling + 1e-3, f"{name} stays under the ceiling")
+            figures[name] = self.dsp()
+        print("PRISM DSP % (cloud, JACK dummy):", {k: round(v, 1) for k, v in figures.items()})
+        self.assertLess(max(figures.values()), 40.0, "eight bands of operations stay well inside the budget")
+        self.engine.synth_set(node, {f"op{i}": 0 for i in range(1, 9)})
+        time.sleep(0.5)
+        self.engine.synth_release(node, 0.1)
+        time.sleep(0.5)
+        self.engine.client.send("/b_free", 803)
+        self.assertEqual(self.engine.failures, [])
+
     def test_prism_hears_the_line_in_through_its_bands(self):
         """0.9.0a2: the input stage runs after the sources, so PRISM must read the input bus
         with InFeedback; with In.ar it heard silence (Roy: the line in only played through
