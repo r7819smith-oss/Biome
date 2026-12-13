@@ -610,7 +610,8 @@ def main() -> int:
     scene_count = 0
     if args.scenes:
         for slot, (front, bed) in enumerate((("orbital", "mycelium"), ("sediment", "orbital"),
-                                              ("mycelium", None), ("test_voice", "sediment"))):
+                                              ("mycelium", None), ("test_voice", "sediment"),
+                                              ("prism", "mycelium"), ("resonance", "prism"))):
             control.command("stop_bed")
             time.sleep(0.3)
             control.command("select_instrument", bed or front)
@@ -635,7 +636,7 @@ def main() -> int:
         r = screen_rng.random()
         if args.scenes:
             if r < 0.85:
-                control.command("scene_recall", screen_rng.randrange(4))
+                control.command("scene_recall", screen_rng.randrange(6))
                 scene_count += 1
             elif r < 0.93:
                 control.command("screen_note", True)

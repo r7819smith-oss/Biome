@@ -1,4 +1,4 @@
-# PRISM: player's guide, one page (0.9.0rc1)
+# PRISM: player's guide, one page (0.9.0rc2)
 
 PRISM splits a sound into eight frequency bands, lowest at the bottom of the Launchpad, highest at the top. Each band can be turned down, muted, soloed, placed in the stereo picture, and given one operation that changes what it does. All eight are heard together again at the end.
 
@@ -58,7 +58,7 @@ A scene remembers PRISM's operations, amounts, levels, positions and the sound i
 Eight factory presets on the Presets page: Clean split, Stretched bed, Frozen halo, Pitch ladder, Smear cloud, Pulse grid, Scatter dust, Echo bloom. A preset sets the bands (operations, amounts, levels, positions) and the effects, never the sources: Sound, Line in, Instrument, Blend/Replace and Keep amount stay as you have them.
 
 ## Computer load
-PRISM costs about 18% of the Mac mini when idle, and 20 to 25% with Scatter on every band. Scenes that bleed into each other run both PRISMs for the Swap fade, so BIOME only does it when the total would stay under 45%; otherwise it fades out and then in, and the log says why.
+PRISM costs about 18% of the Mac mini when idle, and 20 to 25% with Scatter on every band. A scene never starts a second PRISM: the one playing stays, and its settings glide to the scene's over the Swap fade, while any other instrument in the scene fades in and the old one fades out. BIOME only bleeds when the total load would stay under 45%; otherwise it fades out and then in, and the log says why.
 
 ## Good starting points
 1. Sound on, press Stretch (column 3) on a middle row, hard: a long cloud under the rest.

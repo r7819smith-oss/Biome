@@ -221,6 +221,11 @@ class Instrument:
     def device_disconnected(self, device: str) -> None:
         """A controller was unplugged: release whatever it was holding."""
 
+    #: 0.9.0rc2: False for an instrument whose scene state is only settings (PRISM): a scene recall does
+    #: not dip its lane to swap living things, and a bleeding scene keeps the copy that is already
+    #: playing in the same role and morphs its settings over the Swap fade instead of starting a second copy.
+    has_living_state = True
+
     def silences_other(self) -> bool:
         """PRISM's Replace (PR-D): True while this instrument takes the other playing instrument
         over, so the session mutes that instrument's lane (it is heard only through this one)."""

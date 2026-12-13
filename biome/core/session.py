@@ -187,6 +187,8 @@ class PlaySession:
         self._shift_held: dict[str, bool] = {}  # controller diagnostics (SG-D2)
         self._diag_seen: set = set()
         self._adjusting: tuple | None = None   # (parameter id, time) last moved by hand (2G)
+        self.preset_pad = None                 # set by the control thread: pad(index) recalls preset index
+        self.preset_slots = lambda: ((), -1)   # set by the control thread: (kinds of the usable presets, current index)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
         self.scene_tap = None                  # (index, shift held): the control thread (GIG-B)
@@ -342,8 +344,8 @@ class PlaySession:
         others += [inst for inst, _ in self._blend_out]
         return [i.host for i in others if i is not None and isinstance(i.host, Seat)]
 
-    def _free_lane(self) -> int:
-        used = {seat.lane for seat in self._seats()}
+    def _free_lane(self, taken=()) -> int:
+        used = {seat.lane for seat in self._seats()} | set(taken)
         lanes = getattr(self.engine, "LANES", 3)
         return next((i for i in range(lanes) if i not in used), 0)
 
@@ -457,14 +459,29 @@ class PlaySession:
             return "an instrument in it cannot run twice at once"
         if any(not isinstance(i.host, Seat) for i in (self.instrument, self.bed) if i is not None):
             return "an instrument is not on its own lane"
+        reuse = self._blend_reuse(want[0], want[1] if len(want) > 1 else None)
+        new = [c for c, kept in zip(want, reuse) if kept is None]   # a kept copy costs nothing more
         free = getattr(e, "LANES", 3) - len(self._seats()) - 1      # the front has a lane too
-        if free < len(want):
+        if free + sum(1 for k in reuse if k is not None) < len(want):
             return "no lane is free"
+        want = new
         load = float(getattr(e, "dsp_avg", 0.0) or 0.0)
         projected = load + sum(float(getattr(c, "dsp_cost", DEFAULT_DSP_COST)) for c in want)
         if projected >= BLEED_MAX_DSP:
             return f"the computer would reach about {projected:.0f}% (now {load:.0f}%, limit {BLEED_MAX_DSP:.0f}%)"
         return None
+
+    def _blend_reuse(self, front_cls, bed_cls) -> tuple:
+        """0.9.0rc2: (front, bed): the copy already playing (in either role) that the scene's instrument
+        there can simply be, or None. Only for an instrument whose scene state is settings (PRISM): it
+        keeps playing, takes the new role, and its settings glide, instead of a second copy starting."""
+        playing = [i for i in (self.instrument, self.bed) if i is not None]
+
+        def find(cls):
+            if cls is None or getattr(cls, "has_living_state", True):
+                return None
+            return next((i for i in playing if type(i) is cls), None)
+        return find(front_cls), find(bed_cls)
 
     def blend_to(self, front_id: str, bed_id, fade: float, bed_level=None) -> bool:
         """0.7.0a6 (Roy: "bleeding between the two"): the instruments playing now keep
@@ -485,15 +502,18 @@ class PlaySession:
             self.log(f"Cannot blend: a mapping file could not be read ({exc})")
             return False
         e, now = self.engine, self.clock()
-        old = [i for i in (self.instrument, self.bed) if i is not None]
+        kept_front, kept_bed = self._blend_reuse(front_cls, bed_cls)
+        old = [i for i in (self.instrument, self.bed) if i is not None and i is not kept_front and i is not kept_bed]
         for inst in old:                      # frozen: later changes to the shared registry
             inst.host.__dict__["params"] = copy.deepcopy(inst.host.params)   # do not reach it
             e.set_lane_amp(inst.host.lane, 0.0, lag=fade)
             self._blend_out.append((inst, now + fade + 0.3))
-        self.bed = None
+        self.bed = kept_bed
         self._land_glides()
         self._leave_controls()
         used = {seat.lane for seat in self._seats()}
+        if kept_front is not None:
+            used.add(kept_front.host.lane)
         for lane in range(getattr(e, "LANES", 3)):
             if lane not in used:
                 e.set_lane_amp(lane, 0.0, lag=0.0)     # silent before anything starts on it
@@ -501,11 +521,12 @@ class PlaySession:
             self.params["bed.level"].set(bed_level)
         self._role_fade = fade
         try:
-            if bed_cls is not None:
-                bed = bed_cls(Seat(self, self.registry_for(bed_cls), bed_map, self._free_lane()))
+            if bed_cls is not None and kept_bed is None:
+                taken = (kept_front.host.lane,) if kept_front is not None else ()
+                bed = bed_cls(Seat(self, self.registry_for(bed_cls), bed_map, self._free_lane(taken)))
                 self.bed = bed
                 bed.activate()
-            self._use(front_cls, self.registry_for(front_cls), front_map)
+            self._use(front_cls, self.registry_for(front_cls), front_map, instance=kept_front)
         finally:
             self._role_fade = None
         self.log(f"{front_cls.name}" + (f" with {bed_cls.name} behind" if bed_cls else "")
@@ -852,6 +873,20 @@ class PlaySession:
         grid = self.sample_grid
         return grid.rel(self.nav.sample) if grid is not None and self.nav.page == "samples" else ""
 
+    def _preset_leds(self, driver) -> dict:
+        """The Presets page on the pads: pad 1 (top left, row by row) is the first preset,
+        factory ones dim in the instrument's colour, user ones dim white-blue, the
+        current one bright white; pads with no preset are dark."""
+        leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
+        kinds, current = self.preset_slots()
+        base = tuple(c // 2 for c in type(self.instrument).palette[0])    # 0-255 to 0-127
+        for i, kind in enumerate(kinds[:64]):
+            colour = (0, 50, 80) if kind == "user" else tuple(max(8, c // 3) for c in base)
+            if i == current:
+                colour = (127, 127, 127)
+            leds[driver.led_index("pad", i % 8, i // 8)] = colour
+        return leds
+
     def _slot_leds(self, driver) -> dict:
         """The 64 slots in their colours, empty ones dark, the selected one pulsing
         white and its colour; a slot whose file has gone glows faintly."""
@@ -1035,6 +1070,14 @@ class PlaySession:
                 self._on_selector_pad(e)
             elif e.kind == "release" and not self.switching and e.device in self.pad_devices:
                 self.instrument.handle_pad(e)    # a pad held before the selector opened
+            return
+        if e.control in ("pad", "pads") and self.nav.page == "presets" and not self.switching \
+                and e.device in self.pad_devices:
+            if e.kind == "press" and e.x is not None and e.y is not None:
+                if self.preset_pad:
+                    self.preset_pad(e.y * 8 + e.x)
+            elif e.kind == "release":
+                self.instrument.handle_pad(e)    # a pad held before the page opened
             return
         if e.control in ("pad", "pads") and self.nav.page == "samples" and not self.switching \
                 and e.device in self.pad_devices:
@@ -1364,6 +1407,8 @@ class PlaySession:
             leds.update({driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)})
         elif device in self.pad_devices and self.nav.page == "samples":
             leds.update(self._slot_leds(driver))
+        elif device in self.pad_devices and self.nav.page == "presets":
+            leds.update(self._preset_leds(driver))
         elif device in self.pad_devices:
             leds.update(self.instrument.led_state(device, driver))
         for (dev, row, strip), a in self.encoder_map.items():

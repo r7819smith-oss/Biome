@@ -540,3 +540,22 @@ class PrismSynthDefTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PresetPadTests(Base):
+    """0.9.0rc2: on the Presets page the pad grid chooses presets."""
+
+    def test_pads_recall_presets_and_light_the_current_one(self):
+        recalled = []
+        self.s.preset_pad = recalled.append
+        self.s.preset_slots = lambda: (("factory", "factory", "user"), 1)
+        self.s.open_page("presets")
+        self.press(LPP, "pad", 1, 0)
+        self.press(LPP, "pad", 0, 1)                     # the ninth pad
+        self.assertEqual(recalled, [1, 8])
+        driver = self.midi.driver(LPP)
+        leds = self.s.desired_leds(LPP)
+        self.assertEqual(leds[driver.led_index("pad", 1, 0)], (127, 127, 127))
+        self.assertNotEqual(leds[driver.led_index("pad", 0, 0)], (0, 0, 0))
+        self.assertEqual(leds[driver.led_index("pad", 3, 0)], (0, 0, 0))
+        self.assertEqual(leds[driver.led_index("pad", 2, 0)], (0, 50, 80))     # a user preset

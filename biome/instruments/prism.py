@@ -111,6 +111,7 @@ class Prism(Instrument):
     sounding_word = "band"
     effects = {"fx.reverb": 0.15, "fx.delay": 0.0, "fx.reverb_size": 0.7,
                "fx.delay_time": 0.45, "fx.delay_feedback": 0.3}
+    has_living_state = False   # a scene only changes its settings: they glide over the Swap fade
     dsp_cost = 24.0       # % of the Mac mini one copy adds at worst (Roy: 18% idle, 20-23% Scatter on all)
     can_blend = True      # 0.9.0a9: two copies may sound at once (a scene bleeding in)
     not_in_presets = ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.keep")   # routing, not sound

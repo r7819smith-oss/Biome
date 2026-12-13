@@ -300,6 +300,15 @@ class ControlThreadPresetTests(unittest.TestCase):
         press(106)                                           # page up past the first: wraps
         self.assertTrue(wait_for(lambda: self.snap().preset == names[-1]))
 
+    def test_pad_recalls_the_matching_preset(self):
+        names = [p.name for p in self.snap().presets]
+        self.c._preset_pad(self.c.session, 1)
+        self.assertTrue(wait_for(lambda: self.snap().preset == names[1]))
+        kinds, current = self.c._preset_slots(self.c.session)
+        self.assertEqual((len(kinds), current), (len(names), 1))
+        self.c._preset_pad(self.c.session, 60)                   # no preset there: nothing
+        self.assertEqual(self.snap().preset, names[1])
+
     def test_presets_belong_to_their_instrument(self):
         c = self.c
         c.command("preset_recall", "Soft swell", "factory")

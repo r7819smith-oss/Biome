@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 0.9.0rc2 (PRISM: a cheap bleed, 2026-12-13)
+
+- Roy: presets brilliant; scene shifts stayed at 18% with no glitch, but scenes no longer bled (the 45% limit counted a
+  second PRISM at 24%). Now a scene never starts a second PRISM when one is already playing: the instrument that is already
+  there is **kept** (in the same role or moved to the other role), its lane is not dipped, and its settings
+  (operations, amounts, levels, positions) **glide over the Swap fade**; only the instruments that are genuinely new start
+  and fade in while the old ones fade out. PRISM's scene state is only settings (`Instrument.has_living_state = False`),
+  so it also skips the "dip to swap living things" step. The 45% guard stays as a backstop and counts only instruments that
+  would really start (`PlaySession._blend_reuse`, `blend_block`).
+- **Presets from the pads (all instruments):** open the Presets page (Pro MK3 Sequencer, Launchpad X Capture MIDI, the
+  same button that opens the page on screen); the 8x8 pad grid becomes a preset chooser. Pad 1 (top left, row by row) is the
+  first preset (factory first, then your own); tap a pad to recall it with the usual glide. Factory presets glow dim in the
+  instrument's colour, your own presets dim blue, the current one white, empty pads dark. Press the page button again to go
+  back to playing. Launch Control page up/down still steps through presets.
+- Tests: PRISM over PRISM keeps the copy and morphs; PRISM changing role is the same copy moved.
+
 ## 0.9.0rc1 (PRISM PR-F: presets, soak, guide, and a safer bleed, 2026-12-13)
 
 - **Safer bleed** (Roy: with "Scenes keep what's alive" on, DSP rose to 53% while switching and the sound glitched;

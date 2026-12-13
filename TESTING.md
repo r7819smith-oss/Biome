@@ -169,6 +169,26 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PRISM bleed without a second copy on the Mac mini (0.9.0rc2)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. "Scenes keep what's alive" on. Save two scenes with PRISM (different operations, amounts, levels) and recall one after the other:
+   PRISM should not dip; its settings should move over the Swap fade (operations switch at their moment, amounts and levels
+   glide). The DSP should stay near the 18% baseline.
+2. A scene where the background instrument changes (PRISM stays in front): the old background fades out while the new one fades in.
+3. A scene that swaps PRISM and another instrument between front and background: PRISM keeps playing and changes role.
+4. If you still see "Not blending", send me the log line.
+
+## 0.9.0rc2: bleed that keeps PRISM, presets on the pads
+
+1. Scenes keep what's alive ON: recall a scene with PRISM to a scene with PRISM: DSP stays near 18-25%, PRISM does not dip, its settings glide over the Swap fade, other instruments crossfade. A refused bleed logs "Not blending: ...".
+2. Presets from the pads: open the Presets page (Pro MK3 Sequencer). The pads show the presets (dim colour = factory, blue = yours, white = current). Tap pads: each recalls with a glide. Press Sequencer again: pads play again. Try it in PRISM and one other instrument.
+
 ## PRISM PR-F: presets, and the safer bleed on the Mac mini (0.9.0rc1)
 
 Deploy (each on its own line):

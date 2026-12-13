@@ -422,7 +422,7 @@ class RecallTests(unittest.TestCase):
             self.player.tick(self.now)
         self.assertTrue(self.player.blended, self.log[-3:])
         self.assertEqual(self.roles(), ("prism", "resonance"))
-        self.assertEqual(len(self.s._blend_out), 2, "the old pair keeps sounding while it fades out")
+        self.assertEqual(len(self.s._blend_out), 1, "the old RESONANCE keeps sounding while it fades out; PRISM is kept")
 
     def test_it_does_not_blend_when_the_load_would_pass_the_bleed_limit_and_says_why(self):
         """0.9.0a11 (Roy: DSP 53% with two PRISMs, then a glitch): the new instruments' cost is added first."""
@@ -432,15 +432,74 @@ class RecallTests(unittest.TestCase):
         self.settle(3)
         scene = capture(self.s, "Bleed")
         self.player.keep_alive = True
-        self.s.engine.dsp_avg = 20.0            # fine now, but PRISM (24) and RESONANCE (8) would make 52
+        self.s.engine.dsp_avg = 40.0            # PRISM is kept (no cost), but a new RESONANCE (8) would make 48
         self.assertTrue(self.player.start(0, scene))
         self.run_until_done()
         self.assertFalse(self.player.blended)
-        self.assertTrue(any("Not blending: the computer would reach about 52%" in m for m in self.log), self.log[-4:])
-        self.s.engine.dsp_avg = 4.0             # 36 in all: blends
+        self.assertTrue(any("Not blending: the computer would reach about 48%" in m for m in self.log), self.log[-4:])
+        self.s.engine.dsp_avg = 4.0             # 12 in all: blends
         self.assertTrue(self.player.start(0, scene))
         self.run_until_done()
         self.assertTrue(self.player.blended)
+        self.s.engine.dsp_avg = 0.0
+
+    def test_a_prism_scene_over_prism_keeps_the_one_copy_and_morphs_its_settings(self):
+        """0.9.0rc2 (Roy: the bleed is blocked by PRISM's cost): the PRISM already playing is kept in its role,
+        no second copy starts, its lane is never dipped, and its settings glide over the Swap fade."""
+        self.s.select("mycelium")
+        self.settle(3)
+        self.s.select("prism")
+        self.settle(3)
+        prism = self.s.instrument
+        self.s.set_from_screen("prism.it_3", 0.2)
+        self.s.set_from_screen("prism.op_3", 2)
+        scene = capture(self.s, "Morph")
+        self.s.set_from_screen("prism.it_3", 0.9)
+        self.s.set_from_screen("prism.op_3", 0)
+        self.s.engine.dsp_avg = 30.0                 # a second PRISM would not fit, one copy costs nothing
+        self.player.keep_alive = True
+        starts = len([c for c in self.s.engine.of("synth_on") if c[2] == "biome_prism"])
+        self.assertTrue(self.player.start(0, scene))
+        lane = prism.host.lane
+        for _ in range(3):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+        self.assertTrue(self.player.blended, self.log[-3:])
+        self.assertIs(self.s.instrument, prism, "the same copy")
+        self.assertEqual(len([c for c in self.s.engine.of("synth_on") if c[2] == "biome_prism"]), starts)
+        self.assertEqual(self.s._blend_out, [])
+        self.assertEqual(self.s.engine.lane_amps[lane], 1.0, "never dipped")
+        self.assertEqual(self.s.params.value("prism.op_3"), 2)
+        self.run_until_done()
+        self.settle(1)
+        self.assertAlmostEqual(self.s.params.value("prism.it_3"), 0.2, places=2, msg="glided to the scene's value")
+        self.s.engine.dsp_avg = 0.0
+
+    def test_prism_changing_role_in_a_scene_is_the_same_copy_moved(self):
+        """0.9.0rc2: PRISM in front in the scene, in the background now: it moves, no second PRISM starts."""
+        self.s.select("prism")
+        self.settle(3)
+        self.s.select("mycelium", keep=True)           # MYCELIUM in front, PRISM behind
+        self.settle(3)
+        self.s.select("prism", keep=True)              # PRISM in front, MYCELIUM behind
+        self.settle(3)
+        scene = capture(self.s, "Swap")
+        self.s.select("mycelium", keep=True)           # now the other way round
+        self.settle(3)
+        prism = self.s.bed
+        self.assertEqual(type(prism).id, "prism")
+        starts = len([c for c in self.s.engine.of("synth_on") if c[2] == "biome_prism"])
+        self.s.engine.dsp_avg = 30.0
+        self.player.keep_alive = True
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.settle(2)
+        self.assertTrue(self.player.blended, self.log[-3:])
+        self.assertEqual(self.roles(), ("prism", "mycelium"))
+        self.assertIs(self.s.instrument, prism, "the same PRISM, now in front")
+        self.assertEqual(len([c for c in self.s.engine.of("synth_on") if c[2] == "biome_prism"]), starts)
+        self.assertEqual(self.s.engine.lane_amps[prism.host.lane], 1.0)
         self.s.engine.dsp_avg = 0.0
 
     def test_it_does_not_blend_when_the_computer_is_busy_or_lanes_are_short(self):

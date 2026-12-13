@@ -398,9 +398,10 @@ class ScenePlayer:
         if not self.keep_alive or self.blended or not hasattr(e, "set_lane_amp"):
             return False
         todo = []
-        if scene.front_state and s.instrument is self.before[0]:
+        if scene.front_state and s.instrument is self.before[0] and getattr(s.instrument, "has_living_state", True):
             todo.append(s.instrument)
-        if scene.bed_state and s.bed is not None and s.bed is self.before[1]:
+        if scene.bed_state and s.bed is not None and s.bed is self.before[1] and \
+                getattr(s.bed, "has_living_state", True):
             todo.append(s.bed)
         lanes = [i.host.lane for i in todo if hasattr(i.host, "lane")]
         if not lanes:
@@ -432,15 +433,17 @@ class ScenePlayer:
         if self.keep_alive and not (scene.front_state or scene.bed_state):
             self.log(f"Scene {self.index + 1} was saved before 'Keep what's alive' existed, so "
                      "nothing alive is stored in it: save it again to capture what is alive now.")
-        front_alive = bool(self.keep_alive and scene.front_state)
-        bed_alive = bool(self.keep_alive and scene.bed_state and s.bed is not None)
+        front_living = getattr(s.instrument, "has_living_state", True)    # PRISM: settings only, they glide
+        bed_living = getattr(s.bed, "has_living_state", True) if s.bed is not None else True
+        front_alive = bool(self.keep_alive and scene.front_state and front_living)
+        bed_alive = bool(self.keep_alive and scene.bed_state and s.bed is not None and bed_living)
         # GIG-C (0.7.0a4): what comes back lives in the world it was saved in, so the
         # settings of an instrument whose living things return are set at once, before
         # they return; gliding them let the old settings (a low population limit, a
         # short "sun absorbs after") act on the returning things first.
         s.apply_values(scene.front_values, 0.0 if front_alive else self.fade)
         s.instrument.use_samples(scene.front_samples)
-        if front_alive:
+        if front_alive or (self.keep_alive and scene.front_state and not front_living):
             s.instrument.restore_state(scene.front_state)
         self.expect = {"front": self._alive_count(s.instrument) if front_alive else None,
                        "bed": None}
@@ -458,6 +461,8 @@ class ScenePlayer:
                 else:
                     self.glides[pid] = (p, p.normalized(), p.normalized(target), target)
             s.bed.use_samples(scene.bed_samples)
+            if self.keep_alive and scene.bed_state and not bed_living:
+                s.bed.restore_state(scene.bed_state)
             if bed_alive:
                 s.bed.restore_state(scene.bed_state)
                 self.expect["bed"] = self._alive_count(s.bed)

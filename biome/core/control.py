@@ -573,6 +573,8 @@ class ControlThread:
                               switch_fade_s=self._switch_fade_s)
         self.session = session
         session.preset_step = lambda step: self._preset_step(session, step)
+        session.preset_pad = lambda index: self._preset_pad(session, index)
+        session.preset_slots = lambda: self._preset_slots(session)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
         self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
         session.scene_tap = self._scene_tap
@@ -1007,6 +1009,20 @@ class ControlThread:
         except PresetError as exc:
             self.log(str(exc))
         self._presets_for = None                        # re-read the list
+
+    def _preset_pad(self, session: PlaySession, index: int) -> None:
+        """A pad on the Presets page recalls that preset (like a recall from the screen)."""
+        usable = [p for p in self.presets.list(type(session.instrument).id) if not p.problem]
+        if 0 <= index < len(usable):
+            self._preset_command(session, "recall", (usable[index].name, usable[index].kind))
+
+    def _preset_slots(self, session: PlaySession) -> tuple:
+        iid = type(session.instrument).id
+        usable = [p for p in self.presets.list(iid) if not p.problem]
+        current = self._current.get(iid)
+        here = (current[0].name, current[0].kind) if current else None
+        names = [(p.name, p.kind) for p in usable]
+        return tuple(p.kind for p in usable), (names.index(here) if here in names else -1)
 
     def _preset_step(self, session: PlaySession, step: int) -> None:
         """A controller button steps through the instrument's presets (2G): factory
