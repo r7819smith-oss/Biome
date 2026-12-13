@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.9.0a8 (RESONANCE: Strike with Input, 2026-12-13)
+
+- Roy found the ringing live input carried on, muffled and metallic, and the setup confusing, and chose option 3.
+  **Strike with** is now Click, Sample or **Input** (`resonance.exciter` 0-2; Launch Control lower 2 steps through
+  them). With Input each strike (pad, loop or Input strikes) lets a slice of the live input through for Sample slice
+  length (new synthdef `biome_res_modal_i`), heard as it comes (Sample heard in the strike) and ringing the object;
+  Input level (`resonance.input_level`) is how much. The input stops again when the slice ends.
+- "Live input rings objects" (`resonance.input`, lower button 1) is off the controls and the Controls page; the
+  parameter and its synth path remain (hidden). Input strikes stays as one switch.
+- Real-server test `test_resonance_input_strike_lets_a_slice_of_the_input_through_and_ends`.
+
 ## 0.9.0a7 (PRISM PR-E: the phone and iPad page, scenes, 2026-12-13)
 
 - Roy approved 0.9.0a6 (PR-D). The phone/iPad page draws PRISM: eight rows (bands, top = highest) by eight

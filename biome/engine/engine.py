@@ -366,7 +366,9 @@ class AudioEngine:
     INSTRUMENT_SYNTHS["biome_res_modal_s"] = dict(INSTRUMENT_SYNTHS["biome_res_modal"],
                                                   buf=(100, 899), start=(0.0, 1.0),
                                                   slen=(0.03, 1.5), dry=(0.0, 1.0))
-    RESONANCE_SYNTHS = ("biome_res_modal", "biome_res_modal_s")
+    INSTRUMENT_SYNTHS["biome_res_modal_i"] = dict(INSTRUMENT_SYNTHS["biome_res_modal"],
+                                                  slen=(0.03, 1.5), dry=(0.0, 1.0))   # the live input as the strike
+    RESONANCE_SYNTHS = ("biome_res_modal", "biome_res_modal_s", "biome_res_modal_i")
     # PRISM (PR-A): a source split into eight bands. Switches 0/1, levels 0-1 (the instrument
     # combines level, mute and solo), positions -1 to 1; the SynthDef clamps the same ranges.
     INSTRUMENT_SYNTHS["biome_prism"] = {

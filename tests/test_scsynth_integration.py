@@ -270,6 +270,31 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertGreater(on, max(0.003, off * 3), f"the live input rings the object ({on} vs {off})")
         self.assertEqual(self.engine.failures, [])
 
+    def test_resonance_input_strike_lets_a_slice_of_the_input_through_and_ends(self):
+        """0.9.0a8: Strike with Input. A tone in the input is heard through a strike for about the
+        slice length and not after; with Input level 0 nothing comes through."""
+        from biome.engine.engine import OUTPUT_GROUP
+        self.engine.set_master_db(0)
+        self.engine.client.send("/s_new", "biome_test_tone_in", 4996, 1, OUTPUT_GROUP,
+                                "out", self.engine.input_bus, "freq", 440.0, "amp", 0.3)
+        time.sleep(0.3)
+        base = {"freq": 220.0, "amp": 0.25, "material": 2, "slen": 0.3, "dry": 1.0, "damping": 1.0}
+        self.engine.synth_on("biome_res_modal_i", dict(base, in_amt=0.0))
+        time.sleep(0.15)
+        self.assertLess(max(self.engine.output_levels), 0.003, "Input level 0: nothing through")
+        time.sleep(1.0)
+        self.engine.synth_on("biome_res_modal_i", dict(base, in_amt=0.6))
+        peak = 0.0
+        end = time.monotonic() + 0.4
+        while time.monotonic() < end:
+            peak = max(peak, max(self.engine.output_levels))
+            time.sleep(0.01)
+        self.assertGreater(peak, 0.01, "the slice of the input is heard")
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=6), "and it ends")
+        self.engine.client.send("/n_free", 4996)
+        time.sleep(0.3)
+        self.assertEqual(self.engine.failures, [])
+
     def test_prism_splits_another_instruments_lane(self):
         """0.9.0a6 (PR-D): the Instrument source reads another lane's bus. With that lane's own
         level at 0 (Replace) the tone is heard only through PRISM's bands."""

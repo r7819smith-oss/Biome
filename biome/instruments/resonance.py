@@ -58,7 +58,7 @@ MATERIAL_COLOURS = ((205, 140, 70), (200, 235, 235), (140, 160, 210),     # 0-25
                     (215, 100, 110), (150, 205, 105), (165, 160, 150))
 STRIKE_SOUND_DEFAULT = "Pulse.wav"   # RS-C: a library sound can strike the objects
 STRIKE_SOUND_MAX_S = 60.0
-EXCITER_NAMES = ("Click", "Sample")
+EXCITER_NAMES = ("Click", "Sample", "Input")
 
 #: Starting material of each row of objects, top to bottom (the lowest notes are wood).
 ROW_MATERIALS = (1, 2, 0, 0)
@@ -247,15 +247,16 @@ class Resonance(Instrument):
                       unit="s"),
             Parameter("resonance.sample_start", "Sample slice start (random variation moves it)",
                       0.0, 1.0, 0.0),
-            Parameter("resonance.exciter", "Strike with (Sample: choose it on the Samples page)", 0, 1, 0,
+            Parameter("resonance.exciter", "Strike with (Sample: choose it on the Samples page; Input: a slice of the "
+                      "live sound comes through with each strike)", 0, 2, 0,
                       step=1, labels=EXCITER_NAMES),
-            Parameter("resonance.input", "Live input: rings objects that sound", 0, 1, 0, step=1,
+            Parameter("resonance.input", "Live input rings objects that sound (older way; not on the controls)", 0, 1, 0, step=1,
                       labels=("Off", "On")),
             Parameter("resonance.input_strike", "Input strikes the selected object", 0, 1, 0, step=1,
                       labels=("Off", "On")),
             Parameter("resonance.input_sensitivity", "Input strike sensitivity (higher: fainter sounds strike)",
                       0.0, 1.0, 0.4),
-            Parameter("resonance.input_level", "Live input level", 0.0, 1.0, 0.3),
+            Parameter("resonance.input_level", "Input level (Strike with Input, Input strikes)", 0.0, 1.0, 0.3),
             Parameter("resonance.key", "Key", 0, 11, 9, step=1, labels=KEY_NAMES),
             Parameter("resonance.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
                       labels=SCALE_NAMES),
@@ -281,7 +282,7 @@ class Resonance(Instrument):
                                   "resonance.loop_quantise", "resonance.loop_level", "resonance.development",
                                   "resonance.ratchet", "resonance.dropout", "resonance.displacement",
                                   "resonance.glitch", "resonance.crawl")),
-                ("Sources", None, ("resonance.exciter", "resonance.input", "resonance.input_strike",
+                ("Sources", None, ("resonance.exciter", "resonance.input_strike",
                                    "resonance.input_sensitivity", "resonance.input_level",
                                    "resonance.sample_level", "resonance.sample_length",
                                    "resonance.sample_start")),
@@ -619,7 +620,13 @@ class Resonance(Instrument):
     def _voice(self, args: dict) -> tuple:
         """The synth that strikes: with Strike with = Sample, a slice of the chosen library
         sound once it is loaded (until then, or if it cannot be, the click)."""
-        if int(self.params.value("resonance.exciter")):
+        exciter = int(self.params.value("resonance.exciter"))
+        if exciter == 2:                            # the live input, let in for the slice length
+            v = self.params.value
+            return "biome_res_modal_i", dict(args, in_amt=v("resonance.input_level"),
+                                             slen=v("resonance.sample_length"),
+                                             dry=v("resonance.sample_level"))
+        if exciter == 1:
             buf = self.sound.buffer()
             if buf is not None:
                 v = self.params.value
@@ -959,11 +966,13 @@ class Resonance(Instrument):
                      "to choose which). Use headphones, or keep the input away from the speakers."
                      if on else "Input strikes off.")
         elif action == "exciter" and pressed:
-            on = 1 - int(self.params.value("resonance.exciter"))
-            self.host.set_from_screen("resonance.exciter", on)
-            self.log(f"Objects are struck with a slice of {self.sound.rel}. To change it: Samples "
-                     "page, tap a sound, then Use for Strike." if on
-                     else "Objects are struck with a click.")
+            mode = (int(self.params.value("resonance.exciter")) + 1) % len(EXCITER_NAMES)
+            self.host.set_from_screen("resonance.exciter", mode)
+            self.log((f"Objects are struck with a slice of {self.sound.rel}. To change it: Samples "
+                      "page, tap a sound, then Use for Strike.", "Each strike lets a slice of the live input "
+                      "through, as long as Sample slice length: a texture shaped by your hits (Input level "
+                      "sets how much). Use headphones, or keep the input away from the speakers.")[mode - 1]
+                     if mode else "Objects are struck with a click.")
         elif action.startswith("mute_") and pressed:
             m = int(action.rsplit("_", 1)[1]) - 1
             if 0 <= m < len(MATERIALS):
@@ -1091,9 +1100,11 @@ class Resonance(Instrument):
 
     def _info(self) -> tuple:
         lines = [f"{self.sounding} of {OBJECTS} objects ringing"]
-        lines.append("Struck with: " + (f"sample {self.sound.rel.rsplit('/', 1)[-1].rsplit('.', 1)[0]} "
-                                        "(change: Samples page)" if int(self.params.value("resonance.exciter"))
-                                        else "click (Sample: see Samples page)"))
+        exciter = int(self.params.value("resonance.exciter"))
+        lines.append("Struck with: " + ("the live input (a slice per strike)" if exciter == 2 else
+                                        f"sample {self.sound.rel.rsplit('/', 1)[-1].rsplit('.', 1)[0]} "
+                                        "(change: Samples page)" if exciter == 1
+                                        else "click (Sample or Input: Strike with button)"))
         if self.rhythm:
             loop = self.loop
             state = ("RECORDING" if loop.recording else "looping" if loop.running else

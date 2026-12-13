@@ -169,6 +169,21 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## RESONANCE Strike with Input on the Mac mini (0.9.0a8)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. RESONANCE, headphones on, dry monitoring down. Play a texture into the line in (rain, a field recording).
+2. Launch Control lower 2: press until the screen says Struck with: the live input. Strike pads: each hit lets a
+   slice of the texture through, coloured by the object. Sample slice length (layer 2) sets the slice, Input level
+   (strip 5 top) how much, Sample heard in the strike (strip 5 bottom) how much is heard as it is.
+3. Rhythm mode: record a loop; the texture now comes out in the loop's rhythm.
+4. The old Live input switch (lower button 1) is gone; nothing should ring on its own or carry on after a strike.
+
 ## PR-E PRISM phone/iPad page and scenes on the Mac mini (0.9.0a7)
 
 Deploy (each on its own line):
