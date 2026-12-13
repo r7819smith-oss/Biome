@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.9.0a9 (scenes blend, readable labels, no iPad zoom, 2026-12-13)
+
+- Roy's test of 0.9.0a8. **Scenes bleed**: PRISM and RESONANCE were never marked as able to run twice
+  (`can_blend`), so a scene that involved them fell back to fade out then in. Both can now; with "Scenes keep
+  what's alive" on, the old sound keeps going while the new one fades in (needs a free lane and DSP under the busy
+  limit; the log says why when it does not blend).
+- **Readable labels**: on the mini, slider and button labels and the chips shrink to fit (down to 68%) and are cut
+  with an ellipsis instead of running over; slider names drop their bracketed explanation; slightly smaller font.
+  On the page, the same names, 13 px, up to two lines.
+- **No page zoom** on the iPad page: maximum-scale 1, `touch-action: manipulation`, pinch and double tap blocked.
+- Line-in options, mini against iPad (checked in the code, `LEFT_OUT` in web/server.py): the page leaves out Line in
+  (PRISM), Input strikes (RESONANCE), Input gain and Dry monitoring on purpose (feedback). It does show PRISM
+  Source level, RESONANCE Strike with (including Input) and Input level.
+
 ## 0.9.0a8 (RESONANCE: Strike with Input, 2026-12-13)
 
 - Roy found the ringing live input carried on, muffled and metallic, and the setup confusing, and chose option 3.

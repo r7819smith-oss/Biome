@@ -31,7 +31,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from . import theme
 from .home import rgb
-from .widgets import _font
+from .widgets import _font, fit_text
 
 
 
@@ -404,7 +404,7 @@ class InstrumentPicture(QWidget):
                 p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))
                 p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
                 p.setPen(QColor(theme.PANEL) if on else QColor(theme.TEXT if enabled else theme.TEXT_DIM))
-                p.drawText(rect, Qt.AlignCenter, label)
+                p.drawText(rect, Qt.AlignCenter, fit_text(p, label, rect.width() - 8 * self.scale, theme.BASE_FONT * 0.9 * self.scale))
                 if enabled:
                     self._chips[(name, True)] = rect
         info_left = left + 8 * cell + 12 * self.scale
@@ -511,7 +511,7 @@ class InstrumentPicture(QWidget):
                 p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))
                 p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
                 p.setPen(QColor(theme.PANEL) if on else QColor(theme.TEXT))
-                p.drawText(rect, Qt.AlignCenter, label)
+                p.drawText(rect, Qt.AlignCenter, fit_text(p, label, rect.width() - 8 * self.scale, theme.BASE_FONT * 0.9 * self.scale))
                 self._chips[(name, True)] = rect
         info_left = left + 8 * cell + 12 * self.scale
         if r.right() - info_left > 60 * self.scale and v.get("info"):
@@ -615,7 +615,7 @@ class InstrumentPicture(QWidget):
                 p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))
                 p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
                 p.setPen(QColor(theme.PANEL) if on else QColor(theme.TEXT))
-                p.drawText(rect, Qt.AlignCenter, label)
+                p.drawText(rect, Qt.AlignCenter, fit_text(p, label, rect.width() - 8 * self.scale, theme.BASE_FONT * 0.9 * self.scale))
                 self._chips[(name, True)] = rect
         info_left = left + 8 * w + 12 * self.scale
         if r.right() - info_left > 60 * self.scale and v.get("info"):
@@ -737,7 +737,7 @@ class InstrumentPicture(QWidget):
                 p.setBrush(colour if on else QColor(theme.TRACK))
                 p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
                 p.setPen(QColor(theme.PANEL) if on else colour)
-                p.drawText(rect, Qt.AlignCenter, name)
+                p.drawText(rect, Qt.AlignCenter, fit_text(p, name, rect.width() - 8 * self.scale, theme.BASE_FONT * 0.9 * self.scale))
                 self._chips[("species", i)] = rect
             rect = QRectF(r.left() + 8 * self.scale, y0 + len(names) * (height + 6 * self.scale) + 10 * self.scale,
                           width, height)

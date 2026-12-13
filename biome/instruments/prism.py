@@ -111,6 +111,7 @@ class Prism(Instrument):
     sounding_word = "band"
     effects = {"fx.reverb": 0.15, "fx.delay": 0.0, "fx.reverb_size": 0.7,
                "fx.delay_time": 0.45, "fx.delay_feedback": 0.3}
+    can_blend = True      # 0.9.0a9: two copies may sound at once (a scene bleeding in)
     sample_slots = {"source": "Source sound"}               # the button reads "Use for Source"
 
     def __init__(self, host):
@@ -143,18 +144,17 @@ class Prism(Instrument):
     @classmethod
     def parameters(cls) -> list:
         params = [
-            Parameter("prism.sample", "Sound (a looped library sound is a source)", 0, 1, 1, step=1,
+            Parameter("prism.sample", "Sound", 0, 1, 1, step=1,
                       labels=("Off", "On")),
-            Parameter("prism.live", "Line in (a source: headphones advised)", 0, 1, 0, step=1,
+            Parameter("prism.live", "Line in", 0, 1, 0, step=1,
                       labels=("Off", "On")),
-            Parameter("prism.lens", "Instrument (a source: the other instrument playing, split into bands)",
+            Parameter("prism.lens", "Instrument",
                       0, 1, 0, step=1, labels=("Off", "On")),
-            Parameter("prism.replace", "Instrument heard (Blend: as well as through the bands; "
-                      "Replace: only through them)", 0, 1, 0, step=1, labels=("Blend", "Replace")),
+            Parameter("prism.replace", "Instrument heard", 0, 1, 0, step=1, labels=("Blend", "Replace")),
             Parameter("prism.in_level", "Source level", 0.0, 1.0, 0.5),
             Parameter("prism.level", "Output level", 0.0, 1.0, 0.7),
             Parameter("prism.speed", "Sound speed", 0.25, 2.0, 1.0, curve="exp"),
-            Parameter("prism.shift", "Band shift (moves every band edge, one octave down to up)",
+            Parameter("prism.shift", "Band shift",
                       0.0, 1.0, 0.5),
         ]
         for i in range(BANDS):
@@ -167,13 +167,10 @@ class Prism(Instrument):
             params.append(Parameter(f"prism.op_{i + 1}", f"Band {i + 1} operation ({BAND_NAMES[i]})",
                                     0, OPERATIONS_BUILT - 1, 0, step=1, labels=OPERATIONS))
         for i in range(BANDS):                       # PR-C: what the middle knob does depends on the operation
-            params.append(Parameter(f"prism.mv_{i + 1}", f"Band {i + 1} movement ({BAND_NAMES[i]}; Pulse: "
-                                    "rate, Scatter: pitch stray, Regenerate: delay time)", 0.0, 1.0, 0.5))
+            params.append(Parameter(f"prism.mv_{i + 1}", f"Band {i + 1} movement", 0.0, 1.0, 0.5))
         for i in range(BANDS):
-            params.append(Parameter(f"prism.it_{i + 1}", f"Band {i + 1} intensity ({BAND_NAMES[i]}; "
-                                    "Pitch: the middle is no shift)", 0.0, 1.0, 0.5))
-        params.append(Parameter("prism.keep", "Keep amount (on: a pad keeps the hardest press you gave it; "
-                                "off: the amount follows the pressure)", 0, 1, 1, step=1, labels=("Off", "On")))
+            params.append(Parameter(f"prism.it_{i + 1}", f"Band {i + 1} amount", 0.0, 1.0, 0.5))
+        params.append(Parameter("prism.keep", "Keep amount", 0, 1, 1, step=1, labels=("Off", "On")))
         params.append(Parameter("prism.tempo", "Tempo (Pulse)", 40.0, 200.0, 100.0, unit="bpm", step=1))
         return params
 

@@ -16,6 +16,28 @@ def _font(px: float, bold: bool = False) -> QFont:
     return f
 
 
+def short_name(name: str) -> str:
+    """A control's name without its explanation in brackets ("Damping (shorter, darker ring)" is
+    "Damping"): the label stays short enough to read at any size (0.9.0a9)."""
+    return name.split(" (")[0].strip() or name
+
+
+def fit_text(p: QPainter, text: str, width: float, px: float, bold: bool = False,
+             smallest: float = 0.68) -> str:
+    """Set the painter's font so `text` fits `width`: the size shrinks as far as `smallest` of `px`,
+    and what still does not fit is cut with an ellipsis (0.9.0a9, Roy: labels ran over each other).
+    Returns the text to draw."""
+    font = _font(px, bold)
+    p.setFont(font)
+    metrics = QFontMetrics(font)
+    low = max(8, int(px * smallest))
+    while font.pixelSize() > low and metrics.horizontalAdvance(text) > width:
+        font.setPixelSize(font.pixelSize() - 1)
+        metrics = QFontMetrics(font)
+    p.setFont(font)
+    return metrics.elidedText(text, Qt.ElideRight, max(1, int(width)))
+
+
 class ParamSlider(QWidget):
     """A wide bar for one parameter. Drag left or right (mouse or finger) to change it.
 
@@ -29,7 +51,7 @@ class ParamSlider(QWidget):
 
     def __init__(self, pid: str, name: str, parent=None):
         super().__init__(parent)
-        self.pid, self.name = pid, name
+        self.pid, self.name = pid, short_name(name)
         self.position, self.text = 0.0, ""
         self.dragging = False
         self._grab_x = 0.0
@@ -102,11 +124,14 @@ class ParamSlider(QWidget):
             p.drawRoundedRect(r.adjusted(1.5 * self.scale, 1.5 * self.scale,
                                          -1.5 * self.scale, -1.5 * self.scale), radius, radius)
         p.setPen(QColor(theme.TEXT))
-        p.setFont(_font(theme.BASE_FONT * self.scale))
         pad = 10 * self.scale
         text_rect = r.adjusted(pad, 0, -pad, 0)
-        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, self.name)
-        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignRight, self.text)
+        px = theme.BASE_FONT * 0.92 * self.scale           # a little smaller, so names and values fit
+        value = fit_text(p, self.text, text_rect.width() * 0.4, px)
+        value_w = QFontMetrics(p.font()).horizontalAdvance(value)
+        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignRight, value)
+        name = fit_text(p, self.name, max(10.0, text_rect.width() - value_w - 10 * self.scale), px)
+        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, name)
         p.end()
 
 
@@ -283,8 +308,9 @@ class TouchButton(QWidget):
         p.setBrush(QColor(self.on_colour if on else theme.PANEL))
         p.drawRoundedRect(r, radius, radius)
         p.setPen(QColor("#ffffff" if on else theme.TEXT if self.isEnabled() else theme.BORDER))
-        p.setFont(_font(theme.BASE_FONT * self.font_factor * self.scale, bold=on))
-        p.drawText(r, Qt.AlignCenter, self.on_text if on else self.text)
+        label = fit_text(p, self.on_text if on else self.text, r.width() - 8 * self.scale,
+                         theme.BASE_FONT * self.font_factor * self.scale, bold=on)
+        p.drawText(r, Qt.AlignCenter, label)
         if self.outlined:
             pen = QPen(QColor(theme.TEXT))
             pen.setWidthF(3 * self.scale)

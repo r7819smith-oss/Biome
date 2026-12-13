@@ -405,6 +405,24 @@ class RecallTests(unittest.TestCase):
             self.assertEqual(self.s._blend_out, [])
         self.assertEqual(len(self.s.instrument.bodies), 2)
 
+    def test_prism_and_resonance_scenes_blend_too(self):
+        """0.9.0a9 (Roy: the scenes faded out and in, they should bleed): PRISM and RESONANCE can run twice."""
+        self.s.select("resonance")
+        self.settle(3)
+        self.s.select("prism", keep=True)
+        self.settle(3)
+        self.assertEqual(self.roles(), ("prism", "resonance"))
+        scene = capture(self.s, "Bleed")
+        self.player.keep_alive = True
+        self.assertTrue(self.player.start(0, scene))
+        for _ in range(5):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+        self.assertTrue(self.player.blended, self.log[-3:])
+        self.assertEqual(self.roles(), ("prism", "resonance"))
+        self.assertEqual(len(self.s._blend_out), 2, "the old pair keeps sounding while it fades out")
+
     def test_it_does_not_blend_when_the_computer_is_busy_or_lanes_are_short(self):
         self.s.select("orbital")
         self.settle(3)

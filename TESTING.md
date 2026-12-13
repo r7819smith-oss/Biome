@@ -169,6 +169,21 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## Scenes blend, labels, iPad zoom on the Mac mini and iPad (0.9.0a9)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. System page: "Scenes keep what's alive" on. Save two scenes that use PRISM and/or RESONANCE (with a background
+   instrument), recall one then the other: the old sound should keep going while the new one comes in over the
+   Swap fade. If it still dips, the log line says why (no free lane, or DSP busy).
+2. Controls pages on the mini and the iPad: names should be short and fully readable; chips and buttons shrink their
+   text rather than overflow.
+3. iPad: double tap in a wrong place, or pinch: no zoom.
+
 ## RESONANCE Strike with Input on the Mac mini (0.9.0a8)
 
 Deploy (each on its own line):

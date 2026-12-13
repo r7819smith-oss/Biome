@@ -849,6 +849,7 @@ class Resonance(Instrument):
 
     # Sounds from the sample library (RS-C) -----------------------------------------------
 
+    can_blend = True      # 0.9.0a9: two copies may sound at once (a scene bleeding in)
     sample_slots = {"strike": "Strike sound"}   # the button reads "Use for Strike"
 
     def sample_choices(self) -> dict:
