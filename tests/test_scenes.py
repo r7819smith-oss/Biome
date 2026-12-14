@@ -165,6 +165,51 @@ class RecallTests(unittest.TestCase):
         self.settle(3)
         self.assertEqual({type(i).id for i in self.s.players()}, {"resonance", "orbital"})
 
+    def test_extras_come_back_as_saved_even_when_the_load_meter_is_high(self):
+        """0.10.0a7 (Roy: five instruments often dropped to two): the load meter still counts what is fading out,
+        so the guard must not skip a scene's extras; their settings come back as saved."""
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        self.s.select("resonance", keep=True)
+        self.settle(3)
+        pid = next(p for p in self.s.registry_for(INSTRUMENTS["sediment"]).ids() if p.startswith("sediment."))
+        reg = self.s.registry_for(INSTRUMENTS["sediment"])
+        reg[pid].set(reg[pid].from_normalized(0.8))
+        saved_value = reg[pid].value
+        scene = capture(self.s, "Four")
+        self.assertEqual({x["id"] for x in scene.extras}, {"sediment", "mycelium"})
+        self.assertEqual(next(x for x in scene.extras if x["id"] == "sediment")["values"][pid], saved_value)
+        plain = Scene("Plain", "resonance", bed="orbital")
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(3)
+        self.assertEqual(len(self.s.players()), 2)
+        reg[pid].set(reg[pid].default)
+        self.s.engine.dsp_avg = 58.0                      # the meter still counts the old sound
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.s.engine.dsp_avg = 0.0
+        self.settle(2)
+        self.assertEqual({type(i).id for i in self.s.players()}, {"resonance", "orbital", "sediment", "mycelium"})
+        self.assertEqual(reg[pid].value, saved_value, "settings as saved")
+        sed = next(i for i in self.s.extras if type(i).id == "sediment")
+        self.assertGreater(self.s.engine.lane_amps[sed.host.lane], 0.0, "and audible")
+
+    def test_a_scene_too_big_for_the_computer_is_refused_before_anything_stops(self):
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        self.settle(3)
+        before = {type(i).id for i in self.s.players()}
+        huge = Scene("Huge", "prism", bed="resonance", extras=[{"id": i, "values": {}, "samples": {}, "db": 0.0}
+                                                              for i in ("sediment", "orbital", "mycelium")])
+        INSTRUMENTS["prism"].dsp_cost, old = 50.0, INSTRUMENTS["prism"].dsp_cost
+        try:
+            self.assertFalse(self.player.start(2, huge))
+        finally:
+            INSTRUMENTS["prism"].dsp_cost = old
+        self.assertEqual({type(i).id for i in self.s.players()}, before)
+        self.assertTrue(any("was not recalled" in l for l in self.log))
+
     def test_capture_then_recall_restores_pair_values_and_level(self):
         self.s.set_from_screen("mycelium.density", 0.2) if "mycelium.density" in self.s.params else None
         self.s.select("orbital", keep=True)

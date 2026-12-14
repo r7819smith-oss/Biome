@@ -589,12 +589,14 @@ class PlaySession:
         return n
 
     def add_extra(self, cls, values: dict | None = None, samples: dict | None = None,
-                  fade: float | None = None) -> str | None:
+                  fade: float | None = None, force: bool = False) -> str | None:
         """Start `cls` as an extra background instrument with the given settings, fading in over `fade`
         seconds, without touching the front or the background one. None if started, else why not."""
-        why = self.allow_new_player(cls)
+        why = None if force else self.allow_new_player(cls)
         if why is not None:
             return why
+        if len(self.players()) >= MAX_PLAYERS:
+            return f"{MAX_PLAYERS} instruments are playing, the most at once"
         if cls in [type(i) for i in self.players()]:
             return f"{cls.name} is already playing"
         if len(self._seats()) + 1 >= getattr(self.engine, "LANES", 3):      # the front has a lane too
@@ -641,6 +643,8 @@ class PlaySession:
         """None if another instrument may start now, else why not (the mixer's DSP budget)."""
         if len(self.players()) >= MAX_PLAYERS:
             return f"{MAX_PLAYERS} instruments are playing, the most at once"
+        if self._scene_roles:                  # a scene was checked as a whole before it began (the load now
+            return None                        # still counts instruments that are fading out)
         load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
         projected = load + float(getattr(cls, "dsp_cost", DEFAULT_DSP_COST))
         if projected >= PLAYERS_MAX_DSP:

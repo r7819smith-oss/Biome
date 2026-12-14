@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.10.0a7 (scene recalls no longer drop extras, 2026-12-14)
+
+- Roy: recalling scenes often took five instruments down to two. Cause: a recall starts new instruments through the same DSP guard as the
+  Instruments page, but the load meter still counts the sound that is fading out, so the guard refused the scene's extras (and,
+  by the same check, sometimes its front or background change), after the old extras had already been stopped. Reproduced in a test
+  (load 58% while recalling). Now: the scene as a whole is checked first, from the instruments' costs, and refused (with a message)
+  before anything is stopped if it would pass the 60% limit; while a scene runs, its instruments are started without the live-load check,
+  and its extras come back with their saved settings and level.
+
+
 ## 0.10.0a6 (MX-D: scenes remember the whole rig, 2026-12-14)
 
 - A scene now holds the **extra instruments** (settings, chosen sounds and level of each, up to four) and the **mixer**

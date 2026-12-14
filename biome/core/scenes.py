@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .parameters import SHARED_PARAMETER_IDS
+from .session import PLAYERS_MAX_DSP
 
 FORMAT = "biome-scenes"
 VERSION = 1
@@ -381,6 +382,15 @@ class ScenePlayer:
         except SceneError as exc:
             self.log(str(exc))
             return False
+        # 0.10.0: the scene as a whole must fit the computer. Checked before anything is stopped, from what the
+        # instruments cost, because the load meter still counts instruments that are fading out.
+        by_id = {c.id: c for c in s.choices}
+        wanted = [scene.front] + ([scene.bed] if scene.bed else []) + [x["id"] for x in scene.extras]
+        cost = sum(float(getattr(by_id[i], "dsp_cost", 8.0)) for i in wanted if i in by_id)
+        if cost >= PLAYERS_MAX_DSP:
+            self.log(f"Scene {index + 1} needs about {cost:.0f}% of the computer (limit {PLAYERS_MAX_DSP:.0f}%); "
+                     "it was not recalled and nothing was stopped.")
+            return False
         self._undip()
         if s.extras:                                  # 0.10.0: a scene is the whole rig: the extras fade out,
             s.stop_extras()                           # and the scene's own are started once the pair is settled
@@ -602,7 +612,7 @@ class ScenePlayer:
                     have["db"] = scene_mix(self.scene)[cls.id]["db"]
                 else:
                     have["db"] = item["db"]
-                why = s.add_extra(cls, item["values"], item["samples"], fade=self.fade)
+                why = s.add_extra(cls, item["values"], item["samples"], fade=self.fade, force=True)
             if why is None or (now - self.extras_since > 6.0) or (why and "lane" not in why):
                 self.pending_extras.remove(item)
                 if why is not None:
