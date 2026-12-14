@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.0a11
+- Scene recalls really crossfade with five instruments (Roy: it still faded out and in). The engine has 10 lanes (was 6), so the old five can keep sounding, frozen, while their lanes fade out over the Swap fade and the scene's five start straight away on other lanes. Extras that leave used to fade out in about a second.
+- An instrument that cannot run twice (SEDIMENT, Test voice) no longer stops a scene from blending: if it plays in both, it stays and its settings glide; only an instrument that would sound twice blocks the blend.
+- The log says which way each recall goes ("Recall path: ...": keep and glide, fade out, start fresh, blend or dip) and why a blend was not possible.
+
 ## 0.10.0a10
 - Scene recalls crossfade again with five instruments. An extra instrument that the next scene also has now keeps playing on its own lane and only its settings glide over the Swap fade (and its level glides); only the extras that differ fade out and the scene's new ones start as lanes free up. Before, every extra faded out first, held its lane, and the new ones came in after. An instrument whose living things the scene brings back (keep what's alive) is still started fresh.
 

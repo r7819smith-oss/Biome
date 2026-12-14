@@ -406,11 +406,14 @@ class ScenePlayer:
         self.kept_extras = []
         for item in scene.extras:
             old = next((x for x in s.extras if type(x).id == item["id"]), None)
-            if old is not None and not (self.keep_alive and item.get("state")
-                                        and getattr(type(old), "has_living_state", True)):
+            restart = bool(self.keep_alive and item.get("state") and getattr(type(old), "has_living_state", True)
+                           and getattr(type(old), "can_blend", False))     # (a copy that cannot run twice is kept)
+            if old is not None and not restart:
                 self.kept_extras.append((old, item))
-        if s.extras:                                  # 0.10.0: a scene is the whole rig: the extras fade out,
-            s.stop_extras(keep=[o for o, _ in self.kept_extras])   # and the scene's own are started once the pair is settled
+        self.fade = max(0.5, float(s.swap_fade()))
+        leaving = [type(x).id for x in s.extras if x not in [o for o, _ in self.kept_extras]]
+        if s.extras:                                  # 0.10.0a11: the others sound on and fade out over the Swap fade
+            s.crossfade_extras_out(keep=[o for o, _ in self.kept_extras], fade=self.fade)
         s._scene_roles = True
         kept_ids = {type(o).id for o, _ in self.kept_extras}
         self.pending_extras = [x for x in scene.extras if x["id"] not in kept_ids]
@@ -420,10 +423,23 @@ class ScenePlayer:
         self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
         self.blended = False
         self.try_blend = bool(self.allow_blend and self.keep_alive and (scene.front_state or scene.bed_state))
-        self.fade = max(0.5, float(s.swap_fade()))
         self.phase = "roles"
         self.log(f"Scene {index + 1}: {scene.name}" + (f" (over {self.fade:g} s)" if
                                                        ops or scene.front_values else ""))
+        # 0.10.0a11: say which way each part goes, so a recall that does not crossfade can be understood.
+        how = []
+        if self.kept_extras:
+            how.append("keep playing and glide: " + ", ".join(type(o).id for o, _ in self.kept_extras))
+        if leaving:
+            how.append("fade out over the Swap fade: " + ", ".join(leaving))
+        if self.pending_extras:
+            how.append("start fresh: " + ", ".join(x["id"] for x in self.pending_extras))
+        how.append("front and background: " + (
+            "blend (old and new overlap)" if self.try_blend else
+            ("change instruments: " + ", ".join(" ".join(str(x) for x in o[:2]) for o in ops) if ops else
+             "stay and glide" + (", then dip to bring back what was alive" if self.keep_alive and
+                                 (scene.front_state or scene.bed_state) else ""))))
+        self.log("  Recall path: " + "; ".join(how) + ".")
         return True
 
     def tick(self, now: float) -> bool:

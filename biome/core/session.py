@@ -590,6 +590,25 @@ class PlaySession:
             self._apply_lanes()
         return n
 
+    def crossfade_extras_out(self, keep=(), fade: float = 1.0) -> int:
+        """0.10.0a11 (Roy: scenes still fade out and in): the extras a scene recall leaves behind keep sounding
+        as they are, frozen, while their lanes fade out over the Swap fade; the scene's new ones fade in over
+        the same time on other lanes. (stop_extras fades an extra out in about a second.)"""
+        e = self.engine
+        if not hasattr(e, "set_lane_amp"):
+            return self.stop_extras(keep)
+        now, n = self.clock(), 0
+        for inst in [x for x in self.extras if x not in keep]:
+            self.extras.remove(inst)
+            if isinstance(inst.host, Seat):
+                inst.host.__dict__["params"] = copy.deepcopy(inst.host.params)    # later changes do not reach it
+                e.set_lane_amp(inst.host.lane, 0.0, lag=fade)
+                self._blend_out.append((inst, now + fade + 0.3))
+            else:
+                self._fade_out(inst)
+            n += 1
+        return n
+
     def add_extra(self, cls, values: dict | None = None, samples: dict | None = None,
                   fade: float | None = None, force: bool = False) -> str | None:
         """Start `cls` as an extra background instrument with the given settings, fading in over `fade`
@@ -667,11 +686,16 @@ class PlaySession:
         by_id = {c.id: c for c in self.choices}
         want = [by_id.get(front_id)] + ([by_id.get(bed_id)] if bed_id else [])
         have = [type(self.instrument)] + ([type(self.bed)] if self.bed is not None else [])
-        if any(c is None or not getattr(c, "can_blend", False) for c in want + have):
-            return "an instrument in it cannot run twice at once"
+        if any(c is None for c in want):
+            return "an instrument in it is not here"
         if any(not isinstance(i.host, Seat) for i in (self.instrument, self.bed) if i is not None):
             return "an instrument is not on its own lane"
         reuse = self._blend_reuse(want[0], want[1] if len(want) > 1 else None)
+        kept = {type(k) for k in reuse if k is not None}       # a kept one is never run twice
+        twice = [c for c in want if c in have and c not in kept]    # only an instrument that would sound twice
+        if any(not getattr(c, "can_blend", False) for c in twice):
+            names = ", ".join(c.name for c in twice if not getattr(c, "can_blend", False))
+            return f"{names} cannot run twice at once"
         new = [c for c, kept in zip(want, reuse) if kept is None]   # a kept copy costs nothing more
         free = getattr(e, "LANES", 3) - len(self._seats()) - 1      # the front has a lane too
         if free + sum(1 for k in reuse if k is not None) < len(want) + extras:
@@ -691,8 +715,8 @@ class PlaySession:
         playing = [i for i in (self.instrument, self.bed) if i is not None]
 
         def find(cls):
-            if cls is None or getattr(cls, "has_living_state", True):
-                return None
+            if cls is None or (getattr(cls, "has_living_state", True) and getattr(cls, "can_blend", False)):
+                return None            # (an instrument that cannot run twice is kept too: it cannot overlap itself)
             return next((i for i in playing if type(i) is cls), None)
         return find(front_cls), find(bed_cls)
 

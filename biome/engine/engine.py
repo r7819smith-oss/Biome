@@ -165,7 +165,7 @@ class AudioEngine:
 
     # Instrument lanes (BG-A, AD-49) --------------------------------------------
 
-    LANES = 6      # 0.10.0: up to five instruments at once, and one spare for a scene to bleed into
+    LANES = 10     # 0.10.0a11: five instruments at once, and five more lanes so a scene can crossfade into five others
 
     def lane(self, index: int) -> "LaneEngine":
         """The engine as instrument `index`'s lane sees it: the same in every way, except

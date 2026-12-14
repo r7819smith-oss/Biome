@@ -246,6 +246,38 @@ class RecallTests(unittest.TestCase):
         self.assertEqual([id(x) for x in self.s.extras], [id(x) for x in before], "the same instruments played on")
         self.assertAlmostEqual(reg[pid].value, item["values"][pid], places=3)
 
+    def test_five_instruments_overlap_with_five_others_while_the_old_ones_fade_out(self):
+        """0.10.0a11 (Roy: still fades out and in): with ten lanes the old five keep sounding, frozen, while the
+        scene's five start straight away on other lanes; nobody waits for the old ones to leave."""
+        e = self.s.engine
+        e.LANES, e.lane_buses, e.lane_amps = 10, tuple(10 + 2 * i for i in range(10)), [1.0] * 10
+        for iid in ("sediment", "orbital", "resonance", "test_voice"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        x = capture(self.s, "X")
+        x.front_state = {"x": 1}
+        self.s.select("mycelium", keep=True)           # another arrangement of the same five (SEDIMENT and the test voice cannot run twice: they stay)
+        self.settle(3)
+        self.assertEqual(len(self.s.players()), 5)
+        self.player.keep_alive = True
+        self.s.params["bed.fade"].set(20.0)
+        self.assertTrue(self.player.start(0, x))
+        most, five_at = 0, None
+        for _ in range(300):                           # 30 s
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+            most = max(most, len(self.s.players()) + len(self.s._blend_out))
+            if five_at is None and len(self.s.players()) == 5 and self.player.pending_extras == []:
+                five_at = self.now
+            if not self.player.busy:
+                break
+        self.assertGreater(most, 5, "old and new sounded together")
+        self.assertIsNotNone(five_at)
+        self.assertTrue(any("Recall path" in l for l in self.log))
+        self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-8:])
+        self.assertFalse(any("Not blending" in l for l in self.log), self.log[-8:])
+
     def test_mycelium_as_an_extra_comes_back_with_its_organisms(self):
         """0.10.0a9 (Roy: it is MYCELIUM that keeps being lost): an extra MYCELIUM with no organisms is silent,
         so a scene keeps and restores an extra's living state when "keep what's alive" is on."""
