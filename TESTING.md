@@ -1,5 +1,19 @@
 # TESTING
 
+## Morning list, 0.10.1a10 to a16 (overnight 2026-12-14)
+
+Deploy the last build, a16 (it contains all of them), then test in this order. Each line says what to listen for or look at; the sections below have details.
+
+1. a10 diagnostics: after a few minutes of play, `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`. The "Running ..." line should show recalls, readings and the highest average/peak; "written" moves every 30 s.
+2. a14 USB start: restart BIOME with the UMC22 chosen; if it is slow to wake the top bar says "waiting for ... (try 2 of 3)". Needs no clicking through.
+3. a13 System page: one Screen button (picture 30 / picture 15 / bars), Advanced settings hidden until tapped.
+4. a11 PRISM Hear: Instruments page, Shift + the top pad of an instrument's column ticks it for PRISM (violet).
+5. a12 Launch Control: Solo-arm and Mute-select step to the previous/next saved scene (button numbers unconfirmed). Launchpad X not done (no spare button).
+6. a15 scenes: tap two scenes quickly; the second waits ("Scene change in progress") and plays after the fade.
+7. a16 panic: hold All off two seconds (or the iPad button): the sound reopens with everything still playing.
+
+Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
+
 ## 0.10.1a16: panic reopen
 
 With several instruments and a scene playing: hold All off (right-hand column, second from the bottom on the Pro; the X's scene_7) for two seconds. The log says "All off held: reopening the sound." and "Reopening the sound (panic button).", the top bar shows Audio restarting, and every instrument (including the third to fifth) should sound again within a couple of seconds, with the mixer levels as they were. On the iPad: hold the button under the message line for two seconds. Hard to test the real failure: try unplugging the USB interface for a few seconds, plug it back, then use it. Cloud: unit tests only.
