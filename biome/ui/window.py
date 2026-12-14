@@ -518,7 +518,8 @@ class MainWindow(QWidget):
             rate = f" {snap.sample_rate / 1000:.0f} kHz" if snap.sample_rate else ""
             self.audio_light.set_state(f"Audio{rate}", theme.OK)
         elif snap.audio in ("starting", "restarting"):
-            self.audio_light.set_state(f"Audio {snap.audio}", theme.WARN)
+            self.audio_light.set_state(f"Audio {snap.audio}: {snap.audio_detail}" if snap.audio_detail
+                                       else f"Audio {snap.audio}", theme.WARN)
         else:
             self.audio_light.set_state(f"Audio off: {snap.audio_detail}" if snap.audio_detail
                                        else "Audio off", theme.BAD)

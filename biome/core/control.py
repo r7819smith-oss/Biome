@@ -184,7 +184,9 @@ class ControlThread:
     RESTART_DELAY_S = 2.0
     MAX_RESTARTS = 3            # within RESTART_WINDOW_S; then BIOME stops trying
     RESTART_WINDOW_S = 120.0
-    START_RETRY_WAIT_S = 1.5    # 0.10.1a9: before the chosen devices are given up
+    START_RETRY_WAIT_S = 2.5    # 0.10.1a15: between tries of the chosen devices
+    START_TRIES = 3             # in all, before they are given up for the Mac's setting
+    FALLBACK_RETRY_S = 30.0     # after a fallback: try the chosen devices again this often, 3 times
 
     def __init__(self, config: dict, device: str | None = None, engine=None, midi=None,
                  snapshot_hz: float = 30.0, log=None, engine_factory=None):
@@ -194,7 +196,10 @@ class ControlThread:
         self._outputs: tuple = ()
         self._output_now = ""
         self.input_choice = config.get("audio", {}).get("input_device") or None     # SD-A
-        self._start_retried = False
+        self._start_tries = 0
+        self._fallback_retry_at = 0.0
+        self._fallback_tries = 0
+        self._pub_midi = None
         self._diag_stamp = 0.0
         self._diag_phase = "idle"
         self._device_fallback = False    # the chosen devices failed: the last good pair for now
@@ -475,6 +480,15 @@ class ControlThread:
         BIOME last looked, reopen so the server takes up the new rate (at most once a minute).
         Returns True when it reopened the audio."""
         from ..hal import audio_devices
+        if (self._device_fallback and (self.input_choice or self.output_choice) and not self.device
+                and self.engine is not None and now >= self._fallback_retry_at):
+            self._fallback_retry_at = now + self.FALLBACK_RETRY_S
+            if self._fallback_tries < 3:                # 0.10.1a15: the chosen devices again, now and then
+                self._fallback_tries += 1
+                self._device_fallback = False
+                self._move_audio(session, "Trying the chosen sound devices again "
+                                          f"({self._fallback_tries} of 3).")
+                return True
         watched = {n.strip() for n in (self._input_now, self._output_now) if n and n.strip()}
         if not watched:
             return False
@@ -559,6 +573,14 @@ class ControlThread:
         label = choice.strip() if choice else "the Mac's sound setting"
         self._apply_device_choice(session, f"Sound output: {label}.")
 
+    def _say_audio(self) -> None:
+        """Show the audio status now, while the control thread waits inside a start."""
+        try:
+            if self.session is not None:
+                self._publish(self.session, self._pub_midi, self.engine)
+        except Exception:
+            pass
+
     def _start_audio(self):
         if self._given_engine is not None:
             engine, self._given_engine = self._given_engine, None
@@ -570,18 +592,22 @@ class ControlThread:
         except Exception as exc:     # any start-up fault leaves BIOME running, sound off
             text = str(exc) or exc.__class__.__name__
             chosen = (self.input_choice or self.output_choice) and not self.device
-            if chosen and not self._device_fallback and not self._start_retried:
-                # 0.10.1a9: a USB interface that has just come back can still be busy while the
-                # old server shuts down (Roy's log: two fallbacks, then a good start): wait a
-                # moment and try the chosen devices once more before giving them up.
-                self._start_retried = True
+            if chosen and not self._device_fallback and self._start_tries < self.START_TRIES - 1:
+                # 0.10.1a9/a15: a USB interface that has just come back (or is waking up) can still be
+                # busy or not ready (Roy: he sometimes had to click through the Sound in/out choices a
+                # few times). Wait a moment and try the chosen devices again, a few times in all,
+                # before giving them up for the Mac's sound setting. The top bar says what is going on.
+                self._start_tries += 1
+                name = (self.input_choice or self.output_choice or "the chosen device").strip()
                 self.log(f"Audio did not start on the chosen devices ({text.splitlines()[0]}). "
-                         "Trying them once more.")
+                         f"Waiting for {name}: try {self._start_tries + 1} of {self.START_TRIES}.")
+                self._audio, self._audio_detail = "starting", f"waiting for {name} (try {self._start_tries + 1} of {self.START_TRIES})"
+                self._say_audio()
                 time.sleep(self.START_RETRY_WAIT_S)
                 try:
                     return self._start_audio()
                 finally:
-                    self._start_retried = False
+                    self._start_tries = 0
             if chosen and not self._device_fallback:
                 # A chosen input and output that cannot run together (for example at
                 # different sample rates) must not leave BIOME silent: start on the
@@ -598,6 +624,8 @@ class ControlThread:
             self.log(f"Audio did not start: {text}")
             return None
         self._audio, self._audio_detail = "running", ""
+        if not self._device_fallback:
+            self._fallback_tries = 0
         device = getattr(engine, "device", None) or getattr(getattr(engine, "server", None), "device", None)
         if isinstance(device, (tuple, list)) and len(device) == 2:
             self._last_good = tuple(device)
@@ -695,6 +723,7 @@ class ControlThread:
                               log=self.log, choices=self._choices,
                               switch_fade_s=self._switch_fade_s)
         self.session = session
+        self._pub_midi = midi
         session.preset_step = lambda step: self._preset_step(session, step)
         session.preset_pad = lambda index, save=False: self._preset_pad(session, index, save)
         session.preset_slots = lambda: self._preset_slots(session)

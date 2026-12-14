@@ -110,9 +110,15 @@ class FollowTests(unittest.TestCase):
 
         self.fail_with = None
         self.fail_once = None
+        self.fail_times = 0                                 # a device still waking up: the first n tries fail
+        self.tries = 0
 
         def factory():
             device = self.c._device_for_start()
+            if self.fail_times and device == self.fail_for:
+                self.tries += 1
+                if self.tries <= self.fail_times:
+                    raise RuntimeError("audio server stopped while starting")
             if self.fail_once and device == self.fail_once:
                 self.fail_once = None                       # a busy device: only the first try fails
                 raise RuntimeError("audio server stopped while starting")
@@ -252,7 +258,27 @@ class FollowTests(unittest.TestCase):
         self.c.command("audio_input", "USB Audio CODEC ")
         self.assertTrue(self.until(lambda: self.engines[-1].device == ("USB Audio CODEC ", "HDMI")))
         self.assertFalse(any("Back to" in m for m in self.c.snapshot().messages), "no fall back")
-        self.assertTrue(self.until(lambda: any("Trying them once more" in m
+        self.assertTrue(self.until(lambda: any("try 2 of 3" in m
+                                               for m in self.c.snapshot().messages)))
+
+    def test_a_waking_device_gets_three_tries_then_the_fallback_then_tries_again(self):
+        """0.10.1a15 (Roy: he clicked through the Sound in/out choices a few times to wake the USB codec)."""
+        self.fail_for = ("USB Audio CODEC ", "HDMI")
+        self.fail_times = 2                                          # the third try works
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: self.engines[-1].device == self.fail_for))
+        self.assertFalse(any("Back to" in m for m in self.c.snapshot().messages))
+        self.assertTrue(any("try 3 of 3" in m for m in self.c.snapshot().messages))
+        self.c._last_good = None                                     # (the Mac's own setting is the way back)
+        self.tries, self.fail_times = 0, 99                          # now it never wakes: three tries, then the Mac's setting
+        self.c.command("audio_input", None)
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: any("Back to" in m for m in self.c.snapshot().messages)))
+        self.assertTrue(self.until(lambda: self.engines[-1].device is None))
+        self.c.FALLBACK_RETRY_S = 0.0                                # the chosen devices are tried again later
+        self.fail_times = 0
+        self.assertTrue(self.until(lambda: self.engines[-1].device == self.fail_for, 6.0))
+        self.assertTrue(self.until(lambda: any("Trying the chosen sound devices again" in m
                                                for m in self.c.snapshot().messages)))
 
     def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):

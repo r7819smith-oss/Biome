@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.1a14: USB start-up tries
+
+Start BIOME with the UMC22 (or USB codec) chosen as before, ideally just after plugging it in or waking the mini. If it is slow to wake, the top bar should say "Audio starting: waiting for USB Audio CODEC (try 2 of 3)" instead of leaving you to click through the choices. If it still does not start it falls back to the Mac's setting, and about 30 s later moves back to the USB interface by itself. Levels: SEDIMENT, ORBITAL and RESONANCE trims are unchanged; please judge them by ear with the mixer (CHANGELOG says why). Cloud: tests with a fake device that wakes on the third try.
+
 ## 0.10.1a13: System page tidy
 
 Open the System page. You should see Sound out and in, the four sliders, Scenes keep what's alive, then Screen and Reopen audio side by side, then "Advanced settings: hidden". Tap Screen: it steps picture 30, picture 15, bars only (try each on the play screen). Tap Advanced: the line-in mode, the Phone and iPad page switch and access code, and (on the mini) the update buttons appear. The access-code and updater behaviour are unchanged, just behind that button. Cloud: tests and a screenshot at 800x480; not looked at on the mini.
