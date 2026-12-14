@@ -161,7 +161,7 @@
         <button data-view="presets">Presets</button>
         <button data-view="scenes">Scenes</button>
         <button data-view="sounds">Sounds</button>
-        <button data-view="mixer">Mixer</button>
+        <button data-view="mixer">Instruments</button>
       </div>
       <div id="view-controls" class="view" style="display:flex; flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="tabs" class="row"></div>
@@ -181,8 +181,9 @@
         <div id="sceneline" style="font-size:12px; color:var(--dim)"></div>
       </div>
       <div id="view-mixer" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
+        <div id="instlist" class="row" style="flex-wrap:wrap; overflow:visible"></div>
         <div id="mixlist" class="body" style="display:flex; flex-direction:column; gap:8px"></div>
-        <div id="mixline" style="font-size:12px; color:var(--dim)">Start more instruments on the Mac (Instruments page, Shift + its pad). Levels are in dB; M mutes, S solos, F brings one to the front, x stops a background one.</div>
+        <div id="mixline" style="font-size:12px; color:var(--dim)">Tap an instrument above to start or stop it. Levels are in dB; M mutes, S solos, F brings one to the front, x stops a background one.</div>
       </div>
       <div id="view-sounds" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="slots" class="row"></div>
@@ -555,6 +556,7 @@ canvas.addEventListener("pointercancel", () => { pressed = null; drag = null; if
 function render() {
   const s = state;
   $("instrument").textContent = s.instrument + (s.switching ? "..." : "");
+  $("instrument").style.cursor = "pointer";
   $("presetline").textContent = (s.preset ? s.preset + (s.preset_modified ? " (changed)" : "") : "No preset") +
     ` · ${s.voices} ${s.voices_word}${s.voices === 1 ? "" : "s"}`;
   $("status").style.background = s.audio === "running" ? "#8fc47a" : s.audio === "failed" ? "#e06a5a" : "#e0a050";
@@ -586,6 +588,8 @@ function showView(name) {
   const b = [...$("views").children].find((x) => x.dataset.view === name);
   if (b) b.onclick();
 }
+// 0.10.1a5 (Roy): tapping the instrument's name opens the instrument selector
+$("title").onclick = () => showView("mixer");
 
 for (const b of $("views").children) b.onclick = () => {
   view = b.dataset.view;
@@ -773,7 +777,31 @@ function scenes() {
     s.scene_now >= 0 ? `Scene ${s.scene_now + 1} was the last one recalled or saved.` : "";
 }
 // 0.10.0: the mixer. One row for every instrument playing: level, Mute, Solo, Stop.
+function instrumentTiles() {
+  // 0.10.1a5: every instrument as a tile; a tap starts it (it comes to the front) or stops it. Playing ones
+  // are lit (front brightest); the computer refuses a start that would pass its limit and says so below.
+  const box = $("instlist"), all = (state && state.instruments) || [], mix = (state && state.mix) || [];
+  const key = all.map((i) => i[0]).join("|");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key; box.innerHTML = "";
+    all.forEach(([id, name, rgb]) => {
+      const b = document.createElement("button");
+      b.dataset.id = id; b.textContent = name;
+      b.style.cssText = `flex:1 1 30%; min-height:48px; border-left:6px solid rgb(${rgb.join(",")})`;
+      b.onclick = () => send("toggle_player", id);
+      box.appendChild(b);
+    });
+  }
+  [...box.children].forEach((b) => {
+    const m = mix.find((x) => x[0] === b.dataset.id);
+    b.classList.toggle("on", !!m);
+    b.style.fontWeight = m && m[2] === "front" ? "800" : "500";
+    b.textContent = (all.find((i) => i[0] === b.dataset.id) || [, b.dataset.id])[1] + (m ? (m[2] === "front" ? " (front)" : m[2] === "background" ? " (background)" : "") : "");
+  });
+}
+
 function mixer() {
+  instrumentTiles();
   const box = $("mixlist"), list = (state && state.mix) || [];
   const key = list.map((m) => m[0] + m[2]).join("|");
   if (box.dataset.key !== key) {

@@ -1,5 +1,14 @@
 # TESTING
 
+## 0.10.1a5: instrument selector on the iPad
+
+Cloud: 997 tests (a web test starts and stops an instrument through the page's command and refuses unknown ids); the page was loaded in a headless browser at iPad size, the tiles appear and a tap starts the instrument. Not tried on a real iPad. Screenshot: /mnt/project-files/milestone-0.10.1a5/ipad-instruments.png.
+
+1. On the iPad, open the page, sign in with the access code, and tap the instrument's name at the top: the Instruments view opens.
+2. Tap an instrument tile that is not playing: it starts and comes to the front; tap it again: it stops. Playing tiles are lit; the front one is bold.
+3. Start instruments until the computer is busy: a start above the DSP limit is refused with a message at the bottom of the page, as on the Mac.
+4. The level slider, M, S, F and x rows below still work.
+
 ## 0.10.1a4: the Coupling error is fixed; diagnostics
 
 Cloud: 995 tests, including a RESONANCE-behind-ORBITAL test that failed before the fix with the same KeyError, and tests of the recorder and its report file. Not a hearing test.
