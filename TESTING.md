@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.0a6: scenes and the mixer
+
+System should say 0.10.0a6. Start four or five instruments, set the mixer (levels, a mute), save a scene (Shift + scene button). Change the rig (stop some, move levels), then recall the scene: the missing instruments should fade in over the Swap fade and the levels and mutes glide back. A scene saved with only two instruments should stop the extra ones. Old scenes should still work (without extras).
+
 ## 0.10.0a5: DSP budget
 
 System should say 0.10.0a5. Instruments page: the heading shows how many instruments play and the computer load. Start instruments one by one and watch the load; at the limit (60%) the next one should be refused with a message instead of glitching. If five fit comfortably (about 26% for you), nothing should change. Tell me if 60% is too low or too high on the mini.

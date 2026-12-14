@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.10.0a6 (MX-D: scenes remember the whole rig, 2026-12-14)
+
+- A scene now holds the **extra instruments** (settings, chosen sounds and level of each, up to four) and the **mixer**
+  (level, mute and solo of every instrument playing; the background one's level is still `bed.level`). Settings only: an extra's living things
+  (organisms, objects) are not kept, as before for settings-only instruments.
+- Recalling a scene sets the whole rig: the instruments playing as extras fade out, the front and background pair changes as before,
+  then the scene's extras start (fading in over the Swap fade, waiting briefly for a free lane) and the mixer glides to its saved state.
+  A scene saved without extras therefore stops the extras. While a scene changes the rig, the old background fades out instead of becoming an extra.
+- The Instruments-page DSP guard applies when a scene starts extras too (an extra that would pass the 60% limit is skipped with a message).
+- Old scenes load as before (no extras, no mixer state).
+- Soak: `--mixer` also saves and recalls scenes.
+
+
 ## 0.10.0a5 (MX-C: the DSP budget, 2026-12-14)
 
 - Every instrument declares what one more copy costs on the Mac mini (`dsp_cost`, % of the computer): PRISM 24 (worst case; 18-23% measured), MYCELIUM,

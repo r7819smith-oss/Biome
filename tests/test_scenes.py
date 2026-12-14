@@ -129,6 +129,42 @@ class RecallTests(unittest.TestCase):
     def roles(self):
         return type(self.s.instrument).id, type(self.s.bed).id if self.s.bed else None
 
+    def test_a_scene_remembers_extras_and_the_mixer(self):
+        """0.10.0 (mixer): extras and the mixer come back; a scene without them stops them."""
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        self.s.select("resonance", keep=True)
+        self.settle(3)
+        self.assertEqual(len(self.s.players()), 4)
+        self.s.set_mix("resonance", db=-9.0)
+        self.s.set_mix("mycelium", mute=True)
+        scene = capture(self.s, "Four")
+        self.assertEqual([x["id"] for x in scene.extras], ["sediment", "mycelium"])
+        self.assertEqual(scene.mix["resonance"]["db"], -9.0)
+        self.assertTrue(scene.mix["mycelium"]["mute"])
+        again = Scene.from_json(json.loads(json.dumps(scene.to_json())))
+        self.assertEqual([x["id"] for x in again.extras], ["sediment", "mycelium"])
+        # a different rig, then back
+        for iid in ("sediment", "mycelium"):
+            self.s.stop_player(INSTRUMENTS[iid])
+        self.s.set_mix("resonance", db=0.0)
+        self.s.set_mix("mycelium", mute=False)
+        self.settle(3)
+        self.assertTrue(self.player.start(0, again))
+        self.run_until_done()
+        self.settle(2)
+        self.assertEqual({type(i).id for i in self.s.players()}, {"resonance", "orbital", "sediment", "mycelium"})
+        self.assertEqual(self.roles(), ("resonance", "orbital"))
+        self.assertEqual(self.s.mix_of("resonance")["db"], -9.0)
+        self.assertTrue(self.s.mix_of("mycelium")["mute"])
+        self.assertFalse(self.s._scene_roles)
+        # a scene with no extras stops the extras
+        plain = Scene("Plain", "resonance", bed="orbital")
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(3)
+        self.assertEqual({type(i).id for i in self.s.players()}, {"resonance", "orbital"})
+
     def test_capture_then_recall_restores_pair_values_and_level(self):
         self.s.set_from_screen("mycelium.density", 0.2) if "mycelium.density" in self.s.params else None
         self.s.select("orbital", keep=True)

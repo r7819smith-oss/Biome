@@ -55,6 +55,10 @@ class Scene:
     keep_alive: bool = False
     front_state: dict = field(default_factory=dict)
     bed_state: dict = field(default_factory=dict)
+    # 0.10.0 (mixer): the other instruments playing, [{"id", "values", "samples", "db"}], and every player's
+    # mixer state {id: {"db", "mute", "solo"}}. Settings only: an extra's living state is not kept.
+    extras: list = field(default_factory=list)
+    mix: dict = field(default_factory=dict)
 
     def to_json(self) -> dict:
         return {"name": self.name, "front": self.front, "front_values": self.front_values,
@@ -62,7 +66,7 @@ class Scene:
                 "bed_values": self.bed_values, "bed_samples": self.bed_samples,
                 "bed_level": self.bed_level, "saved": self.saved,
                 "keep_alive": self.keep_alive, "front_state": self.front_state,
-                "bed_state": self.bed_state}
+                "bed_state": self.bed_state, "extras": self.extras, "mix": self.mix}
 
     @staticmethod
     def from_json(data) -> "Scene | None":
@@ -91,7 +95,31 @@ class Scene:
                      saved=str(data.get("saved", "")),
                      keep_alive=data.get("keep_alive") is True,
                      front_state=data["front_state"] if isinstance(data.get("front_state"), dict) else {},
-                     bed_state=data["bed_state"] if isinstance(data.get("bed_state"), dict) else {})
+                     bed_state=data["bed_state"] if isinstance(data.get("bed_state"), dict) else {},
+                     extras=_clean_extras(data.get("extras")), mix=_clean_mix(data.get("mix")))
+
+
+def _clean_extras(raw) -> list:
+    out = []
+    for item in raw if isinstance(raw, list) else []:
+        if isinstance(item, dict) and isinstance(item.get("id"), str):
+            out.append({"id": item["id"],
+                        "values": {str(k): float(v) for k, v in (item.get("values") or {}).items()
+                                   if isinstance(v, (int, float)) and not isinstance(v, bool)},
+                        "samples": {str(k): v for k, v in (item.get("samples") or {}).items()
+                                    if isinstance(v, str) and v},
+                        "db": float(item["db"]) if isinstance(item.get("db"), (int, float)) else 0.0})
+    return out[:4]
+
+
+def _clean_mix(raw) -> dict:
+    out = {}
+    for iid, m in (raw.items() if isinstance(raw, dict) else []):
+        if isinstance(m, dict):
+            db = m.get("db", 0.0)
+            out[str(iid)] = {"db": float(db) if isinstance(db, (int, float)) and not isinstance(db, bool) else 0.0,
+                             "mute": m.get("mute") is True, "solo": m.get("solo") is True}
+    return out
 
 
 def clean_name(name, fallback: bool = False) -> str:
@@ -199,6 +227,10 @@ class SceneStore:
 
 # Capture -----------------------------------------------------------------------------
 
+def scene_mix(scene) -> dict:
+    return scene.mix if isinstance(scene.mix, dict) else {}
+
+
 def capture(session, name: str) -> Scene:
     """The rig as it is now. Refuses while instruments are changing over, because the
     pair is not settled."""
@@ -216,6 +248,13 @@ def capture(session, name: str) -> Scene:
         scene.bed_values = _registry_values(session, bed)
         scene.bed_samples = dict(bed.sample_choices() or {})
         scene.bed_level = float(session.params.value("bed.level"))
+    for inst in session.extras:                       # 0.10.0: the other instruments playing
+        scene.extras.append({"id": type(inst).id, "values": _registry_values(session, inst),
+                             "samples": dict(inst.sample_choices() or {}),
+                             "db": float(session.mix_of(type(inst).id)["db"])})
+    for inst in session.players():
+        m = session.mix_of(type(inst).id)
+        scene.mix[type(inst).id] = {"db": float(m["db"]), "mute": bool(m["mute"]), "solo": bool(m["solo"])}
     return scene
 
 
@@ -307,6 +346,8 @@ class ScenePlayer:
         self.dip_until = 0.0
         self.expect: dict = {}              # how many living things the scene brought back
         self.checks: list = []              # when to look again
+        self.pending_extras: list = []      # 0.10.0: the scene's extra instruments still to start
+        self.extras_since = 0.0
 
     @property
     def busy(self) -> bool:
@@ -317,6 +358,8 @@ class ScenePlayer:
         self.cancel()
 
     def cancel(self) -> None:
+        self.session._scene_roles = False
+        self.pending_extras = []
         self._undip()
         self.phase, self.scene, self.ops, self.glides = "idle", None, [], {}
 
@@ -339,6 +382,11 @@ class ScenePlayer:
             self.log(str(exc))
             return False
         self._undip()
+        if s.extras:                                  # 0.10.0: a scene is the whole rig: the extras fade out,
+            s.stop_extras()                           # and the scene's own are started once the pair is settled
+        s._scene_roles = True
+        self.pending_extras = list(scene.extras)
+        self.extras_since = 0.0
         self.before = (s.instrument, s.bed)
         self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
         self.blended = False
@@ -425,6 +473,7 @@ class ScenePlayer:
 
     def _apply(self, now: float) -> None:
         s, scene = self.session, self.scene
+        s._scene_roles = False
         if type(s.instrument).id != scene.front or \
                 (type(s.bed).id if s.bed is not None else None) != scene.bed:
             self.log("The instruments changed during the scene; the scene stopped.")
@@ -478,6 +527,7 @@ class ScenePlayer:
                 else:
                     s._glide["bed.level"] = (lvl.normalized(), lvl.normalized(target), now,
                                              self.fade, target)
+        self._apply_mix(scene)
         self._lanes_back()
         self.t0 = now
         self.phase = "gliding"
@@ -520,8 +570,50 @@ class ScenePlayer:
                 self.log(f"After the scene: fewer alive than saved ({', '.join(lost)}; saved "
                          + ", ".join(str(p[1]) for p in parts) + ").")
 
+    def _apply_mix(self, scene) -> None:
+        """0.10.0: the mixer as it was saved; levels glide over the Swap fade (the background one is bed.level)."""
+        s = self.session
+        changed = False
+        for iid, m in scene.mix.items():
+            have = s.mix_of(iid)
+            new = {"mute": bool(m["mute"]), "solo": bool(m["solo"])}
+            if not (s.bed is not None and type(s.bed).id == iid):
+                new["db"] = float(m["db"])
+            if any(have[k] != v for k, v in new.items()):
+                have.update(new)
+                changed = True
+        if changed and not self.dipped:                # (a dip brings the lanes back itself, over half the fade)
+            s._role_fade = self.fade
+            try:
+                s._apply_lanes()
+            finally:
+                s._role_fade = None
+        s.nav.changed()
+
+    def _start_extras(self, now: float) -> None:
+        s = self.session
+        by_id = {c.id: c for c in s.choices}
+        for item in list(self.pending_extras):
+            cls = by_id.get(item["id"])
+            why = None if cls is not None else f"{item['id']} is not here"
+            if cls is not None:
+                have = s.mix_of(cls.id)
+                if cls.id in scene_mix(self.scene):
+                    have["db"] = scene_mix(self.scene)[cls.id]["db"]
+                else:
+                    have["db"] = item["db"]
+                why = s.add_extra(cls, item["values"], item["samples"], fade=self.fade)
+            if why is None or (now - self.extras_since > 6.0) or (why and "lane" not in why):
+                self.pending_extras.remove(item)
+                if why is not None:
+                    self.log(f"The scene could not start {item['id']} as an extra: {why}.")
+
     def _advance(self, now: float) -> None:
         s = self.session
+        if self.pending_extras:
+            if not self.extras_since:
+                self.extras_since = now
+            self._start_extras(now)
         if s.bed is None or type(s.bed).id != self.scene.bed:
             self.glides = {}                         # the background changed: leave it be
         f = min(1.0, (now - self.t0) / self.fade)
@@ -533,6 +625,6 @@ class ScenePlayer:
                 value = p.from_normalized(start + (target - start) * f)
             if p.set(value) and s.bed is not None:
                 s.bed.parameter_changed(pid)
-        if f >= 1.0 and not self.glides and "bed.level" not in s._glide:
+        if f >= 1.0 and not self.glides and "bed.level" not in s._glide and not self.pending_extras:
             self.phase = "idle"
             self.scene = None

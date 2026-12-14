@@ -528,7 +528,7 @@ def main() -> int:
         os.environ["BIOME_SETTINGS"] = str(tmp / "settings" / "settings.json")
         os.environ["BIOME_PRESETS"] = str(tmp / "presets")
         os.environ["BIOME_SAMPLE_GRID"] = str(tmp / "sample-grid.json")
-    if args.scenes:                     # scenes and settings in a temporary folder
+    if args.scenes or args.mixer:       # scenes and settings in a temporary folder
         import os
         import tempfile
         os.environ["BIOME_SETTINGS"] = str(Path(tempfile.mkdtemp(prefix="biome-soak-")) / "settings.json")
@@ -764,6 +764,9 @@ def main() -> int:
                 elif r < 0.9:
                     control.command("touch", "from_" + screen_rng.choice(
                         ("mycelium", "sediment", "orbital", "resonance")), True)
+                elif r < 0.95:                          # scenes now remember extras and the mixer
+                    slot = screen_rng.randrange(3)
+                    control.command("scene_save_now" if screen_rng.random() < 0.5 else "scene_recall", slot)
                 elif s.instrument_id == "prism":
                     x, y = screen_rng.randrange(8), screen_rng.randrange(8)
                     control.command("touch", "pad", (x, y, True))

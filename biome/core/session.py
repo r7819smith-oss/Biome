@@ -157,6 +157,7 @@ CURSOR_PULSE_S = 1.2        # the cursor pad pulses white (white = selected, pul
 
 class PlaySession:
     _role_fade: float | None = None      # 0.6.0a4: the Swap fade while roles change
+    _scene_roles = False                 # 0.10.0: a scene is changing the rig: the old background fades, extras are not shuffled
 
     def __init__(self, engine, midi, params: ParameterRegistry, mapping: dict, instrument,
                  led_max_rate_hz: float = 30.0, log=None, clock=time.monotonic,
@@ -550,7 +551,7 @@ class PlaySession:
             self.log(f"{cls.name} was not started: {why}.")
             return False
         if self.bed is not None:                       # the old background becomes an extra
-            if len(self.players()) < MAX_PLAYERS:
+            if len(self.players()) < MAX_PLAYERS and not self._scene_roles:
                 self.extras.insert(0, self.bed)
                 self.log(f"{type(self.bed).name} keeps playing as well.")
             else:
@@ -573,10 +574,56 @@ class PlaySession:
         bed, self.bed = self.bed, None
         self._fade_out(bed)
         self.log(f"{type(bed).name} in the background fades out.")
-        if self.extras:
+        if self.extras and not self._scene_roles:
             self.bed = self.extras.pop(0)
         self._apply_lanes()
         return True
+
+    def stop_extras(self) -> int:
+        """Fade out every extra instrument (a scene recall starts from the front and background pair)."""
+        n = len(self.extras)
+        while self.extras:
+            self._fade_out(self.extras.pop())
+        if n:
+            self._apply_lanes()
+        return n
+
+    def add_extra(self, cls, values: dict | None = None, samples: dict | None = None,
+                  fade: float | None = None) -> str | None:
+        """Start `cls` as an extra background instrument with the given settings, fading in over `fade`
+        seconds, without touching the front or the background one. None if started, else why not."""
+        why = self.allow_new_player(cls)
+        if why is not None:
+            return why
+        if cls in [type(i) for i in self.players()]:
+            return f"{cls.name} is already playing"
+        if len(self._seats()) + 1 >= getattr(self.engine, "LANES", 3):      # the front has a lane too
+            return "no lane is free yet"
+        try:
+            mapping = self._mapping_loader(cls.id)
+        except (OSError, ValueError, KeyError) as exc:
+            return f"its mapping file could not be read ({exc})"
+        reg = self.registry_for(cls)
+        keep = getattr(cls, "not_in_presets", ())
+        for pid in reg.ids():
+            if pid not in SHARED_PARAMETER_IDS and pid not in keep:
+                reg[pid].set((values or {}).get(pid, reg[pid].default))
+        lane = self._free_lane()
+        e = self.engine
+        if hasattr(e, "set_lane_amp"):
+            e.set_lane_amp(lane, 0.0, lag=0.0)          # silent until the fade begins
+        inst = cls(Seat(self, reg, mapping, lane))
+        if samples:
+            inst.use_samples(samples)
+        self.extras.append(inst)
+        inst.activate()
+        self._role_fade = fade
+        try:
+            self._apply_lanes()
+        finally:
+            self._role_fade = None
+        self.log(f"{cls.name} starts as an extra instrument.")
+        return None
 
     def stop_player(self, cls) -> bool:
         """Clear + an instrument's pad: stop it if it plays behind the front one."""
