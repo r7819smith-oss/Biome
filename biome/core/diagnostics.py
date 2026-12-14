@@ -26,7 +26,8 @@ PEAK_GAP_S = 10.0           # at most one peak note this often
 MAX_GROUPS = 40
 MAX_PEAKS = 30
 RECENT = 14                 # log lines kept as "just before"
-WRITE_GAP_S = 5.0           # the report is written at most this often
+WRITE_GAP_S = 5.0           # the report is written at most this often after a new problem
+REFRESH_S = 30.0            # 0.10.1a10: and rewritten this often anyway, so a clean run shows it is alive
 
 
 def _clock() -> str:
@@ -47,6 +48,12 @@ class Diagnostics:
         self._dirty = False
         self._written_at = -1e9
         self.write_problem = ""
+        self.began = time.monotonic()
+        self.recalls = 0                    # scene recalls seen
+        self.readings = 0                   # DSP readings taken
+        self.max_avg = 0.0                  # highest average and peak seen at all (not only over 100%)
+        self.max_peak = 0.0
+        self.last_reading = ""              # clock time of the latest DSP reading
 
     # Recording ------------------------------------------------------------------
 
@@ -75,6 +82,16 @@ class Diagnostics:
         group["last"] = _clock()
         self._dirty = True
         return new
+
+    def reading(self, avg: float, peak: float) -> None:
+        """Every DSP reading, so a clean run can be told from a report that never refreshed."""
+        self.readings += 1
+        self.max_avg = max(self.max_avg, avg)
+        self.max_peak = max(self.max_peak, peak)
+        self.last_reading = _clock()
+
+    def recall(self) -> None:
+        self.recalls += 1
 
     def peak(self, avg: float, peak: float, now: float, context: str) -> bool:
         """A DSP reading. Returns True when it is a new peak over the limit worth noting."""
@@ -109,10 +126,19 @@ class Diagnostics:
             lines.append(f"DSP over {PEAK_LIMIT:.0f}%: {self.peak_count} times, worst {self.worst_peak:.0f}%")
         return lines
 
+    def running_line(self) -> str:
+        secs = int(time.monotonic() - self.began)
+        up = f"{secs // 3600} h {secs % 3600 // 60} min" if secs >= 3600 else f"{secs // 60} min {secs % 60} s"
+        reading = (f"{self.readings} DSP readings, latest {self.last_reading}; highest average "
+                   f"{self.max_avg:.0f}%, highest peak {self.max_peak:.0f}%" if self.readings
+                   else "no DSP readings yet (no audio?)")
+        return f"Running {up}. Scene recalls: {self.recalls}. {reading}."
+
     def report(self) -> str:
         out = [f"BIOME diagnostics {self.version}, started {self.started}, written {_clock()}",
                f"Internal errors: {self.error_total} in {len(self.groups)} kinds. "
-               f"DSP peaks over {PEAK_LIMIT:.0f}%: {self.peak_count} (worst {self.worst_peak:.0f}%).", ""]
+               f"DSP peaks over {PEAK_LIMIT:.0f}%: {self.peak_count} (worst {self.worst_peak:.0f}%).",
+               self.running_line(), ""]
         for g in sorted(self.groups.values(), key=lambda g: -g["count"]):
             out += [f"== {g['count']} x {g['text']}  at {g['where']}  (first {g['first']}, latest {g['last']})",
                     f"   first time: {g['context']}", "   just before:"]
@@ -127,9 +153,12 @@ class Diagnostics:
 
     def write(self, now: float, force: bool = False) -> None:
         """Write the report file if something changed (and not more often than WRITE_GAP_S)."""
-        if self.path is None or not (self._dirty or force):
+        if self.path is None:
             return
-        if not force and now - self._written_at < WRITE_GAP_S:
+        stale = self._written_at > -1e8 and now - self._written_at >= REFRESH_S   # only once it exists
+        if not (self._dirty or force or stale):
+            return
+        if not force and not stale and now - self._written_at < WRITE_GAP_S:
             return
         self._written_at = now
         self._dirty = False

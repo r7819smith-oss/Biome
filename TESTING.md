@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.1a10: the report refreshes and says what it saw
+
+Roy: after deploy and restart, run a few scene recalls for a minute or two, then `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`. The third line starts "Running ..." and gives uptime, scene recalls, DSP readings with the latest time, highest average and peak. "written" moves on every 30 s. Cloud: 1005 tests. Not checked on the mini.
+
 ## 0.10.1a5: instrument selector on the iPad
 
 Cloud: 997 tests (a web test starts and stops an instrument through the page's command and refuses unknown ids); the page was loaded in a headless browser at iPad size, the tiles appear and a tap starts the instrument. Not tried on a real iPad. Screenshot: /mnt/project-files/milestone-0.10.1a5/ipad-instruments.png.

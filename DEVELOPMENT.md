@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**0.10.1a9 (PRISM band synths start 60 ms apart; USB start retried once). 0.10.1a7 (tick KeyError after scene recall fixed, stale ids skipped; test added). 0.10.1a6 (Roy could not find the diagnostics report): report in ~/BIOME/logs on the mini, `macmini.sh diagnostics`, /diagnostics on the iPad page; main merged in. WAITING FOR ROY'S TEST.** 
+**0.10.1a10 (diagnostics report refreshes every 30 s with a running summary). 0.10.1a9 (PRISM band synths start 60 ms apart; USB start retried once). 0.10.1a7 (tick KeyError after scene recall fixed, stale ids skipped; test added). 0.10.1a6 (Roy could not find the diagnostics report): report in ~/BIOME/logs on the mini, `macmini.sh diagnostics`, /diagnostics on the iPad page; main merged in. WAITING FOR ROY'S TEST.** 
 
 **0.10.1a5 (Roy: an instrument selector on the iPad): tap the instrument name on the page to open it. WAITING FOR ROY'S TEST (TESTING.md "0.10.1a5"). 0.10.1a4 is waiting for Roy's check too.**
 

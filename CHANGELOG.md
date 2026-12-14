@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a10
+- The diagnostics report now refreshes every 30 s even when nothing is wrong, and starts with a "Running ..." line: uptime, scene recalls seen, number of DSP readings and the time of the latest, and the highest average and peak seen at all (not only over 100%). A clean run now shows what it saw, and a stale file is obvious (the "written" time and the reading count stop moving). The audio server is asked for its load twice a second (was once a second), because its peak figure is held for about a second and could slip between two readings.
+
 ## 0.10.1a9
 - DSP peaks when PRISM starts (Roy's report: 132% and 140% at PRISM starts in scene recalls, with 8-34% average). Each of PRISM's eight band synths builds a ring buffer (about 1 MB) and two FFT buffers inside the audio thread when it is created, and all eight arrived in the same audio block. They now start 60 ms apart (`PRISM_BAND_GAP_S`); messages to a band that does not exist yet wait for it. Not measured on the mini (the cloud machine never showed this peak), so it needs Roy's report file.
 - USB interface busy at start (Roy's log: "Audio did not start on the chosen devices", then a good start). Before giving the chosen devices up for the Mac's sound setting, BIOME now waits 1.5 s and tries them once more.

@@ -195,6 +195,8 @@ class ControlThread:
         self._output_now = ""
         self.input_choice = config.get("audio", {}).get("input_device") or None     # SD-A
         self._start_retried = False
+        self._diag_stamp = 0.0
+        self._diag_phase = "idle"
         self._device_fallback = False    # the chosen devices failed: the last good pair for now
         self._last_good = None           # (input, output) the audio server last started on
         self._last_device = None
@@ -730,7 +732,7 @@ class ControlThread:
                     time.sleep(0.05)
                 slowest = max(slowest, time.monotonic() - began)
                 now = time.monotonic()
-                if now - last_status >= 1.0:
+                if now - last_status >= 0.5:
                     last_status = now
                     self._loop_ms, slowest = slowest * 1000, 0.0
                     if self.engine is not None and hasattr(self.engine, "request_status"):
@@ -797,6 +799,14 @@ class ControlThread:
         e = self.engine
         if e is not None:
             avg, peak = float(getattr(e, "dsp_avg", 0.0)), float(getattr(e, "dsp_peak", 0.0))
+            stamp = getattr(e, "status_time", 0.0)
+            if stamp != self._diag_stamp:                  # a new reading from the audio server
+                self._diag_stamp = stamp
+                self.diag.reading(avg, peak)
+            phase = getattr(self.scene_player, "phase", "idle") if self.scene_player is not None else "idle"
+            if phase != "idle" and self._diag_phase == "idle":
+                self.diag.recall()
+            self._diag_phase = phase
             if self.diag.peak(avg, peak, now, self._diag_context()):
                 self.log(f"Diagnostics: DSP peak {peak:.0f}% (average {avg:.0f}%): "
                          f"{self._diag_context()}. Report: {self.diag.path}")

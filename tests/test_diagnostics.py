@@ -62,6 +62,22 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertIn("DSP peaks over the limit", text)
         self.assertIn("playing X", text)
 
+    def test_a_clean_run_still_refreshes_and_says_what_it_saw(self):
+        """0.10.1a10 (Roy: the report said 0 and 0 and he could not tell a clean run from a stale file)."""
+        tmp = Path(tempfile.mkdtemp()) / "diagnostics.txt"
+        d = Diagnostics(tmp, "0.10.1a10")
+        d.write(0.0, force=True)
+        d.reading(12.0, 30.0)
+        d.reading(41.0, 88.0)
+        d.recall()
+        d.write(5.0)                                   # nothing wrong and too soon: not rewritten
+        self.assertNotIn("Scene recalls: 1", tmp.read_text())
+        d.write(31.0)                                  # 30 s on: rewritten with the summary
+        text = tmp.read_text()
+        self.assertIn("Scene recalls: 1", text)
+        self.assertIn("2 DSP readings", text)
+        self.assertIn("highest average 41%, highest peak 88%", text)
+
     def test_an_unwritable_report_never_raises(self):
         d = Diagnostics(Path("/proc/nonexistent/x/diagnostics.txt"))
         d.error(caught(), "")
