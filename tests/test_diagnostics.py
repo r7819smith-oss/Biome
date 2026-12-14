@@ -94,6 +94,7 @@ class ControlIntegrationTests(unittest.TestCase):
                 end = time.time() + 3
                 while time.time() < end and control.snapshot().audio != "running":
                     time.sleep(0.02)
+                self.assertTrue((tmp / "diagnostics.txt").exists(), "the report exists from the start")
                 control._internal_error(caught())
                 control._internal_error(caught())
                 end = time.time() + 3

@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 import os
 from pathlib import Path
 
-from ..config import CONFIG_DIR, find_scsynth, user_settings_path
+from ..config import CONFIG_DIR, diagnostics_path, find_scsynth, user_settings_path
 from ..engine.engine import AudioEngine
 from ..engine.server import ScsynthServer, ServerError
 from ..hal.midi import MidiManager
@@ -153,6 +153,7 @@ class Snapshot:
     internal_errors: int = 0
     diag_lines: tuple = ()            # 0.10.1a4: grouped errors and DSP peaks, for the System page
     diag_path: str = ""
+    diag_problem: str = ""            # why the report could not be written, if it could not
     last_error: str = ""              # 0.10.1a3: the text of the latest one, shown on the System page
     synths: int = 0                    # synths running in the audio server
     memory_mb: float = 0.0             # BIOME's peak memory use
@@ -250,8 +251,7 @@ class ControlThread:
         self._last_where = ""
         from .diagnostics import Diagnostics
         from .. import __version__ as _version
-        self.diag = Diagnostics(user_settings_path(config.get("platform", "macos")).parent / "diagnostics.txt",
-                                _version)
+        self.diag = Diagnostics(diagnostics_path(config.get("platform", "macos")), _version)
         self._loop_ms = 0.0
         self.samples = sample_library(config)
         self._samples_line = ""
@@ -701,6 +701,7 @@ class ControlThread:
         session.input_level = lambda: max(getattr(self.engine, "input_levels", (0.0,)) or (0.0,)) \
             if self.engine is not None else 0.0
         self._use_engine(session, self._start_audio())
+        self.diag.write(time.monotonic(), force=True)   # exists from the start, so its place can be checked
         self.samples.rescan()                  # on a worker thread; poll() takes it in
         last_snapshot = last_status = 0.0
         slowest = 0.0
@@ -1355,6 +1356,7 @@ class ControlThread:
             internal_errors=self._errors,
             diag_lines=tuple(self.diag.summary_lines()),
             diag_path=str(self.diag.path or ""),
+            diag_problem=self.diag.write_problem,
             last_error=(f"{self._last_error} at {self._last_where}" if self._last_error else ""),
             synths=int(getattr(engine, "synth_count", 0)) if engine else 0,
             memory_mb=_peak_memory_mb(),

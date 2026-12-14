@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.1a6 (Roy could not find the diagnostics report): report in ~/BIOME/logs on the mini, `macmini.sh diagnostics`, /diagnostics on the iPad page; main merged in. WAITING FOR ROY'S TEST.** 
+
 **0.10.1a5 (Roy: an instrument selector on the iPad): tap the instrument name on the page to open it. WAITING FOR ROY'S TEST (TESTING.md "0.10.1a5"). 0.10.1a4 is waiting for Roy's check too.**
 
 **0.10.1a4 (Roy: internal errors 92, KeyError 'resonance.coupling'; asked for a diagnostics recorder): fixed an instrument behind the front one setting the front one's parameters; flight recorder with System-page summary and report file. WAITING FOR ROY'S TEST (TESTING.md "0.10.1a4").** 0.10.1a3 was tested by Roy: better (DSP 37% average, 113% peak in a MYCELIUM + PRISM scene).
@@ -12,7 +14,7 @@
 
 **Tidy-up 0.10.1 (Roy, 2026-12-14): proposal /mnt/project-files/tidy/tidy-proposal.md. 0.10.1a1 (top bar fits at 800x480 with a background instrument) WAITING FOR ROY'S LOOK (TESTING.md "0.10.1a1"). Larger items wait for Roy's answers on the proposal.** Cloud: 981 tests (one PRISM CPU threshold read 40.8% against 40 on the slow cloud machine); 25-minute five-instrument mixer soak passed (598 screen actions, no errors, worst DSP peak 58.8%).
 
-**Mixer stage 0.10.0 FINISHED (final build = 0.10.0a12, approved by Roy on the mini 2026-12-14).** Branch claude/project-thread-k4px0j, not merged (main is at 7e840f9; merging is Roy's call). Built: five instruments at once (front, background and up to three extras, `MAX_PLAYERS` 5, engine 10 lanes), a mixer (level, mute, solo per instrument; Instruments page on the Launchpad, Launch Control strips 1-6, screen tiles, iPad Mixer view), tap to start or stop an instrument and a selector row, DSP budget (new instrument refused above 60%, warning above 50%, newest extra fades at 80% for 5 s, scene check before a recall), input mode (stereo, input 1, input 2, mixed, automatic default), PRISM per-instrument "Hear" ticks and default Instrument source, scenes that store extras, the mixer and living state of extras, scene recalls that keep extras present in both scenes and crossfade the rest, SEDIMENT held samples kept across role changes, a "Recall path" log line per recall, presets on the Launchpad, sample-rate warning.
+**Mixer stage 0.10.0 FINISHED (final build = 0.10.0a12, approved by Roy on the mini 2026-12-14).** Branch claude/project-thread-k4px0j, not merged (merged into main 2026-12-14 with Roy's approval). Built: five instruments at once (front, background and up to three extras, `MAX_PLAYERS` 5, engine 10 lanes), a mixer (level, mute, solo per instrument; Instruments page on the Launchpad, Launch Control strips 1-6, screen tiles, iPad Mixer view), tap to start or stop an instrument and a selector row, DSP budget (new instrument refused above 60%, warning above 50%, newest extra fades at 80% for 5 s, scene check before a recall), input mode (stereo, input 1, input 2, mixed, automatic default), PRISM per-instrument "Hear" ticks and default Instrument source, scenes that store extras, the mixer and living state of extras, scene recalls that keep extras present in both scenes and crossfade the rest, SEDIMENT held samples kept across role changes, a "Recall path" log line per recall, presets on the Launchpad, sample-rate warning.
 Known items: during a scene change at DSP peaks (up to about 60%) one MYCELIUM voice is usually lost briefly and returns by itself (accepted by Roy; new instruments already start staggered). Level trims (SEDIMENT +4 dB, ORBITAL and RESONANCE +1.5 dB) are first guesses. PRISM tick boxes are on the screen and iPad only, not the Launchpad. PRISM baseline cost (about 18% on the mini) could be trimmed with per-band paused synths; not needed so far. Only one scene bleed at a time; with "Scenes keep what's alive" off the front and background pair uses the plain glide.
 
 Earlier milestone notes follow.
@@ -45,9 +47,24 @@ the background instrument (Blend, Replace); PR-E scenes, phone page, shift layer
 guide. After PRISM: the mixer stage (Instruments page level and mute per instrument, four or five
 instruments at once; the engine has four lanes today).
 
+**Earlier (merged from main):**
+
+**RESONANCE 0.8.1: Rain, Rain density and Silence all reaches the background.** Roy (12-12) said yes to both
+open items. **Rain** (Rhythm mode only): a sparse random scatter of tiny kit hits under everything,
+never recorded into the loop, working with or without a loop; Rain is how loud the drops are (0 is
+off, the default), **Rain density** how often they fall (about one every three seconds up to eight a
+second, at most three per pass). Both are on knob layer 2, strip 8 top and middle (Launch Control
+Shift: Global energy becomes Rain, Random variation becomes Rain density), in Controls > Rhythm and in
+the Spiders preset. **Silence all** (Launch Control upper 7 and a new "Silence all" chip on the screen
+and phone) now also silences the background instrument and says so on screen. The Pro MK3 Clear button
+keeps its jobs (clear the loop in Rhythm mode; arm "silence one object"). WAITING FOR ROY'S TEST.
+
+
 **RESONANCE is FINISHED (0.8.0, same code as 0.8.0rc1).** Roy approved RS-A to RS-F on the mini on
-2026-12-12; DSP stays around 8-10% with two instruments running. Open items: the master recorder
-node left after a one-hour recording (cloud soak, unexplained); whether front Clear should stop
+2026-12-12; DSP stays around 8-10% with two instruments running. Open items: a recorder node
+left after the one-hour cloud soak: not a leak, the simulated hands had pressed Record and left a
+line-in recording running (it sat before the master in the server's node tree; the master recorder
+sits after it); the soak now stops it at the end; whether front Clear should stop
 the background instrument; Rain and Density not built. Roy's next idea: use the Instruments page
 to mix and mute all four engines at once (proposal needed; the engine has four lanes).
 

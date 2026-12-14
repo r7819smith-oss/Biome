@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a6
+- The diagnostics report is easy to reach (Roy could not find it: it was in ~/Library, which Finder hides). On the Mac mini it is now ~/BIOME/logs/diagnostics.txt (beside the logs; elsewhere beside settings.json), always shown as a full absolute path, written once at start (so you can check it exists) and then whenever something new happens; a write failure is shown on the System page. Three ways to read it: `macmini.sh diagnostics` (prints it from the MacBook; new command in the deploy tools), "problems report" at the bottom of the iPad/phone page (opens /diagnostics, needs the access code), and the System page's "Problems seen" lines. Also merged main (the 0.10.0 merge and the Mac mini documents) into this branch.
+
 ## 0.10.1a5
 - iPad and phone instrument selector (Roy). Tapping the instrument's name at the top of the page opens the Instruments view (the old Mixer tab, now called Instruments): a tile for every instrument, a tap starts it (it comes to the front) or stops it, as on the Mac's Instruments page, and below the tiles the mixer rows (level, M, S, F, x). The same rules apply: the computer refuses a start above its DSP limit and says so in the page's message line, and the page needs the access code as before. This reverses 0.7.0's decision to keep instrument switching off the page.
 
@@ -360,6 +363,13 @@
 - Not built yet: the operations (PR-B to PR-C), the Instrument source (PR-D), scenes and the
   phone page (PR-E).
 
+
+## 0.8.1 (RESONANCE: Rain and Silence all, 2026-12-12)
+
+- Rain and Rain density for Rhythm mode (knob layer 2, strip 8 top and middle). Off by default.
+- Silence all (Launch Control upper 7, screen and phone chip) also silences the background
+  instrument, and says so.
+
 ## 0.8.0 (RESONANCE finished, 2026-12-12)
 
 - Roy approved 0.8.0rc1 on the mac mini (DSP about 8-10% with two instruments). Same code as rc1.
@@ -498,6 +508,10 @@
   between neighbours, Material and Damp buttons. Scenes keep the materials.
 - Not hearing-tested. Cloud: 817 tests, plus the real-server check that every material is
   heard, stays under the ceiling and frees itself.
+
+## 0.7.0 (Performance stage finished, 2026-12-11)
+
+- Roy approved every milestone of the gig stage on the Mac mini: GIG-A to GIG-D (0.7.0a1 to 0.7.0a7). Same code as 0.7.0a7; only the version number changed.
 
 ## 0.7.0a7 (GIG-D: the iPad as a second player, 2026-12-11)
 

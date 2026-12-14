@@ -1,0 +1,6 @@
+# BIOME window on macOS 12 and 13 (the Mac mini). Replaces requirements-gui.txt there:
+# PySide6 6.10 and later need macOS 13 or 14; 6.9.3 is the newest with a macOS 12 wheel
+# (pyside6_essentials-6.9.3-cp39-abi3-macosx_12_0_universal2.whl, checked on PyPI
+# 2026-12-03). BIOME uses only basic Qt Widgets and QPainter classes.
+PySide6-Essentials==6.9.3
+shiboken6==6.9.3

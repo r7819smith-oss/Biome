@@ -7,11 +7,13 @@
 | MacBook Pro 14-inch (2021), Apple M1 Pro, 16 GB, macOS Tahoe 26.7.1 | Development and testing | 0B audio check tested by Roy, 2026-12-01 |
 | Behringer UMC22 USB audio interface (2 in, 2 out) | Audio input and output on the Mac | 0B audio check tested by Roy, 2026-12-01 |
 | Novation Launchpad Pro MK3 | Spatial pad interface (Roy's actual Launchpad; DESIGN_SPEC.md R8, agreed) | Tested on Roy's Mac 2026-12-01: Programmer mode, all pads, velocity, channel pressure, all surrounding buttons |
-| Novation Launchpad X | Optional alternative; Roy does not own one | Supported in code, untested |
+| Novation Launchpad X | Optional alternative (Roy later said he has one; not yet tested on it) | Supported in code, untested on hardware |
 | Novation Launch Control XL 3 (Mk3) | Encoders, faders, buttons | Tested on Roy's Mac 2026-12-01: all controls |
 | Other external audio interfaces and instruments | Sound sources | Not yet tested with BIOME |
 
-## Candidate alternative: 2014 Mac mini (Roy, 2026-12-01, not decided)
+## 2014 Mac mini: now the deployment and listening-test computer (chosen over the Pi after this desk check, 2026-12-01)
+
+*Update 2026-12-12:* the mini runs macOS Monterey 12.7.6 with PySide6 6.9.3 and is where every milestone is tested; Raspberry Pi 5 and Pisound are a historical plan. The desk check below is kept as written.
 
 Roy is considering a Mac mini (Late 2014, A1347), Intel Core i5 (4th generation),
 8 GB RAM, 250 GB SSD, macOS Mojave (10.14), instead of the Raspberry Pi 5. It has its

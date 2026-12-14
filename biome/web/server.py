@@ -67,7 +67,7 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "prism", "bands", "ops", "edges", "sources", "keep", "hear")
 TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
                "rhythm", "loop_record", "loop_clear", "loop_quantise", "loop_length",
-               "loop_duplicate", "develop_reset", "keep", "lens", "replace", "sample", "live")
+               "loop_duplicate", "develop_reset", "keep", "lens", "replace", "sample", "live", "silence_all")
 SCENE_NAME_MAX = 30
 PRESET_ACTIONS = ("preset_recall", "preset_defaults", "preset_save", "preset_save_new")
 
@@ -479,6 +479,16 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             self._send(HTTPStatus.OK, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif path == "/diagnostics":
+            # 0.10.1a6: the flight recorder's report as plain text (needs the access code like the rest)
+            if not self.remote.signed_in(self.headers.get("Cookie")):
+                self._json(HTTPStatus.UNAUTHORIZED, {"signed_in": False})
+            else:
+                try:
+                    text = self.remote.control.diag.report()
+                except Exception as exc:                  # never let a report break the page
+                    text = f"The report could not be made: {exc}\n"
+                self._send(HTTPStatus.OK, text.encode("utf-8"), "text/plain; charset=utf-8")
         elif path in ("/state", "/sounds"):
             if not self.remote.signed_in(self.headers.get("Cookie")):
                 self._json(HTTPStatus.UNAUTHORIZED, {"signed_in": False})

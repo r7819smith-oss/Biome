@@ -459,7 +459,9 @@ class SystemPage(QWidget):
         diag = getattr(snap, "diag_lines", ())
         if diag:                                    # 0.10.1a4: what went wrong, grouped (report file below)
             lines.append("Problems seen: " + " | ".join(diag))
-            lines.append(f"Full report: {snap.diag_path}")
+            lines.append(f"Full report: {snap.diag_path}" + (f" (could not be written: {snap.diag_problem})"
+                                                         if getattr(snap, "diag_problem", "") else
+                                                         ". On the iPad page: /diagnostics, or macmini.sh diagnostics"))
         if getattr(snap, "audio_lost", ""):
             lines.insert(1, "WARNING: " + snap.audio_lost + ". Tap Reopen audio when it is back.")
         if getattr(snap, "audio_warning", ""):

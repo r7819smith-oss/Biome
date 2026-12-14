@@ -577,6 +577,8 @@ function render() {
   if (view === "sounds") soundsView();
   const last = (s.messages || []).slice(-1)[0];
   $("messages").textContent = (last ? last + " · " : "") + `BIOME ${s.version} · load ${s.dsp[0]}%`;
+  const dl = document.createElement("a"); dl.href = "/diagnostics"; dl.target = "_blank"; dl.textContent = " · problems report";
+  dl.style.color = "var(--dim)"; $("messages").appendChild(dl);
 }
 
 // 0.6.0a5 (Roy): the slot a Controls tab belongs to ("Spore" tab -> "Spore cloud" slot).
@@ -647,7 +649,7 @@ function prismChips(v, box) {
 
 function sculptChips(v, box) {
   const rh = v.rhythm || [false, false, false, 0, 0, 2];
-  const list = [["Material", "material", v.material], ["Silence", "damp", v.damp],
+  const list = [["Material", "material", v.material], ["Silence", "damp", v.damp], ["Silence all", "silence_all", false],
     [v.frozen ? "Unfreeze" : "Freeze", "freeze", v.frozen], ["Rhythm", "rhythm", rh[0]],
     [rh[1] ? "Stop rec" : "Record", "loop_record", rh[1]], ["Clear loop", "loop_clear", false]];
   if (rh[0] && rh.length > 6) list.push(["Quantise " + rh[6], "loop_quantise", false],

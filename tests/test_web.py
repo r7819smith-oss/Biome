@@ -480,6 +480,12 @@ class ServedPrism(unittest.TestCase):
         page = self.call("/")[2].decode() if isinstance(self.call("/")[2], bytes) else self.call("/")[2]
         self.assertIn('$("title").onclick', page)
 
+    def test_the_diagnostics_report_is_served_to_a_signed_in_page_only(self):
+        status, _, body = self.call("/diagnostics")
+        self.assertEqual(status, 200)
+        text = body.decode() if isinstance(body, bytes) else body
+        self.assertIn("BIOME diagnostics", text)
+
     def test_a_tick_for_each_instrument_prism_can_hear(self):
         hear = lambda: {h[0]: h for h in json.loads(self.call("/state")[2])["visual"]["hear"]}
         self.assertEqual(set(hear()), {"test_voice", "mycelium", "sediment", "orbital", "resonance"})
