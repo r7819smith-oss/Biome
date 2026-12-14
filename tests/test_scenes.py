@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from biome.core.parameters import build_parameters
+from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
 from biome.core.session import PlaySession, load_mapping
 from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
@@ -216,6 +216,35 @@ class RecallTests(unittest.TestCase):
         self.settle(2)
         self.assertEqual({type(i).id for i in self.s.players()}, {i["id"] for i in scene.extras} | {scene.front, scene.bed})
         self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-6:])
+
+    def test_extras_in_both_scenes_keep_playing_and_glide_instead_of_fading_out_and_in(self):
+        """0.10.0a10 (Roy: scenes should crossfade): an extra the next scene also has keeps its lane and plays on;
+        only its settings move over the Swap fade, so five instruments never need seven lanes."""
+        for iid in ("sediment", "orbital", "resonance", "test_voice"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        a = capture(self.s, "A")
+        b = Scene.from_json(json.loads(json.dumps(a.to_json())))
+        extra = next(x for x in self.s.extras)
+        reg = self.s.registry_for(type(extra))
+        pid = next(i for i in reg.ids() if i not in SHARED_PARAMETER_IDS and not reg[i].step
+                   and i not in getattr(type(extra), "not_in_presets", ()) and reg[i].maximum > reg[i].minimum)
+        item = next(x for x in b.extras if x["id"] == type(extra).id)
+        item["values"][pid] = reg[pid].maximum if reg[pid].value < reg[pid].maximum else reg[pid].minimum
+        before = list(self.s.extras)
+        self.s.params["bed.fade"].set(10.0)
+        self.assertTrue(self.player.start(0, b))
+        lowest = 99
+        for _ in range(600):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+            lowest = min(lowest, len(self.s.players()))
+            if not self.player.busy:
+                break
+        self.assertEqual(lowest, 5, "no instrument went quiet while the scene changed")
+        self.assertEqual([id(x) for x in self.s.extras], [id(x) for x in before], "the same instruments played on")
+        self.assertAlmostEqual(reg[pid].value, item["values"][pid], places=3)
 
     def test_mycelium_as_an_extra_comes_back_with_its_organisms(self):
         """0.10.0a9 (Roy: it is MYCELIUM that keeps being lost): an extra MYCELIUM with no organisms is silent,

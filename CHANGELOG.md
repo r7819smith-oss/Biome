@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.0a10
+- Scene recalls crossfade again with five instruments. An extra instrument that the next scene also has now keeps playing on its own lane and only its settings glide over the Swap fade (and its level glides); only the extras that differ fade out and the scene's new ones start as lanes free up. Before, every extra faded out first, held its lane, and the new ones came in after. An instrument whose living things the scene brings back (keep what's alive) is still started fresh.
+
 ## 0.10.0a9
 - Scenes now save and bring back the living state of the other instruments playing (extras), not only the front and background ones: MYCELIUM's organisms, ORBITAL's objects. Before, an extra MYCELIUM restarted with no organisms and was silent (with "Scenes keep what's alive" on).
 

@@ -579,11 +579,13 @@ class PlaySession:
         self._apply_lanes()
         return True
 
-    def stop_extras(self) -> int:
-        """Fade out every extra instrument (a scene recall starts from the front and background pair)."""
+    def stop_extras(self, keep=()) -> int:
+        """Fade out every extra instrument (a scene recall starts from the front and background pair),
+        except those in `keep` (0.10.0a10: a scene that has the same instrument keeps it playing)."""
         n = len(self.extras)
-        while self.extras:
-            self._fade_out(self.extras.pop())
+        for inst in [x for x in self.extras if x not in keep]:
+            self.extras.remove(inst)
+            self._fade_out(inst)
         if n:
             self._apply_lanes()
         return n

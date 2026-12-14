@@ -351,6 +351,8 @@ class ScenePlayer:
         self.checks: list = []              # when to look again
         self.pending_extras: list = []      # 0.10.0: the scene's extra instruments still to start
         self.skipped: list = []             # 0.10.0: extras the scene could not start
+        self.kept_extras: list = []         # 0.10.0a10: (instrument, scene item) playing in both scenes
+        self.extra_glides: dict = {}        # (instrument id, parameter id) -> (param, instrument, start, target, exact)
         self.extras_since = 0.0
 
     @property
@@ -366,6 +368,8 @@ class ScenePlayer:
         self.pending_extras = []
         self._undip()
         self.phase, self.scene, self.ops, self.glides = "idle", None, [], {}
+        self.kept_extras, self.extra_glides = [], {}
+        self.kept_extras, self.extra_glides = [], {}
 
     def _undip(self) -> None:
         """Let any lane held silent for a fade come back (a recall was replaced or ended)."""
@@ -395,10 +399,21 @@ class ScenePlayer:
                      "it was not recalled and nothing was stopped.")
             return False
         self._undip()
+        # 0.10.0a10 (Roy: scenes should crossfade, not fade out then in): an extra the scene has too keeps its
+        # lane and playing, and its settings glide (a lane is not needed twice). Only the others leave, and the
+        # scene's other extras start as lanes free up. An instrument whose living things the scene restores
+        # (keep what's alive) is started fresh, so its things can be put in.
+        self.kept_extras = []
+        for item in scene.extras:
+            old = next((x for x in s.extras if type(x).id == item["id"]), None)
+            if old is not None and not (self.keep_alive and item.get("state")
+                                        and getattr(type(old), "has_living_state", True)):
+                self.kept_extras.append((old, item))
         if s.extras:                                  # 0.10.0: a scene is the whole rig: the extras fade out,
-            s.stop_extras()                           # and the scene's own are started once the pair is settled
+            s.stop_extras(keep=[o for o, _ in self.kept_extras])   # and the scene's own are started once the pair is settled
         s._scene_roles = True
-        self.pending_extras = list(scene.extras)
+        kept_ids = {type(o).id for o, _ in self.kept_extras}
+        self.pending_extras = [x for x in scene.extras if x["id"] not in kept_ids]
         self.skipped = []
         self.extras_since = 0.0
         self.before = (s.instrument, s.bed)
@@ -544,6 +559,7 @@ class ScenePlayer:
                 else:
                     s._glide["bed.level"] = (lvl.normalized(), lvl.normalized(target), now,
                                              self.fade, target)
+        self._glide_kept_extras(now)
         self._apply_mix(scene)
         self._lanes_back()
         self.t0 = now
@@ -607,6 +623,31 @@ class ScenePlayer:
                 s._role_fade = None
         s.nav.changed()
 
+    def _glide_kept_extras(self, now: float) -> None:
+        """The scene's settings for an extra that was already playing: they glide over the Swap fade."""
+        s = self.session
+        for inst, item in self.kept_extras:
+            if inst not in s.extras:
+                continue
+            reg = s.registry_for(type(inst))
+            keep = getattr(inst, "not_in_presets", ())
+            targets = {pid: item["values"].get(pid, reg[pid].default) for pid in reg.ids()}
+            take = getattr(inst, "take_step_glide", None)
+            taken = take(targets, self.fade, now) if take else set()
+            smooth = getattr(inst, "smooth_steps", ())
+            for pid in reg.ids():
+                if pid in SHARED_PARAMETER_IDS or pid in keep or pid in taken:
+                    continue
+                p = reg[pid]
+                target = p._clean(float(targets[pid]))
+                if (p.step and pid not in smooth) or target == p.value:
+                    if p.set(target):
+                        inst.parameter_changed(pid)
+                else:
+                    self.extra_glides[(type(inst).id, pid)] = (p, inst, p.normalized(), p.normalized(target), target)
+            if item.get("samples"):
+                inst.use_samples(item["samples"])
+
     def _start_extras(self, now: float) -> None:
         s = self.session
         by_id = {c.id: c for c in s.choices}
@@ -648,7 +689,14 @@ class ScenePlayer:
                 value = p.from_normalized(start + (target - start) * f)
             if p.set(value) and s.bed is not None:
                 s.bed.parameter_changed(pid)
-        if f >= 1.0 and not self.glides and "bed.level" not in s._glide and not self.pending_extras:
+        for key, (p, inst, start, target, exact) in list(self.extra_glides.items()):
+            done = f >= 1.0 or inst not in s.extras
+            if p.set(exact if done else p.from_normalized(start + (target - start) * f)) and inst in s.extras:
+                inst.parameter_changed(key[1])
+            if done:
+                del self.extra_glides[key]
+        if f >= 1.0 and not self.glides and not self.extra_glides and "bed.level" not in s._glide \
+                and not self.pending_extras:
             wanted = 1 + (1 if self.scene.bed else 0) + len(self.scene.extras)
             have = len(s.players())
             self.log(f"Scene {self.index + 1}: {have} of {wanted} instruments playing" +
