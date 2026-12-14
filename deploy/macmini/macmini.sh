@@ -72,6 +72,7 @@ deployed $(date '+%Y-%m-%d %H:%M:%S') from $(scutil --get LocalHostName 2>/dev/n
 EOF
   "${SSH[@]}" "mv ~/BIOME/releases/$name.part ~/BIOME/releases/$name && ~/BIOME/bin/install_release.sh ~/BIOME/releases/$name"
   remote use "$name"
+  echo "Tip: this script is part of the checkout you ran it from. If a newer command (such as diagnostics) says it is unknown, run: git -C \"$REPO\" checkout --detach $ref"
   echo "Deployed. The previous release stays on the mini: 'macmini.sh rollback' returns to it."
 }
 
@@ -90,5 +91,7 @@ case "$c" in
   start|stop|restart|status|list|logs|perf|diag|diagnostics|use|rollback|mark-stable|test|soak|audio-device)
            sync_tools; remote "$c" "$@" ;;
   -h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *)       die "Unknown command '$c'. Try: deploy/macmini/macmini.sh help" ;;
+  *)       # not a command this (possibly older) script knows: let the mini's own, freshly synced
+           # script try it, so a stale checkout still reaches newer commands (0.10.1a8)
+           sync_tools; remote "$c" "$@" ;;
 esac

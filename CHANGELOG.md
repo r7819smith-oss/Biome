@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a8
+- Tools only: `macmini.sh` hands any command it does not know to the mini's own script (which every command syncs first), so an older checkout on the MacBook still reaches `diagnostics`. A deploy now prints the one-line command to update the MacBook checkout. Without the script at all: `ssh biome-mini '~/BIOME/bin/biomectl.sh diagnostics'`.
+
 ## 0.10.1a7
 - Fixed the internal error that remained in 0.10.1a5 (KeyError 'resonance.coupling' from session.tick, seen during a scene recall with ORBITAL in front and RESONANCE behind). The session's "recently changed settings" list and its glide list could hold a setting of the instrument that had just left the front; the tick then looked it up on the new front instrument. Both are now skipped for ids the front instrument does not have. Regression test added.
 
