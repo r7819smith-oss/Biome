@@ -195,6 +195,28 @@ class RecallTests(unittest.TestCase):
         sed = next(i for i in self.s.extras if type(i).id == "sediment")
         self.assertGreater(self.s.engine.lane_amps[sed.host.lane], 0.0, "and audible")
 
+    def test_five_instruments_come_back_with_a_long_fade_and_keep_alive_on(self):
+        """0.10.0a8 (Roy: still losing the setup): the bleed holds the old pair's lanes for the whole fade, so
+        the scene's extras used to give up after 6 s. Now a scene with extras that cannot bleed fades the ordinary way,
+        and an extra waits for its lane."""
+        for iid in ("sediment", "orbital", "resonance", "test_voice"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        scene = capture(self.s, "Five")
+        scene.front_state = {"x": 1}                      # something alive to bring back: the bleed is tried
+        plain = Scene("Plain", "mycelium", bed="resonance")
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(2)
+        self.assertEqual(len(self.s.players()), 2)
+        self.player.keep_alive = True
+        self.s.params["bed.fade"].set(20.0)
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done(limit=120.0)
+        self.settle(2)
+        self.assertEqual({type(i).id for i in self.s.players()}, {i["id"] for i in scene.extras} | {scene.front, scene.bed})
+        self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-6:])
+
     def test_a_scene_too_big_for_the_computer_is_refused_before_anything_stops(self):
         self.s.select("sediment", keep=True)
         self.s.select("orbital", keep=True)

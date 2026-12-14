@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.10.0a8 (five instruments survive a scene with a long fade, 2026-12-14)
+
+- Roy: still losing the setup when changing scenes (20 s Swap fade, "Scenes keep what's alive" on). Second cause, found by checking
+  every path: the scene bleed keeps the OLD front and background on their lanes for the whole fade while the new ones start on others,
+  so a scene with three extras needs 2 + 2 + 3 = 7 lanes and there are 6. The extras waited 6 s for a lane, then gave up. Fixes:
+  a scene that has extras bleeds only if the lanes for them are free too (otherwise it uses the ordinary fade, and the log says "Not
+  blending: ..."); an extra now waits for its lane for the whole fade; the bleed waits for the old extras to leave first;
+  and at the end of every recall the log says "Scene N: 5 of 5 instruments playing" or which ones could not start and why.
+- Checked and not the cause: the whole-scene cost check (PRISM 24 + four others at 4 is 40, under the 60% limit) and the live-load guard
+  (fixed in 0.10.0a7).
+
+
 ## 0.10.0a7 (scene recalls no longer drop extras, 2026-12-14)
 
 - Roy: recalling scenes often took five instruments down to two. Cause: a recall starts new instruments through the same DSP guard as the

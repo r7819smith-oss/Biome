@@ -348,6 +348,7 @@ class ScenePlayer:
         self.expect: dict = {}              # how many living things the scene brought back
         self.checks: list = []              # when to look again
         self.pending_extras: list = []      # 0.10.0: the scene's extra instruments still to start
+        self.skipped: list = []             # 0.10.0: extras the scene could not start
         self.extras_since = 0.0
 
     @property
@@ -396,6 +397,7 @@ class ScenePlayer:
             s.stop_extras()                           # and the scene's own are started once the pair is settled
         s._scene_roles = True
         self.pending_extras = list(scene.extras)
+        self.skipped = []
         self.extras_since = 0.0
         self.before = (s.instrument, s.bed)
         self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
@@ -414,9 +416,12 @@ class ScenePlayer:
         if self.phase == "roles":
             if s.switching:
                 return True                          # a role change is still fading
+            if self.try_blend and s._fading_out:
+                return True                          # the old extras are still leaving: their lanes must be free first
             if self.try_blend:
                 self.try_blend = False
-                if s.blend_to(self.scene.front, self.scene.bed, self.fade, self.scene.bed_level):
+                if s.blend_to(self.scene.front, self.scene.bed, self.fade, self.scene.bed_level,
+                              extras=len(self.scene.extras)):
                     self.ops, self.blended = [], True
                 else:
                     self.log(f"Not blending: {s.blend_refused or 'it could not be done'}. "
@@ -613,9 +618,12 @@ class ScenePlayer:
                 else:
                     have["db"] = item["db"]
                 why = s.add_extra(cls, item["values"], item["samples"], fade=self.fade, force=True)
-            if why is None or (now - self.extras_since > 6.0) or (why and "lane" not in why):
+            # a lane can be held by the old sound for the whole fade: wait for it, however long the fade is
+            waiting = why is not None and "lane" in why and now - self.extras_since <= self.fade + 20.0
+            if not waiting:
                 self.pending_extras.remove(item)
                 if why is not None:
+                    self.skipped.append(item["id"])
                     self.log(f"The scene could not start {item['id']} as an extra: {why}.")
 
     def _advance(self, now: float) -> None:
@@ -636,5 +644,9 @@ class ScenePlayer:
             if p.set(value) and s.bed is not None:
                 s.bed.parameter_changed(pid)
         if f >= 1.0 and not self.glides and "bed.level" not in s._glide and not self.pending_extras:
+            wanted = 1 + (1 if self.scene.bed else 0) + len(self.scene.extras)
+            have = len(s.players())
+            self.log(f"Scene {self.index + 1}: {have} of {wanted} instruments playing" +
+                     (f" (could not start: {', '.join(self.skipped)})" if self.skipped else "") + ".")
             self.phase = "idle"
             self.scene = None

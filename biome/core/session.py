@@ -654,7 +654,7 @@ class PlaySession:
     def can_blend(self, front_id: str, bed_id) -> bool:
         return self.blend_block(front_id, bed_id) is None
 
-    def blend_block(self, front_id: str, bed_id) -> str | None:
+    def blend_block(self, front_id: str, bed_id, extras: int = 0) -> str | None:
         """0.7.0a6: could a scene with these two instruments bleed into what plays now?
         Every instrument involved (now and then) must be able to run twice at once, a lane
         must be free for each new one, and the computer must stay under BLEED_MAX_DSP with
@@ -672,8 +672,9 @@ class PlaySession:
         reuse = self._blend_reuse(want[0], want[1] if len(want) > 1 else None)
         new = [c for c, kept in zip(want, reuse) if kept is None]   # a kept copy costs nothing more
         free = getattr(e, "LANES", 3) - len(self._seats()) - 1      # the front has a lane too
-        if free + sum(1 for k in reuse if k is not None) < len(want):
-            return "no lane is free"
+        if free + sum(1 for k in reuse if k is not None) < len(want) + extras:
+            return ("no lane is free for the scene's extra instruments while the old sound fades out"
+                    if extras and free + sum(1 for k in reuse if k is not None) >= len(want) else "no lane is free")
         want = new
         load = float(getattr(e, "dsp_avg", 0.0) or 0.0)
         projected = load + sum(float(getattr(c, "dsp_cost", DEFAULT_DSP_COST)) for c in want)
@@ -693,13 +694,13 @@ class PlaySession:
             return next((i for i in playing if type(i) is cls), None)
         return find(front_cls), find(bed_cls)
 
-    def blend_to(self, front_id: str, bed_id, fade: float, bed_level=None) -> bool:
+    def blend_to(self, front_id: str, bed_id, fade: float, bed_level=None, extras: int = 0) -> bool:
         """0.7.0a6 (Roy: "bleeding between the two"): the instruments playing now keep
         sounding, frozen at their present settings, while their lanes fade out over
         `fade`; new instances of the scene's instruments start on free lanes and fade in
         over the same time. The caller then puts the scene's settings and living things
         into the new ones. Returns False (nothing changed) if it cannot be done."""
-        why = self.blend_block(front_id, bed_id)
+        why = self.blend_block(front_id, bed_id, extras)
         self.blend_refused = why
         if why is not None:
             return False
