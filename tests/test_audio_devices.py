@@ -281,6 +281,16 @@ class FollowTests(unittest.TestCase):
         self.assertTrue(self.until(lambda: any("Trying the chosen sound devices again" in m
                                                for m in self.c.snapshot().messages)))
 
+    def test_the_panic_command_reopens_the_audio_on_the_chosen_devices(self):
+        """0.10.1a16: one deliberate action restarts the server, even from the Mac's fallback setting."""
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.c.command("panic_audio")
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        self.assertTrue(self.engines[1].stopped)
+        self.assertEqual(self.engines[2].device, ("Built-in Input", "USB Audio CODEC "))
+        self.assertTrue(self.until(lambda: any("panic button" in m for m in self.c.snapshot().messages)))
+
     def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):
         """Roy's mini, 2026-12-05: Built-in Input + Built-in Output worked, then the
         UMC22's input with the built-in output stopped scsynth ("could not initialize

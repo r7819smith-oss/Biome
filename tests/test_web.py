@@ -360,6 +360,11 @@ class ServedOrbital(unittest.TestCase):
                         {"name": "touch", "args": ["select_instrument", True]}):
             self.assertEqual(self.call("/command", command)[0], 400, command)
 
+    def test_the_panic_command_is_accepted_without_arguments_only(self):
+        """0.10.1a16: the page's hold-to-reopen button."""
+        self.assertEqual(self.call("/command", {"name": "panic_audio", "args": []})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "panic_audio", "args": [1]})[0], 400)
+
     def test_a_thrown_object_moves(self):
         self.c.command("all_off")
         self.c.command("touch", "pad", (1, 1, True))

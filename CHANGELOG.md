@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a16
+- Panic reopen for gigs (Roy: "sound stops" is the worry). One deliberate action restarts the audio server on the chosen devices, and the instruments, scene, mixer and controllers carry on and start their sound again on the new server: hold the All off button (Launchpad Pro right_7, Launchpad X scene_7) for two seconds; on the phone/iPad page hold "Sound stopped? Hold to reopen the sound" for two seconds; the System page's "Reopen audio" tap is still there. A normal tap of All off is unchanged. Also fixed while doing it: after the audio server restarted, extra instruments (the 3rd to 5th playing) were not told, so their sound did not come back; they are now (`engine_replaced` reaches the extras). Tests: the hold on the Launchpad, the command through the page and the control thread, and the extras. Checked in the cloud with a real server: five instruments playing, panic restart, five still playing and the same number of synths (23), no errors. Not tried with a real USB device dropping out.
+
 ## 0.10.1a15
 - A scene recall that comes in before the last one has finished fading is held (Roy's decision), not run on top of it. The log and the on-screen message line say "Scene change in progress: scene N follows when it ends"; if you tap another scene meanwhile, only the latest is kept ("scene N follows instead"). When the fade (and the fading-out instruments) have ended, the held scene is recalled. This stops the "Not blending: no lane is free" fallback in quick succession. Taps on the Launchpad, Launch Control, screen and iPad all go the same way. Reversible: remove the hold check at the top of `ControlThread._scene_recall`.
 

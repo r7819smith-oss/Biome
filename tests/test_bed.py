@@ -303,6 +303,31 @@ class BedTests(unittest.TestCase):
         self.assertEqual(len(self.s.players()), 1)
         self.assertTrue(any("only instrument playing" in l for l in self.log))
 
+    def test_holding_all_off_asks_for_the_audio_to_be_reopened(self):
+        """0.10.1a16 (gig readiness): a deliberate hold, not a tap."""
+        asked = []
+        self.s.panic_audio = lambda: asked.append(1)
+        self.s.handle(ev(LPP, "press", "right_7"))                 # All off
+        self.advance(1.0)
+        self.s.handle(ev(LPP, "release", "right_7"))
+        self.advance(3.0)
+        self.assertEqual(asked, [], "a short press does nothing more")
+        self.s.handle(ev(LPP, "press", "right_7"))
+        self.advance(2.5)
+        self.assertEqual(asked, [1])
+        self.advance(2.0)
+        self.assertEqual(asked, [1], "once per hold")
+        self.s.handle(ev(LPP, "release", "right_7"))
+
+    def test_extra_instruments_hear_that_the_audio_server_was_replaced(self):
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        extra = next(iter(self.s.extras))
+        seen = []
+        extra.engine_replaced = lambda: seen.append(1)
+        self.s.engine_replaced(self.engine)
+        self.assertEqual(seen, [1])
+
     def test_the_top_row_selects_the_instrument_in_front(self):
         self.s.select("sediment", keep=True)
         self.s.open_selector(True)

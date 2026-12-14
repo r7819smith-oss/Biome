@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.1a16: panic reopen
+
+With several instruments and a scene playing: hold All off (right-hand column, second from the bottom on the Pro; the X's scene_7) for two seconds. The log says "All off held: reopening the sound." and "Reopening the sound (panic button).", the top bar shows Audio restarting, and every instrument (including the third to fifth) should sound again within a couple of seconds, with the mixer levels as they were. On the iPad: hold the button under the message line for two seconds. Hard to test the real failure: try unplugging the USB interface for a few seconds, plug it back, then use it. Cloud: unit tests only.
+
 ## 0.10.1a15: scene recalls wait for the fade
 
 Recall a scene, then tap another straight away: the log says "Scene change in progress: scene N follows when it ends", and the second scene starts once the first fade has finished (about the Swap fade). Tap two others quickly: only the last one is played. Listen for the old "no lane is free" fade-out-then-in no longer appearing between quick recalls. Cloud: a control-thread test and a 2-minute scene soak.

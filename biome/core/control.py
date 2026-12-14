@@ -574,6 +574,22 @@ class ControlThread:
         label = choice.strip() if choice else "the Mac's sound setting"
         self._apply_device_choice(session, f"Sound output: {label}.")
 
+    def _panic_audio(self, session: PlaySession) -> None:
+        """0.10.1a16 (Roy, gig readiness: "sound stops" is the worry): one deliberate action
+        restarts the audio server on the chosen devices; the instruments, the scene and the
+        mixer carry on and start their sound again on the new server."""
+        self._device_fallback = False            # the chosen devices first
+        self._fallback_tries = 0
+        if self.engine is not None and hasattr(self.engine, "server"):
+            self._move_audio(session, "Reopening the sound (panic button).")
+        elif self.engine is None:
+            self.log("Reopening the sound (panic button).")
+            self._restarts.clear()
+            self._restart_at = time.monotonic()
+            self._audio, self._audio_detail = "restarting", ""
+        else:
+            self.log("Reopen audio is not available with this audio engine.")
+
     def _say_audio(self) -> None:
         """Show the audio status now, while the control thread waits inside a start."""
         try:
@@ -731,6 +747,7 @@ class ControlThread:
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
         self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
         session.scene_tap = self._scene_tap
+        session.panic_audio = lambda: self._panic_audio(session)
         session.scene_led = self._scene_led
         if self.scenes.problem:
             self.log(self.scenes.problem)
@@ -1067,6 +1084,8 @@ class ControlThread:
                     self._choose_output(session, args[0] if args else None)
                 elif name == "audio_input":             # SD-A: the same for the input
                     self._choose_input(session, args[0] if args else None)
+                elif name == "panic_audio":             # 0.10.1a16: held All off, the iPad page
+                    self._panic_audio(session)
                 elif name == "restart_audio":           # retry after a failed start
                     if self.engine is not None and hasattr(self.engine, "server"):
                         self._move_audio(session, "Reopening the sound (asked on the screen).")

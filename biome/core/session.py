@@ -214,6 +214,8 @@ class PlaySession:
         self.preset_slots = lambda: ((), -1, -1)   # set by the control thread: (kinds of the usable presets, current index, index waiting for a second Shift-tap)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
+        self._panic_since = None               # when All off was pressed, while it is held (0.10.1a16)
+        self.panic_audio = None                # the control thread reopens the audio (0.10.1a16)
         self.scene_tap = None                  # (index, shift held): the control thread (GIG-B)
         self.scene_led = lambda index: 0       # 0 empty, 1 saved, 2 the one playing (GIG-B)
         self.sample_ok = None                  # set by the control thread: OK on a sound (NAV-B)
@@ -1489,6 +1491,8 @@ class PlaySession:
         if e.kind in ("press", "release"):
             a = (self.button_map.get((e.device, e.control, e.x))
                  or self.button_map.get((e.device, e.control, None)))
+            if a and a["action"] == "all_off":        # 0.10.1a16: hold it for PANIC_HOLD_S: reopen the audio
+                self._panic_since = self.clock() if e.kind == "press" else None
             if a and a["action"] in SHARED_ACTIONS:
                 if e.kind == "press" and self.nav.page == "samples":
                     self._grid_diagnose(e, a["action"])
@@ -1717,8 +1721,8 @@ class PlaySession:
         self.instrument.engine_replaced()
         if self._leaving:
             self._leaving[0].engine_replaced()
-        for inst in ([self.bed] if self.bed else []) + [i for i, _ in self._fading_out] + \
-                [i for i, _ in self._blend_out]:
+        for inst in ([self.bed] if self.bed else []) + list(self.extras) + [i for i, _ in self._fading_out] + \
+                [i for i, _ in self._blend_out]:      # (0.10.1a16: the extras too: their synths are gone as well)
             inst.engine_replaced()
         self._apply_lanes()
 
@@ -1730,8 +1734,15 @@ class PlaySession:
 
     # Regular work -------------------------------------------------------------
 
+    PANIC_HOLD_S = 2.0         # 0.10.1a16: hold All off this long to reopen the audio
+
     def tick(self) -> None:
         now = self.clock()
+        if self._panic_since is not None and now - self._panic_since >= self.PANIC_HOLD_S:
+            self._panic_since = None
+            self.log("All off held: reopening the sound.")
+            if self.panic_audio:
+                self.panic_audio()
         if self._leaving:
             old, ends = self._leaving
             if now >= ends:

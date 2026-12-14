@@ -123,6 +123,8 @@
   .sound .use.on small { color: var(--bg); }
   .sound .play { flex: none; width: 48px; min-height: 40px; padding: 0; }
   .sound .play.on { background: var(--warn); border-color: var(--warn); color: var(--bg); }
+  #panic { font-size: 11px; color: var(--dim); background: none; border: 1px solid var(--dim); border-radius: 6px; padding: 4px 8px; flex: none; margin-top: 4px; touch-action: manipulation; }
+  #panic.holding { color: #fff; border-color: #e55; }
   #messages { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
   #offline { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px; padding-bottom: calc(env(safe-area-inset-bottom) + 10px);
     background: var(--bad); color: var(--text); text-align: center; font-weight: 600; }
@@ -193,6 +195,7 @@
         <div id="soundlist" class="body"></div>
       </div>
       <div id="messages"></div>
+      <button id="panic" type="button" title="Hold for two seconds">Sound stopped? Hold to reopen the sound</button>
     </div>
   </main>
 </section>
@@ -592,6 +595,18 @@ function showView(name) {
 }
 // 0.10.1a5 (Roy): tapping the instrument's name opens the instrument selector
 $("title").onclick = () => showView("mixer");
+
+// 0.10.1a16 (Roy, gig readiness): reopen the sound in one deliberate action: hold for two seconds.
+(() => {
+  const b = $("panic"); let timer = null;
+  const stop = () => { clearTimeout(timer); timer = null; b.classList.remove("holding"); };
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); b.classList.add("holding");
+    timer = setTimeout(() => { stop(); send("panic_audio"); b.textContent = "Reopening the sound..."; setTimeout(() => { b.textContent = "Sound stopped? Hold to reopen the sound"; }, 4000); }, 2000);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((n) => b.addEventListener(n, stop));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+})();
 
 for (const b of $("views").children) b.onclick = () => {
   view = b.dataset.view;

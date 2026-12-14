@@ -370,7 +370,7 @@ class WebRemote:
             self.control.command(name, args[0], float(args[1]))
         elif name == "mute" and len(args) == 1 and isinstance(args[0], bool):
             self.control.command(name, args[0])
-        elif name in ("toggle_mute", "master_record", "all_off", "preset_defaults", "preset_save") and not args:
+        elif name in ("toggle_mute", "master_record", "all_off", "panic_audio", "preset_defaults", "preset_save") and not args:
             self.control.command(name)
         elif name == "mix" and len(args) in (2, 3) and args[0] in {m.id for m in snap.mix} and \
                 args[1] in ("db", "mute", "solo", "stop", "front") and \
