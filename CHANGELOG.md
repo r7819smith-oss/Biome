@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.0a4 (a selector row, 2026-12-14)
+
+- Roy: a selector is still needed next to the on/off toggle. The free top row of the Instruments page is now the selector: tap
+  a playing instrument's pad there to make it the one in front (the one you play and edit); nothing stops. White = in front, dim
+  colour = playing behind. Final Launchpad layout, top to bottom: **1 selector, 2 solo (yellow), 3-6 level bars (0, -6, -12, -24 dB from the top), 7 mute (red), 8 on/off (the instrument pads)**.
+
+
 ## 0.10.0a3 (a single input plays on both sides, 2026-12-14)
 
 - Roy: the UMC22 line in sounded mono because only one input was plugged in (BIOME read input 1 as left and input 2 as right,

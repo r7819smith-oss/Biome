@@ -1176,8 +1176,8 @@ class PlaySession:
         of level (lowest nearest the instruments), then solos. Row indexes (y) by role."""
         d = -1 if self.selector_row >= 4 else 1
         y = lambda n: self.selector_row + d * n
-        rows = {"mute": y(1), "bars": [y(2 + k) for k in range(4)], "solo": y(6)}
-        return rows if all(0 <= v < 8 for v in [rows["mute"], rows["solo"], *rows["bars"]]) else {}
+        rows = {"mute": y(1), "bars": [y(2 + k) for k in range(4)], "solo": y(6), "front": y(7)}
+        return rows if all(0 <= v < 8 for v in [rows["mute"], rows["solo"], rows["front"], *rows["bars"]]) else {}
 
     def _on_selector_pad(self, e: ControlEvent) -> None:
         if e.kind != "press" or e.control != "pad" or e.x is None or e.y is None:
@@ -1192,7 +1192,10 @@ class PlaySession:
         inst = self.player(cls.id)
         if inst is None:
             return
-        if e.y == rows["mute"]:
+        if e.y == rows["front"]:                          # the selector: this one is the one you play and edit
+            if inst is not self.instrument:
+                self.select(cls.id, keep=True, close=False)
+        elif e.y == rows["mute"]:
             self.toggle_mix(cls.id, "mute")
         elif e.y == rows["solo"]:
             self.toggle_mix(cls.id, "solo")
@@ -1730,6 +1733,9 @@ class PlaySession:
                 lit = db > self.MIX_SHOWN[k] and not m["mute"]
                 leds[driver.led_index("pad", x, y)] = (0, 90 if k < 3 else 127, 10) if lit else (0, 6, 0)
             leds[driver.led_index("pad", x, rows["solo"])] = (127, 110, 0) if m["solo"] else (16, 16, 6)
+            r, g, b = (c // 2 for c in cls.palette[0])
+            leds[driver.led_index("pad", x, rows["front"])] = (127, 127, 127) if inst is self.instrument \
+                else (r // 3, g // 3, b // 3)
         if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
             # pulses between white and the instrument's own colour, so it stays recognisable
             phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S

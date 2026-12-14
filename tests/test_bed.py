@@ -296,6 +296,22 @@ class BedTests(unittest.TestCase):
         self.assertEqual(len(self.s.players()), 1)
         self.assertTrue(any("only instrument playing" in l for l in self.log))
 
+    def test_the_top_row_selects_the_instrument_in_front(self):
+        self.s.select("sediment", keep=True)
+        self.s.open_selector(True)
+        rows = self.s._mix_rows()
+        self.assertEqual(rows["front"], 0, "the free top row")
+        col = [c.id for c in self.s.choices].index("mycelium")
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["front"]))
+        self.assertEqual(type(self.s.instrument).id, "mycelium")
+        self.assertEqual(type(self.s.bed).id, "sediment", "nothing stopped")
+        self.assertTrue(self.s.selector_open)
+        driver = self.midi.driver(LPP)
+        leds = self.s.desired_leds(LPP)
+        self.assertEqual(leds[driver.led_index("pad", col, rows["front"])], (127, 127, 127))
+        other = [c.id for c in self.s.choices].index("sediment")
+        self.assertNotEqual(leds[driver.led_index("pad", other, rows["front"])], (127, 127, 127))
+
     def test_level_bars_on_the_pads_and_the_trim(self):
         self.s.select("sediment", keep=True)
         self.s.open_selector(True)
