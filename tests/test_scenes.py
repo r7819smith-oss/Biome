@@ -217,6 +217,32 @@ class RecallTests(unittest.TestCase):
         self.assertEqual({type(i).id for i in self.s.players()}, {i["id"] for i in scene.extras} | {scene.front, scene.bed})
         self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-6:])
 
+    def test_mycelium_as_an_extra_comes_back_with_its_organisms(self):
+        """0.10.0a9 (Roy: it is MYCELIUM that keeps being lost): an extra MYCELIUM with no organisms is silent,
+        so a scene keeps and restores an extra's living state when "keep what's alive" is on."""
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)               # mycelium is now an extra
+        self.settle(3)
+        myc = next(i for i in self.s.extras if type(i).id == "mycelium")
+        myc.eco.plant((2, 2), 0, 0.8, 600.0)
+        myc.eco.plant((5, 5), 1, 0.6, 600.0)
+        scene = capture(self.s, "With a field")
+        saved = next(x for x in scene.extras if x["id"] == "mycelium")
+        self.assertEqual(len(saved["state"]["organisms"]), 2)
+        again = Scene.from_json(json.loads(json.dumps(scene.to_json())))
+        plain = Scene("Plain", "orbital", bed="sediment")
+        self.player.keep_alive = True
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(2)
+        self.assertEqual(len(self.s.players()), 2)
+        self.assertTrue(self.player.start(0, again))
+        self.run_until_done(limit=120.0)
+        self.settle(2)
+        back = next(i for i in self.s.extras if type(i).id == "mycelium")
+        self.assertEqual(len(back.eco.organisms), 2, "the field is back")
+        self.assertTrue(any("3 of 3 instruments playing" in l for l in self.log))
+
     def test_a_scene_too_big_for_the_computer_is_refused_before_anything_stops(self):
         self.s.select("sediment", keep=True)
         self.s.select("orbital", keep=True)

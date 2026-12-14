@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.0a9
+- Scenes now save and bring back the living state of the other instruments playing (extras), not only the front and background ones: MYCELIUM's organisms, ORBITAL's objects. Before, an extra MYCELIUM restarted with no organisms and was silent (with "Scenes keep what's alive" on).
+
 ## 0.10.0a8 (five instruments survive a scene with a long fade, 2026-12-14)
 
 - Roy: still losing the setup when changing scenes (20 s Swap fade, "Scenes keep what's alive" on). Second cause, found by checking

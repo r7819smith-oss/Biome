@@ -56,7 +56,7 @@ class Scene:
     keep_alive: bool = False
     front_state: dict = field(default_factory=dict)
     bed_state: dict = field(default_factory=dict)
-    # 0.10.0 (mixer): the other instruments playing, [{"id", "values", "samples", "db"}], and every player's
+    # 0.10.0 (mixer): the other instruments playing, [{"id", "values", "samples", "state", "db"}], and every player's
     # mixer state {id: {"db", "mute", "solo"}}. Settings only: an extra's living state is not kept.
     extras: list = field(default_factory=list)
     mix: dict = field(default_factory=dict)
@@ -109,6 +109,7 @@ def _clean_extras(raw) -> list:
                                    if isinstance(v, (int, float)) and not isinstance(v, bool)},
                         "samples": {str(k): v for k, v in (item.get("samples") or {}).items()
                                     if isinstance(v, str) and v},
+                        "state": item["state"] if isinstance(item.get("state"), dict) else {},
                         "db": float(item["db"]) if isinstance(item.get("db"), (int, float)) else 0.0})
     return out[:4]
 
@@ -252,6 +253,7 @@ def capture(session, name: str) -> Scene:
     for inst in session.extras:                       # 0.10.0: the other instruments playing
         scene.extras.append({"id": type(inst).id, "values": _registry_values(session, inst),
                              "samples": dict(inst.sample_choices() or {}),
+                             "state": _state(inst),        # MYCELIUM's organisms, ORBITAL's objects: without them an extra is silent
                              "db": float(session.mix_of(type(inst).id)["db"])})
     for inst in session.players():
         m = session.mix_of(type(inst).id)
@@ -618,6 +620,9 @@ class ScenePlayer:
                 else:
                     have["db"] = item["db"]
                 why = s.add_extra(cls, item["values"], item["samples"], fade=self.fade, force=True)
+                if why is None and self.keep_alive and item.get("state") and \
+                        getattr(cls, "has_living_state", True):
+                    s.extras[-1].restore_state(item["state"])    # the organisms / objects it had
             # a lane can be held by the old sound for the whole fade: wait for it, however long the fade is
             waiting = why is not None and "lane" in why and now - self.extras_since <= self.fade + 20.0
             if not waiting:
