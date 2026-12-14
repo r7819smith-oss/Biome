@@ -236,6 +236,8 @@ class SystemPageUpdates(unittest.TestCase):
         c = type("C", (), {"command": lambda *a: None,
                            "snapshot": lambda self: type("S", (), {"params": ()})()})()
         page = SystemPage(c, updater=t.u)
+        self.assertTrue(page.update.isHidden(), "0.10.1a13: updates are under Advanced settings")
+        page._show_advanced(True)
         self.assertFalse(page.update.isHidden())
         page.show_update()
         self.assertEqual(page.update.text, "Check for update")

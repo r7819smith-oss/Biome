@@ -180,7 +180,9 @@ class PerformanceScreenTests(unittest.TestCase):
         QTest.mouseMove(slider, QPoint(10 + slider.width() // 4, y))
         QTest.mouseRelease(slider, Qt.LeftButton, Qt.NoModifier, QPoint(10 + slider.width() // 4, y))
         self.assertTrue(wait_for(lambda: self.control.params.value("input.gain") > 5, 2))
-        QTest.mouseClick(page.picture, Qt.LeftButton)               # picture off
+        QTest.mouseClick(page.screen, Qt.LeftButton)                # picture, 15 a second
+        self.assertEqual(w.timer.interval(), 66)
+        QTest.mouseClick(page.screen, Qt.LeftButton)                # bars only
         self.assertFalse(w.picture_enabled)
         QTest.mouseClick(page.back_button, Qt.LeftButton)
         self.assertTrue(self.until(lambda: w.pages.currentWidget() is w.play_page))
@@ -188,10 +190,23 @@ class PerformanceScreenTests(unittest.TestCase):
         self.assertFalse(w.controls_button.isVisibleTo(w))
         self.assertNotIn("input.gain", w.sliders, "input bars are only on the System page")
         QTest.mouseClick(w.system_button, Qt.LeftButton)
-        QTest.mouseClick(page.rate, Qt.LeftButton)
-        self.assertEqual(w.timer.interval(), 66)
-        QTest.mouseClick(page.rate, Qt.LeftButton)
+        QTest.mouseClick(page.screen, Qt.LeftButton)                # back to picture, 30 a second
         self.assertEqual(w.timer.interval(), 33)
+        self.assertTrue(w.picture_enabled)
+
+    def test_the_system_page_hides_advanced_settings_until_asked(self):
+        """0.10.1a13: Everyday and Advanced."""
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        w, page = self.window, self.window.system
+        QTest.mouseClick(w.system_button, Qt.LeftButton)
+        self.assertTrue(self.until(lambda: w.pages.currentWidget() is page))
+        self.assertFalse(page.input_mode.isVisibleTo(page), "line in mode: advanced")
+        self.assertTrue(page.reopen.isVisibleTo(page), "reopen audio stays everyday")
+        QTest.mouseClick(page.advanced, Qt.LeftButton)
+        self.assertTrue(page.input_mode.isVisibleTo(page))
+        QTest.mouseClick(page.advanced, Qt.LeftButton)
+        self.assertFalse(page.input_mode.isVisibleTo(page))
 
     def test_screen_choices_are_remembered_in_the_settings(self):
         import json
@@ -202,16 +217,15 @@ class PerformanceScreenTests(unittest.TestCase):
         settings = os.path.join(self.tmp.name, "settings.json")
         with mock.patch.dict(os.environ, {"BIOME_SETTINGS": settings}):
             w = MainWindow(self.control, remember=True)
-            QTest.mouseClick(w.system.picture, Qt.LeftButton)      # off
-            QTest.mouseClick(w.system.rate, Qt.LeftButton)         # 15 a second
+            QTest.mouseClick(w.system.screen, Qt.LeftButton)       # picture, 15 a second
+            QTest.mouseClick(w.system.screen, Qt.LeftButton)       # bars only
             self.assertTrue(wait_for(lambda: os.path.exists(settings) and
                                      json.load(open(settings)).get("ui", {}).get("max_fps") == 15))
             self.assertEqual(json.load(open(settings))["ui"]["show_picture"], False)
             w.close()
         w2 = MainWindow(self.control, max_fps=15, show_picture=False)
         self.assertIs(w2.view.currentWidget(), w2.controls_page)
-        self.assertFalse(w2.system.picture.checked)
-        self.assertIn("15", w2.system.rate.text)
+        self.assertIn("bars only", w2.system.screen.text)
         w2.close()
 
 

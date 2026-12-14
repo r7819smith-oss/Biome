@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a13
+- System page tidy (Roy's yes). The Picture and Screen-rate buttons are one "Screen" button that steps through picture at 30 a second, picture at 15 a second, and bars only (what you chose is still remembered between runs; a saved "bars at 30" now shows as bars). Sound in/out, the four sliders, Scenes keep what's alive, Screen and Reopen audio stay on the page; the rarely used ones sit behind "Advanced settings" (hidden at start): the line-in mode, the Screen explanation, the Phone and iPad page with its access code, and updates (each only where it applies). The right-hand column (status and log) is unchanged. Tests: the old Picture/Rate tests now use the Screen button; a new test covers Advanced.
+
 ## 0.10.1a12
 - Scenes on the Launch Control (Roy's yes). Two buttons that no instrument used, Solo (`solo_arm`) and Mute (`mute_select`), now step to the previous and the next saved scene (wrapping round; nothing happens, and the log says so, with no scene saved). Recall only: saving stays on the Launchpad Pro (Shift + button) and the screen's Scenes page. The two buttons light blue when any scene is saved. Their MIDI numbers (65 and 66, from the Programmer's Reference) have not been tried on Roy's controller.
 - Not done, and why: the Launchpad X has no spare button. Its six right-hand buttons are SEDIMENT's fossil slots and the other two are Mute and All off, and the X has no Shift to save with. Giving scenes those buttons would take the fossils off the X, which is a bigger change, so it is left for Roy to decide (the iPad page and the screen already recall scenes).

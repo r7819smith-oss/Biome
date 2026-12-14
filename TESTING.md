@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.1a13: System page tidy
+
+Open the System page. You should see Sound out and in, the four sliders, Scenes keep what's alive, then Screen and Reopen audio side by side, then "Advanced settings: hidden". Tap Screen: it steps picture 30, picture 15, bars only (try each on the play screen). Tap Advanced: the line-in mode, the Phone and iPad page switch and access code, and (on the mini) the update buttons appear. The access-code and updater behaviour are unchanged, just behind that button. Cloud: tests and a screenshot at 800x480; not looked at on the mini.
+
 ## 0.10.1a12: scenes on the Launch Control
 
 With two or more scenes saved: the Launch Control's Mute-select (`mute_select`) and Solo-arm (`solo_arm`) buttons step to the next and the previous saved scene. If nothing happens, the button numbers need confirming with the MIDI monitor (65 and 66 are from the manual). Cloud: unit test only. The Launchpad X is not changed (no spare button; see CHANGELOG).
