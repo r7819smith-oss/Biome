@@ -65,6 +65,10 @@ class ParamView:
     labels: tuple = ()  # the names of a stepped control's choices ("Off", "On"); empty for a bar
 
 
+INPUT_MODES = ("inputs 1 and 2 as left and right", "input 1 on both sides", "input 2 on both sides",
+               "inputs 1 and 2 mixed on both sides", "automatic: one input alone plays on both sides")
+
+
 @dataclass(frozen=True)
 class InstrumentView:
     id: str
@@ -156,6 +160,7 @@ class Snapshot:
     scene_now: int = -1                  # the scene last recalled (0-7), or -1
     scene_busy: bool = False             # a scene is still changing the rig
     scene_keep_alive: bool = False       # recalls bring back what was alive (System page)
+    input_mode: int = 4                  # 0.10.0: 0 stereo (1+2), 1 input 1 both sides, 2 input 2, 3 mixed, 4 automatic
     importing: bool = False              # files are being copied into the library (SL-D)
     outputs: tuple = ()                  # (AO-A) the computer's output devices, by name
     output_choice: str | None = None     # the chosen output, or None: follow the Mac's setting
@@ -245,6 +250,7 @@ class ControlThread:
         self._audition_index = -1
         # 0.7.0a5 (Roy): one switch for all scenes (System page), kept between runs.
         self.scene_keep_alive = bool(config.get("scenes", {}).get("keep_alive", False))
+        self.input_mode = int(config.get("audio", {}).get("input_mode", 4))   # 0.10.0: how the inputs become stereo
         # Recording and importing (SL-D): new sounds appear once the library looks again.
         self._record_slot: int | None = None     # SP-B: the slot a recording goes into
         self._import_slot: int | None = None     # SP-B: where the next import starts
@@ -567,6 +573,8 @@ class ControlThread:
         engine.set_master_db(self.params.value("master.volume"))
         if hasattr(engine, "set_input"):
             engine.set_input(self.params.value("input.gain"), self.params.value("input.dry"))
+        if hasattr(engine, "set_input_mode"):
+            engine.set_input_mode(self.input_mode)
         if muted:
             engine.set_mute(True)
 
@@ -806,6 +814,12 @@ class ControlThread:
                         self.log(f"Scene {int(args[0]) + 1} cleared.")
                     except SceneError as exc:
                         self.log(str(exc))
+                elif name == "input_mode":              # 0.10.0: 0 stereo, 1 input 1, 2 input 2, 3 mixed
+                    self.input_mode = max(0, min(4, int(args[0])))
+                    if hasattr(self.engine, "set_input_mode"):
+                        self.engine.set_input_mode(self.input_mode)
+                    self._save_settings({"audio": {"input_mode": self.input_mode}})
+                    self.log("Line in: " + INPUT_MODES[self.input_mode])
                 elif name == "scene_keep_alive":        # on (0.7.0a5: one switch for all)
                     self.scene_keep_alive = bool(args[0])
                     self._save_settings({"scenes": {"keep_alive": self.scene_keep_alive}})
@@ -1247,6 +1261,7 @@ class ControlThread:
             scenes=self._scene_view(), scene_now=self._scene_now,
             scene_busy=bool(self.scene_player and self.scene_player.busy),
             scene_keep_alive=self.scene_keep_alive,
+            input_mode=self.input_mode,
             importing=self.importer.busy,
             inputs=self._inputs, input_choice=self.input_choice,
             input_now=self._input_now if self.engine is not None else "",

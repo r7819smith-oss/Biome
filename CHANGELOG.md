@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.10.0a3 (a single input plays on both sides, 2026-12-14)
+
+- Roy: the UMC22 line in sounded mono because only one input was plugged in (BIOME read input 1 as left and input 2 as right,
+  so the other side was silent). The input stage now has a mode (System page button, remembered): **automatic** (the new
+  default: if only one input has a signal it plays on both sides, otherwise stereo), inputs 1+2 as stereo (as before),
+  input 1 on both sides, input 2 on both sides, or both mixed on both sides. Checked offline with a file that has a
+  tone on the left only: both sides carry it in automatic mode. Needs the rebuilt biome_input synthdef.
+
+
 ## 0.10.0a2 (Roy's mixer feedback, 2026-12-14)
 
 - **A tap toggles an instrument (no Shift).** On the Instruments page (pads, screen tiles, cursor + OK) choosing an

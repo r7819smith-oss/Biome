@@ -69,6 +69,7 @@ class AudioEngine:
         self.master_db = config["audio"]["initial_master_db"]
         self.muted = False
         self.input_gain_db = 0.0
+        self.input_mode = 4                 # 0.10.0: 0 inputs 1+2 stereo, 1 input 1 on both sides, 2 input 2, 3 mixed, 4 automatic
         self.dry_db = DRY_DB_RANGE[0]
         self.input_levels = [0.0, 0.0]
         self.output_levels = [0.0, 0.0]
@@ -129,7 +130,8 @@ class AudioEngine:
         self.meter_node = next(self._node_ids)
         self.client.send("/s_new", "biome_input", self.meter_node, 0, OUTPUT_GROUP,
                          "input_bus", self.input_bus, "mix_bus", self.mix_bus,
-                         "gain", db_to_amp(self.input_gain_db), "dry", self._dry_amp())
+                         "gain", db_to_amp(self.input_gain_db), "dry", self._dry_amp(),
+                         "mode", self.input_mode)
         # Shared effects (2E): at the head of the output group, before the input stage,
         # so dry monitoring stays dry; master stays last.
         self.fx_node = next(self._node_ids)
@@ -200,6 +202,13 @@ class AudioEngine:
         if self.client and self.meter_node is not None:
             self.client.send("/n_set", self.meter_node, "gain", db_to_amp(self.input_gain_db),
                              "dry", self._dry_amp())
+
+    def set_input_mode(self, mode: int) -> None:
+        """How the two hardware inputs become the stereo input: 0 as stereo (1 left, 2 right), 1 input 1 on
+        both sides, 2 input 2 on both sides, 3 both mixed on both sides, 4 automatic (one input alone plays on both)."""
+        self.input_mode = int(clamp(int(mode), 0, 4))
+        if self.client and self.meter_node is not None:
+            self.client.send("/n_set", self.meter_node, "mode", self.input_mode)
 
     FX_RANGES = {"reverb": (0.0, 1.0), "delay": (0.0, 1.0), "size": (0.0, 1.0),
                  "time": (0.05, 2.0), "feedback": (0.0, 0.85)}

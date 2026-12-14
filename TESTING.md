@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.0a3: a single input on both sides
+
+System should say 0.10.0a3. With one source in one UMC22 input, the line in (PRISM, SEDIMENT, the meters) should now be on both sides without touching anything (System page button "Line in: automatic ..."). If it behaves oddly, press that button to choose input 1 or input 2 on both sides, or stereo.
+
 ## 0.10.0a2: Launchpad mixer, toggle instruments, level trim
 
 System should say 0.10.0a2.
