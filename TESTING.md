@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.1a4: the Coupling error is fixed; diagnostics
+
+Cloud: 995 tests, including a RESONANCE-behind-ORBITAL test that failed before the fix with the same KeyError, and tests of the recorder and its report file. Not a hearing test.
+
+1. Run your heavy scene (with RESONANCE in it, front or behind). The "internal errors" count on the System page should stay at 0.
+2. The System page now has a "Problems seen" line if anything goes wrong (errors grouped with a count, and "DSP over 100%: n times, worst x%"), and "Full report:" with the path of diagnostics.txt. If anything shows there, please photograph the System page, or send the file (on the mini, Library/Application Support/BIOME/diagnostics.txt), or send `macmini.sh logs 200`: the log has one line for each new kind of problem.
+3. DSP peaks over 100% are recorded with what was playing at the time. Tell me if you hear crackle but nothing is listed: then the cause is not the load.
+
 ## 0.10.1a3: PRISM's idle bands are paused; the latest internal error is shown
 
 Cloud: 989 tests; real-server test of every operation through the band synths (all heard, under the limiter ceiling); PRISM 8 and 6 minute soaks with the mixer and scenes, no errors, no leftover synths. Not a hearing test.

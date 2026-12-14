@@ -1,0 +1,112 @@
+"""0.10.1a4: the flight recorder groups errors, notes DSP peaks over 100% and writes a report."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from biome.core.diagnostics import Diagnostics, MAX_GROUPS
+
+
+def boom(pid):
+    raise KeyError(pid)
+
+
+def caught(pid="resonance.coupling"):
+    try:
+        boom(pid)
+    except KeyError as exc:
+        return exc
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_the_same_error_is_one_group_with_a_count(self):
+        d = Diagnostics()
+        d.note("Scene 5 recalled")
+        self.assertTrue(d.error(caught(), "playing PRISM (front); DSP 40% avg"))
+        self.assertFalse(d.error(caught(), "later"))
+        self.assertTrue(d.error(caught("other"), "x"))
+        self.assertEqual(d.error_total, 3)
+        self.assertEqual(len(d.groups), 2)
+        first = next(iter(d.groups.values()))
+        self.assertEqual(first["count"], 2)
+        self.assertIn("Scene 5 recalled", " ".join(first["before"]))
+        self.assertEqual(first["context"], "playing PRISM (front); DSP 40% avg", "context of the first time")
+        self.assertIn("test_diagnostics.py", first["where"] + first["trace"])
+
+    def test_peaks_over_100_are_noted_with_what_was_playing_and_not_too_often(self):
+        d = Diagnostics()
+        self.assertFalse(d.peak(60, 99, 0.0, "a"))
+        self.assertTrue(d.peak(70, 128, 1.0, "PRISM and RESONANCE"))
+        self.assertFalse(d.peak(70, 130, 2.0, "again at once"), "one note every few seconds")
+        self.assertTrue(d.peak(70, 111, 30.0, "later"))
+        self.assertEqual((d.peak_count, round(d.worst_peak)), (2, 130))
+        self.assertIn("DSP over 100%: 2 times, worst 130%", d.summary_lines()[-1])
+
+    def test_it_stays_bounded(self):
+        d = Diagnostics()
+        for i in range(MAX_GROUPS + 20):
+            d.error(caught(f"id{i}"), "")
+        self.assertLessEqual(len(d.groups), MAX_GROUPS)
+
+    def test_the_report_file_is_written_when_something_changed(self):
+        path = Path(tempfile.mkdtemp()) / "sub" / "diagnostics.txt"
+        d = Diagnostics(path, "0.10.1a4")
+        d.write(0.0)
+        self.assertFalse(path.exists(), "nothing to say yet")
+        d.error(caught(), "playing X")
+        d.peak(50, 120, 0.0, "playing X")
+        d.write(10.0)
+        text = path.read_text()
+        self.assertIn("KeyError", text)
+        self.assertIn("resonance.coupling", text)
+        self.assertIn("DSP peaks over the limit", text)
+        self.assertIn("playing X", text)
+
+    def test_an_unwritable_report_never_raises(self):
+        d = Diagnostics(Path("/proc/nonexistent/x/diagnostics.txt"))
+        d.error(caught(), "")
+        d.write(0.0, force=True)
+        self.assertTrue(d.write_problem)
+
+
+class ControlIntegrationTests(unittest.TestCase):
+    def test_an_internal_error_reaches_the_snapshot_the_log_and_the_file(self):
+        import os
+        import time
+        from unittest import mock
+        from biome.config import load_config
+        from biome.core.control import ControlThread
+        from biome.hal.controllers import load_profiles
+        from biome.hal.midi import MidiManager
+        from test_bed import LaneFake
+        from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+        tmp = Path(tempfile.mkdtemp())
+        with mock.patch.dict(os.environ, {"BIOME_SETTINGS": str(tmp / "s.json"),
+                                          "BIOME_SAMPLES": str(tmp / "samples")}):
+            config = load_config()
+            config["presets"]["user_dir"] = str(tmp / "presets")
+            logged = []
+            control = ControlThread(config, engine=LaneFake(), log=logged.append,
+                                    midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                                     profiles=load_profiles()))
+            control.start()
+            try:
+                end = time.time() + 3
+                while time.time() < end and control.snapshot().audio != "running":
+                    time.sleep(0.02)
+                control._internal_error(caught())
+                control._internal_error(caught())
+                end = time.time() + 3
+                while time.time() < end and not control.snapshot().diag_lines:
+                    time.sleep(0.02)
+                snap = control.snapshot()
+                self.assertTrue(any("2 x KeyError" in line for line in snap.diag_lines), snap.diag_lines)
+                self.assertTrue(any("Diagnostics: a new kind" in line for line in logged))
+                self.assertTrue(snap.diag_path.endswith("diagnostics.txt"))
+            finally:
+                control.stop()
+            self.assertIn("KeyError", (tmp / "diagnostics.txt").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

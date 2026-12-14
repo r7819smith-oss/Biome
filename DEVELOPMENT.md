@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.1a4 (Roy: internal errors 92, KeyError 'resonance.coupling'; asked for a diagnostics recorder): fixed an instrument behind the front one setting the front one's parameters; flight recorder with System-page summary and report file. WAITING FOR ROY'S TEST (TESTING.md "0.10.1a4").** 0.10.1a3 was tested by Roy: better (DSP 37% average, 113% peak in a MYCELIUM + PRISM scene).
+
 **0.10.1a3 (Roy's heavy scene crackled: DSP 67%, peak 128%, 62 internal errors): PRISM's operations run in pausable band synths; the System page shows the latest internal error. WAITING FOR ROY'S TEST (TESTING.md "0.10.1a3").** 0.10.1a2 below.
 
 **0.10.1a2 (Roy: "all yes" to the proposal; RESONANCE defaults to Rhythm mode; USB audio dropout watchdog and Reopen audio button) WAITING FOR ROY'S TEST (TESTING.md "0.10.1a2"). Next, one build at a time: PRISM Hear on the Launchpad, PRISM trim, scenes on Launchpad X and Launch Control, System page tidy, level trims.**

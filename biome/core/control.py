@@ -151,6 +151,8 @@ class Snapshot:
     late_messages: int = 0             # bundles scsynth received too late
     loop_ms: float = 0.0               # slowest control-loop pass in the last second
     internal_errors: int = 0
+    diag_lines: tuple = ()            # 0.10.1a4: grouped errors and DSP peaks, for the System page
+    diag_path: str = ""
     last_error: str = ""              # 0.10.1a3: the text of the latest one, shown on the System page
     synths: int = 0                    # synths running in the audio server
     memory_mb: float = 0.0             # BIOME's peak memory use
@@ -246,6 +248,10 @@ class ControlThread:
         self._errors = 0
         self._last_error = ""
         self._last_where = ""
+        from .diagnostics import Diagnostics
+        from .. import __version__ as _version
+        self.diag = Diagnostics(user_settings_path(config.get("platform", "macos")).parent / "diagnostics.txt",
+                                _version)
         self._loop_ms = 0.0
         self.samples = sample_library(config)
         self._samples_line = ""
@@ -334,6 +340,10 @@ class ControlThread:
         self._stop.set()
         if self._thread:
             self._thread.join(timeout)
+        try:
+            self.diag.write(time.monotonic(), force=bool(self.diag.groups or self.diag.peaks))
+        except Exception:
+            pass
 
     @property
     def alive(self) -> bool:
@@ -356,6 +366,9 @@ class ControlThread:
         return Path(config.get("recordings", {}).get("folder") or "~/Music/BIOME Recordings")
 
     def log(self, text: str) -> None:
+        diag = getattr(self, "diag", None)
+        if diag is not None:
+            diag.note(text)                        # 0.10.1a4: the lead-up to any problem
         self._messages = (self._messages + [text])[-6:]
         if self._log_extra:
             self._log_extra(text)
@@ -746,8 +759,33 @@ class ControlThread:
             self.log(line)
         session.tick()
         self._watch_input_clip(session.clock())
+        self._watch_diagnostics(time.monotonic())
         if self.scene_player is not None:
             self.scene_player.tick(session.clock())
+
+    def _diag_context(self) -> str:
+        """One line on what was going on, for the diagnostics report."""
+        s = self.session
+        e = self.engine
+        try:
+            names = [f"{type(i).name}{' (front)' if i is s.instrument else ''}" for i in s.players()]
+        except Exception:
+            names = ["?"]
+        dsp = (f"DSP {float(getattr(e, 'dsp_avg', 0.0)):.0f}% avg, {float(getattr(e, 'dsp_peak', 0.0)):.0f}% peak, "
+               f"{getattr(e, 'synth_count', '?')} synths") if e is not None else "no audio"
+        scene = ", a scene is changing" if (self.scene_player is not None and
+                                            getattr(self.scene_player, "phase", "idle") != "idle") else ""
+        return f"playing {', '.join(names)}; {dsp}{scene}"
+
+    def _watch_diagnostics(self, now: float) -> None:
+        """Note DSP peaks over 100% (with what was playing) and keep the report file up to date."""
+        e = self.engine
+        if e is not None:
+            avg, peak = float(getattr(e, "dsp_avg", 0.0)), float(getattr(e, "dsp_peak", 0.0))
+            if self.diag.peak(avg, peak, now, self._diag_context()):
+                self.log(f"Diagnostics: DSP peak {peak:.0f}% (average {avg:.0f}%): "
+                         f"{self._diag_context()}. Report: {self.diag.path}")
+        self.diag.write(now)
 
     CLIP_LEVEL = 0.98           # input peak (after the gain, 1.0 = full scale)
 
@@ -824,6 +862,12 @@ class ControlThread:
         import traceback
         self._errors += 1
         text = f"{exc.__class__.__name__}: {exc}"
+        try:
+            new = self.diag.error(exc, self._diag_context())
+        except Exception:                      # the recorder must never add to the trouble
+            new = False
+        if new:
+            self.log(f"Diagnostics: a new kind of internal error, {text}. Report: {self.diag.path}")
         if text != self._last_error:          # report each distinct fault once
             self._last_error = text
             tb = traceback.extract_tb(exc.__traceback__)
@@ -1309,6 +1353,8 @@ class ControlThread:
             late_messages=int(getattr(getattr(engine, "server", None), "late_messages", 0)) if engine else 0,
             loop_ms=self._loop_ms,
             internal_errors=self._errors,
+            diag_lines=tuple(self.diag.summary_lines()),
+            diag_path=str(self.diag.path or ""),
             last_error=(f"{self._last_error} at {self._last_where}" if self._last_error else ""),
             synths=int(getattr(engine, "synth_count", 0)) if engine else 0,
             memory_mb=_peak_memory_mb(),

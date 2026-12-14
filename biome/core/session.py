@@ -72,6 +72,20 @@ class Seat:
     def __setattr__(self, name, value):
         setattr(self.session, name, value)
 
+    def set_from_screen(self, pid: str, value: float) -> None:
+        """0.10.1a4: an instrument behind the front one sets its own parameters. It used to reach
+        the session's (the front instrument's) and fail with a KeyError for any setting the front
+        one does not have (Roy's System page: KeyError 'resonance.coupling', 92 times)."""
+        own = self.__dict__["params"]
+        session = self.__dict__["session"]
+        if own is session.params or pid not in own:
+            session.set_from_screen(pid, value)
+            return
+        if own[pid].set(value):
+            for inst in (session.bed, *session.extras):
+                if inst is not None and inst.host is self:
+                    inst.parameter_changed(pid)
+
 
 def _read(name: str) -> dict:
     with (MAPPING_DIR / f"{name}.json").open(encoding="utf-8") as f:

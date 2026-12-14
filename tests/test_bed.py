@@ -451,6 +451,34 @@ class MemorySourceTests(unittest.TestCase):
                          ("Input", "Other instrument", "Both"))
 
 
+class BackgroundSettingsTests(unittest.TestCase):
+    """0.10.1a4 (Roy's System page: KeyError 'resonance.coupling' 92 times): an instrument
+    behind the front one sets its own parameters, not the front instrument's."""
+
+    def test_resonance_behind_the_front_one_starts_in_rhythm_mode_without_errors(self):
+        from biome.instruments.resonance import Resonance
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        now = [100.0]
+        log = []
+        s = PlaySession(LaneFake(), midi, build_parameters(Mycelium, -18.0), load_mapping("mycelium"),
+                        Mycelium, log=log.append, clock=lambda: now[0], choices=list(INSTRUMENTS.values()),
+                        switch_fade_s=1.0)
+        from biome.instruments.orbital import Orbital
+        for cls in (Resonance, Orbital):               # RESONANCE ends up behind ORBITAL
+            s.toggle_player(cls)
+            for _ in range(60):
+                now[0] += 0.1
+                s.tick()
+        (extra,) = [x for x in (s.bed, *s.extras) if isinstance(x, Resonance)]
+        self.assertTrue(extra.rhythm)
+        self.assertEqual(extra.params.value("resonance.coupling"), 0.0)
+        extra.host.set_from_screen("resonance.tempo", 120)             # (this raised a KeyError)
+        self.assertEqual(extra.params.value("resonance.tempo"), 120)
+        extra.set_rhythm(False)
+        self.assertGreater(extra.params.value("resonance.coupling"), 0.0, "Coupling comes back")
+
+
 if __name__ == "__main__":
     unittest.main()
 
