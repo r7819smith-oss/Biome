@@ -35,6 +35,7 @@ class Voice:
 
 
 class TestVoice(Instrument):
+    dsp_cost = 2.0       # 0.10.0: % of the Mac mini one more copy adds (Roy: five instruments, PRISM 18%, about 26% in all)
     id = "test_voice"
     name = "Test voice"
     concept = "The Stage 0 test sound"

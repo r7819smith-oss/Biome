@@ -1,10 +1,352 @@
 # CHANGELOG
 
+## 0.10.0
+- Final build of the mixer stage: same code as 0.10.0a12, approved by Roy on the mini. Docs refreshed (DEVELOPMENT, TESTING, docs/MIXER-player-guide.md). Known: one MYCELIUM voice may drop briefly at DSP peaks during a scene change and returns by itself.
+
+## 0.10.0a12
+- SEDIMENT keeps its held samples and its ability to sample through scene changes. A scene recall used to stop an extra SEDIMENT and start a new one when the scene wanted it in the front or background, losing its held samples and memory; it now comes up into its new role as the same instrument (also when the scene bleeds in). And an old SEDIMENT memory ending after a new one had started no longer frees the new one's recording buffers.
+- The scene's new instruments start one after another across the Swap fade, not all in one moment, to flatten the DSP peak during a scene change.
+
+## 0.10.0a11
+- Scene recalls really crossfade with five instruments (Roy: it still faded out and in). The engine has 10 lanes (was 6), so the old five can keep sounding, frozen, while their lanes fade out over the Swap fade and the scene's five start straight away on other lanes. Extras that leave used to fade out in about a second.
+- An instrument that cannot run twice (SEDIMENT, Test voice) no longer stops a scene from blending: if it plays in both, it stays and its settings glide; only an instrument that would sound twice blocks the blend.
+- The log says which way each recall goes ("Recall path: ...": keep and glide, fade out, start fresh, blend or dip) and why a blend was not possible.
+
+## 0.10.0a10
+- Scene recalls crossfade again with five instruments. An extra instrument that the next scene also has now keeps playing on its own lane and only its settings glide over the Swap fade (and its level glides); only the extras that differ fade out and the scene's new ones start as lanes free up. Before, every extra faded out first, held its lane, and the new ones came in after. An instrument whose living things the scene brings back (keep what's alive) is still started fresh.
+
+## 0.10.0a9
+- Scenes now save and bring back the living state of the other instruments playing (extras), not only the front and background ones: MYCELIUM's organisms, ORBITAL's objects. Before, an extra MYCELIUM restarted with no organisms and was silent (with "Scenes keep what's alive" on).
+
+## 0.10.0a8 (five instruments survive a scene with a long fade, 2026-12-14)
+
+- Roy: still losing the setup when changing scenes (20 s Swap fade, "Scenes keep what's alive" on). Second cause, found by checking
+  every path: the scene bleed keeps the OLD front and background on their lanes for the whole fade while the new ones start on others,
+  so a scene with three extras needs 2 + 2 + 3 = 7 lanes and there are 6. The extras waited 6 s for a lane, then gave up. Fixes:
+  a scene that has extras bleeds only if the lanes for them are free too (otherwise it uses the ordinary fade, and the log says "Not
+  blending: ..."); an extra now waits for its lane for the whole fade; the bleed waits for the old extras to leave first;
+  and at the end of every recall the log says "Scene N: 5 of 5 instruments playing" or which ones could not start and why.
+- Checked and not the cause: the whole-scene cost check (PRISM 24 + four others at 4 is 40, under the 60% limit) and the live-load guard
+  (fixed in 0.10.0a7).
+
+
+## 0.10.0a7 (scene recalls no longer drop extras, 2026-12-14)
+
+- Roy: recalling scenes often took five instruments down to two. Cause: a recall starts new instruments through the same DSP guard as the
+  Instruments page, but the load meter still counts the sound that is fading out, so the guard refused the scene's extras (and,
+  by the same check, sometimes its front or background change), after the old extras had already been stopped. Reproduced in a test
+  (load 58% while recalling). Now: the scene as a whole is checked first, from the instruments' costs, and refused (with a message)
+  before anything is stopped if it would pass the 60% limit; while a scene runs, its instruments are started without the live-load check,
+  and its extras come back with their saved settings and level.
+
+
+## 0.10.0a6 (MX-D: scenes remember the whole rig, 2026-12-14)
+
+- A scene now holds the **extra instruments** (settings, chosen sounds and level of each, up to four) and the **mixer**
+  (level, mute and solo of every instrument playing; the background one's level is still `bed.level`). Settings only: an extra's living things
+  (organisms, objects) are not kept, as before for settings-only instruments.
+- Recalling a scene sets the whole rig: the instruments playing as extras fade out, the front and background pair changes as before,
+  then the scene's extras start (fading in over the Swap fade, waiting briefly for a free lane) and the mixer glides to its saved state.
+  A scene saved without extras therefore stops the extras. While a scene changes the rig, the old background fades out instead of becoming an extra.
+- The Instruments-page DSP guard applies when a scene starts extras too (an extra that would pass the 60% limit is skipped with a message).
+- Old scenes load as before (no extras, no mixer state).
+- Soak: `--mixer` also saves and recalls scenes.
+
+
+## 0.10.0a5 (MX-C: the DSP budget, 2026-12-14)
+
+- Every instrument declares what one more copy costs on the Mac mini (`dsp_cost`, % of the computer): PRISM 24 (worst case; 18-23% measured), MYCELIUM,
+  SEDIMENT, ORBITAL, RESONANCE 4 each, Test voice 2 (before, anything without a figure counted as 8). Roy measured all five at once,
+  no line in, at about 26%.
+- A new instrument is **not started** if the load plus its cost would pass **60%** (was 70%); the log says why. Five instruments at most.
+- Above **50%** with more than one playing, the log says once that the computer is getting busy and that muting does not save any
+  (a muted instrument still runs). The old safety stays: above **80%** (was 85%) for 5 s the newest extra fades out.
+- The Instruments page heading and the iPad Mixer view show how many are playing, the load, and the limit.
+- Scene bleeds keep their own 45% guard, using the same costs.
+
+
+## 0.10.0a4 (a selector row, 2026-12-14)
+
+- Roy: a selector is still needed next to the on/off toggle. The free top row of the Instruments page is now the selector: tap
+  a playing instrument's pad there to make it the one in front (the one you play and edit); nothing stops. White = in front, dim
+  colour = playing behind. Final Launchpad layout, top to bottom: **1 selector, 2 solo (yellow), 3-6 level bars (0, -6, -12, -24 dB from the top), 7 mute (red), 8 on/off (the instrument pads)**.
+
+
+## 0.10.0a3 (a single input plays on both sides, 2026-12-14)
+
+- Roy: the UMC22 line in sounded mono because only one input was plugged in (BIOME read input 1 as left and input 2 as right,
+  so the other side was silent). The input stage now has a mode (System page button, remembered): **automatic** (the new
+  default: if only one input has a signal it plays on both sides, otherwise stereo), inputs 1+2 as stereo (as before),
+  input 1 on both sides, input 2 on both sides, or both mixed on both sides. Checked offline with a file that has a
+  tone on the left only: both sides carry it in automatic mode. Needs the rebuilt biome_input synthdef.
+
+
+## 0.10.0a2 (Roy's mixer feedback, 2026-12-14)
+
+- **A tap toggles an instrument (no Shift).** On the Instruments page (pads, screen tiles, cursor + OK) choosing an
+  instrument that is not playing starts it (it comes to the front, everything else keeps playing); choosing one that plays
+  stops it (if it was the front one the next one comes to the front). The only instrument playing cannot be stopped.
+  Shift + a playing instrument's pad brings it to the front without stopping anything (the screen tile has an F box for the same).
+  The page now stays open so you can mix. "Keep current playing" is gone from the screen.
+- **Mixer on the Launchpad, bottom-up (Roy's layout).** The instruments are on the bottom row (the selector row moved from
+  row 1 to row 8 in global.json). Above them: mutes (red), then four rows of level in green (lowest row = -24 dB, then -12, -6, 0 dB; a bar
+  is as tall as the level), then solos (yellow). Tap a level row to set that level, the same row again goes one step down (the
+  lowest one: off). Only playing instruments show bars. Launch Control: faders = level (soft takeover), upper = mute, lower = solo.
+- **Level trim** (`Instrument.level_trim_db`, applied while more than one instrument plays): SEDIMENT +4 dB, ORBITAL and
+  RESONANCE +1.5 dB against MYCELIUM, as a first guess from Roy's report (not measured); move the faders from there.
+- **Input clip warning:** if the line-in peak (after the input gain) touches full scale a few times, the log says so
+  (at most every 20 s) and what to turn down.
+
+
+## 0.10.0a1 (the mixer: five instruments at once, 2026-12-14, overnight build for Roy's test)
+
+- **Five instruments at once.** The engine has six lanes (five playing, one spare for scene bleeds). Shift + another
+  instrument on the Instruments page now keeps the old background instrument playing as an extra instead of fading it
+  out, up to five in all (front, background, extras: `PlaySession.extras`, `players()`). Clear, then an instrument's pad stops it
+  (stopping the background promotes the next extra). Choosing a playing instrument's pad brings it to the front.
+  A sixth, or one that would take the computer past 70% (instruments declare `dsp_cost`), is not started and the log says why.
+  If the computer stays above 85% for 5 s the newest extra fades out first.
+- **The mixer (Instruments page).** Each playing instrument has a level (-48 dB = off to +6 dB; the background one is still
+  `bed.level`), Mute and Solo.
+  - Launchpad: under each instrument's pad, the next row mutes and the one after solos (red = muted, yellow = solo).
+  - Launch Control: strip n belongs to the instrument in column n (fader = level with soft takeover, upper button = mute,
+    lower button = solo; strips 7-8 as before).
+  - Screen: each instrument tile shows a level bar, M, S and x (stop a background one) while it plays.
+  - iPad/phone: a Mixer view next to Scenes.
+  Mutes only silence; a muted instrument still uses DSP.
+- **PRISM hears chosen instruments (Roy).** A tick for each of the other instruments (Hear MYCELIUM, SEDIMENT, ORBITAL,
+  RESONANCE, Test voice; all ticked by default): PRISM splits the sum of the ticked ones that are playing, up to four. They are
+  switches on the Controls page and chips on the iPad. Instrument on/off stays the master switch; with Line in alone,
+  untick all or switch Instrument off. Replace now mutes only the instruments PRISM takes in.
+  The synthdef has three more inputs (`lens_bus2-4`, `s_lens2-4`).
+- **PRISM defaults to instruments (Roy):** Sound is off and Instrument is on at the start; Line in stays off. If nothing is
+  there to hear, the log says what to do.
+- Soak: `scripts/soak_test.py --mixer`.
+- Not in this build: scenes remember only the front and one background instrument; extras keep playing through a scene change.
+  Mixer levels, mutes and solos are not saved in scenes yet.
+
+
+## 0.9.0 (PRISM final, 2026-12-13; same code as rc3 plus the sample-rate warning)
+
+### Sample-rate warning
+
+- Roy: crackle on the line in with DSP under 20% went away after changing the Mac mini input from 44.1 kHz (32 bit) to
+  16 bit. BIOME now asks Core Audio what rate the input and output devices are set to (`audio_devices.nominal_rates`)
+  and the rate the audio server runs at; if they differ from each other or from 48 kHz, the System page shows a
+  "WARNING:" line under the version line and the log says the same. Nothing is changed automatically.
+  Advice added to the PRISM guide: set input and output to 48 kHz in Audio MIDI Setup. (macOS only; unverified on the mini.)
+
+## 0.9.0rc3 (operations glide, save from the pads, 2026-12-13)
+
+- Roy: some scene changes were instant even with a 20 s Swap fade. Cause: stepped parameters jump, and PRISM's per-band
+  **operation** (Original/Freeze/Stretch/...) is stepped. Now a recall or scene that changes a band's operation fades: the
+  old operation's amount fades to neutral over the first half of the fade, the operation switches there (inaudible), and
+  the new one's amount rises over the second half (to or from Original the whole fade is used). Works for PRISM as front
+  and as background (`take_step_glide`, `smooth_steps`); Tempo now glides too. A hand on the band's operation or amount
+  ends that band's glide. Still instant, on purpose: Sound/Line in/Instrument/Blend-Replace/Keep (routing, not part of
+  presets or scenes), mutes/solo (only restored with "keep what's alive"), and other instruments' stepped settings such
+  as transpose or choices (no meaningful in-between).
+- **Save from the pads:** on the Presets page, hold Shift and tap a dark pad to save the current settings as a new user
+  preset (it takes the next free slot, auto-named). Shift-tap one of your own presets: the pad turns red, Shift-tap it
+  again within 4 s to replace it. Factory presets are never overwritten. All instruments.
+
+## 0.9.0rc2 (PRISM: a cheap bleed, 2026-12-13)
+
+- Roy: presets brilliant; scene shifts stayed at 18% with no glitch, but scenes no longer bled (the 45% limit counted a
+  second PRISM at 24%). Now a scene never starts a second PRISM when one is already playing: the instrument that is already
+  there is **kept** (in the same role or moved to the other role), its lane is not dipped, and its settings
+  (operations, amounts, levels, positions) **glide over the Swap fade**; only the instruments that are genuinely new start
+  and fade in while the old ones fade out. PRISM's scene state is only settings (`Instrument.has_living_state = False`),
+  so it also skips the "dip to swap living things" step. The 45% guard stays as a backstop and counts only instruments that
+  would really start (`PlaySession._blend_reuse`, `blend_block`).
+- **Presets from the pads (all instruments):** open the Presets page (Pro MK3 Sequencer, Launchpad X Capture MIDI, the
+  same button that opens the page on screen); the 8x8 pad grid becomes a preset chooser. Pad 1 (top left, row by row) is the
+  first preset (factory first, then your own); tap a pad to recall it with the usual glide. Factory presets glow dim in the
+  instrument's colour, your own presets dim blue, the current one white, empty pads dark. Press the page button again to go
+  back to playing. Launch Control page up/down still steps through presets.
+- Tests: PRISM over PRISM keeps the copy and morphs; PRISM changing role is the same copy moved.
+
+## 0.9.0rc1 (PRISM PR-F: presets, soak, guide, and a safer bleed, 2026-12-13)
+
+- **Safer bleed** (Roy: with "Scenes keep what's alive" on, DSP rose to 53% while switching and the sound glitched;
+  with it off nothing happened). A scene now bleeds only if the load plus the new instruments' cost stays under
+  45% (was: load under 68%). Each instrument may state `dsp_cost` (% of the mini; PRISM 24, others 8). When it would pass,
+  the log says "Not blending: the computer would reach about 52% (now 20%, limit 45%). The old sound fades out, then
+  the new." and the fade-out-then-in is used. (`PlaySession.blend_block`, `BLEED_MAX_DSP`.) Cloud measurement: DSP returns to
+  idle within seconds after instances are released; no start-up spike found. A cheaper bleed (pausing idle PRISM bands)
+  needs the PRISM trim, which still waits for Roy's yes.
+- **Eight factory presets** (presets/prism): Clean split, Stretched bed, Frozen halo, Pitch ladder, Smear cloud, Pulse grid,
+  Scatter dust, Echo bloom. A preset never changes the sources (Sound, Line in, Instrument, Blend/Replace, Keep amount are
+  `not_in_presets`, which scenes also leave alone, as for SEDIMENT's source). This corrects 0.9.0a7's note: scenes keep PRISM's bands,
+  not its source switches.
+- `scripts/soak_test.py --prism`: PRISM in front with MYCELIUM, then ORBITAL swapping in and out every 90 s, pads, presets, source
+  chips and knobs by the screen.
+- docs/PRISM-player-guide.md updated.
+
+## 0.9.0a10 (iPad Line in, switches on the mini screen, 2026-12-13)
+
+- Roy's test of 0.9.0a9. PRISM's **Line in** switch is on the iPad/iPhone page again (chip and Controls entry);
+  switching it on shows the feedback warning in the page's message line. Input gain, Dry monitoring, RESONANCE's
+  Input strikes and the hidden ringing switch stay off the page.
+- **Switches on the mini**: a control with exactly two choices (Off/On, Blend/Replace, Synth/Grains...) is drawn as a
+  switch on the Controls page and a tap flips it, instead of a bar to drag (`ParamView.labels`,
+  `ParamSlider.switch`).
+- Line-in noise (Roy, all instruments, built-in line in): no change to the shared input stage since 0.8.1;
+  the checks sent to Roy are in TESTING.md.
+
+## 0.9.0a9 (scenes blend, readable labels, no iPad zoom, 2026-12-13)
+
+- Roy's test of 0.9.0a8. **Scenes bleed**: PRISM and RESONANCE were never marked as able to run twice
+  (`can_blend`), so a scene that involved them fell back to fade out then in. Both can now; with "Scenes keep
+  what's alive" on, the old sound keeps going while the new one fades in (needs a free lane and DSP under the busy
+  limit; the log says why when it does not blend).
+- **Readable labels**: on the mini, slider and button labels and the chips shrink to fit (down to 68%) and are cut
+  with an ellipsis instead of running over; slider names drop their bracketed explanation; slightly smaller font.
+  On the page, the same names, 13 px, up to two lines.
+- **No page zoom** on the iPad page: maximum-scale 1, `touch-action: manipulation`, pinch and double tap blocked.
+- Line-in options, mini against iPad (checked in the code, `LEFT_OUT` in web/server.py): the page leaves out Line in
+  (PRISM), Input strikes (RESONANCE), Input gain and Dry monitoring on purpose (feedback). It does show PRISM
+  Source level, RESONANCE Strike with (including Input) and Input level.
+
+## 0.9.0a8 (RESONANCE: Strike with Input, 2026-12-13)
+
+- Roy found the ringing live input carried on, muffled and metallic, and the setup confusing, and chose option 3.
+  **Strike with** is now Click, Sample or **Input** (`resonance.exciter` 0-2; Launch Control lower 2 steps through
+  them). With Input each strike (pad, loop or Input strikes) lets a slice of the live input through for Sample slice
+  length (new synthdef `biome_res_modal_i`), heard as it comes (Sample heard in the strike) and ringing the object;
+  Input level (`resonance.input_level`) is how much. The input stops again when the slice ends.
+- "Live input rings objects" (`resonance.input`, lower button 1) is off the controls and the Controls page; the
+  parameter and its synth path remain (hidden). Input strikes stays as one switch.
+- Real-server test `test_resonance_input_strike_lets_a_slice_of_the_input_through_and_ends`.
+
+## 0.9.0a7 (PRISM PR-E: the phone and iPad page, scenes, 2026-12-13)
+
+- Roy approved 0.9.0a6 (PR-D). The phone/iPad page draws PRISM: eight rows (bands, top = highest) by eight
+  columns (operations), the chosen operation lit with its name and amount, every row brightening with that
+  band's output; tapping a pad is the same as a Launchpad pad (hold the first pad for a momentary solo).
+  Chips: Sound, Instrument, Blend/Replace, Keep amount, Clear. Line in stays off the page (feedback).
+  Mute, levels and positions stay on the controllers and the BIOME screen.
+- Scenes: a scene keeps PRISM's settings (operations, amounts, levels, positions, sources, Instrument,
+  Blend/Replace, Keep amount) and the source sound; recalling one with PRISM in front and Replace on silences the
+  other instrument again. Mutes and solos are living state and follow the existing "Scenes keep what's alive" switch.
+- The Shift layer (Source level, Output level, Band shift, Sound speed, Tempo, fader 7/8) was built in PR-B and 0.9.0a5.
+
+## 0.9.0a6 (PRISM PR-D: the Instrument source, with the RESONANCE live input fix, 2026-12-13)
+
+- Roy approved 0.9.0a5. PR-D: **Instrument** is a third source switch (Pro MK3 left_6, Launch Control lower 5,
+  screen chip; off at start): PRISM splits the other instrument playing, read from its lane bus (the
+  background one when PRISM is in front, the front one when PRISM is the background) with
+  `InFeedback`. Source level scales it like the others. **Replace** (left_7, lower 6, chip; default Blend):
+  the session mutes that instrument's lane (`Instrument.silences_other`, `PlaySession._apply_lanes`), so it
+  is heard only through the bands; Blend keeps it as well. With nothing else playing it says so.
+- Real-server test `test_prism_splits_another_instruments_lane`; session tests in test_bed.py.
+- Mini DSP (Roy): PRISM 18% with every band Original, 20-23% Scatter 100% on all, 22-25% with ORBITAL or
+  MYCELIUM behind. Baseline is structural (every band runs its whole chain); a trim awaits Roy's yes.
+
+- RESONANCE live input fix: `biome_res_modal` (and `_s`) read the input bus with `In.ar`, which is silent
+  because the input stage runs after the sources (the same bug PRISM had in 0.9.0a1); now `InFeedback.ar`.
+  Real-server test `test_resonance_objects_hear_the_live_input` (fails with the old synthdef).
+
+## 0.9.0a5 (PRISM: faders, solo, keep amount, guide, 2026-12-13)
+
+- From Roy's PR-C test. Band faders use a decibel taper (80% travel = unity, 100% = +12 dB, bottom
+  silent; the synth's band gain range is 0-4) so the whole travel is useful; default level 80%.
+- Launch Control faders 1-8 are bands 1-8: PRISM's mapping assigns fader 8 with `"override": true`, which
+  `load_mapping` now accepts to take over a control global.json assigns (nothing else may double-assign).
+  With Shift, fader 7 is Output level and fader 8 Master volume. Band 8's knob on layer 2 is gone.
+- Keep amount (`prism.keep`, default on; Pro MK3 left_5, Launch Control lower 4, screen chip): a pad keeps
+  the hardest press (velocity or pressure) instead of falling to the lowest as the finger lifts.
+- Holding a row's first (Original) pad for 0.35 s solos the band while held; a tap sets Original (on release).
+  Solo (left_4) + row pad still latches. The screen text explains both.
+- docs/PRISM-player-guide.md: one-page player's guide.
+
+## 0.9.0a4 (PRISM PR-C: Smear, Pulse, Scatter, Regenerate, 2026-12-13)
+
+- Roy approved PR-B (0.9.0a3). Pad columns 5-8 are now Smear, Pulse, Scatter, Regenerate (all eight
+  columns are operations). Each band has a Movement knob (Launch Control middle row, strips 1-8,
+  `prism.mv_N`) and the shared Tempo (`prism.tempo`, Launch Control Shift layer, strip 5).
+- Smear: the band's spectrum blurred across neighbouring frequencies (up to 48 bins), levelled back to the
+  band's own level. Pulse: the band gated in time with the tempo, depth = intensity, Movement picks
+  1, 2, 3, 4, 6 or 8 pulses a beat, each band a little later than the one below so the gates cascade.
+  Scatter: short grains read from anywhere in the last two seconds, each with its own pitch (Movement:
+  up to a fifth either way) and a separate left and right reader, so the grains land in different
+  places in the stereo picture. Regenerate: the band fed back through a delay (Movement: 20 ms to 600 ms),
+  intensity up to 0.9, softly clipped and made up so a steady tone does not get louder.
+- Checked in offline renders: Pulse at 120 bpm gates at 7.99 Hz with full depth; levels within 3 dB of the
+  original except a pure tone fully smeared (-6 dB); Scatter's left and right are uncorrelated; Regenerate
+  stays bounded.
+- CPU (cloud, JACK dummy, a rough guide): about 12-14% for PRISM with every band on Original, Freeze, Stretch,
+  Pitch, Smear, Pulse or Regenerate, 17% on Scatter, about three times 0.9.0a3 (5%) because every band now
+  always runs the seven-operation chain. The mini is the real check (System page DSP).
+- Screen: tapping under a band steps through all eight operations.
+
+## 0.9.0a3 (PRISM PR-B: Freeze, Stretch, Pitch shift, 2026-12-13)
+
+- Roy approved PR-A (0.9.0a2). New: each band has an operation, chosen by the Launchpad pad
+  column (1 Original, 2 Freeze, 3 Stretch, 4 Pitch; 5-8 wait for PR-C). Velocity sets the
+  intensity, pressure changes it while the pad is held, and the operation stays on after you let go
+  (Original undoes it; Freeze pressed on a frozen band takes a new picture). Pitch: the middle
+  intensity is no shift, pressure goes up to an octave, Shift (Pro MK3 top left) held goes down.
+- Freeze: an FFT whose magnitudes are held, phases re-scrambled each frame so it is a steady tone.
+  Stretch: the band is played back from a ring buffer more slowly (up to sixteen times; the reader
+  starts again near live after three seconds). Pitch shift: the same granular reader, plus or
+  minus an octave. Every band always runs the same chain, so the cost does not depend on the
+  settings. Wet levels are matched to the dry (within about 3 dB; offline render), pitch is accurate
+  (440 Hz becomes 879 and 221 Hz).
+- Launch Control: top knobs of strips 1-8 are the bands' intensity. Shift (held, or a quick tap
+  latches it) gives the top knobs Source level, Output level, Band shift, Sound speed (strips 1-4) and
+  band 8's level (strip 8). These moved from the top knobs of 0.9.0a1. Solo is now Pro MK3 left_4 held +
+  a row pad (the left pad is Original now).
+- Picture: the operation and its intensity at the top of each band; tap under a band to step its
+  operation (Original, Freeze, Stretch, Pitch). Pad lights: each row shows its chosen operation.
+- Each PRISM synth uses about 9 MB of the server's real-time memory (a ring buffer per band;
+  BIOME starts scsynth with 64 MB).
+- CPU in the cloud (JACK dummy, a rough guide): about 5% with every band on Original, Freeze,
+  Stretch or Pitch alike. The mini is the real check: read DSP on the System page.
+
+## 0.9.0a2 (PRISM PR-A fix: the line in goes through the bands, 2026-12-13)
+
+- Roy tested 0.9.0a1: the line in was heard only through dry monitoring and did not reach the
+  bands. Cause: BIOME's input stage writes the input bus after the sources group in the server's
+  node order, and `In.ar` returns silence for a bus not yet written in the current block, so PRISM
+  (a source-group synth) read silence. PRISM now reads the input bus (and the coming lens bus)
+  with `InFeedback.ar` (one block, about 1.3 ms, later). New real-server test: a tone written where
+  the input stage writes is heard through the bands and each band's mute removes it (it failed
+  before the fix); test SynthDef `biome_test_tone_in`.
+- The screen says that an instrument playing in the background is heard as it is and is not
+  split until the Instrument source (PR-D).
+- Same pattern to check elsewhere: RESONANCE's live-input excitation (`biome_res_modal` reads
+  `in_bus` with `In.ar` from the sources group) may be silent for the same reason. Not changed.
+
+## 0.9.0a1 (PRISM PR-A: separation, 2026-12-12)
+
+- Roy approved the PRISM proposal (DESIGN_SPEC R17) and added: PRISM can run on the line in as
+  well as, or instead of, the instruments. Each source is its own switch (Sound, Line in, and
+  Instrument from PR-D). Line in is off at every start and warns about feedback when switched on;
+  it stays off the phone page.
+- PRISM is a real instrument (it was a placeholder): eight bands from a looped library sound or
+  the line in, each with its own level, mute, solo and stereo position, a Band shift that moves
+  every band edge an octave either way, Source and Output level, Sound speed, shared reverb and delay.
+- Launchpad Pro MK3: rows are bands (top row highest), lit by each band's output; the left pad of a
+  row is Solo while held; the row under the grid mutes; Clear (left_3) resets. Launch Control XL 3:
+  faders 1-7 band levels (fader 8 stays master volume), strip 8 top knob band 8, bottom knobs
+  positions, top knobs 1-4 Source level, Output level, Band shift, Sound speed, upper buttons
+  mute, lower 1 Sound, 2 Line in, 3 Clear.
+- Picture: eight bars with the source outlined and the output filled, edges in Hz, position dots,
+  M and S marks; tap a band to mute it; chips Sound, Line in, Solo, Clear.
+- New SynthDef `biome_prism` (Linkwitz-Riley crossovers with all-pass phase alignment; flat sum
+  checked in an offline render) and engine hooks (`/biome/prism` meters).
+- The placeholder instruments are gone (tests that used PRISM as a placeholder now test PRISM).
+- Not built yet: the operations (PR-B to PR-C), the Instrument source (PR-D), scenes and the
+  phone page (PR-E).
+
+
 ## 0.8.1 (RESONANCE: Rain and Silence all, 2026-12-12)
 
 - Rain and Rain density for Rhythm mode (knob layer 2, strip 8 top and middle). Off by default.
 - Silence all (Launch Control upper 7, screen and phone chip) also silences the background
   instrument, and says so.
+
 ## 0.8.0 (RESONANCE finished, 2026-12-12)
 
 - Roy approved 0.8.0rc1 on the mac mini (DSP about 8-10% with two instruments). Same code as rc1.

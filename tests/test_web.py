@@ -414,5 +414,72 @@ class ServedResonance(unittest.TestCase):
         self.assertEqual(self.call("/command", {"name": "set", "args": ["resonance.input", 1]})[0], 400)
 
 
+class ServedPrism(unittest.TestCase):
+    """PRISM PR-E: the bands are drawn on the phone, pads choose operations, the chips work, and
+    Line in stays off the page."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = ControlThread(load_config(use_user_settings=False), engine=FakeEngine(),
+                              midi=MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS),
+                                               profiles=load_profiles()))
+        cls.c.start()
+        cls.c.command("select_instrument", "prism")
+        assert wait_for(lambda: cls.c.snapshot().instrument_id == "prism"
+                        and not cls.c.snapshot().switching, 4)
+        cls.r = WebRemote(cls.c, port=0, host="127.0.0.1", code="246810", log=lambda t: None)
+        assert cls.r.start()
+        cls.base = f"http://127.0.0.1:{cls.r.port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.r.stop()
+        cls.c.stop()
+
+    call = Served.call
+
+    def test_the_bands_are_in_the_state_and_pads_and_chips_work(self):
+        visual = json.loads(self.call("/state")[2])["visual"]
+        for key in ("prism", "bands", "ops", "colours", "sources", "keep"):
+            self.assertIn(key, visual)
+        self.assertEqual(len(visual["bands"]), 8)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["pad", [2, 7, True]]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["pad", [2, 7, False]]})[0], 200)
+        self.assertTrue(wait_for(lambda: json.loads(self.call("/state")[2])["visual"]["bands"][0][7] == 2, 3),
+                        "band 1 now Stretch")
+        for name in ("keep", "lens", "replace", "sample", "clear"):
+            self.assertEqual(self.call("/command", {"name": "touch", "args": [name, True]})[0], 200, name)
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["live", True]})[0], 200)
+
+    def test_the_mixer_is_in_the_state_and_validates_its_commands(self):
+        mix = json.loads(self.call("/state")[2])["mix"]
+        self.assertEqual([m[0] for m in mix], ["prism"])
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "mute"]})[0], 200)
+        self.assertTrue(wait_for(lambda: json.loads(self.call("/state")[2])["mix"][0][4], 3))
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "mute"]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "db", -6]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "db", 99]})[0], 400)
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["orbital", "mute"]})[0], 400, "not playing")
+        self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "boom"]})[0], 400)
+
+    def test_a_tick_for_each_instrument_prism_can_hear(self):
+        hear = lambda: {h[0]: h for h in json.loads(self.call("/state")[2])["visual"]["hear"]}
+        self.assertEqual(set(hear()), {"test_voice", "mycelium", "sediment", "orbital", "resonance"})
+        self.assertTrue(hear()["mycelium"][2], "ticked by default")
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["from_mycelium", True]})[0], 200)
+        self.assertTrue(wait_for(lambda: not hear()["mycelium"][2], 3))
+        self.assertEqual(self.call("/command", {"name": "touch", "args": ["from_nothing", True]})[0], 200)
+
+    def test_line_in_is_on_the_page_for_prism_but_gain_and_monitoring_are_not(self):
+        """0.9.0a10 (Roy: the iPad missed Line in on/off); the warning shows in the page's messages."""
+        ids = [p["id"] if isinstance(p, dict) else p[0] for p in json.loads(self.call("/state")[2])["params"]]
+        self.assertIn("prism.live", ids)
+        self.assertNotIn("input.gain", ids)
+        self.assertEqual(self.call("/command", {"name": "set", "args": ["prism.live", 1]})[0], 200)
+        self.assertTrue(wait_for(lambda: any("Line in is on" in m for m in json.loads(self.call("/state")[2])["messages"]), 3))
+        self.assertEqual(self.call("/command", {"name": "set", "args": ["prism.live", 0]})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "set", "args": ["input.gain", 1]})[0], 400)
+
+
 if __name__ == "__main__":
     unittest.main()

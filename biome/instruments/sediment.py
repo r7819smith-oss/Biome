@@ -118,6 +118,8 @@ class Layer:
 
 
 class Sediment(Instrument):
+    dsp_cost = 4.0       # 0.10.0: % of the Mac mini one more copy adds (Roy: five instruments, PRISM 18%, about 26% in all)
+    level_trim_db = 4.0      # 0.10.0: evened out against MYCELIUM when several instruments play
     id = "sediment"
     name = "SEDIMENT"
     concept = "Audio memory and erosion"

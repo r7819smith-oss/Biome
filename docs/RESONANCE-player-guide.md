@@ -14,8 +14,9 @@ Sixteen objects, each a block of 2 x 2 pads. The pad inside the block says where
 ## Coupling, strike sources
 
 - **Coupling** (strip 2 middle): a strike moves its neighbours a little. Energy transfer and Energy movement shape how far and how.
-- **Strike with** Click or Sample (Launch Control lower 2): to choose the sample, open Samples, tap a sound, then Use for Strike. Sample heard in the strike, slice length and start are on strip 5 bottom and in layer 2.
-- **Live input** (lower 1, off at start; use headphones) rings objects that are sounding. **Input strikes** (lower 3) lets a sudden sound strike the selected object; Input strike sensitivity is strip 5 middle. Strikes from the input are never recorded into the loop.
+- **Strike with** Click, Sample or Input (Launch Control lower 2 steps through them). Sample: choose the sound on the Samples page (Use for Strike). **Input** (0.9.0a8): each strike lets a slice of the live input through, as long as Sample slice length, so a rain recording or field recording coming in is cut into the rhythm of your hits (or your Rhythm-mode loop) and coloured by the object. Input level (strip 5 top) sets how much; Sample heard in the strike sets how much is heard as it is. Use headphones, or keep the input away from the speakers.
+- **Input strikes** (lower 3): a clap or sudden sound at the input strikes the selected object. Sensitivity is strip 5 middle. Input strikes are never recorded into the loop.
+- The older "Live input rings objects" switch is off the controls (the sound turned muffled and carried on); it is still a hidden setting.
 
 ## Rhythm mode
 

@@ -38,7 +38,7 @@
 // PinkNoise, PlayBuf, In, Limiter, LPF, HPF, EnvGen, Env.perc, Env.asr, Select,
 // DetectSilence, LeakDC, Pan2.
 (
-var make = { |name, sampled|
+var make = { |name, mode|          // mode 0 click, 1 a library sample, 2 the live input
 	SynthDef(name, { |out = 0, gate = 1, freq = 220, amp = 0.05, pan = 0, material = 0,
 			place = 0.3, decay = 1, bright = 0.5, damping = 0.3, hard = 0.6, stiff = 0.3,
 			harm = 0, noise = 0.2, release = 0.15, bow = 0, hold = 0, mod = 0,
@@ -87,7 +87,15 @@ var make = { |name, sampled|
 			m = Select.kr(mat, mults.collect { |x| x[k] });
 			(dec * m * (1 - (da * 0.6 * k / (n - 1)))).max(0.02)
 		};
-		if (sampled) {
+		if (mode == 2) {
+			// the live input (heard as it comes), let in for `slen` seconds by each strike: the
+			// texture is shaped by the hits. It is heard dry (`dry`) and also rings the object.
+			slice = EnvGen.ar(Env([0, 1, 1, 0], [0.003, slen.clip(0.03, 1.5), 0.03]));
+			raw = HPF.ar(InFeedback.ar(in_bus, 2).sum * 0.5, 80) * slice * (2 * in_amt.clip(0, 1));
+			heard = raw * dry.clip(0, 1);
+			exc = raw * 4;
+		} {
+		if (mode == 1) {
 			slice = EnvGen.ar(Env([0, 1, 1, 0], [0.003, slen.clip(0.03, 1.5), 0.03]));
 			raw = PlayBuf.ar(1, buf, BufRateScale.kr(buf), Impulse.kr(0),
 				start.clip(0, 1) * BufFrames.kr(buf) * 0.95, 0) * slice;
@@ -98,11 +106,11 @@ var make = { |name, sampled|
 			burst = EnvGen.ar(Env.perc(0.0003, 0.002 + (noise.clip(0, 1) * 0.1)));
 			exc = (Decay.ar(Impulse.ar(0), 0.0008 + ((1 - hard.clip(0, 1)) * 0.004))
 				+ (WhiteNoise.ar * burst * 0.5));
-		};
+		}};
 		exc = LPF.ar(exc, hard.clip(0, 1).linexp(0, 1, 1200, 14000) * (0.5 + br));
 		rub = LPF.ar(PinkNoise.ar, 2500) * bw * (0.6 + (0.4 * LFNoise1.kr(11).abs)) * 0.008;
-		live = Limiter.ar(HPF.ar(In.ar(in_bus, 2).sum * 0.5, 80) * Lag.kr(in_amt.clip(0, 1), 0.2) * 0.04,
-			0.2, 0.01);
+		live = Limiter.ar(HPF.ar(InFeedback.ar(in_bus, 2).sum * 0.5, 80) * Lag.kr(in_amt.clip(0, 1), 0.2) * 0.04,
+			0.2, 0.01) * (if (mode == 2) { 0 } { 1 });      // (mode 2 has the window instead)
 		sig = DynKlank.ar(`[ratios.collect { |r| (r * fm).clip(20, 14000) },
 			amps.collect { |a, k| a * ((ratios[k] * f) < 12000) }, decays], (exc * 0.02) + rub + live);
 		sig = sig * (1 + (LFNoise2.kr(2.5) * 0.25 * Lag.kr(mod.clip(0, 1), 0.3)));
@@ -113,5 +121,5 @@ var make = { |name, sampled|
 		Out.ar(out, Pan2.ar(sig * env * amp.clip(0, 0.25), pan.clip(-1, 1)));
 	})
 };
-[make.(\biome_res_modal, false), make.(\biome_res_modal_s, true)]
+[make.(\biome_res_modal, 0), make.(\biome_res_modal_s, 1), make.(\biome_res_modal_i, 2)]
 )

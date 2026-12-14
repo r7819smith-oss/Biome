@@ -16,6 +16,28 @@ def _font(px: float, bold: bool = False) -> QFont:
     return f
 
 
+def short_name(name: str) -> str:
+    """A control's name without its explanation in brackets ("Damping (shorter, darker ring)" is
+    "Damping"): the label stays short enough to read at any size (0.9.0a9)."""
+    return name.split(" (")[0].strip() or name
+
+
+def fit_text(p: QPainter, text: str, width: float, px: float, bold: bool = False,
+             smallest: float = 0.68) -> str:
+    """Set the painter's font so `text` fits `width`: the size shrinks as far as `smallest` of `px`,
+    and what still does not fit is cut with an ellipsis (0.9.0a9, Roy: labels ran over each other).
+    Returns the text to draw."""
+    font = _font(px, bold)
+    p.setFont(font)
+    metrics = QFontMetrics(font)
+    low = max(8, int(px * smallest))
+    while font.pixelSize() > low and metrics.horizontalAdvance(text) > width:
+        font.setPixelSize(font.pixelSize() - 1)
+        metrics = QFontMetrics(font)
+    p.setFont(font)
+    return metrics.elidedText(text, Qt.ElideRight, max(1, int(width)))
+
+
 class ParamSlider(QWidget):
     """A wide bar for one parameter. Drag left or right (mouse or finger) to change it.
 
@@ -29,12 +51,13 @@ class ParamSlider(QWidget):
 
     def __init__(self, pid: str, name: str, parent=None):
         super().__init__(parent)
-        self.pid, self.name = pid, name
+        self.pid, self.name = pid, short_name(name)
         self.position, self.text = 0.0, ""
         self.dragging = False
         self._grab_x = 0.0
         self._grab_pos = 0.0
         self.scale = 1.0
+        self.switch = False             # 0.9.0a10: an Off/On control is drawn and works as a switch
         self.focus = ""                 # NAV-B: "selected" or "grabbed" by the Launchpad arrows
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setAttribute(Qt.WA_AcceptTouchEvents, False)   # Qt turns touches into mouse events
@@ -59,7 +82,44 @@ class ParamSlider(QWidget):
             self.focus = focus
             self.update()
 
+    def _paint_switch(self, p: QPainter, r: QRectF, radius: float, active: bool) -> None:
+        """The name on the left, the state's name and a switch on the right (on: knob at the right)."""
+        on = self.position >= 0.5
+        pad = 10 * self.scale
+        sw_h = r.height() * 0.5
+        sw = QRectF(r.right() - pad - sw_h * 1.9, r.center().y() - sw_h / 2, sw_h * 1.9, sw_h)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(theme.ACCENT if on else theme.BORDER))
+        p.drawRoundedRect(sw, sw_h / 2, sw_h / 2)
+        knob = sw_h * 0.78
+        kx = sw.right() - knob - sw_h * 0.11 if on else sw.left() + sw_h * 0.11
+        p.setBrush(QColor(theme.TEXT))
+        p.drawEllipse(QRectF(kx, sw.center().y() - knob / 2, knob, knob))
+        if self.focus:
+            pen = QPen(QColor(theme.TEXT if self.focus == "grabbed" else theme.ACCENT))
+            pen.setWidthF(3 * self.scale)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(r.adjusted(1.5 * self.scale, 1.5 * self.scale,
+                                         -1.5 * self.scale, -1.5 * self.scale), radius, radius)
+        px = theme.BASE_FONT * 0.92 * self.scale
+        p.setPen(QColor(theme.TEXT if on else theme.TEXT_DIM))
+        value = fit_text(p, self.text, r.width() * 0.22, px, bold=on)
+        value_w = QFontMetrics(p.font()).horizontalAdvance(value)
+        right = sw.left() - 8 * self.scale
+        p.drawText(QRectF(right - value_w - 2, r.y(), value_w + 4, r.height()), Qt.AlignVCenter | Qt.AlignRight, value)
+        p.setPen(QColor(theme.TEXT))
+        name = fit_text(p, self.name, max(10.0, right - value_w - r.x() - pad - 10 * self.scale), px)
+        p.drawText(QRectF(r.x() + pad, r.y(), right - value_w - r.x() - pad, r.height()),
+                   Qt.AlignVCenter | Qt.AlignLeft, name)
+        p.end()
+
     def mousePressEvent(self, e):
+        if self.switch:                                 # a tap flips it; there is nothing to drag
+            self.position = 0.0 if self.position >= 0.5 else 1.0
+            self.moved.emit(self.pid, self.position)
+            self.update()
+            return
         self.dragging = True
         self._grab_x, self._grab_pos = e.position().x(), self.position
         self.update()
@@ -90,6 +150,9 @@ class ParamSlider(QWidget):
         p.setPen(QColor(theme.BORDER if not (active or self.focus) else theme.ACCENT))
         p.setBrush(QColor(theme.TRACK))
         p.drawRoundedRect(r, radius, radius)
+        if self.switch:
+            self._paint_switch(p, r, radius, active)
+            return
         fill = QRectF(r.x(), r.y(), r.width() * self.position, r.height())
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(theme.ACCENT_DIM if not active else theme.ACCENT))
@@ -102,11 +165,14 @@ class ParamSlider(QWidget):
             p.drawRoundedRect(r.adjusted(1.5 * self.scale, 1.5 * self.scale,
                                          -1.5 * self.scale, -1.5 * self.scale), radius, radius)
         p.setPen(QColor(theme.TEXT))
-        p.setFont(_font(theme.BASE_FONT * self.scale))
         pad = 10 * self.scale
         text_rect = r.adjusted(pad, 0, -pad, 0)
-        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, self.name)
-        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignRight, self.text)
+        px = theme.BASE_FONT * 0.92 * self.scale           # a little smaller, so names and values fit
+        value = fit_text(p, self.text, text_rect.width() * 0.4, px)
+        value_w = QFontMetrics(p.font()).horizontalAdvance(value)
+        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignRight, value)
+        name = fit_text(p, self.name, max(10.0, text_rect.width() - value_w - 10 * self.scale), px)
+        p.drawText(text_rect, Qt.AlignVCenter | Qt.AlignLeft, name)
         p.end()
 
 
@@ -283,8 +349,9 @@ class TouchButton(QWidget):
         p.setBrush(QColor(self.on_colour if on else theme.PANEL))
         p.drawRoundedRect(r, radius, radius)
         p.setPen(QColor("#ffffff" if on else theme.TEXT if self.isEnabled() else theme.BORDER))
-        p.setFont(_font(theme.BASE_FONT * self.font_factor * self.scale, bold=on))
-        p.drawText(r, Qt.AlignCenter, self.on_text if on else self.text)
+        label = fit_text(p, self.on_text if on else self.text, r.width() - 8 * self.scale,
+                         theme.BASE_FONT * self.font_factor * self.scale, bold=on)
+        p.drawText(r, Qt.AlignCenter, label)
         if self.outlined:
             pen = QPen(QColor(theme.TEXT))
             pen.setWidthF(3 * self.scale)

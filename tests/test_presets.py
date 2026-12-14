@@ -106,6 +106,23 @@ class StoreTests(unittest.TestCase):
             for pid, v in values.items():
                 self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
 
+    def test_prism_factory_presets(self):
+        """PR-F: eight PRISM presets, each naming every parameter, all in range; none turns on a source."""
+        from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
+        from biome.instruments.prism import Prism
+        reg = build_parameters(Prism)
+        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS and pid not in Prism.not_in_presets]
+        factory = [p for p in self.store.list("prism") if p.kind == "factory"]
+        self.assertEqual(len(factory), 8)
+        for info in factory:
+            self.assertEqual(info.problem, "")
+            values = self.store.load(info, "prism")
+            self.assertEqual(sorted(values), sorted(own), info.name)
+            for pid, v in values.items():
+                self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
+        for pid in ("prism.live", "prism.lens", "prism.replace"):
+            self.assertIn(pid, Prism.not_in_presets, "a preset never switches a source on")
+
     def test_save_list_load(self):
         info = self.store.save(TV, "  Night   air ", {"voice.cutoff": 900.0})
         self.assertEqual(info.name, "Night air")
@@ -282,6 +299,37 @@ class ControlThreadPresetTests(unittest.TestCase):
         press(106)
         press(106)                                           # page up past the first: wraps
         self.assertTrue(wait_for(lambda: self.snap().preset == names[-1]))
+
+    def test_pad_recalls_the_matching_preset(self):
+        names = [p.name for p in self.snap().presets]
+        self.c._preset_pad(self.c.session, 1)
+        self.assertTrue(wait_for(lambda: self.snap().preset == names[1]))
+        kinds, current, armed = self.c._preset_slots(self.c.session)
+        self.assertEqual((len(kinds), current), (len(names), 1))
+        self.c._preset_pad(self.c.session, 60)                   # no preset there: nothing
+        self.assertEqual(self.snap().preset, names[1])
+
+    def test_shift_tap_saves_and_guards_overwrite(self):
+        c, s = self.c, self.c.session
+        n = len(self.snap().presets)
+        c._preset_pad(s, 1)                                      # recall a factory preset
+        self.assertTrue(wait_for(lambda: self.snap().preset != ""))
+        c._preset_pad(s, 1, True)                                # factory: refused
+        self.assertEqual(len(self.snap().presets), n)
+        c._preset_pad(s, 40, True)                               # dark pad: saved as new
+        self.assertTrue(wait_for(lambda: len(self.snap().presets) == n + 1 and self.snap().preset_kind == "user"))
+        c._preset_pad(s, n, True)                                # first tap on a user preset: only arms
+        self.assertEqual(c._preset_slots(s)[2], n)
+        c.command("set", "voice.cutoff", 777)
+        self.assertTrue(wait_for(lambda: self.snap().preset_modified))
+        c._preset_pad(s, n, True)                                # second tap: replaced
+        self.assertTrue(wait_for(lambda: not self.snap().preset_modified))
+        self.assertEqual(len(self.snap().presets), n + 1)
+        self.assertEqual(c._preset_slots(s)[2], -1)
+
+    def test_a_clipping_input_is_reported(self):
+        self.c.engine.input_levels = (1.0, 0.2)
+        self.assertTrue(wait_for(lambda: any("peaking at full scale" in m for m in self.snap().messages), 5))
 
     def test_presets_belong_to_their_instrument(self):
         c = self.c

@@ -37,7 +37,4 @@ def _placeholder(iid, name, concept, stage, palette):
                  "__doc__": f"Placeholder for {name} ({concept}), built in Stage {stage}."})
 
 
-Prism = _placeholder("prism", "PRISM", "Sound decomposition", 6,
-                     ((128, 80, 200), (200, 150, 230)))             # violet, spectral
-
-PLACEHOLDERS = (Prism,)    # SEDIMENT, ORBITAL, RESONANCE: their own modules (Stages 3, 4, 5)
+PLACEHOLDERS = ()    # every instrument has its own module now (PRISM, Stage 6, was the last)

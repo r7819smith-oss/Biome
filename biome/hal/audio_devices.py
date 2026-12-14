@@ -38,6 +38,7 @@ def _code(text: str) -> int:
 SYSTEM_OBJECT = 1
 DEVICES, DEFAULT_OUT, DEFAULT_IN = _code("dev#"), _code("dOut"), _code("dIn ")
 NAME, STREAMS = _code("name"), _code("stm#")
+NOMINAL_RATE = _code("nsrt")        # kAudioDevicePropertyNominalSampleRate, a Float64
 GLOBAL, INPUT, OUTPUT = _code("glob"), _code("inpt"), _code("outp")
 ELEMENT_MAIN = 0
 
@@ -137,3 +138,35 @@ def defaults(api=None) -> tuple[str | None, str | None]:
         ids = _ids(api.data(SYSTEM_OBJECT, selector))
         names.append(_name(api, ids[0]) if ids and ids[0] else None)
     return names[0], names[1]
+
+
+def nominal_rates(names, api=None) -> dict[str, float]:
+    """The sample rate each named device is set to in Audio MIDI Setup (Core Audio's
+    kAudioDevicePropertyNominalSampleRate, 'nsrt', a Float64); a device it cannot read is
+    left out. Empty away from macOS."""
+    api = api or _api()
+    if api is None:
+        return {}
+    wanted = {n.strip(): n for n in names if n}
+    out = {}
+    for d in _ids(api.data(SYSTEM_OBJECT, DEVICES)):
+        label = _name(api, d).strip()
+        raw = api.data(d, NOMINAL_RATE)
+        if label in wanted and len(raw) >= 8:
+            out[wanted[label]] = struct.unpack("<d", raw[:8])[0]
+    return out
+
+
+def rate_warning(rates: dict[str, float], target: float, running: float | None = None) -> str:
+    """A plain sentence when the input and output devices are set to different rates, or
+    not to `target` (BIOME is built for 48 kHz); "" when all is well or unknown."""
+    if not rates:
+        return ""
+    shown = {n.strip(): r for n, r in rates.items()}
+    parts = ", ".join(f"{n} {r / 1000:g} kHz" for n, r in shown.items())
+    values = set(round(r) for r in shown.values())
+    if len(values) > 1:
+        return f"The input and output are set to different rates ({parts}). Set both to {target / 1000:g} kHz in Audio MIDI Setup."
+    if any(abs(r - target) > 1 for r in shown.values()):
+        return f"The audio runs at {next(iter(shown.values())) / 1000:g} kHz, not {target / 1000:g} kHz ({parts}). Set it to {target / 1000:g} kHz in Audio MIDI Setup."
+    return ""

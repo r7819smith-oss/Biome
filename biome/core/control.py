@@ -36,7 +36,7 @@ from .recorder import FileEditor, Importer, Recorder
 from .scenes import SLOTS as SCENE_SLOTS, SceneError, ScenePlayer, SceneStore, capture
 from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
-from .session import PlaySession, load_mapping
+from .session import PLAYERS_MAX_DSP, PlaySession, load_mapping
 
 MASTER_BUFFER = 96             # the master recording's buffer (80-95 fossils, 97-98 memory, 99 line in)
 MASTER_MAX_MINUTES = 120.0     # 24-bit 48 kHz stereo: about 2 GB, far below WAV's 4 GB limit
@@ -62,6 +62,11 @@ class ParamView:
     value: float
     position: float     # 0-1
     text: str           # value with unit, e.g. "1200 Hz"
+    labels: tuple = ()  # the names of a stepped control's choices ("Off", "On"); empty for a bar
+
+
+INPUT_MODES = ("inputs 1 and 2 as left and right", "input 1 on both sides", "input 2 on both sides",
+               "inputs 1 and 2 mixed on both sides", "automatic: one input alone plays on both sides")
 
 
 @dataclass(frozen=True)
@@ -71,6 +76,16 @@ class InstrumentView:
     concept: str
     colour: tuple       # main palette colour, RGB 0-255
     available: bool     # False: placeholder, not built yet
+
+
+@dataclass(frozen=True)
+class MixView:
+    """0.10.0: one instrument's strip on the Instruments page (only instruments playing)."""
+    id: str
+    role: str           # "front", "background" or "extra"
+    db: float           # mixer level, -48 (off) to +6
+    mute: bool
+    solo: bool
 
 
 @dataclass(frozen=True)
@@ -84,6 +99,7 @@ class PresetView:
 class Snapshot:
     audio: str = "starting"            # starting, running, failed, stopped
     audio_detail: str = ""
+    audio_warning: str = ""          # e.g. the devices run at different or wrong sample rates
     sample_rate: float | None = None
     muted: bool = False
     params: tuple = ()                 # ParamView, in registry order
@@ -125,10 +141,12 @@ class Snapshot:
     screen_note: bool = False
     bed: str = ""                      # BG-A: the instrument playing in the background
     bed_id: str = ""
+    mix: tuple = ()                    # 0.10.0: MixView for every instrument playing
     messages: tuple = field(default=())   # recent status lines, newest last
     # Resource monitoring (0F)
     dsp_avg: float = 0.0               # scsynth average CPU load, %
     dsp_peak: float = 0.0              # scsynth peak CPU load, %
+    dsp_limit: float = 60.0            # 0.10.0: another instrument is refused above this (%)
     late_messages: int = 0             # bundles scsynth received too late
     loop_ms: float = 0.0               # slowest control-loop pass in the last second
     internal_errors: int = 0
@@ -143,6 +161,7 @@ class Snapshot:
     scene_now: int = -1                  # the scene last recalled (0-7), or -1
     scene_busy: bool = False             # a scene is still changing the rig
     scene_keep_alive: bool = False       # recalls bring back what was alive (System page)
+    input_mode: int = 4                  # 0.10.0: 0 stereo (1+2), 1 input 1 both sides, 2 input 2, 3 mixed, 4 automatic
     importing: bool = False              # files are being copied into the library (SL-D)
     outputs: tuple = ()                  # (AO-A) the computer's output devices, by name
     output_choice: str | None = None     # the chosen output, or None: follow the Mac's setting
@@ -215,6 +234,7 @@ class ControlThread:
         self._log_extra = log
         self._audio = "starting"
         self._audio_detail = ""
+        self._audio_warning = ""
         self._screen_note = False
         self._restart_at: float | None = None
         self._restarts: list[float] = []
@@ -231,6 +251,7 @@ class ControlThread:
         self._audition_index = -1
         # 0.7.0a5 (Roy): one switch for all scenes (System page), kept between runs.
         self.scene_keep_alive = bool(config.get("scenes", {}).get("keep_alive", False))
+        self.input_mode = int(config.get("audio", {}).get("input_mode", 4))   # 0.10.0: how the inputs become stereo
         # Recording and importing (SL-D): new sounds appear once the library looks again.
         self._record_slot: int | None = None     # SP-B: the slot a recording goes into
         self._import_slot: int | None = None     # SP-B: where the next import starts
@@ -510,10 +531,31 @@ class ControlThread:
                     else "the Mac's sound setting")
             self.log(f"Audio running: {pair}, {rate / 1000:g} kHz.")
             want = self.config["audio"].get("sample_rate")
+            self._audio_warning = self._check_device_rates(want or 48000, rate)
+            if self._audio_warning:
+                self.log(self._audio_warning)
             if want and abs(rate - want) > 1:
                 self.log(f"The audio devices run at {rate / 1000:g} kHz, not {want / 1000:g} kHz. "
                          "If the sound is gritty, set both to the same rate in Audio MIDI Setup.")
         return engine
+
+    def _check_device_rates(self, target: float, running: float) -> str:
+        """Roy, 2026-12-13: crackle on the line in went away when the Mac mini's input was
+        set from 44.1 kHz to another format. Compare what Audio MIDI Setup says the input
+        and output run at, and the rate the audio server really runs at."""
+        try:
+            from ..hal import audio_devices
+            names = [self._input_now, self._output_now]
+            if not any(names):
+                names = [n for n in audio_devices.defaults() if n]
+            rates = audio_devices.nominal_rates(names)
+            text = audio_devices.rate_warning(rates, target)
+            if not text and running and abs(running - target) > 1:
+                text = (f"The audio server runs at {running / 1000:g} kHz, not {target / 1000:g} kHz. "
+                        f"Set the input and output to {target / 1000:g} kHz in Audio MIDI Setup.")
+            return text
+        except Exception:                               # never stop the audio for a warning
+            return ""
 
     def _use_engine(self, session: PlaySession, engine) -> None:
         """Connect the session to a (new) engine, carrying over master volume and mute."""
@@ -532,6 +574,8 @@ class ControlThread:
         engine.set_master_db(self.params.value("master.volume"))
         if hasattr(engine, "set_input"):
             engine.set_input(self.params.value("input.gain"), self.params.value("input.dry"))
+        if hasattr(engine, "set_input_mode"):
+            engine.set_input_mode(self.input_mode)
         if muted:
             engine.set_mute(True)
 
@@ -572,6 +616,8 @@ class ControlThread:
                               switch_fade_s=self._switch_fade_s)
         self.session = session
         session.preset_step = lambda step: self._preset_step(session, step)
+        session.preset_pad = lambda index, save=False: self._preset_pad(session, index, save)
+        session.preset_slots = lambda: self._preset_slots(session)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
         self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
         session.scene_tap = self._scene_tap
@@ -648,8 +694,26 @@ class ControlThread:
             self._samples_line = line
             self.log(line)
         session.tick()
+        self._watch_input_clip(session.clock())
         if self.scene_player is not None:
             self.scene_player.tick(session.clock())
+
+    CLIP_LEVEL = 0.98           # input peak (after the gain, 1.0 = full scale)
+
+    def _watch_input_clip(self, now: float) -> None:
+        """Roy, 2026-12-14: crackle on the line in; was the input too hot? The meter is after the
+        input gain, so a peak at full scale means the converter is (nearly) clipping. Say so, at
+        most every 20 s, after the peak has touched full scale a few times."""
+        peak = max(getattr(self.engine, "input_levels", (0.0, 0.0)) or (0.0,)) if self.engine else 0.0
+        if peak < self.CLIP_LEVEL:
+            return
+        if now - getattr(self, "_clip_hit", -1.0) >= 0.2:
+            self._clip_hit = now
+            self._clip_count = getattr(self, "_clip_count", 0) + 1
+        if self._clip_count >= 3 and now - getattr(self, "_clip_said", -100.0) >= 20.0:
+            self._clip_said, self._clip_count = now, 0
+            self.log("The line in is peaking at full scale and will distort: turn the input volume down "
+                     "(Mac Sound settings, or the gain knob on the interface), or lower Input gain on the System page.")
 
     # Scenes (GIG-B) -------------------------------------------------------------
 
@@ -751,6 +815,12 @@ class ControlThread:
                         self.log(f"Scene {int(args[0]) + 1} cleared.")
                     except SceneError as exc:
                         self.log(str(exc))
+                elif name == "input_mode":              # 0.10.0: 0 stereo, 1 input 1, 2 input 2, 3 mixed
+                    self.input_mode = max(0, min(4, int(args[0])))
+                    if hasattr(self.engine, "set_input_mode"):
+                        self.engine.set_input_mode(self.input_mode)
+                    self._save_settings({"audio": {"input_mode": self.input_mode}})
+                    self.log("Line in: " + INPUT_MODES[self.input_mode])
                 elif name == "scene_keep_alive":        # on (0.7.0a5: one switch for all)
                     self.scene_keep_alive = bool(args[0])
                     self._save_settings({"scenes": {"keep_alive": self.scene_keep_alive}})
@@ -761,8 +831,14 @@ class ControlThread:
                         self.scenes.rename(int(args[0]), str(args[1]))
                     except SceneError as exc:
                         self.log(str(exc))
+                elif name == "toggle_player":           # 0.10.0: a tap starts or stops an instrument
+                    cls = next((c for c in session.choices if c.id == args[0]), None)
+                    if cls is not None:
+                        session.toggle_player(cls)
                 elif name == "stop_bed":                # BG-A: fade the background out
                     session.stop_bed()
+                elif name == "mix":                     # 0.10.0: (id, "db"|"mute"|"solo"|"stop", value)
+                    session.mix_command(str(args[0]), str(args[1]), args[2] if len(args) > 2 else None)
                 elif name == "selector":                # True / False: open or close it
                     session.open_selector(bool(args[0]))
                 elif name == "page":                    # a page name, or None: playing (NAV-A)
@@ -1007,6 +1083,57 @@ class ControlThread:
             self.log(str(exc))
         self._presets_for = None                        # re-read the list
 
+    PRESET_CONFIRM_S = 4.0
+
+    def _preset_pad(self, session: PlaySession, index: int, save: bool = False) -> None:
+        """A pad on the Presets page recalls that preset (like a recall from the screen).
+        With Shift held (`save`): a dark pad saves the current settings as a new user
+        preset; a pad holding one of your own presets replaces it, but only on a second
+        Shift-tap within a few seconds; factory presets are never overwritten."""
+        iid = type(session.instrument).id
+        usable = [p for p in self.presets.list(iid) if not p.problem]
+        if not save:
+            self._preset_armed = None
+            if 0 <= index < len(usable):
+                self._preset_command(session, "recall", (usable[index].name, usable[index].kind))
+            return
+        now = session.clock()
+        if index >= len(usable):                                # a dark pad: save as new
+            self._preset_armed = None
+            self._preset_command(session, "save_new", ())
+            return
+        info = usable[index]
+        if info.kind != "user":
+            self._preset_armed = None
+            self.log(f"{info.name} is a factory preset and stays as it is: Shift-tap a dark pad to save a new one.")
+            return
+        armed = getattr(self, "_preset_armed", None)
+        if armed and armed[0] == (iid, info.name) and now - armed[1] <= self.PRESET_CONFIRM_S:
+            self._preset_armed = None
+            try:
+                new = self.presets.save(iid, info.name, session.instrument_values(), replace=info,
+                                        samples=session.instrument.sample_choices())
+                self._remember(session, new)
+                self.log(f"Replaced {new.name}")
+            except PresetError as exc:
+                self.log(str(exc))
+            self._presets_for = None
+        else:
+            self._preset_armed = ((iid, info.name), now)
+            self.log(f"Shift-tap {info.name} again within {int(self.PRESET_CONFIRM_S)} s to replace it with the current settings.")
+
+    def _preset_slots(self, session: PlaySession) -> tuple:
+        iid = type(session.instrument).id
+        usable = [p for p in self.presets.list(iid) if not p.problem]
+        current = self._current.get(iid)
+        here = (current[0].name, current[0].kind) if current else None
+        names = [(p.name, p.kind) for p in usable]
+        armed = getattr(self, "_preset_armed", None)
+        armed_at = -1
+        if armed and armed[0][0] == iid and session.clock() - armed[1] <= self.PRESET_CONFIRM_S:
+            armed_at = next((i for i, p in enumerate(usable) if p.name == armed[0][1]), -1)
+        return tuple(p.kind for p in usable), (names.index(here) if here in names else -1), armed_at
+
     def _preset_step(self, session: PlaySession, step: int) -> None:
         """A controller button steps through the instrument's presets (2G): factory
         first, then user, wrapping round; it glides like a recall from the screen."""
@@ -1065,7 +1192,8 @@ class ControlThread:
         return choices[session.nav.cursor].id if 0 <= session.nav.cursor < len(choices) else ""
 
     def _param_views(self) -> tuple:
-        return tuple(ParamView(p.id, p.name, p.value, p.normalized(), _value_text(p))
+        return tuple(ParamView(p.id, p.name, p.value, p.normalized(), _value_text(p),
+                     tuple(p.labels) if getattr(p, "labels", None) else ())
                      for p in (self.params[pid] for pid in self.params.ids()))
 
     def _publish(self, session, midi, engine) -> None:
@@ -1077,6 +1205,7 @@ class ControlThread:
         snap = Snapshot(
             audio=self._audio,
             audio_detail=self._audio_detail,
+            audio_warning=self._audio_warning,
             sample_rate=getattr(getattr(engine, "server", None), "sample_rate", None) if engine else None,
             muted=bool(session.engine.muted) if session else False,
             params=self._param_views(),
@@ -1116,8 +1245,10 @@ class ControlThread:
             screen_note=self._screen_note,
             bed=type(session.bed).name if session and session.bed is not None else "",
             bed_id=type(session.bed).id if session and session.bed is not None else "",
+            mix=session.mix_views() if session else (),
             messages=tuple(self._messages),
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
+            dsp_limit=PLAYERS_MAX_DSP,
             dsp_peak=float(getattr(engine, "dsp_peak", 0.0)) if engine else 0.0,
             late_messages=int(getattr(getattr(engine, "server", None), "late_messages", 0)) if engine else 0,
             loop_ms=self._loop_ms,
@@ -1132,6 +1263,7 @@ class ControlThread:
             scenes=self._scene_view(), scene_now=self._scene_now,
             scene_busy=bool(self.scene_player and self.scene_player.busy),
             scene_keep_alive=self.scene_keep_alive,
+            input_mode=self.input_mode,
             importing=self.importer.busy,
             inputs=self._inputs, input_choice=self.input_choice,
             input_now=self._input_now if self.engine is not None else "",

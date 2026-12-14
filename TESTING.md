@@ -1,4 +1,50 @@
-# TESTING.md: BIOME testing procedures
+# TESTING
+
+## 0.10.0 final (same code as 0.10.0a12)
+
+System should say 0.10.0. Roy approved 0.10.0a12 on the mini on 2026-12-14: five instruments at once, the Launchpad mixer, a single input on both sides, the DSP budget, scenes that remember extras and the mixer, and scene changes that crossfade. Checks to repeat after a deploy:
+1. Instruments page: tap pads to start and stop instruments; the load in the heading stays under about 60%. Level bars, solo, mute.
+2. Save a scene with five instruments (Shift + scene button), change the rig, recall it: all five come back, MYCELIUM with its organisms (needs "Scenes keep what's alive" on), SEDIMENT with its held samples, and it still samples.
+3. Recall between two five-instrument scenes with a long Swap fade: the sound crossfades; the System log shows a "Recall path" line for each recall and "Not blending: why" if it could not bleed.
+4. A single source in one input of an interface plays on both sides (System page input mode: automatic).
+Known: during a scene change at DSP peaks (up to about 60%) one MYCELIUM voice is usually lost for a short time; it returns by itself. Roy accepted this given the computer's limits.
+
+
+## 0.10.0a6: scenes and the mixer
+
+System should say 0.10.0a6. Start four or five instruments, set the mixer (levels, a mute), save a scene (Shift + scene button). Change the rig (stop some, move levels), then recall the scene: the missing instruments should fade in over the Swap fade and the levels and mutes glide back. A scene saved with only two instruments should stop the extra ones. Old scenes should still work (without extras).
+
+## 0.10.0a5: DSP budget
+
+System should say 0.10.0a5. Instruments page: the heading shows how many instruments play and the computer load. Start instruments one by one and watch the load; at the limit (60%) the next one should be refused with a message instead of glitching. If five fit comfortably (about 26% for you), nothing should change. Tell me if 60% is too low or too high on the mini.
+
+## 0.10.0a4: selector row
+
+System should say 0.10.0a4. Instruments page: the top Launchpad row now selects which playing instrument is in front (white = in front). Bottom row still starts and stops instruments.
+
+## 0.10.0a3: a single input on both sides
+
+System should say 0.10.0a3. With one source in one UMC22 input, the line in (PRISM, SEDIMENT, the meters) should now be on both sides without touching anything (System page button "Line in: automatic ..."). If it behaves oddly, press that button to choose input 1 or input 2 on both sides, or stereo.
+
+## 0.10.0a2: Launchpad mixer, toggle instruments, level trim
+
+System should say 0.10.0a2.
+1. Instruments page (Launchpad): the instruments are on the bottom row now. Tap one that is not playing: it starts and the others keep playing. Tap a playing one: it stops. No Shift needed. Shift + a playing one's pad brings it to the front.
+2. Above the instruments: red = mute, four green rows = level (tap a row for that level; the same row again goes down a step; the lowest row again = off), top yellow row = solo. Bars show each instrument's level.
+3. Balance: with MYCELIUM, SEDIMENT, ORBITAL and RESONANCE playing together, is SEDIMENT now level with the others? (+4 dB SEDIMENT, +1.5 ORBITAL/RESONANCE were guesses.) Tell me which way to move them.
+4. Line in on in PRISM: if the input touches full scale you now get a message in the log. Keep the input meter peaks below the top.
+
+## 0.10.0a1: the mixer and PRISM's instrument ticks (overnight build)
+
+System should say 0.10.0a1.
+1. Instruments page: with MYCELIUM playing, hold Shift and tap SEDIMENT, then Shift + ORBITAL, Shift + RESONANCE, Shift + PRISM. All five should sound (watch DSP; a sixth, or too much DSP, is refused with a message).
+2. Launchpad Instruments page: the rows below the instrument pads: first row mutes, second row solos, in each instrument's column. Red = muted, yellow = solo.
+3. Launch Control on the Instruments page: faders 1-6 set the level of the instrument in that column (move a fader to its level first: soft takeover), upper buttons mute, lower buttons solo.
+4. Screen: tiles of playing instruments show a level bar, M, S, and x (stops a background one). iPad: Mixer view.
+5. PRISM in front with the others behind: Controls page has Hear ... switches; untick MYCELIUM and PRISM should stop splitting it. Replace should mute only the instruments it hears.
+6. PRISM starts with Sound off and Instrument on; Line in off. If it starts alone, the log tells you to start another instrument.
+7. Clear then an instrument's pad stops it; stopping the background one promotes the next.
+.md: BIOME testing procedures
 
 ## Reporting status
 
@@ -169,6 +215,207 @@ input (the UMC22 or the mini's own line in).
 6. The screen shows the same map, each band labelled ("now to 15 s ago" and so on).
 7. Switch to MYCELIUM and back: SEDIMENT starts listening again (a new memory).
 
+## PRISM bleed without a second copy on the Mac mini (0.9.0rc2)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. "Scenes keep what's alive" on. Save two scenes with PRISM (different operations, amounts, levels) and recall one after the other:
+   PRISM should not dip; its settings should move over the Swap fade (operations switch at their moment, amounts and levels
+   glide). The DSP should stay near the 18% baseline.
+2. A scene where the background instrument changes (PRISM stays in front): the old background fades out while the new one fades in.
+3. A scene that swaps PRISM and another instrument between front and background: PRISM keeps playing and changes role.
+4. If you still see "Not blending", send me the log line.
+
+## 0.9.0rc3: slow operation changes, save from the pads
+
+1. With a long Swap fade (20 s), recall PRISM scenes that differ in band operations: each band's effect should fade down then the new one fade up across the fade, not switch at the start.
+2. Presets page: hold Shift and tap a dark pad: a new preset appears (next free pad, lit). Shift-tap one of yours: it turns red; Shift-tap again within 4 s: replaced. Shift-tap a factory preset: refused with a message.
+
+## 0.9.0rc2: bleed that keeps PRISM, presets on the pads
+
+1. Scenes keep what's alive ON: recall a scene with PRISM to a scene with PRISM: DSP stays near 18-25%, PRISM does not dip, its settings glide over the Swap fade, other instruments crossfade. A refused bleed logs "Not blending: ...".
+2. Presets from the pads: open the Presets page (Pro MK3 Sequencer). The pads show the presets (dim colour = factory, blue = yours, white = current). Tap pads: each recalls with a glide. Press Sequencer again: pads play again. Try it in PRISM and one other instrument.
+
+## PRISM PR-F: presets, and the safer bleed on the Mac mini (0.9.0rc1)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. PRISM, Presets page: eight factory presets (Clean split ... Echo bloom). Recall each; none should switch Line in on.
+2. "Scenes keep what's alive" on. Switch between scenes with PRISM in them while the DSP figure is above about 20%:
+   the log should say "Not blending: the computer would reach about N%" and use the old fade out then in. With the DSP lower
+   it bleeds as before. Watch for the glitch: it should no longer appear.
+3. If Scatter dust or Echo bloom push DSP too far, tell me the figure.
+
+## iPad Line in, switches on the mini, and the line-in noise (0.9.0a10)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. PRISM on the iPad: the Line in chip and the Line in control work; the page's message line shows the feedback warning.
+2. Mini Controls pages: every two-choice control is a switch (tap to flip).
+3. Line-in noise on the built-in input (all instruments, so not the code): with BIOME stopped, open Audio MIDI Setup or a
+   recorder on the same input: still noisy = macOS or the jack. Check System Settings > Sound > Input: which device is
+   selected (BIOME follows the Mac's default; a USB or Bluetooth device, an iPad or a display can take the default after a
+   restart), its Input volume (turn it down), the Input source if offered, and whether the output into the jack/speakers
+   is leaking back (headphone or speaker near the input, or a cable loop; try with the output unplugged). Audio MIDI Setup:
+   built-in at 48 kHz. BIOME System page: Input gain at 0 dB and the input meter reading low with no source.
+
+## Scenes blend, labels, iPad zoom on the Mac mini and iPad (0.9.0a9)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. System page: "Scenes keep what's alive" on. Save two scenes that use PRISM and/or RESONANCE (with a background
+   instrument), recall one then the other: the old sound should keep going while the new one comes in over the
+   Swap fade. If it still dips, the log line says why (no free lane, or DSP busy).
+2. Controls pages on the mini and the iPad: names should be short and fully readable; chips and buttons shrink their
+   text rather than overflow.
+3. iPad: double tap in a wrong place, or pinch: no zoom.
+
+## RESONANCE Strike with Input on the Mac mini (0.9.0a8)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. RESONANCE, headphones on, dry monitoring down. Play a texture into the line in (rain, a field recording).
+2. Launch Control lower 2: press until the screen says Struck with: the live input. Strike pads: each hit lets a
+   slice of the texture through, coloured by the object. Sample slice length (layer 2) sets the slice, Input level
+   (strip 5 top) how much, Sample heard in the strike (strip 5 bottom) how much is heard as it is.
+3. Rhythm mode: record a loop; the texture now comes out in the loop's rhythm.
+4. The old Live input switch (lower button 1) is gone; nothing should ring on its own or carry on after a strike.
+
+## PR-E PRISM phone/iPad page and scenes on the Mac mini (0.9.0a7)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. Open the phone/iPad page with PRISM in front: you should see an 8 x 8 grid of coloured rows. Tap pads: operations
+   switch on the mini and the pad shows the name and amount. Hold a row's first pad: momentary solo.
+2. Chips under the grid: Sound, Instrument, Blend/Replace, Keep amount, Clear. There is no Line in on the page.
+3. Scenes: set PRISM up (operations, Instrument source, Replace) with an instrument behind, save a scene (Shift + a
+   scene button, or the Scenes page), change things, recall it: it comes back, including Replace silencing the other one.
+
+## PR-D PRISM Instrument source, and the RESONANCE live input fix on the Mac mini (0.9.0a6)
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+1. Play MYCELIUM (or ORBITAL, SEDIMENT, RESONANCE), then choose PRISM and keep the first one behind it. In PRISM press Instrument
+   (Pro MK3 left_6, Launch Control lower 5, or the screen chip). Sound off: you hear the other instrument split into bands;
+   try Stretch or Freeze on a band, mute bands. Source level changes how hard PRISM is fed.
+2. Replace (left_7, lower 6): the other instrument is heard only through the bands (mute every band: silence).
+   Blend: as well. 3. Swap roles (PRISM behind, other in front): Instrument still follows the other one.
+4. Mini DSP with Instrument on and Scatter on all bands.
+5. RESONANCE live input (fix): RESONANCE Live input on, sound into the line in, dry monitoring down, strike an object:
+   the input should now ring it (before, silent).
+
+## PR-C follow-up (0.9.0a5): faders, solo, Keep amount
+
+Deploy (each on its own line):
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+Listen for: (1) hold a row's first pad: that band solos while held, tap sets Original; (2) all eight Launch
+Control faders move one band each, whole travel useful (80% unchanged, top boost); (3) Shift + fader 8
+Master, Shift + fader 7 Output level; (4) a hit on Stretch stays at the hardness you played after you let
+go (Keep amount on), and falls with the pressure when Keep is off (left_5, lower 4); (5) docs/PRISM-player-guide.md
+matches what you find. Not tested on your hardware by me.
+
+## PR-C PRISM Smear, Pulse, Scatter, Regenerate on the Mac mini (0.9.0a4)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.9.0a4. Choose PRISM. (Please also send the PR-B DSP numbers if you have them.)
+
+1. Pad columns 5-8 in a row are Smear, Pulse, Scatter, Regenerate. Press harder for more, the operation stays on, Original undoes it. Launch Control top knob = intensity, middle knob = Movement.
+2. Smear: the band's tone blurs into a wash. Try it on a low band and a high band.
+3. Pulse: the band chops in time. Movement picks the rate (1, 2, 3, 4, 6, 8 pulses a beat), Tempo is Shift + strip 5 top knob (or the Controls page). Adjacent bands start a little apart, so all eight gives a cascade. Is it in time and click-free?
+4. Scatter: short grains of the last two seconds, spread in the stereo picture. Movement: how far the pitches stray. Is it a nice cloud or too harsh?
+5. Regenerate: the band feeds back through a delay (Movement is the time). Try a high intensity on a tone: it should ring and fade, never run away.
+6. Combine: different operations on different bands. Anything that clicks or drops out when you change operations quickly?
+7. CPU: System page DSP with all eight bands on Scatter (the heaviest in the cloud), then Regenerate, with MYCELIUM behind. Please send the numbers. Cloud figures are 12-17% for PRISM alone, which is three times PR-B; if the mini shows too much I will trim it.
+
+Not built yet (by plan): the Instrument source (PR-D), scenes and the phone page for PRISM (PR-E).
+
+## PR-B PRISM operations on the Mac mini (0.9.0a3)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.9.0a3. Choose PRISM. Use the looped sound first, then the line in (headphones).
+
+1. Launchpad: each row is a band (bottom lowest). Columns 1-4 are Original, Freeze, Stretch, Pitch; the chosen one is bright. Press Freeze on a row: that band's sound holds as a steady tone. Hit harder: more of it (velocity), then press harder while holding (pressure). Let go: it stays. Original in that row undoes it. Press Freeze again on a frozen band: it takes a new picture.
+2. Stretch: the band slows (up to sixteen times). Does it sound like slow motion, not just a delay? Do not worry about the restart every few seconds at high intensity, tell me if it bothers you.
+3. Pitch: pressure shifts up, up to an octave; hold Shift (top left corner) while pressing for down. Does it follow cleanly? Is the delay (about a third of a second) a problem with the line in?
+4. Launch Control: top knobs of strips 1-8 trim each band's intensity (the middle of Pitch is no shift). Hold Shift (or tap it to latch): strips 1-4 are Source level, Output level, Band shift, Sound speed; strip 8 band 8's level. Faders 1-7 levels, bottom knobs positions.
+5. Solo is now Pro MK3 left_4 held + a row pad (latches); the row under the grid mutes; Clear resets everything including operations.
+6. Screen: tap a bar to mute, tap under a bar to step its operation. The picture shows the operation and its intensity.
+7. CPU: System page DSP with all eight bands on Freeze, then Stretch, then Pitch, plus MYCELIUM in the background. Please tell me the numbers (cloud shows about 5% for PRISM alone, the same for every operation).
+8. Look for: clicks or dropouts when changing operations, harshness (Freeze on the top band), level jumps between Original and an operation, anything unstable with the line in.
+
+Not built yet (by plan): Smear, Pulse, Scatter, Regenerate (PR-C), the Instrument source (PR-D), scenes and the phone page for PRISM (PR-E).
+
+## PR-A PRISM separation on the Mac mini (0.9.0a1, line-in fix 0.9.0a2)
+
+Deploy on the MacBook, each on its own line:
+
+    .worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-k4px0j
+
+    .worktrees/macmini/deploy/macmini/macmini.sh restart
+
+    .worktrees/macmini/deploy/macmini/macmini.sh status
+
+System should say 0.9.0a2. Choose PRISM (instrument selector or the screen). Line in is OFF at start.
+
+1. PRISM plays a looped sound (Pluck rain from the sample library) through eight bands. On the screen you see eight bars, low to high, each with the source's level as an outline and the output filled. All bands open should sound like the original sound itself.
+2. Launchpad: eight rows of light, bottom row lowest. Hold the left pad of a row: you hear only that band (solo). Release: all back. The other columns do nothing yet (they say so once).
+3. The row under the Launchpad grid, and Launch Control upper buttons 1-8, mute bands. Clear (Pro MK3 left_3, Launch Control lower 3) brings everything back.
+4. Launch Control faders 1-7 are the levels of bands 1-7 (fader 8 is still master volume); strip 8 top knob is band 8. Bottom knobs 1-8 place each band in the stereo picture. Can you pull the sound apart and put it back together? Do the faders feel right (a level of one half is a quarter of the amplitude)?
+5. Top knobs 1-4: Source level, Output level, Band shift (moves every band edge up or down an octave; the screen shows the new edges in Hz), Sound speed (changes pitch as well).
+6. Samples page: tap another sound, Use for Source. Does PRISM change to it? Does a long or a loud sound stay safe?
+7. Line in (Launch Control lower 2, or the screen chip): the screen warns about feedback. Headphones first. Speak or play into the line in: do the bands follow? Try it with the Sound switched off (lower 1) and with it on.
+7b. 0.9.0a2: with Dry monitoring off, the line in should now be heard only through the bands: mute all bands (or Clear then mute) and it goes quiet; hold one row and you hear only that part of what you play or sing. If you still hear it with every band muted, that is dry monitoring (System page): turn it down.
+7c. To tell the library sound from a background instrument: switch Sound off (Launch Control lower 1). If sound continues, it is an instrument still playing in the background (it is not processed until PR-D). Stop it from the Instruments page, or all-off (Launch Control lower 7).
+8. Look for: clicks at the loop point, harshness in the top band, bands that do not add back to the original, anything too quiet or loud next to MYCELIUM or ORBITAL, the picture lagging behind the sound.
+
+Not built yet (by plan): the operations (PR-B onwards), listening to another instrument (PR-D, the Instrument source), scenes and the phone page for PRISM (PR-E).
+
 ## RESONANCE 0.8.1: Rain and Silence all
 
 Deploy on the MacBook, each on its own line:
@@ -183,6 +430,7 @@ System should say 0.8.1.
 
 1. Rhythm mode on. Tap or hold Launch Control Shift: strip 8 top is now Rain, middle Rain density (the screen says so). Raise Rain: tiny random ticks should fall under everything; Density sets how often. Rain is off at 0 and works with or without a recorded loop. Does it sound like rain, not a metronome? Too loud or too sparse at the ends?
 2. Play MYCELIUM (or ORBITAL) behind RESONANCE, then press Launch Control upper 7 (or the screen's Silence all): both should fall silent, and the screen log says the background instrument was silenced. The Pro MK3 Clear button keeps its old jobs.
+
 
 ## RS-F RESONANCE release candidate on the Mac mini (0.8.0rc1)
 
