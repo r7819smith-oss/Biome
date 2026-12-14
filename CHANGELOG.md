@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.0a12
+- SEDIMENT keeps its held samples and its ability to sample through scene changes. A scene recall used to stop an extra SEDIMENT and start a new one when the scene wanted it in the front or background, losing its held samples and memory; it now comes up into its new role as the same instrument (also when the scene bleeds in). And an old SEDIMENT memory ending after a new one had started no longer frees the new one's recording buffers.
+- The scene's new instruments start one after another across the Swap fade, not all in one moment, to flatten the DSP peak during a scene change.
+
 ## 0.10.0a11
 - Scene recalls really crossfade with five instruments (Roy: it still faded out and in). The engine has 10 lanes (was 6), so the old five can keep sounding, frozen, while their lanes fade out over the Swap fade and the scene's five start straight away on other lanes. Extras that leave used to fade out in about a second.
 - An instrument that cannot run twice (SEDIMENT, Test voice) no longer stops a scene from blending: if it plays in both, it stays and its settings glide; only an instrument that would sound twice blocks the blend.

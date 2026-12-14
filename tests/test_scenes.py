@@ -278,6 +278,60 @@ class RecallTests(unittest.TestCase):
         self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-8:])
         self.assertFalse(any("Not blending" in l for l in self.log), self.log[-8:])
 
+    def _sediment_extra_comes_up(self, keep_alive):
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        self.s.select("resonance", keep=True)             # sediment is now an extra
+        self.settle(3)
+        sed = next(i for i in self.s.extras if type(i).id == "sediment")
+        sed.fossils[0] = "a held sample"                  # something it holds
+        scene = Scene("Sediment behind", "orbital", bed="sediment")
+        if keep_alive:
+            scene.front_state = {"x": 1}                  # something alive: the bleed is tried
+        self.player.keep_alive = keep_alive
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done(limit=120.0)
+        self.settle(2)
+        self.assertIs(self.s.bed, sed, "the same SEDIMENT is now the background")
+        self.assertEqual(sed.fossils.get(0), "a held sample")
+        self.assertEqual([i for i in self.s.players() if type(i).id == "sediment"], [sed])
+
+    def test_sediment_keeps_its_held_samples_when_a_scene_moves_it_between_roles(self):
+        """0.10.0a12 (Roy: SEDIMENT lost its held samples and its ability to sample): an extra the scene wants in
+        the front or background is the same instrument coming up, not stopped and started again."""
+        self._sediment_extra_comes_up(False)
+
+    def test_sediment_keeps_its_held_samples_when_the_scene_bleeds_in(self):
+        self._sediment_extra_comes_up(True)
+
+    def test_new_extras_start_one_after_another_not_together(self):
+        """0.10.0a12 (Roy: DSP peaks about 60% in a scene change): the scene's new instruments are spread out."""
+        e = self.s.engine
+        e.LANES, e.lane_buses, e.lane_amps = 10, tuple(10 + 2 * i for i in range(10)), [1.0] * 10
+        for iid in ("sediment", "orbital", "resonance", "test_voice"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        five = capture(self.s, "Five")
+        plain = Scene("Plain", "mycelium", bed="resonance")
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(2)
+        self.s.params["bed.fade"].set(20.0)
+        self.assertTrue(self.player.start(0, five))
+        starts = []
+        seen = len(self.s.extras)
+        for _ in range(400):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+            if len(self.s.extras) > seen:
+                starts.append(self.now)
+            seen = len(self.s.extras)
+            if not self.player.busy:
+                break
+        self.assertGreaterEqual(len(starts), 2)
+        self.assertGreater(starts[-1] - starts[0], 2.0, "spread over time, not in one moment")
+
     def test_mycelium_as_an_extra_comes_back_with_its_organisms(self):
         """0.10.0a9 (Roy: it is MYCELIUM that keeps being lost): an extra MYCELIUM with no organisms is silent,
         so a scene keeps and restores an extra's living state when "keep what's alive" is on."""

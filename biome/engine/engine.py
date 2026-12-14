@@ -643,10 +643,14 @@ class AudioEngine:
     def memory_stop(self, node: int, buf: int) -> None:
         """Stop writing and free the memory (the buffer a moment later, so nothing that
         reads it is cut off mid-block)."""
-        if node == self.memory_node:
+        current = node == self.memory_node
+        if current:
             self.memory_node = None
         self.client.send("/n_free", int(node))
-        self.client.send_bundle(self.latency + 0.25, [("/b_free", int(buf)), ("/b_free", int(buf) - 1)])
+        if current or self.memory_node is None:
+            self.client.send_bundle(self.latency + 0.25, [("/b_free", int(buf)), ("/b_free", int(buf) - 1)])
+        # 0.10.0a12: an old memory ending after a newer one started must not free the buffers the new one writes
+        # (both use the same pair): that left SEDIMENT unable to sample after a scene change.
 
     def memory_frames_per_second(self) -> float:
         return float(self.server.sample_rate or self.config["audio"]["sample_rate"])

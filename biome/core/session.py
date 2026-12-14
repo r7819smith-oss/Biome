@@ -712,7 +712,7 @@ class PlaySession:
         """0.9.0rc2: (front, bed): the copy already playing (in either role) that the scene's instrument
         there can simply be, or None. Only for an instrument whose scene state is settings (PRISM): it
         keeps playing, takes the new role, and its settings glide, instead of a second copy starting."""
-        playing = [i for i in (self.instrument, self.bed) if i is not None]
+        playing = [i for i in (self.instrument, self.bed, *self.extras) if i is not None]
 
         def find(cls):
             if cls is None or (getattr(cls, "has_living_state", True) and getattr(cls, "can_blend", False)):
@@ -740,6 +740,9 @@ class PlaySession:
             return False
         e, now = self.engine, self.clock()
         kept_front, kept_bed = self._blend_reuse(front_cls, bed_cls)
+        for kept in (kept_front, kept_bed):          # 0.10.0a12: one playing as an extra comes into its new role
+            if kept in self.extras:
+                self.extras.remove(kept)
         old = [i for i in (self.instrument, self.bed) if i is not None and i is not kept_front and i is not kept_bed]
         for inst in old:                      # frozen: later changes to the shared registry
             inst.host.__dict__["params"] = copy.deepcopy(inst.host.params)   # do not reach it

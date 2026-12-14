@@ -354,6 +354,7 @@ class ScenePlayer:
         self.kept_extras: list = []         # 0.10.0a10: (instrument, scene item) playing in both scenes
         self.extra_glides: dict = {}        # (instrument id, parameter id) -> (param, instrument, start, target, exact)
         self.extras_since = 0.0
+        self.extras_started = 0
 
     @property
     def busy(self) -> bool:
@@ -411,14 +412,20 @@ class ScenePlayer:
             if old is not None and not restart:
                 self.kept_extras.append((old, item))
         self.fade = max(0.5, float(s.swap_fade()))
-        leaving = [type(x).id for x in s.extras if x not in [o for o, _ in self.kept_extras]]
+        # An extra the scene wants in the front or background comes up into that role (it must not be stopped
+        # and started again: SEDIMENT would lose its held samples and its memory), unless it is an instrument
+        # that can run twice and has living things to put back.
+        into_role = [x for x in s.extras if type(x).id in (scene.front, scene.bed)
+                     and not (getattr(type(x), "can_blend", False) and getattr(type(x), "has_living_state", True))]
+        leaving = [type(x).id for x in s.extras if x not in [o for o, _ in self.kept_extras] and x not in into_role]
         if s.extras:                                  # 0.10.0a11: the others sound on and fade out over the Swap fade
-            s.crossfade_extras_out(keep=[o for o, _ in self.kept_extras], fade=self.fade)
+            s.crossfade_extras_out(keep=[o for o, _ in self.kept_extras] + into_role, fade=self.fade)
         s._scene_roles = True
         kept_ids = {type(o).id for o, _ in self.kept_extras}
         self.pending_extras = [x for x in scene.extras if x["id"] not in kept_ids]
         self.skipped = []
         self.extras_since = 0.0
+        self.extras_started = 0
         self.before = (s.instrument, s.bed)
         self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
         self.blended = False
@@ -639,10 +646,10 @@ class ScenePlayer:
                 s._role_fade = None
         s.nav.changed()
 
-    def _glide_kept_extras(self, now: float) -> None:
+    def _glide_kept_extras(self, now: float, pairs=None) -> None:
         """The scene's settings for an extra that was already playing: they glide over the Swap fade."""
         s = self.session
-        for inst, item in self.kept_extras:
+        for inst, item in (self.kept_extras if pairs is None else pairs):
             if inst not in s.extras:
                 continue
             reg = s.registry_for(type(inst))
@@ -667,8 +674,19 @@ class ScenePlayer:
     def _start_extras(self, now: float) -> None:
         s = self.session
         by_id = {c.id: c for c in s.choices}
+        # 0.10.0a12 (Roy: DSP peaks at 60% in a scene change): the scene's new instruments start one after
+        # another across the Swap fade, not all in the same moment.
+        gap = min(3.0, self.fade / (len(self.scene.extras) + 1))
         for item in list(self.pending_extras):
             cls = by_id.get(item["id"])
+            playing = next((x for x in s.extras if type(x).id == item["id"]), None)
+            if playing is not None:                  # already there (a role change left it as an extra)
+                self.pending_extras.remove(item)
+                self.kept_extras.append((playing, item))
+                self._glide_kept_extras(now, [(playing, item)])
+                continue
+            if now - self.extras_since < self.extras_started * gap:
+                break
             why = None if cls is not None else f"{item['id']} is not here"
             if cls is not None:
                 have = s.mix_of(cls.id)
@@ -682,6 +700,8 @@ class ScenePlayer:
                     s.extras[-1].restore_state(item["state"])    # the organisms / objects it had
             # a lane can be held by the old sound for the whole fade: wait for it, however long the fade is
             waiting = why is not None and "lane" in why and now - self.extras_since <= self.fade + 20.0
+            if why is None:
+                self.extras_started += 1
             if not waiting:
                 self.pending_extras.remove(item)
                 if why is not None:
