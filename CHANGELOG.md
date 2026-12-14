@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.0
+- Final build of the mixer stage: same code as 0.10.0a12, approved by Roy on the mini. Docs refreshed (DEVELOPMENT, TESTING, docs/MIXER-player-guide.md). Known: one MYCELIUM voice may drop briefly at DSP peaks during a scene change and returns by itself.
+
 ## 0.10.0a12
 - SEDIMENT keeps its held samples and its ability to sample through scene changes. A scene recall used to stop an extra SEDIMENT and start a new one when the scene wanted it in the front or background, losing its held samples and memory; it now comes up into its new role as the same instrument (also when the scene bleeds in). And an old SEDIMENT memory ending after a new one had started no longer frees the new one's recording buffers.
 - The scene's new instruments start one after another across the Swap fade, not all in one moment, to flatten the DSP peak during a scene change.

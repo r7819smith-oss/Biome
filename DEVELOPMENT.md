@@ -2,6 +2,11 @@
 
 ## Current milestone
 
+**Mixer stage 0.10.0 FINISHED (final build = 0.10.0a12, approved by Roy on the mini 2026-12-14).** Branch claude/project-thread-k4px0j, not merged (main is at 7e840f9; merging is Roy's call). Built: five instruments at once (front, background and up to three extras, `MAX_PLAYERS` 5, engine 10 lanes), a mixer (level, mute, solo per instrument; Instruments page on the Launchpad, Launch Control strips 1-6, screen tiles, iPad Mixer view), tap to start or stop an instrument and a selector row, DSP budget (new instrument refused above 60%, warning above 50%, newest extra fades at 80% for 5 s, scene check before a recall), input mode (stereo, input 1, input 2, mixed, automatic default), PRISM per-instrument "Hear" ticks and default Instrument source, scenes that store extras, the mixer and living state of extras, scene recalls that keep extras present in both scenes and crossfade the rest, SEDIMENT held samples kept across role changes, a "Recall path" log line per recall, presets on the Launchpad, sample-rate warning.
+Known items: during a scene change at DSP peaks (up to about 60%) one MYCELIUM voice is usually lost briefly and returns by itself (accepted by Roy; new instruments already start staggered). Level trims (SEDIMENT +4 dB, ORBITAL and RESONANCE +1.5 dB) are first guesses. PRISM tick boxes are on the screen and iPad only, not the Launchpad. PRISM baseline cost (about 18% on the mini) could be trimmed with per-band paused synths; not needed so far. Only one scene bleed at a time; with "Scenes keep what's alive" off the front and background pair uses the plain glide.
+
+Earlier milestone notes follow.
+
 **PRISM 0.9.0rc2 (bleed without a second PRISM copy: kept and morphed), WAITING FOR ROY'S TEST (TESTING.md "PRISM bleed without a second copy"). 0.9.0rc1 (presets, 45% guard): presets brilliant per Roy. 0.9.0a9 approved; 0.9.0a10 (iPad Line in, switches) reported fine. PR-E and RESONANCE Strike with Input approved/working per Roy. PR-D approved (0.9.0a6). PR-C approved (0.9.0a5). Open: PRISM trim (baseline 18% on the mini) awaits Roy's yes.**
 Roy approved PR-B (0.9.0a3) on 2026-12-13 and will send the PR-B DSP numbers with this test. Built: pad
 columns 5-8, Movement knobs (middle row), Tempo (Shift layer strip 5). Cloud checks: unit tests (941 or so),

@@ -1,5 +1,15 @@
 # TESTING
 
+## 0.10.0 final (same code as 0.10.0a12)
+
+System should say 0.10.0. Roy approved 0.10.0a12 on the mini on 2026-12-14: five instruments at once, the Launchpad mixer, a single input on both sides, the DSP budget, scenes that remember extras and the mixer, and scene changes that crossfade. Checks to repeat after a deploy:
+1. Instruments page: tap pads to start and stop instruments; the load in the heading stays under about 60%. Level bars, solo, mute.
+2. Save a scene with five instruments (Shift + scene button), change the rig, recall it: all five come back, MYCELIUM with its organisms (needs "Scenes keep what's alive" on), SEDIMENT with its held samples, and it still samples.
+3. Recall between two five-instrument scenes with a long Swap fade: the sound crossfades; the System log shows a "Recall path" line for each recall and "Not blending: why" if it could not bleed.
+4. A single source in one input of an interface plays on both sides (System page input mode: automatic).
+Known: during a scene change at DSP peaks (up to about 60%) one MYCELIUM voice is usually lost for a short time; it returns by itself. Roy accepted this given the computer's limits.
+
+
 ## 0.10.0a6: scenes and the mixer
 
 System should say 0.10.0a6. Start four or five instruments, set the mixer (levels, a mute), save a scene (Shift + scene button). Change the rig (stop some, move levels), then recall the scene: the missing instruments should fade in over the Swap fade and the levels and mutes glide back. A scene saved with only two instruments should stop the extra ones. Old scenes should still work (without extras).
