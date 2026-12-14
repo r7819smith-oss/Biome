@@ -45,10 +45,11 @@ OFF = (0, 0, 0)
 BLEED_MAX_DSP = 45.0     # 0.9.0a11: a scene may bleed only if the load would stay under this (%) (Roy's mini
                          # glitched at 53% with PRISM twice; the old limit was 68%)
 DEFAULT_DSP_COST = 8.0   # what one more copy of an instrument adds, % of the mini, unless it says (`dsp_cost`)
-BUSY_DSP = 85.0          # BG-A: average audio load (%) the background may not hold...
+BUSY_DSP = 80.0          # BG-A: average audio load (%) the background may not hold...
 BUSY_S = 5.0             # ...for longer than this, or it fades out
 MAX_PLAYERS = 5          # 0.10.0 (mixer): instruments playing at once (front, background and extras)
-PLAYERS_MAX_DSP = 70.0   # 0.10.0: another instrument may start only while the load plus its cost stays under this (%)
+PLAYERS_MAX_DSP = 60.0   # 0.10.0: another instrument may start only while the load plus its cost stays under this (%)
+PLAYERS_WARN_DSP = 50.0  # 0.10.0: above this the log says the computer is getting busy (once)
 MIX_FLOOR_DB = -48.0     # a mixer level at the bottom of its travel is off
 MIX_MAX_DB = 6.0         # the lane amp limit is 2.0 (+6 dB)
 
@@ -178,6 +179,7 @@ class PlaySession:
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
         self.bed = None                      # BG-A: the instrument playing in the background
+        self._warned_busy = False
         self.extras: list = []               # 0.10.0 (mixer): more background instruments, up to MAX_PLAYERS in all
         self.mix: dict[str, dict] = {}       # 0.10.0: instrument id -> {"db", "mute", "solo"} (the mixer)
         self._fading_out: list = []          # BG-A: (instrument, time its fade ends)
@@ -714,6 +716,14 @@ class PlaySession:
                 inst.update(now)
         for inst in self.extras:
             inst.update(now)
+        load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        if load >= PLAYERS_WARN_DSP and len(self.players()) > 1:
+            if not self._warned_busy:
+                self._warned_busy = True
+                self.log(f"The computer is getting busy ({load:.0f}%): stop an instrument before starting another "
+                         "(muting only silences it, it still uses the computer).")
+        elif load < PLAYERS_WARN_DSP - 8:
+            self._warned_busy = False
         if self.bed is None:
             self._busy_since = None
             return

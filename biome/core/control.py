@@ -36,7 +36,7 @@ from .recorder import FileEditor, Importer, Recorder
 from .scenes import SLOTS as SCENE_SLOTS, SceneError, ScenePlayer, SceneStore, capture
 from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
-from .session import PlaySession, load_mapping
+from .session import PLAYERS_MAX_DSP, PlaySession, load_mapping
 
 MASTER_BUFFER = 96             # the master recording's buffer (80-95 fossils, 97-98 memory, 99 line in)
 MASTER_MAX_MINUTES = 120.0     # 24-bit 48 kHz stereo: about 2 GB, far below WAV's 4 GB limit
@@ -146,6 +146,7 @@ class Snapshot:
     # Resource monitoring (0F)
     dsp_avg: float = 0.0               # scsynth average CPU load, %
     dsp_peak: float = 0.0              # scsynth peak CPU load, %
+    dsp_limit: float = 60.0            # 0.10.0: another instrument is refused above this (%)
     late_messages: int = 0             # bundles scsynth received too late
     loop_ms: float = 0.0               # slowest control-loop pass in the last second
     internal_errors: int = 0
@@ -1247,6 +1248,7 @@ class ControlThread:
             mix=session.mix_views() if session else (),
             messages=tuple(self._messages),
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
+            dsp_limit=PLAYERS_MAX_DSP,
             dsp_peak=float(getattr(engine, "dsp_peak", 0.0)) if engine else 0.0,
             late_messages=int(getattr(getattr(engine, "server", None), "late_messages", 0)) if engine else 0,
             loop_ms=self._loop_ms,

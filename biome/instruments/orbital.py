@@ -212,6 +212,7 @@ def scale_hz(family: int, degree: int, key: int, scale: int, octave: int = 0) ->
 
 
 class Orbital(Instrument):
+    dsp_cost = 4.0       # 0.10.0: % of the Mac mini one more copy adds (Roy: five instruments, PRISM 18%, about 26% in all)
     level_trim_db = 1.5      # 0.10.0: evened out against MYCELIUM when several instruments play
     id = "orbital"
     can_blend = True      # 0.7.0a6: two copies may sound at once (a scene bleeding in)

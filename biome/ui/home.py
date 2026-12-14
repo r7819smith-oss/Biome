@@ -262,6 +262,13 @@ class HomePage(QWidget):
         """A tile was chosen: "Keep current playing" is for one choice only."""
         self.keep_button.set_checked(False)
 
+    def set_load(self, load: float, limit: float, playing: int) -> None:
+        """The computer's load, so the player can see how much room is left for another instrument."""
+        text = (f"Tap an instrument to start or stop it  (Launchpad: bottom row)   ·   "
+                f"{playing} playing, computer {load:.0f}%, a new one is refused above {limit:.0f}%")
+        if self.heading.text() != text:
+            self.heading.setText(text)
+
     def set_mix(self, views) -> None:
         by_id = {v.id: v for v in views}
         for iid, tile in self.tiles.items():

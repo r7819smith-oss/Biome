@@ -466,6 +466,7 @@ class MainWindow(QWidget):
             self._follow_nav(snap)
         self.home.set_cursor(snap.nav_cursor)
         self.home.set_mix(getattr(snap, "mix", ()))
+        self.home.set_load(snap.dsp_avg, getattr(snap, "dsp_limit", 60.0), len(getattr(snap, "mix", ())))
         page = {"instruments": self.home, "presets": self.presets, "system": self.system,
                 "samples": self.samples, "scenes": self.scenes}.get(self._page, self.play_page)
         if self.pages.currentWidget() is not page:

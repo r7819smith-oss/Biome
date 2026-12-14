@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.0a5: DSP budget
+
+System should say 0.10.0a5. Instruments page: the heading shows how many instruments play and the computer load. Start instruments one by one and watch the load; at the limit (60%) the next one should be refused with a message instead of glitching. If five fit comfortably (about 26% for you), nothing should change. Tell me if 60% is too low or too high on the mini.
+
 ## 0.10.0a4: selector row
 
 System should say 0.10.0a4. Instruments page: the top Launchpad row now selects which playing instrument is in front (white = in front). Bottom row still starts and stops instruments.

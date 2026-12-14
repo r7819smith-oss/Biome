@@ -215,6 +215,13 @@ class BedTests(unittest.TestCase):
         self.assertEqual(len(self.s.players()), 5, "never more than five")
         self.assertTrue(any("was not started" in l for l in self.log))
 
+    def test_the_log_warns_once_when_the_computer_gets_busy(self):
+        self.s.select("sediment", keep=True)
+        self.engine.dsp_avg = 52.0
+        self.advance(0.5)
+        self.advance(0.5)
+        self.assertEqual(sum("getting busy" in l for l in self.log), 1)
+
     def test_a_busy_computer_refuses_another_player(self):
         self.engine.dsp_avg = 62.0
         self.assertFalse(self.s.select("prism", keep=True))      # PRISM costs 24: 86% projected

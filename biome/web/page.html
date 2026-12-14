@@ -800,6 +800,7 @@ function mixer() {
       box.appendChild(row);
     });
   }
+  $("mixline").textContent = `${list.length} playing, computer ${state.dsp[0]}% (a new one is refused above ${state.dsp_limit || 60}%). M mutes, S solos, F brings one to the front, x stops a background one. Muting only silences: it still uses the computer.`;
   list.forEach(([id, , , db, mute, solo]) => {
     const row = [...box.children].find((r) => r.dataset.id === id);
     if (!row) return;

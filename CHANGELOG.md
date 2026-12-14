@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.10.0a5 (MX-C: the DSP budget, 2026-12-14)
+
+- Every instrument declares what one more copy costs on the Mac mini (`dsp_cost`, % of the computer): PRISM 24 (worst case; 18-23% measured), MYCELIUM,
+  SEDIMENT, ORBITAL, RESONANCE 4 each, Test voice 2 (before, anything without a figure counted as 8). Roy measured all five at once,
+  no line in, at about 26%.
+- A new instrument is **not started** if the load plus its cost would pass **60%** (was 70%); the log says why. Five instruments at most.
+- Above **50%** with more than one playing, the log says once that the computer is getting busy and that muting does not save any
+  (a muted instrument still runs). The old safety stays: above **80%** (was 85%) for 5 s the newest extra fades out.
+- The Instruments page heading and the iPad Mixer view show how many are playing, the load, and the limit.
+- Scene bleeds keep their own 45% guard, using the same costs.
+
+
 ## 0.10.0a4 (a selector row, 2026-12-14)
 
 - Roy: a selector is still needed next to the on/off toggle. The free top row of the Instruments page is now the selector: tap

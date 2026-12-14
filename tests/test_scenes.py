@@ -433,12 +433,12 @@ class RecallTests(unittest.TestCase):
         self.settle(3)
         scene = capture(self.s, "Bleed")
         self.player.keep_alive = True
-        self.s.engine.dsp_avg = 40.0            # PRISM is kept (no cost), but a new RESONANCE (8) would make 48
+        self.s.engine.dsp_avg = 44.0            # PRISM is kept (no cost), but a new RESONANCE (4) would make 48
         self.assertTrue(self.player.start(0, scene))
         self.run_until_done()
         self.assertFalse(self.player.blended)
         self.assertTrue(any("Not blending: the computer would reach about 48%" in m for m in self.log), self.log[-4:])
-        self.s.engine.dsp_avg = 4.0             # 12 in all: blends
+        self.s.engine.dsp_avg = 4.0             # 8 in all: blends
         self.assertTrue(self.player.start(0, scene))
         self.run_until_done()
         self.assertTrue(self.player.blended)

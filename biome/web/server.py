@@ -320,6 +320,7 @@ class WebRemote:
             "voices": snap.voices, "voices_word": snap.voices_word,
             "messages": list(snap.messages[-3:]),
             "dsp": [round(snap.dsp_avg, 1), round(snap.dsp_peak, 1)],
+            "dsp_limit": snap.dsp_limit,
             "controllers": list(snap.controllers),
             # Sounds (Roy, 2026-12-04: "no sample choice options for phone or iPad")
             "slots": [[slot, label, rel] for slot, label, rel in snap.sample_slots],
