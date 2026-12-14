@@ -22,8 +22,11 @@ class FakeCoreAudio:
                      12: ("HDMI", 0, 1), 13: ("USB Audio CODEC ", 1, 0),
                      14: ("USB Audio CODEC ", 0, 1)}
         self.default_in, self.default_out = 10, 12
+        self.rates = {}                      # device id -> nominal rate, when a test sets one
 
     def data(self, obj, selector, scope=ad.GLOBAL):
+        if selector == ad.NOMINAL_RATE and obj in self.rates:
+            return struct.pack("<d", self.rates[obj])
         if obj == ad.SYSTEM_OBJECT:
             ids = {ad.DEVICES: list(self.devs), ad.DEFAULT_IN: [self.default_in],
                    ad.DEFAULT_OUT: [self.default_out]}[selector]
@@ -158,6 +161,35 @@ class FollowTests(unittest.TestCase):
         self.c.command("audio_output", None)                     # back to the Mac's setting
         self.assertTrue(self.until(lambda: len(self.engines) == 3))
         self.assertIsNone(self.engines[2].device)
+
+    def test_a_device_that_goes_away_is_reported_and_reopened_when_it_returns(self):
+        """0.10.1a2 (Roy: the USB interface went quiet after idling): a device BIOME uses
+        that vanishes from the Mac is flagged, and the sound reopens when it is back."""
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        gone = self.api.devs.pop(14)
+        self.assertTrue(self.until(lambda: "not on this Mac" in self.c.snapshot().audio_lost))
+        self.assertEqual(len(self.engines), 2)                  # not restarted while it is gone
+        self.api.devs[14] = gone
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio_lost == ""))
+        self.assertTrue(any("device is back" in m for m in self.c.snapshot().messages))
+
+    def test_a_changed_sample_rate_reopens_the_sound_once(self):
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.api.rates[14] = 48000.0
+        time.sleep(0.3)
+        self.assertEqual(len(self.engines), 2)                  # steady: nothing happens
+        self.api.rates[14] = 44100.0                            # the interface changed its rate
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        time.sleep(0.3)
+        self.assertEqual(len(self.engines), 3)                  # and only once
+
+    def test_reopen_audio_restarts_the_server_in_one_tap(self):
+        self.c.command("restart_audio")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertTrue(self.engines[0].stopped)
 
     def test_a_missing_chosen_output_falls_back(self):
         self.c.command("audio_output", "Studio Monitor")

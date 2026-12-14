@@ -64,6 +64,9 @@ class SystemPage(QWidget):
         self.input_mode = TouchButton("Line in: automatic", theme.ACCENT)
         self.input_mode.clicked.connect(self._next_input_mode)
         self._input_mode_now = 4
+        # 0.10.1a2 (Roy): the same as choosing the sound in and out again, in one tap.
+        self.reopen = TouchButton("Reopen audio", theme.ACCENT)
+        self.reopen.clicked.connect(lambda: self.control.command("restart_audio"))
         self.input_note = QLabel("Dry monitoring sends the inputs straight to the outputs. "
                                  "With speakers this can feed back: use headphones.")
         self.input_note.setWordWrap(True)
@@ -118,7 +121,8 @@ class SystemPage(QWidget):
         row = 2 + (len(sliders) + 1) // 2
         left.addWidget(self.keep_alive, row, 0, 1, 2)
         row += 1
-        left.addWidget(self.input_mode, row, 0, 1, 2)
+        left.addWidget(self.input_mode, row, 0)
+        left.addWidget(self.reopen, row, 1)
         row += 1
         left.addWidget(self.input_note, row, 0, 1, 2)
         left.addWidget(self.picture, row + 1, 0)
@@ -289,6 +293,7 @@ class SystemPage(QWidget):
         self.picture.set_scale(scale)
         self.keep_alive.set_scale(scale)
         self.input_mode.set_scale(scale)
+        self.reopen.set_scale(scale)
         self.rate.set_scale(scale)
         self.output.set_scale(scale)
         self.input_dev.set_scale(scale)
@@ -451,6 +456,8 @@ class SystemPage(QWidget):
             f"Memory (peak): {snap.memory_mb:.0f} MB; internal errors: {snap.internal_errors}",
             f"Controllers: {connected}" + (f"; not found: {', '.join(missing)}" if missing else ""),
         ]
+        if getattr(snap, "audio_lost", ""):
+            lines.insert(1, "WARNING: " + snap.audio_lost + ". Tap Reopen audio when it is back.")
         if getattr(snap, "audio_warning", ""):
             lines.insert(1, "WARNING: " + snap.audio_warning)
         if snap.midi_error:

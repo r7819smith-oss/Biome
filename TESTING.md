@@ -1,5 +1,14 @@
 # TESTING
 
+## 0.10.1a2: RESONANCE starts in Rhythm mode; sound device watchdog
+
+Cloud: 985 tests pass, including a fake Mac whose USB device vanishes and returns, changes rate, and a one-tap reopen. Real USB behaviour is not tested in the cloud.
+
+1. Choose RESONANCE: it starts in Rhythm mode (kit colours, Coupling 0). Switch Rhythm off: the sculpture and Coupling come back. The sculpture presets (Glass garden and others) still open as the sculpture; Kit tight and Kit developing as the kit.
+2. System page: "Reopen audio" sits beside the line-in mode button. Tap it: sound stops for a moment and comes back on the same devices.
+3. With the USB interface chosen on Sound in/out, pull its USB lead: within a couple of seconds the top bar says "Audio: device missing" with a "Reopen audio" button, and the System page shows a WARNING. Plug it back: the sound reopens by itself. Please tell me if it does not, or if it reopens when nothing changed.
+4. If the sound goes quiet again with no warning, tap Reopen audio and send me the log (`macmini.sh logs 150`).
+
 ## 0.10.1a1: top bar at 800x480
 
 Cloud: the top-bar test passes at 1340x735 and 800x480 with a background instrument (needed 820 px before, 739 now of 768). Not a hearing test and not seen on Roy's screens.

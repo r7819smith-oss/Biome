@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.1a2
+- RESONANCE starts in Rhythm mode (Roy), with Coupling off as when Rhythm is switched on (it returns when Rhythm is switched off). The five non-kit factory presets now say Rhythm off, so they still play the sculpture.
+- Sound device watchdog (Roy: the USB interface went quiet after the mini sat idle and a restart; choosing Sound in/out again fixed it). Every 2 seconds BIOME checks the Mac's device list: if the sound input or output it uses is missing, the top bar says "Audio: device missing" and the log and System page say which; when it comes back the sound reopens by itself. If a device's sample rate changes behind BIOME's back, the sound reopens (at most once a minute). New "Reopen audio" button on the System page and in the top bar (while a device is missing): the same as choosing the Sound in/out buttons again, in one tap. Cause of the original loss is not proven; this covers a device that went away, came back or changed rate.
+
 ## 0.10.1a1
 - Top bar fits at 800x480 with a background instrument: below 1000 px wide the controller lights say LC, LP and LPX (colour unchanged; the mini's window is unchanged). The top-bar test now covers 800x480 with a background instrument.
 - A duplicated line in the scene player removed (no change in behaviour).

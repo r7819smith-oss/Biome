@@ -100,6 +100,7 @@ class Snapshot:
     audio: str = "starting"            # starting, running, failed, stopped
     audio_detail: str = ""
     audio_warning: str = ""          # e.g. the devices run at different or wrong sample rates
+    audio_lost: str = ""             # 0.10.1a2: a sound device BIOME uses is missing or changed rate
     sample_rate: float | None = None
     muted: bool = False
     params: tuple = ()                 # ParamView, in registry order
@@ -235,6 +236,9 @@ class ControlThread:
         self._audio = "starting"
         self._audio_detail = ""
         self._audio_warning = ""
+        self._audio_lost = ""            # 0.10.1a2: devices missing from the Mac (unplugged, asleep)
+        self._rates_seen: dict = {}      # device -> the rate it ran at when BIOME last looked
+        self._auto_reopen_at = -1e9
         self._screen_note = False
         self._restart_at: float | None = None
         self._restarts: list[float] = []
@@ -426,6 +430,8 @@ class ControlThread:
         if self.engine is None or self.device or self._given_engine_used or \
                 not hasattr(self.engine, "server"):
             return
+        if self._watch_devices(session, found, now):
+            return
         current = audio_devices.defaults()
         if current == (None, None) or current == self._started_defaults:
             return
@@ -441,10 +447,53 @@ class ControlThread:
         else:
             self._started_defaults = current       # changes BIOME does not follow
 
+    def _watch_devices(self, session: PlaySession, found, now: float) -> bool:
+        """0.10.1a2 (Roy, 2026-12-14: sound on the USB interface was lost after the mini sat
+        idle, and came back only after choosing the Sound in/out buttons again). The audio
+        server can go on running against a device that went away or changed its rate, and
+        says nothing. So every poll: (1) if a device BIOME uses is missing from the Mac, say
+        so, and reopen the sound the moment it is back; (2) if a device's rate changed since
+        BIOME last looked, reopen so the server takes up the new rate (at most once a minute).
+        Returns True when it reopened the audio."""
+        from ..hal import audio_devices
+        watched = {n.strip() for n in (self._input_now, self._output_now) if n and n.strip()}
+        if not watched:
+            return False
+        missing = set()                       # an output must still have outputs, an input inputs
+        if self._output_now and self._output_now.strip() not in \
+                {d.name.strip() for d in found if d.outputs}:
+            missing.add(self._output_now.strip())
+        if self._input_now and self._input_now.strip() not in \
+                {d.name.strip() for d in found if d.inputs}:
+            missing.add(self._input_now.strip())
+        missing = sorted(missing)
+        if missing:
+            text = f"{', '.join(missing)} is not on this Mac right now"
+            if text != self._audio_lost:
+                self.log(f"{text} (unplugged, asleep or restarting?). BIOME will reopen the "
+                         "sound when it returns, or tap Reopen audio.")
+            self._audio_lost = text
+            return False
+        if self._audio_lost:                    # it was missing and is back
+            self._audio_lost = ""
+            self._rates_seen = {}
+            self._move_audio(session, "The sound device is back: reopening the sound on it.")
+            return True
+        rates = audio_devices.nominal_rates(sorted(watched))
+        seen, self._rates_seen = self._rates_seen, dict(rates)
+        changed = [n for n, r in rates.items() if n in seen and abs(seen[n] - r) > 1]
+        if changed and now - self._auto_reopen_at > 60.0:
+            self._auto_reopen_at = now
+            self._move_audio(session, f"{changed[0].strip()} changed its sample rate to "
+                                      f"{rates[changed[0]] / 1000:g} kHz: reopening the sound.")
+            return True
+        return False
+
     def _move_audio(self, session: PlaySession, message: str) -> None:
         """Restart only the audio server, on another device. Notes stop; the
         instruments, presets and controllers carry on."""
         self.log(message)
+        self._rates_seen = {}
         engine = self.engine
         self._use_engine(session, None)
         try:
@@ -902,7 +951,9 @@ class ControlThread:
                 elif name == "audio_input":             # SD-A: the same for the input
                     self._choose_input(session, args[0] if args else None)
                 elif name == "restart_audio":           # retry after a failed start
-                    if self.engine is None and self._restart_at is None:
+                    if self.engine is not None and hasattr(self.engine, "server"):
+                        self._move_audio(session, "Reopening the sound (asked on the screen).")
+                    elif self.engine is None and self._restart_at is None:
                         self._restarts.clear()
                         self._restart_at = time.monotonic()
                         self._audio = "restarting"
@@ -1206,6 +1257,7 @@ class ControlThread:
             audio=self._audio,
             audio_detail=self._audio_detail,
             audio_warning=self._audio_warning,
+            audio_lost=self._audio_lost,
             sample_rate=getattr(getattr(engine, "server", None), "sample_rate", None) if engine else None,
             muted=bool(session.engine.muted) if session else False,
             params=self._param_views(),

@@ -522,7 +522,14 @@ class MainWindow(QWidget):
         else:
             self.audio_light.set_state(f"Audio off: {snap.audio_detail}" if snap.audio_detail
                                        else "Audio off", theme.BAD)
-        self.retry.setVisible(snap.audio == "failed")
+        lost = bool(getattr(snap, "audio_lost", "")) and snap.audio == "running"
+        if lost:                                    # 0.10.1a2: a device went away; one tap reopens
+            self.audio_light.set_state("Audio: device missing", theme.WARN)
+        retry_text = "Reopen audio" if lost else "Retry audio"
+        if self.retry.text != retry_text:
+            self.retry.text = self.retry.on_text = retry_text
+            self.retry.update()
+        self.retry.setVisible(snap.audio == "failed" or lost)
         self._update_load(snap)
         self._update_midi(snap)
         self._show_update_flag()

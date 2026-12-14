@@ -19,6 +19,7 @@
     "resonance.movement": 0.7,
     "resonance.modulation": 0.35,
     "resonance.energy": 0.6,
+    "resonance.rhythm": 0,
     "resonance.random": 0.1,
     "resonance.level_1": 0.2,
     "resonance.level_2": 0.4,
