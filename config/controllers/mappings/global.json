@@ -366,12 +366,12 @@
     ]
   },
   "selector": {
-    "_note": "The Instruments page (NAV-A, in place of the Stage 1 selector): the instruments appear on the pads of this row (1 = top), left to right in home-screen order, in their own colours; the current one is brighter, the cursor pulses white. Arrows move the cursor and OK switches, or press a pad to switch at once; Back closes it.",
+    "_note": "The Instruments page (NAV-A, in place of the Stage 1 selector): the instruments appear on the pads of this row (1 = top; since 0.10.0 the bottom row, 8, with the mixer above it: mutes, then four rows of level, then solos), left to right in home-screen order, in their own colours; the current one is brighter, the cursor pulses white. Arrows move the cursor and OK switches, or press a pad to switch at once; Back closes it.",
     "devices": [
       "Launchpad Pro MK3",
       "Launchpad X"
     ],
-    "row": 1
+    "row": 8
   },
   "sample_page": {
     "_note": "SP-C: buttons that mean something else on the Samples page only (the instrument's meaning everywhere else). Launchpad Pro MK3 left_6 is printed Fixed Length.",

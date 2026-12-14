@@ -191,6 +191,7 @@ def _species_strip(s: str, n: str) -> list:
 
 
 class Mycelium(Instrument):
+    dsp_cost = 4.0       # 0.10.0: % of the Mac mini one more copy adds (Roy: five instruments, PRISM 18%, about 26% in all)
     id = "mycelium"
     can_blend = True      # 0.7.0a6: two copies may sound at once (a scene bleeding in)
     name = "MYCELIUM"

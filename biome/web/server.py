@@ -49,7 +49,9 @@ COOKIE = "biome_remote"
 MAX_BODY = 4096
 WRONG_LIMIT = 5             # wrong codes from one device before it must wait
 WRONG_WAIT_S = 60.0
-LEFT_OUT = ("input.gain", "input.dry", "resonance.input", "resonance.input_strike")   # stay off the page (feedback risk)
+LEFT_OUT = ("input.gain", "input.dry", "resonance.input", "resonance.input_strike")   # stay off the page
+# (feedback risk). PRISM's Line in switch is on the page since 0.9.0a10 (Roy asked); switching it on
+# shows the feedback warning in the page's message line.
 
 # Visual state the page draws (picture.py's field and pads); anything else stays home.
 VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "gain",
@@ -60,10 +62,12 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "sun", "bodies", "trails", "family_colours", "clearing", "forces", "locked",
                "frozen", "passes", "armed", "duplicating", "flashes",
                # RESONANCE (RS-C): the sculpture of sixteen objects
-               "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm")
+               "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm",
+               # PRISM (PR-E): eight bands by eight operations
+               "prism", "bands", "ops", "edges", "sources", "keep", "hear")
 TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
                "rhythm", "loop_record", "loop_clear", "loop_quantise", "loop_length",
-               "loop_duplicate", "develop_reset", "silence_all")
+               "loop_duplicate", "develop_reset", "keep", "lens", "replace", "sample", "live", "silence_all")
 SCENE_NAME_MAX = 30
 PRESET_ACTIONS = ("preset_recall", "preset_defaults", "preset_save", "preset_save_new")
 
@@ -302,6 +306,8 @@ class WebRemote:
             "rec": [bool(snap.master_rec[0]), int(snap.master_rec[1])],
             "scenes": [[v.name, v.front, v.bed, v.alive and v.has_state] for v in snap.scenes],
             "scene_now": snap.scene_now, "scene_busy": snap.scene_busy,
+            "mix": [[m.id, next((i.name for i in snap.instruments if i.id == m.id), m.id), m.role,
+                     round(m.db, 1), m.mute, m.solo] for m in snap.mix],
             "instrument": snap.instrument, "instrument_id": snap.instrument_id,
             "switching": snap.switching,
             "params": params, "groups": groups,
@@ -314,6 +320,7 @@ class WebRemote:
             "voices": snap.voices, "voices_word": snap.voices_word,
             "messages": list(snap.messages[-3:]),
             "dsp": [round(snap.dsp_avg, 1), round(snap.dsp_peak, 1)],
+            "dsp_limit": snap.dsp_limit,
             "controllers": list(snap.controllers),
             # Sounds (Roy, 2026-12-04: "no sample choice options for phone or iPad")
             "slots": [[slot, label, rel] for slot, label, rel in snap.sample_slots],
@@ -363,6 +370,10 @@ class WebRemote:
             self.control.command(name, args[0])
         elif name in ("toggle_mute", "master_record", "all_off", "preset_defaults", "preset_save") and not args:
             self.control.command(name)
+        elif name == "mix" and len(args) in (2, 3) and args[0] in {m.id for m in snap.mix} and \
+                args[1] in ("db", "mute", "solo", "stop", "front") and \
+                (len(args) == 2 if args[1] != "db" else (len(args) == 3 and number(args[2], -48, 6))):
+            self.control.command(name, *args)
         elif name == "scene_recall" and len(args) == 1 and isinstance(args[0], int) and \
                 not isinstance(args[0], bool) and 0 <= args[0] < len(snap.scenes) and \
                 snap.scenes[args[0]].name:
@@ -386,7 +397,7 @@ class WebRemote:
             self.control.command(name, *args)
         elif name == "audition_stop" and not args:
             self.control.command(name)
-        elif name == "touch" and len(args) == 2 and args[0] in TOUCH_NAMES:
+        elif name == "touch" and len(args) == 2 and (args[0] in TOUCH_NAMES or str(args[0]).startswith("from_")):
             value = args[1]
             if args[0] == "pad":
                 if not (isinstance(value, list) and len(value) == 3 and

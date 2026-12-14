@@ -2,6 +2,41 @@
 
 ## Current milestone
 
+**Mixer stage 0.10.0 FINISHED (final build = 0.10.0a12, approved by Roy on the mini 2026-12-14).** Branch claude/project-thread-k4px0j, not merged (merged into main 2026-12-14 with Roy's approval). Built: five instruments at once (front, background and up to three extras, `MAX_PLAYERS` 5, engine 10 lanes), a mixer (level, mute, solo per instrument; Instruments page on the Launchpad, Launch Control strips 1-6, screen tiles, iPad Mixer view), tap to start or stop an instrument and a selector row, DSP budget (new instrument refused above 60%, warning above 50%, newest extra fades at 80% for 5 s, scene check before a recall), input mode (stereo, input 1, input 2, mixed, automatic default), PRISM per-instrument "Hear" ticks and default Instrument source, scenes that store extras, the mixer and living state of extras, scene recalls that keep extras present in both scenes and crossfade the rest, SEDIMENT held samples kept across role changes, a "Recall path" log line per recall, presets on the Launchpad, sample-rate warning.
+Known items: during a scene change at DSP peaks (up to about 60%) one MYCELIUM voice is usually lost briefly and returns by itself (accepted by Roy; new instruments already start staggered). Level trims (SEDIMENT +4 dB, ORBITAL and RESONANCE +1.5 dB) are first guesses. PRISM tick boxes are on the screen and iPad only, not the Launchpad. PRISM baseline cost (about 18% on the mini) could be trimmed with per-band paused synths; not needed so far. Only one scene bleed at a time; with "Scenes keep what's alive" off the front and background pair uses the plain glide.
+
+Earlier milestone notes follow.
+
+**PRISM 0.9.0rc2 (bleed without a second PRISM copy: kept and morphed), WAITING FOR ROY'S TEST (TESTING.md "PRISM bleed without a second copy"). 0.9.0rc1 (presets, 45% guard): presets brilliant per Roy. 0.9.0a9 approved; 0.9.0a10 (iPad Line in, switches) reported fine. PR-E and RESONANCE Strike with Input approved/working per Roy. PR-D approved (0.9.0a6). PR-C approved (0.9.0a5). Open: PRISM trim (baseline 18% on the mini) awaits Roy's yes.**
+Roy approved PR-B (0.9.0a3) on 2026-12-13 and will send the PR-B DSP numbers with this test. Built: pad
+columns 5-8, Movement knobs (middle row), Tempo (Shift layer strip 5). Cloud checks: unit tests (941 or so),
+offline renders per operation, a real-server test of all eight operations (bounded). CPU in the cloud is
+about three times PR-B (12-17% against 5%): to watch on the mini; trimming ideas if needed (drop the
+second FFT chain by sharing, fewer scatter grains, smaller ring buffers).
+
+**PRISM PR-B: Freeze, Stretch, Pitch shift (0.9.0a3), WAITING FOR ROY'S TEST (TESTING.md "PR-B").**
+Roy approved PR-A (0.9.0a2) on 2026-12-13. Built: per-band operations (pad columns 1-4), velocity and
+pressure intensity, Shift knob layer (top knobs are intensity now; Source level, Output level, Band
+shift, Sound speed, band 8 level moved to layer 2), Solo on Pro MK3 left_4. Cloud checks: unit tests,
+offline renders (levels within 3 dB, pitch accurate), a real-server test of every operation (bounded)
+and CPU (about 5% in the cloud for every operation; the mini is the real check). RESONANCE live-input
+question (same In.ar ordering bug as PRISM PR-A) is still open with Roy.
+
+**PRISM PR-A: separation (0.9.0a2; a1 had a silent line in, fixed with InFeedback), WAITING FOR ROY'S TEST (TESTING.md "PR-A").** Branch
+claude/project-thread-k4px0j, off RESONANCE 0.8.0 (o4asuv). Roy approved the PRISM proposal on
+2026-12-12 and added line-in running as well as, or instead of, the instruments (source switches:
+Sound, Line in, Instrument; DESIGN_SPEC R17). Built: eight bands from a looped library sound or the
+line in, with per-band level, mute, solo and position; the picture; the Launchpad and Launch Control
+maps; engine meters. The Instrument source (PR-D) is wired in the SynthDef but not offered. Cloud
+checks: unit tests, an offline render showing the bands sum flat and separate at 24 dB/octave, and a
+real-server test of the SynthDef (heard, bounded, ends). Plan (PRISM proposal): PR-B Freeze, Stretch,
+Pitch shift and a CPU check on the mini; PR-C Smear, Pulse, Scatter, Regenerate; PR-D the lens over
+the background instrument (Blend, Replace); PR-E scenes, phone page, shift layer; PR-F presets, soak,
+guide. After PRISM: the mixer stage (Instruments page level and mute per instrument, four or five
+instruments at once; the engine has four lanes today).
+
+**Earlier (merged from main):**
+
 **RESONANCE 0.8.1: Rain, Rain density and Silence all reaches the background.** Roy (12-12) said yes to both
 open items. **Rain** (Rhythm mode only): a sparse random scatter of tiny kit hits under everything,
 never recorded into the loop, working with or without a loop; Rain is how loud the drops are (0 is
@@ -11,6 +46,7 @@ Shift: Global energy becomes Rain, Random variation becomes Rain density), in Co
 the Spiders preset. **Silence all** (Launch Control upper 7 and a new "Silence all" chip on the screen
 and phone) now also silences the background instrument and says so on screen. The Pro MK3 Clear button
 keeps its jobs (clear the loop in Rhythm mode; arm "silence one object"). WAITING FOR ROY'S TEST.
+
 
 **RESONANCE is FINISHED (0.8.0, same code as 0.8.0rc1).** Roy approved RS-A to RS-F on the mini on
 2026-12-12; DSP stays around 8-10% with two instruments running. Open items: a recorder node

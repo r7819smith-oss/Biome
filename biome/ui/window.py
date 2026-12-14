@@ -159,6 +159,7 @@ class MainWindow(QWidget):
         self.home = HomePage(control.snapshot().instruments or ())
         self.home.chosen.connect(self._choose_instrument)
         self.home.stop_background.connect(lambda: self.control.command("stop_bed"))
+        self.home.mixer.connect(lambda iid, what, value: self.control.command("mix", iid, what, value))
         self.home.back.connect(lambda: self._show_page(None))
         # Presets page (1C) and System page (1D).
         self.presets = PresetPage(control)
@@ -268,7 +269,7 @@ class MainWindow(QWidget):
         self.controls_button.update()
 
     def _choose_instrument(self, iid: str) -> None:
-        self.control.command("select_instrument", iid, self.home.keep)
+        self.control.command("toggle_player", iid)      # 0.10.0: a tap starts or stops it
         self.home.chose()
 
     def _escape(self) -> None:
@@ -291,6 +292,7 @@ class MainWindow(QWidget):
         self.sliders = {}
         ids = [v.id for v in snap.params if v.id not in INPUT_IDS]   # input: System page
         names = {v.id: v.name for v in snap.params}
+        switches = {v.id for v in snap.params if len(getattr(v, "labels", ())) == 2}
         placed = [(pid, row, col) for pid, row, col in LAYOUT if pid in names]
         if len(placed) != len(ids):              # not the test voice: two columns in order
             half = (len(ids) + 1) // 2
@@ -299,6 +301,7 @@ class MainWindow(QWidget):
         for pid, row, col in placed:
             slider = ParamSlider(pid, names[pid])
             slider.moved.connect(lambda p, pos: self.control.command("set_position", p, pos))
+            slider.switch = pid in switches
             slider.set_scale(self.scale)
             self.sliders[pid] = slider
         self._param_ids = tuple(v.id for v in snap.params)
@@ -462,6 +465,8 @@ class MainWindow(QWidget):
             self._page_serial, self._page = snap.page_serial, snap.page
             self._follow_nav(snap)
         self.home.set_cursor(snap.nav_cursor)
+        self.home.set_mix(getattr(snap, "mix", ()))
+        self.home.set_load(snap.dsp_avg, getattr(snap, "dsp_limit", 60.0), len(getattr(snap, "mix", ())))
         page = {"instruments": self.home, "presets": self.presets, "system": self.system,
                 "samples": self.samples, "scenes": self.scenes}.get(self._page, self.play_page)
         if self.pages.currentWidget() is not page:

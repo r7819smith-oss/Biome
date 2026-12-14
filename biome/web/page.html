@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -30,6 +30,7 @@
   .hidden { display: none !important; }
   .dim { color: var(--dim); }
   .small { font-size: 13px; }
+  html, body { touch-action: manipulation; }       /* no double-tap zoom (iPad) */
   .row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
   .row::-webkit-scrollbar { display: none; }
   .row button { flex: none; }
@@ -90,17 +91,17 @@
   #controls { display: grid; grid-template-columns: 1fr; gap: 6px; align-content: start; }
   #controls.two { grid-template-columns: 1fr 1fr; }
   #controls.two .choice { grid-column: 1 / -1; }
-  #controls.two .slider .label { font-size: 13px; padding: 0 8px; }
+  #controls.two .slider .label { font-size: 12px; padding: 0 8px; }
   .slider { position: relative; height: var(--row, 46px); background: var(--track);
     border-radius: var(--r); overflow: hidden; touch-action: pan-y; }
   .slider .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: 0.55; }
   .slider .label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between;
-    gap: 6px; padding: 0 10px; font-size: 14px; pointer-events: none; }
-  .slider .label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    gap: 6px; padding: 0 10px; font-size: 13px; pointer-events: none; line-height: 1.1; }
+  .slider .label span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-width: 0; }
   .slider .label b { font-weight: 600; flex: none; }
   .slider.held { outline: 2px solid var(--text); }
   .choice { display: flex; gap: 4px; align-items: center; height: var(--row, 46px); }
-  .choice span { flex: 0 0 38%; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .choice span { flex: 0 0 38%; font-size: 13px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .choice button { flex: 1; height: 100%; min-height: 0; padding: 2px 4px; font-size: 13px; }
   #presetlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; align-content: start; }
   #presetlist button { min-height: 44px; white-space: normal; }
@@ -160,6 +161,7 @@
         <button data-view="presets">Presets</button>
         <button data-view="scenes">Scenes</button>
         <button data-view="sounds">Sounds</button>
+        <button data-view="mixer">Mixer</button>
       </div>
       <div id="view-controls" class="view" style="display:flex; flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="tabs" class="row"></div>
@@ -177,6 +179,10 @@
         <div id="scenelist" class="body"></div>
         <div id="scenerow" class="row"><button id="scenesave" disabled>Choose a slot, then Save here</button></div>
         <div id="sceneline" style="font-size:12px; color:var(--dim)"></div>
+      </div>
+      <div id="view-mixer" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
+        <div id="mixlist" class="body" style="display:flex; flex-direction:column; gap:8px"></div>
+        <div id="mixline" style="font-size:12px; color:var(--dim)">Start more instruments on the Mac (Instruments page, Shift + its pad). Levels are in dB; M mutes, S solos, F brings one to the front, x stops a background one.</div>
       </div>
       <div id="view-sounds" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="slots" class="row"></div>
@@ -301,6 +307,7 @@ function draw() {
   ctx.clearRect(0, 0, w, w);
   if (v.bodies !== undefined && !v.placeholder) { drawSpace(v, w, s); return; }
   if (v.nodes !== undefined && !v.placeholder) { drawSculpt(v, w, s); return; }
+  if (v.prism && !v.placeholder) { drawPrism(v, w, s); return; }
   if (v.placeholder || (!v.field && !v.held)) {
     ctx.fillStyle = "#9aa597"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = `700 ${28 * s}px -apple-system, sans-serif`;
@@ -438,6 +445,25 @@ function drawSpace(v, w, s) {
   }
 }
 
+// PRISM (PR-E): rows are bands (the top row the highest), columns are the eight operations --
+function drawPrism(v, w, s) {
+  const { left, top, cell } = grid(), col = v.colours || [], ops = v.ops || [];
+  ctx.fillStyle = "#0e0e10"; ctx.beginPath();
+  ctx.roundRect(left, top, cell * 8, cell * 8, cell * 0.2); ctx.fill();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `600 ${cell * 0.22}px -apple-system, sans-serif`;
+  (v.bands || []).forEach(([i, inn, out, muted, solo, pos, level, op, it]) => {
+    const y = 7 - i, c = col[i] || [200, 200, 200], dim = muted ? 0.3 : 1;
+    for (let x = 0; x < 8; x++) {
+      const on = x === op, k = (on ? 0.55 + 0.45 * out : 0.08 + 0.25 * out) * dim;
+      ctx.fillStyle = `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`;
+      ctx.beginPath(); ctx.roundRect(left + x * cell + 2, top + y * cell + 2, cell - 4, cell - 4, cell * 0.12); ctx.fill();
+      if (on && x > 0) { ctx.fillStyle = "#0c0c0e"; ctx.fillText(`${ops[x] || ""} ${Math.round(it * 100)}`, left + (x + 0.5) * cell, top + (y + 0.5) * cell); }
+    }
+    if (solo) { ctx.strokeStyle = "#e6ece3"; ctx.lineWidth = 2 * s;
+      ctx.strokeRect(left + 3, top + y * cell + 3, cell * 8 - 6, cell - 6); }
+  });
+}
+
 // RESONANCE (RS-C): the sculpture of sixteen objects, as on BIOME's screen (picture.py) -----
 function drawSculpt(v, w, s) {
   const { left, top, cell } = grid(), n = v.sculpt || 4, col = v.colours || [];
@@ -499,7 +525,7 @@ function padAt(e) {                       // pointer -> pad coordinates (fractio
 }
 canvas.addEventListener("pointerdown", (e) => {
   const v = state && state.visual;
-  if (!v || !(v.field || v.bodies !== undefined || v.nodes !== undefined)) return;
+  if (!v || !(v.field || v.bodies !== undefined || v.nodes !== undefined || v.prism)) return;
   const [fx, fy] = padAt(e), x = Math.floor(fx), y = Math.floor(fy);
   if (x < 0 || y < 0 || x > 7 || y > 7) return;
   canvas.setPointerCapture(e.pointerId);
@@ -545,6 +571,7 @@ function render() {
   if (view === "controls") controls();
   if (view === "presets") presets();
   if (view === "scenes") scenes();
+  if (view === "mixer") mixer();
   if (view === "sounds") soundsView();
   const last = (s.messages || []).slice(-1)[0];
   $("messages").textContent = (last ? last + " · " : "") + `BIOME ${s.version} · load ${s.dsp[0]}%`;
@@ -594,6 +621,26 @@ function orbitalChips(v, box) {
   layout();
 }
 
+function prismChips(v, box) {
+  const src = v.sources || [true, false, false, false], keep = !!v.keep;
+  const list = [["Sound", "sample", src[0]], ["Line in", "live", src[1]], ["Instrument", "lens", src[2]],
+    [src[3] ? "Replace" : "Blend", "replace", src[3]], ["Keep amount", "keep", keep], ["Clear", "clear", false]];
+  // 0.10.0: a tick for every instrument PRISM can hear (dim while it is not playing)
+  (v.hear || []).forEach(([id, name, on, playing]) => list.push(["Hear " + name + (playing ? "" : " (not playing)"), "from_" + id, on]));
+  const key = "prism|" + list.map(([l, , on]) => `${l}${on ? 1 : 0}`).join("|");
+  box.classList.remove("hidden"); $("info").classList.remove("hidden");
+  if (box.dataset.key === key) return;
+  box.dataset.key = key; box.innerHTML = "";
+  list.forEach(([label, name, on]) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (on) { b.style.background = "var(--accent, #6fb3a0)"; b.style.color = "#101310"; }
+    b.onclick = () => send("touch", name, true);
+    box.appendChild(b);
+  });
+  layout();
+}
+
 function sculptChips(v, box) {
   const rh = v.rhythm || [false, false, false, 0, 0, 2];
   const list = [["Material", "material", v.material], ["Silence", "damp", v.damp], ["Silence all", "silence_all", false],
@@ -616,10 +663,13 @@ function sculptChips(v, box) {
   layout();
 }
 
+function shortName(n) { const i = n.indexOf(" ("); return i > 0 ? n.slice(0, i) : n; }
+
 function chips() {
   const v = state.visual || {}, box = $("chips"), palette = v.palette || [];
   if (v.bodies !== undefined) { orbitalChips(v, box); return; }
   if (v.nodes !== undefined) { sculptChips(v, box); return; }
+  if (v.prism) { prismChips(v, box); return; }
   const key = palette.map((p) => p[0]).join("|");
   box.classList.toggle("hidden", !palette.length);
   $("info").classList.toggle("hidden", !palette.length);
@@ -659,6 +709,7 @@ function info() {
       parts.push(`${name} ${Math.round(energy * 100)}%, ${age}/${lifespan} s${frozen ? ", frozen" : ""}`);
     }
   }
+  if (v.prism && Array.isArray(v.info)) parts.push(v.info.filter((l) => l).slice(0, 3).join(", "));
   if (v.nodes !== undefined && Array.isArray(v.info)) parts.push(v.info.filter((l) => l).join(", "));
   if (v.bodies !== undefined) {
     parts.push(`${(v.bodies || []).length} objects${v.frozen ? ", frozen" : ""}`);
@@ -720,6 +771,45 @@ function scenes() {
     `Save here (slot ${sceneSel + 1})`;
   $("sceneline").textContent = s.scene_busy ? "Changing the rig..." :
     s.scene_now >= 0 ? `Scene ${s.scene_now + 1} was the last one recalled or saved.` : "";
+}
+// 0.10.0: the mixer. One row for every instrument playing: level, Mute, Solo, Stop.
+function mixer() {
+  const box = $("mixlist"), list = (state && state.mix) || [];
+  const key = list.map((m) => m[0] + m[2]).join("|");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key; box.innerHTML = "";
+    list.forEach(([id, name, role]) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; align-items:center; gap:8px";
+      row.dataset.id = id;
+      const label = document.createElement("div");
+      label.style.cssText = "flex:0 0 28%; font-weight:bold"; label.textContent = name + (role === "front" ? " (front)" : "");
+      const slider = document.createElement("input");
+      slider.type = "range"; slider.min = -48; slider.max = 6; slider.step = 1; slider.style.flex = "1";
+      let last = 0;
+      slider.oninput = () => { const now = Date.now(); if (now - last > 80) { last = now; send("mix", id, "db", Number(slider.value)); } };
+      slider.onchange = () => send("mix", id, "db", Number(slider.value));
+      const value = document.createElement("div"); value.style.cssText = "flex:0 0 52px; text-align:right"; value.className = "mixval";
+      const m = document.createElement("button"); m.textContent = "M"; m.className = "mixm"; m.onclick = () => send("mix", id, "mute");
+      const so = document.createElement("button"); so.textContent = "S"; so.className = "mixs"; so.onclick = () => send("mix", id, "solo");
+      row.append(label, slider, value, m, so);
+      if (role !== "front") {
+        const f = document.createElement("button"); f.textContent = "F"; f.title = "Bring to the front"; f.onclick = () => send("mix", id, "front"); row.append(f);
+        const x = document.createElement("button"); x.textContent = "x"; x.onclick = () => send("mix", id, "stop"); row.append(x);
+      }
+      box.appendChild(row);
+    });
+  }
+  $("mixline").textContent = `${list.length} playing, computer ${state.dsp[0]}% (a new one is refused above ${state.dsp_limit || 60}%). M mutes, S solos, F brings one to the front, x stops a background one. Muting only silences: it still uses the computer.`;
+  list.forEach(([id, , , db, mute, solo]) => {
+    const row = [...box.children].find((r) => r.dataset.id === id);
+    if (!row) return;
+    const slider = row.querySelector("input");
+    if (document.activeElement !== slider) slider.value = db;
+    row.querySelector(".mixval").textContent = db <= -48 ? "off" : (db > 0 ? "+" : "") + db + " dB";
+    row.querySelector(".mixm").classList.toggle("on", mute);
+    row.querySelector(".mixs").classList.toggle("on", solo);
+  });
 }
 $("scenesave").onclick = () => {
   if (sceneSel < 0 || !state) return;
@@ -798,7 +888,7 @@ function controls() {
 function choice(p) {
   const el = document.createElement("div");
   el.className = "choice"; el.dataset.id = p.id;
-  const name = document.createElement("span"); name.textContent = p.name; el.appendChild(name);
+  const name = document.createElement("span"); name.textContent = shortName(p.name); el.appendChild(name);
   p.labels.forEach((label, j) => {
     const b = document.createElement("button"); b.textContent = label;
     b.onclick = () => send("set_position", p.id, p.labels.length > 1 ? j / (p.labels.length - 1) : 0);
@@ -813,7 +903,7 @@ function slider(p, rgb) {
   const el = document.createElement("div");
   el.className = "slider"; el.dataset.id = p.id;
   el.innerHTML = `<div class="fill"></div><div class="label"><span></span><b></b></div>`;
-  el.querySelector(".label span").textContent = p.name;
+  el.querySelector(".label span").textContent = shortName(p.name);
   if (rgb) el.querySelector(".fill").style.background = rgba(rgb, 1);
   let start = null, lastSent = 0, timer = null;
   const flush = () => { timer = null; lastSent = Date.now(); send("set_position", p.id, local[p.id].pos); };
@@ -952,6 +1042,9 @@ function gridView(s, chosen) {
 
 layout();
 start();
+// No page zoom (Roy: on the iPad a double tap in the wrong place zoomed): pinch and double tap do nothing.
+for (const ev of ["gesturestart", "gesturechange", "gestureend", "dblclick"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 </script>
 </body>
 </html>

@@ -69,6 +69,7 @@ class AudioEngine:
         self.master_db = config["audio"]["initial_master_db"]
         self.muted = False
         self.input_gain_db = 0.0
+        self.input_mode = 4                 # 0.10.0: 0 inputs 1+2 stereo, 1 input 1 on both sides, 2 input 2, 3 mixed, 4 automatic
         self.dry_db = DRY_DB_RANGE[0]
         self.input_levels = [0.0, 0.0]
         self.output_levels = [0.0, 0.0]
@@ -89,6 +90,9 @@ class AudioEngine:
         self.memory_events: queue.SimpleQueue = queue.SimpleQueue()
         self.fossil_events: queue.SimpleQueue = queue.SimpleQueue()   # SD-C
         self.memory_node: int | None = None
+        # PRISM's band meters (PR-A): eight source levels then eight output levels, 0-1.
+        self.prism_levels: tuple = (0.0,) * 16
+        self.prism_time = 0.0
         self._sample_nodes: set[int] = set()
         audio = config["audio"]
         # First private audio bus comes after the hardware output and input buses.
@@ -113,6 +117,7 @@ class AudioEngine:
         self.client.add_handler("/done", self._on_done)
         self.client.add_handler("/n_end", self._on_node_end)
         self.client.add_handler("/biome/sed", self._on_memory)
+        self.client.add_handler("/biome/prism", self._on_prism)
         if self.client.request("/notify", (1,), "/done", 2.0,
                                match=lambda p: p and p[0] == "/notify") is None:
             raise RuntimeError("The audio server did not accept BIOME as a client.")
@@ -125,7 +130,8 @@ class AudioEngine:
         self.meter_node = next(self._node_ids)
         self.client.send("/s_new", "biome_input", self.meter_node, 0, OUTPUT_GROUP,
                          "input_bus", self.input_bus, "mix_bus", self.mix_bus,
-                         "gain", db_to_amp(self.input_gain_db), "dry", self._dry_amp())
+                         "gain", db_to_amp(self.input_gain_db), "dry", self._dry_amp(),
+                         "mode", self.input_mode)
         # Shared effects (2E): at the head of the output group, before the input stage,
         # so dry monitoring stays dry; master stays last.
         self.fx_node = next(self._node_ids)
@@ -159,7 +165,7 @@ class AudioEngine:
 
     # Instrument lanes (BG-A, AD-49) --------------------------------------------
 
-    LANES = 4      # front, background, and (0.7.0a6) the two they bleed into on a scene change
+    LANES = 10     # 0.10.0a11: five instruments at once, and five more lanes so a scene can crossfade into five others
 
     def lane(self, index: int) -> "LaneEngine":
         """The engine as instrument `index`'s lane sees it: the same in every way, except
@@ -196,6 +202,13 @@ class AudioEngine:
         if self.client and self.meter_node is not None:
             self.client.send("/n_set", self.meter_node, "gain", db_to_amp(self.input_gain_db),
                              "dry", self._dry_amp())
+
+    def set_input_mode(self, mode: int) -> None:
+        """How the two hardware inputs become the stereo input: 0 as stereo (1 left, 2 right), 1 input 1 on
+        both sides, 2 input 2 on both sides, 3 both mixed on both sides, 4 automatic (one input alone plays on both)."""
+        self.input_mode = int(clamp(int(mode), 0, 4))
+        if self.client and self.meter_node is not None:
+            self.client.send("/n_set", self.meter_node, "mode", self.input_mode)
 
     FX_RANGES = {"reverb": (0.0, 1.0), "delay": (0.0, 1.0), "size": (0.0, 1.0),
                  "time": (0.05, 2.0), "feedback": (0.0, 0.85)}
@@ -362,7 +375,21 @@ class AudioEngine:
     INSTRUMENT_SYNTHS["biome_res_modal_s"] = dict(INSTRUMENT_SYNTHS["biome_res_modal"],
                                                   buf=(100, 899), start=(0.0, 1.0),
                                                   slen=(0.03, 1.5), dry=(0.0, 1.0))
-    RESONANCE_SYNTHS = ("biome_res_modal", "biome_res_modal_s")
+    INSTRUMENT_SYNTHS["biome_res_modal_i"] = dict(INSTRUMENT_SYNTHS["biome_res_modal"],
+                                                  slen=(0.03, 1.5), dry=(0.0, 1.0))   # the live input as the strike
+    RESONANCE_SYNTHS = ("biome_res_modal", "biome_res_modal_s", "biome_res_modal_i")
+    # PRISM (PR-A): a source split into eight bands. Switches 0/1, levels 0-1 (the instrument
+    # combines level, mute and solo), positions -1 to 1; the SynthDef clamps the same ranges.
+    INSTRUMENT_SYNTHS["biome_prism"] = {
+        "s_sample": (0.0, 1.0), "s_live": (0.0, 1.0), "s_lens": (0.0, 1.0),
+        "lens_bus": (0, 4096),
+        **{f"s_lens{k}": (0.0, 1.0) for k in (2, 3, 4)}, **{f"lens_bus{k}": (0, 4096) for k in (2, 3, 4)}, "buf": (100, 899), "rate": (0.25, 2.0), "in_level": (0.0, 1.0),
+        "amp": (0.0, 1.0), "shift": (0.0, 1.0), "attack": (0.05, 30.0), "release": (0.05, 30.0),
+        **{f"g{i}": (0.0, 4.0) for i in range(1, 9)}, **{f"p{i}": (-1.0, 1.0) for i in range(1, 9)},
+        # PR-B: each band's operation (0 Original, 1 Freeze, 2 Stretch, 3 Pitch shift) and intensity
+        **{f"op{i}": (0, 7) for i in range(1, 9)}, **{f"it{i}": (0.0, 1.0) for i in range(1, 9)},
+        # PR-C: each band's movement (Pulse rate, Scatter pitch stray, Regenerate delay) and the tempo
+        **{f"mv{i}": (0.0, 1.0) for i in range(1, 9)}, "tempo": (30.0, 240.0)}
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -400,8 +427,8 @@ class AudioEngine:
                 del self._synth_defs[old]
         if synthdef == "biome_sed_layer":          # SD-D: also onto the resample bus
             args += ["fb_bus", self.resample_bus]
-        elif synthdef in self.RESONANCE_SYNTHS:    # RS-C: it may listen to the live input
-            args += ["in_bus", self.input_bus]
+        elif synthdef in self.RESONANCE_SYNTHS or synthdef == "biome_prism":
+            args += ["in_bus", self.input_bus]      # RS-C, PR-A: it may listen to the live input
         self.client.send_bundle(self.latency + at, [
             ("/s_new", synthdef, node, 0, SOURCES_GROUP, "out", self.mix_bus,
              "clock_bus", self.CLOCK_BUS, *args)])
@@ -616,10 +643,14 @@ class AudioEngine:
     def memory_stop(self, node: int, buf: int) -> None:
         """Stop writing and free the memory (the buffer a moment later, so nothing that
         reads it is cut off mid-block)."""
-        if node == self.memory_node:
+        current = node == self.memory_node
+        if current:
             self.memory_node = None
         self.client.send("/n_free", int(node))
-        self.client.send_bundle(self.latency + 0.25, [("/b_free", int(buf)), ("/b_free", int(buf) - 1)])
+        if current or self.memory_node is None:
+            self.client.send_bundle(self.latency + 0.25, [("/b_free", int(buf)), ("/b_free", int(buf) - 1)])
+        # 0.10.0a12: an old memory ending after a newer one started must not free the buffers the new one writes
+        # (both use the same pair): that left SEDIMENT unable to sample after a scene change.
 
     def memory_frames_per_second(self) -> float:
         return float(self.server.sample_rate or self.config["audio"]["sample_rate"])
@@ -670,6 +701,12 @@ class AudioEngine:
         if len(params) >= 5 and self.memory_node is not None and int(params[0]) == self.memory_node:
             self.memory_events.put((float(params[2]), float(params[3]), float(params[4]),
                                     time.monotonic()))
+
+    def _on_prism(self, _address: str, params: list) -> None:
+        # SendReply params: node id, reply id, then 8 source and 8 output band levels.
+        if len(params) >= 18:
+            self.prism_levels = tuple(max(0.0, min(1.0, float(v))) for v in params[2:18])
+            self.prism_time = time.monotonic()
 
     # Replies from scsynth --------------------------------------------------
 

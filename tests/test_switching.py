@@ -82,9 +82,9 @@ class SwitchingTests(unittest.TestCase):
         self.assertFalse(self.s.switching)
         self.assertEqual(self.s.instrument.id, "prism")
         self.assertEqual(len(self.engine.of("kill")), 2, "long release tails ended after the fade")
-        self.assertEqual(self.s.params.ids(), ["master.volume", "input.gain", "input.dry", "bed.level", "bed.fade"])
-        self.assertEqual(len(set(self.pad_leds().values())), 1, "placeholder shows one dim colour")
-        self.assertNotEqual(set(self.pad_leds().values()), {(0, 0, 0)})
+        self.assertTrue({"master.volume", "input.gain", "input.dry", "bed.level", "bed.fade",
+                         "prism.level"} <= set(self.s.params.ids()))
+        self.assertNotEqual(set(self.pad_leds().values()), {(0, 0, 0)}, "PRISM lights its bands")
 
     def test_parameters_are_kept_and_master_volume_is_shared(self):
         self.s.set_from_screen("voice.cutoff", 3000)
@@ -135,21 +135,20 @@ class SwitchingTests(unittest.TestCase):
         self.assertTrue(self.s.selector_open)
         self.s.handle(ev(LPP, "press", "top_2", 127))    # ► moves the cursor off it
         leds = self.pad_leds()
-        row = [leds[(x, 0)] for x in range(8)]
+        row = [leds[(x, 7)] for x in range(8)]
         self.assertEqual(row[0], (47, 79, 75), "current instrument brightest, own colour")
         self.assertNotEqual(row[1], (0, 0, 0))
         self.assertEqual(row[6:], [(0, 0, 0)] * 2)
-        self.assertEqual(leds[(0, 7)], (0, 0, 0), "other rows dark")
+        self.assertEqual(leds[(7, 0)], (0, 0, 0), "the top row is dark")
         driver = self.midi.driver(LPP)
         self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_8")], (100, 110, 100))
         self.press(4, 4)                                 # not the selector row: nothing
         self.assertEqual(len(self.engine.of("on")), 1)
         self.s.handle(ev(LPP, "release", "pad", 0, 0, 7))
         self.assertEqual(len(self.engine.of("off")), 1, "a held pad still releases")
-        self.press(2, 0)                                 # SEDIMENT
-        self.assertFalse(self.s.selector_open)
-        self.assertTrue(self.s.switching)
-        self.advance(1.1)
+        self.press(2, 7)                                 # SEDIMENT: a tap starts it (0.10.0), the page stays open
+        self.assertTrue(self.s.selector_open)
+        self.assertFalse(self.s.switching)
         self.assertEqual(self.s.instrument.id, "sediment")
 
     def button(self, control):
@@ -176,13 +175,12 @@ class SwitchingTests(unittest.TestCase):
         pulse = set()
         for _ in range(6):
             self.advance(0.2)
-            pulse.add(self.pad_leds()[(self.s.nav.cursor, 0)])
+            pulse.add(self.pad_leds()[(self.s.nav.cursor, 7)])
         self.assertGreater(len(pulse), 2, "the cursor pad pulses")
         self.assertFalse(self.s.switching, "moving alone does not switch")
-        self.button("top_3")                             # OK
-        self.assertFalse(self.s.selector_open)
-        self.assertTrue(self.s.switching)
-        self.advance(1.1)
+        self.button("top_3")                             # OK: starts it (0.10.0), the page stays open
+        self.assertTrue(self.s.selector_open)
+        self.assertFalse(self.s.switching)
         self.assertEqual(self.s.instrument.id, self.s.choices[2].id)
 
     def test_back_and_page_buttons(self):
@@ -223,8 +221,8 @@ class SwitchingTests(unittest.TestCase):
             if m.type == "sysex":
                 changed[m.data[7]] = tuple(m.data[8:11])
         driver = self.midi.driver(LCX)
-        for strip in range(8):                           # the test voice's encoder lights
-            self.assertEqual(changed.get(driver.led_index("encoder", strip, 0)), (0, 0, 0))
+        for strip in range(8):                           # the test voice's lights: PRISM sets its own
+            self.assertIsNotNone(changed.get(driver.led_index("encoder", strip, 0)))
 
     def test_shutdown_and_audio_restart_during_a_switch(self):
         self.press(0, 7)
@@ -254,8 +252,9 @@ class ControlThreadSwitchTests(unittest.TestCase):
             self.assertTrue(wait_for(lambda: c.snapshot().instrument == "PRISM"))
             snap = c.snapshot()
             self.assertFalse(snap.selector_open or snap.switching)
-            self.assertEqual([p.id for p in snap.params], ["master.volume", "input.gain", "input.dry", "bed.level", "bed.fade"])
-            self.assertTrue(snap.visual.get("placeholder"))
+            ids = [p.id for p in snap.params]
+            self.assertTrue({"master.volume", "prism.level", "prism.band_1"} <= set(ids))
+            self.assertTrue(snap.visual.get("prism"))
         finally:
             c.stop()
 
@@ -308,7 +307,7 @@ class HomeScreenTests(unittest.TestCase):
         self.assertIs(w.pages.currentWidget(), w.system)
         self.assertTrue(self.until(lambda: self.control.snapshot().page == "system"))
 
-    def test_choose_a_placeholder_and_come_back(self):
+    def test_choose_prism_and_come_back(self):
         from PySide6.QtCore import Qt
         from PySide6.QtTest import QTest
         w = self.window
@@ -318,18 +317,18 @@ class HomeScreenTests(unittest.TestCase):
         for tile in w.home.tiles.values():
             self.assertGreaterEqual(tile.height(), 88, "large touch targets")
         QTest.mouseClick(w.home.tiles["prism"], Qt.LeftButton)
-        self.assertTrue(self.until(lambda: w.home_button.text == "PRISM"
-                                   and w.pages.currentWidget() is w.play_page))
-        self.assertEqual(list(w.sliders), ["master.volume"], "input bars are on the System page")
-        self.assertTrue(self.until(lambda: w.picture.visual.get("placeholder")), "picture says so")
-        w.toggle_controls()
-        self.assertTrue(w.notice.isVisibleTo(w))
-        w.toggle_controls()
-        self.assertFalse(w.note.isVisibleTo(w), "no hold-to-play note for a placeholder")
+        self.assertTrue(self.until(lambda: w.home_button.text.startswith("PRISM")))
+        w._show_page(None)                               # (a tap starts it and the page stays for mixing)
+        self.assertTrue(self.until(lambda: w.pages.currentWidget() is w.play_page))
+        self.assertIn("master.volume", w.sliders)
+        self.assertTrue(self.until(lambda: w.picture.visual.get("prism")), "PRISM draws its bands")
+        self.assertFalse(w.note.isVisibleTo(w), "no hold-to-play note for PRISM")
         QTest.mouseClick(w.home_button, Qt.LeftButton)
         self.assertTrue(self.until(lambda: w.pages.currentWidget() is w.home))
-        QTest.mouseClick(w.home.tiles["test_voice"], Qt.LeftButton)
-        self.assertTrue(self.until(lambda: w.home_button.text == "Test voice"))
+        QTest.mouseClick(w.home.tiles["test_voice"], Qt.LeftButton)      # it plays behind: a tap stops it
+        self.assertTrue(self.until(lambda: w.home_button.text == "PRISM"))
+        self.control.command("select_instrument", "test_voice")
+        self.assertTrue(self.until(lambda: w.home_button.text.startswith("Test voice")))
         self.assertEqual(len(w.sliders), 10)
         self.assertTrue(w.note.isVisibleTo(w))
         self.assertGreaterEqual(w.sliders["voice.cutoff"].height(), 44)

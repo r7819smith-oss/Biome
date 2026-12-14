@@ -60,6 +60,10 @@ class SystemPage(QWidget):
         self.keep_alive = TouchButton("Scenes keep what's alive: off", theme.ACCENT,
                                       checkable=True, on_text="Scenes keep what's alive: on")
         self.keep_alive.toggled.connect(lambda on: self.control.command("scene_keep_alive", on))
+        # 0.10.0 (Roy: the UMC22 with one source sounded mono): how the two inputs become stereo
+        self.input_mode = TouchButton("Line in: automatic", theme.ACCENT)
+        self.input_mode.clicked.connect(self._next_input_mode)
+        self._input_mode_now = 4
         self.input_note = QLabel("Dry monitoring sends the inputs straight to the outputs. "
                                  "With speakers this can feed back: use headphones.")
         self.input_note.setWordWrap(True)
@@ -113,6 +117,8 @@ class SystemPage(QWidget):
             left.addWidget(slider, 2 + i // 2, i % 2)
         row = 2 + (len(sliders) + 1) // 2
         left.addWidget(self.keep_alive, row, 0, 1, 2)
+        row += 1
+        left.addWidget(self.input_mode, row, 0, 1, 2)
         row += 1
         left.addWidget(self.input_note, row, 0, 1, 2)
         left.addWidget(self.picture, row + 1, 0)
@@ -282,6 +288,7 @@ class SystemPage(QWidget):
             w.set_scale(scale)
         self.picture.set_scale(scale)
         self.keep_alive.set_scale(scale)
+        self.input_mode.set_scale(scale)
         self.rate.set_scale(scale)
         self.output.set_scale(scale)
         self.input_dev.set_scale(scale)
@@ -405,10 +412,22 @@ class SystemPage(QWidget):
         if self.update_note.text() != joined:
             self.update_note.setText(joined)
 
+    INPUT_MODE_TEXT = ("Line in: inputs 1+2 as stereo", "Line in: input 1 on both sides",
+                       "Line in: input 2 on both sides", "Line in: inputs 1+2 mixed",
+                       "Line in: automatic (one input plays on both sides)")
+
+    def _next_input_mode(self) -> None:
+        self.control.command("input_mode", (self._input_mode_now + 1) % 5)
+
     def show_snapshot(self, snap) -> None:
         self._show_web()
         self.show_update()
         self.keep_alive.set_checked(bool(getattr(snap, "scene_keep_alive", False)))
+        self._input_mode_now = int(getattr(snap, "input_mode", 4))
+        text = self.INPUT_MODE_TEXT[self._input_mode_now]
+        if self.input_mode.text != text:
+            self.input_mode.text = self.input_mode.on_text = text
+            self.input_mode.update()
         self._outputs = tuple(getattr(snap, "outputs", ()))
         if not self._output_timer.isActive():        # not in the middle of choosing
             self._output_pick = getattr(snap, "output_choice", None)
@@ -432,6 +451,8 @@ class SystemPage(QWidget):
             f"Memory (peak): {snap.memory_mb:.0f} MB; internal errors: {snap.internal_errors}",
             f"Controllers: {connected}" + (f"; not found: {', '.join(missing)}" if missing else ""),
         ]
+        if getattr(snap, "audio_warning", ""):
+            lines.insert(1, "WARNING: " + snap.audio_warning)
         if snap.midi_error:
             lines.append(f"MIDI: {snap.midi_error}")
         self.info.setText("\n".join(lines))

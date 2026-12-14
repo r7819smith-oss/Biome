@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .parameters import SHARED_PARAMETER_IDS
+from .session import PLAYERS_MAX_DSP
 
 FORMAT = "biome-scenes"
 VERSION = 1
@@ -55,6 +56,10 @@ class Scene:
     keep_alive: bool = False
     front_state: dict = field(default_factory=dict)
     bed_state: dict = field(default_factory=dict)
+    # 0.10.0 (mixer): the other instruments playing, [{"id", "values", "samples", "state", "db"}], and every player's
+    # mixer state {id: {"db", "mute", "solo"}}. Settings only: an extra's living state is not kept.
+    extras: list = field(default_factory=list)
+    mix: dict = field(default_factory=dict)
 
     def to_json(self) -> dict:
         return {"name": self.name, "front": self.front, "front_values": self.front_values,
@@ -62,7 +67,7 @@ class Scene:
                 "bed_values": self.bed_values, "bed_samples": self.bed_samples,
                 "bed_level": self.bed_level, "saved": self.saved,
                 "keep_alive": self.keep_alive, "front_state": self.front_state,
-                "bed_state": self.bed_state}
+                "bed_state": self.bed_state, "extras": self.extras, "mix": self.mix}
 
     @staticmethod
     def from_json(data) -> "Scene | None":
@@ -91,7 +96,32 @@ class Scene:
                      saved=str(data.get("saved", "")),
                      keep_alive=data.get("keep_alive") is True,
                      front_state=data["front_state"] if isinstance(data.get("front_state"), dict) else {},
-                     bed_state=data["bed_state"] if isinstance(data.get("bed_state"), dict) else {})
+                     bed_state=data["bed_state"] if isinstance(data.get("bed_state"), dict) else {},
+                     extras=_clean_extras(data.get("extras")), mix=_clean_mix(data.get("mix")))
+
+
+def _clean_extras(raw) -> list:
+    out = []
+    for item in raw if isinstance(raw, list) else []:
+        if isinstance(item, dict) and isinstance(item.get("id"), str):
+            out.append({"id": item["id"],
+                        "values": {str(k): float(v) for k, v in (item.get("values") or {}).items()
+                                   if isinstance(v, (int, float)) and not isinstance(v, bool)},
+                        "samples": {str(k): v for k, v in (item.get("samples") or {}).items()
+                                    if isinstance(v, str) and v},
+                        "state": item["state"] if isinstance(item.get("state"), dict) else {},
+                        "db": float(item["db"]) if isinstance(item.get("db"), (int, float)) else 0.0})
+    return out[:4]
+
+
+def _clean_mix(raw) -> dict:
+    out = {}
+    for iid, m in (raw.items() if isinstance(raw, dict) else []):
+        if isinstance(m, dict):
+            db = m.get("db", 0.0)
+            out[str(iid)] = {"db": float(db) if isinstance(db, (int, float)) and not isinstance(db, bool) else 0.0,
+                             "mute": m.get("mute") is True, "solo": m.get("solo") is True}
+    return out
 
 
 def clean_name(name, fallback: bool = False) -> str:
@@ -199,6 +229,10 @@ class SceneStore:
 
 # Capture -----------------------------------------------------------------------------
 
+def scene_mix(scene) -> dict:
+    return scene.mix if isinstance(scene.mix, dict) else {}
+
+
 def capture(session, name: str) -> Scene:
     """The rig as it is now. Refuses while instruments are changing over, because the
     pair is not settled."""
@@ -216,6 +250,14 @@ def capture(session, name: str) -> Scene:
         scene.bed_values = _registry_values(session, bed)
         scene.bed_samples = dict(bed.sample_choices() or {})
         scene.bed_level = float(session.params.value("bed.level"))
+    for inst in session.extras:                       # 0.10.0: the other instruments playing
+        scene.extras.append({"id": type(inst).id, "values": _registry_values(session, inst),
+                             "samples": dict(inst.sample_choices() or {}),
+                             "state": _state(inst),        # MYCELIUM's organisms, ORBITAL's objects: without them an extra is silent
+                             "db": float(session.mix_of(type(inst).id)["db"])})
+    for inst in session.players():
+        m = session.mix_of(type(inst).id)
+        scene.mix[type(inst).id] = {"db": float(m["db"]), "mute": bool(m["mute"]), "solo": bool(m["solo"])}
     return scene
 
 
@@ -307,6 +349,12 @@ class ScenePlayer:
         self.dip_until = 0.0
         self.expect: dict = {}              # how many living things the scene brought back
         self.checks: list = []              # when to look again
+        self.pending_extras: list = []      # 0.10.0: the scene's extra instruments still to start
+        self.skipped: list = []             # 0.10.0: extras the scene could not start
+        self.kept_extras: list = []         # 0.10.0a10: (instrument, scene item) playing in both scenes
+        self.extra_glides: dict = {}        # (instrument id, parameter id) -> (param, instrument, start, target, exact)
+        self.extras_since = 0.0
+        self.extras_started = 0
 
     @property
     def busy(self) -> bool:
@@ -317,8 +365,12 @@ class ScenePlayer:
         self.cancel()
 
     def cancel(self) -> None:
+        self.session._scene_roles = False
+        self.pending_extras = []
         self._undip()
         self.phase, self.scene, self.ops, self.glides = "idle", None, [], {}
+        self.kept_extras, self.extra_glides = [], {}
+        self.kept_extras, self.extra_glides = [], {}
 
     def _undip(self) -> None:
         """Let any lane held silent for a fade come back (a recall was replaced or ended)."""
@@ -338,15 +390,63 @@ class ScenePlayer:
         except SceneError as exc:
             self.log(str(exc))
             return False
+        # 0.10.0: the scene as a whole must fit the computer. Checked before anything is stopped, from what the
+        # instruments cost, because the load meter still counts instruments that are fading out.
+        by_id = {c.id: c for c in s.choices}
+        wanted = [scene.front] + ([scene.bed] if scene.bed else []) + [x["id"] for x in scene.extras]
+        cost = sum(float(getattr(by_id[i], "dsp_cost", 8.0)) for i in wanted if i in by_id)
+        if cost >= PLAYERS_MAX_DSP:
+            self.log(f"Scene {index + 1} needs about {cost:.0f}% of the computer (limit {PLAYERS_MAX_DSP:.0f}%); "
+                     "it was not recalled and nothing was stopped.")
+            return False
         self._undip()
+        # 0.10.0a10 (Roy: scenes should crossfade, not fade out then in): an extra the scene has too keeps its
+        # lane and playing, and its settings glide (a lane is not needed twice). Only the others leave, and the
+        # scene's other extras start as lanes free up. An instrument whose living things the scene restores
+        # (keep what's alive) is started fresh, so its things can be put in.
+        self.kept_extras = []
+        for item in scene.extras:
+            old = next((x for x in s.extras if type(x).id == item["id"]), None)
+            restart = bool(self.keep_alive and item.get("state") and getattr(type(old), "has_living_state", True)
+                           and getattr(type(old), "can_blend", False))     # (a copy that cannot run twice is kept)
+            if old is not None and not restart:
+                self.kept_extras.append((old, item))
+        self.fade = max(0.5, float(s.swap_fade()))
+        # An extra the scene wants in the front or background comes up into that role (it must not be stopped
+        # and started again: SEDIMENT would lose its held samples and its memory), unless it is an instrument
+        # that can run twice and has living things to put back.
+        into_role = [x for x in s.extras if type(x).id in (scene.front, scene.bed)
+                     and not (getattr(type(x), "can_blend", False) and getattr(type(x), "has_living_state", True))]
+        leaving = [type(x).id for x in s.extras if x not in [o for o, _ in self.kept_extras] and x not in into_role]
+        if s.extras:                                  # 0.10.0a11: the others sound on and fade out over the Swap fade
+            s.crossfade_extras_out(keep=[o for o, _ in self.kept_extras] + into_role, fade=self.fade)
+        s._scene_roles = True
+        kept_ids = {type(o).id for o, _ in self.kept_extras}
+        self.pending_extras = [x for x in scene.extras if x["id"] not in kept_ids]
+        self.skipped = []
+        self.extras_since = 0.0
+        self.extras_started = 0
         self.before = (s.instrument, s.bed)
         self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
         self.blended = False
         self.try_blend = bool(self.allow_blend and self.keep_alive and (scene.front_state or scene.bed_state))
-        self.fade = max(0.5, float(s.swap_fade()))
         self.phase = "roles"
         self.log(f"Scene {index + 1}: {scene.name}" + (f" (over {self.fade:g} s)" if
                                                        ops or scene.front_values else ""))
+        # 0.10.0a11: say which way each part goes, so a recall that does not crossfade can be understood.
+        how = []
+        if self.kept_extras:
+            how.append("keep playing and glide: " + ", ".join(type(o).id for o, _ in self.kept_extras))
+        if leaving:
+            how.append("fade out over the Swap fade: " + ", ".join(leaving))
+        if self.pending_extras:
+            how.append("start fresh: " + ", ".join(x["id"] for x in self.pending_extras))
+        how.append("front and background: " + (
+            "blend (old and new overlap)" if self.try_blend else
+            ("change instruments: " + ", ".join(" ".join(str(x) for x in o[:2]) for o in ops) if ops else
+             "stay and glide" + (", then dip to bring back what was alive" if self.keep_alive and
+                                 (scene.front_state or scene.bed_state) else ""))))
+        self.log("  Recall path: " + "; ".join(how) + ".")
         return True
 
     def tick(self, now: float) -> bool:
@@ -356,13 +456,16 @@ class ScenePlayer:
         if self.phase == "roles":
             if s.switching:
                 return True                          # a role change is still fading
+            if self.try_blend and s._fading_out:
+                return True                          # the old extras are still leaving: their lanes must be free first
             if self.try_blend:
                 self.try_blend = False
-                if s.blend_to(self.scene.front, self.scene.bed, self.fade, self.scene.bed_level):
+                if s.blend_to(self.scene.front, self.scene.bed, self.fade, self.scene.bed_level,
+                              extras=len(self.scene.extras)):
                     self.ops, self.blended = [], True
                 else:
-                    self.log("Not blending (an instrument cannot run twice, no free lane, or "
-                             "the computer is busy): the old sound fades out, then the new.")
+                    self.log(f"Not blending: {s.blend_refused or 'it could not be done'}. "
+                             "The old sound fades out, then the new.")
             if self.ops:
                 op = self.ops.pop(0)
                 if op[0] == "stop":
@@ -398,9 +501,10 @@ class ScenePlayer:
         if not self.keep_alive or self.blended or not hasattr(e, "set_lane_amp"):
             return False
         todo = []
-        if scene.front_state and s.instrument is self.before[0]:
+        if scene.front_state and s.instrument is self.before[0] and getattr(s.instrument, "has_living_state", True):
             todo.append(s.instrument)
-        if scene.bed_state and s.bed is not None and s.bed is self.before[1]:
+        if scene.bed_state and s.bed is not None and s.bed is self.before[1] and \
+                getattr(s.bed, "has_living_state", True):
             todo.append(s.bed)
         lanes = [i.host.lane for i in todo if hasattr(i.host, "lane")]
         if not lanes:
@@ -424,6 +528,7 @@ class ScenePlayer:
 
     def _apply(self, now: float) -> None:
         s, scene = self.session, self.scene
+        s._scene_roles = False
         if type(s.instrument).id != scene.front or \
                 (type(s.bed).id if s.bed is not None else None) != scene.bed:
             self.log("The instruments changed during the scene; the scene stopped.")
@@ -432,32 +537,40 @@ class ScenePlayer:
         if self.keep_alive and not (scene.front_state or scene.bed_state):
             self.log(f"Scene {self.index + 1} was saved before 'Keep what's alive' existed, so "
                      "nothing alive is stored in it: save it again to capture what is alive now.")
-        front_alive = bool(self.keep_alive and scene.front_state)
-        bed_alive = bool(self.keep_alive and scene.bed_state and s.bed is not None)
+        front_living = getattr(s.instrument, "has_living_state", True)    # PRISM: settings only, they glide
+        bed_living = getattr(s.bed, "has_living_state", True) if s.bed is not None else True
+        front_alive = bool(self.keep_alive and scene.front_state and front_living)
+        bed_alive = bool(self.keep_alive and scene.bed_state and s.bed is not None and bed_living)
         # GIG-C (0.7.0a4): what comes back lives in the world it was saved in, so the
         # settings of an instrument whose living things return are set at once, before
         # they return; gliding them let the old settings (a low population limit, a
         # short "sun absorbs after") act on the returning things first.
         s.apply_values(scene.front_values, 0.0 if front_alive else self.fade)
         s.instrument.use_samples(scene.front_samples)
-        if front_alive:
+        if front_alive or (self.keep_alive and scene.front_state and not front_living):
             s.instrument.restore_state(scene.front_state)
         self.expect = {"front": self._alive_count(s.instrument) if front_alive else None,
                        "bed": None}
         if s.bed is not None:
             reg = s.registry_for(type(s.bed))
             keep = getattr(s.bed, "not_in_presets", ())
+            take = getattr(s.bed, "take_step_glide", None)
+            taken = take({pid: scene.bed_values.get(pid, reg[pid].default) for pid in reg.ids()},
+                         0.0 if bed_alive else self.fade, now) if take else set()
+            smooth = getattr(s.bed, "smooth_steps", ())
             for pid in reg.ids():
-                if pid in SHARED_PARAMETER_IDS or pid in keep:
+                if pid in SHARED_PARAMETER_IDS or pid in keep or pid in taken:
                     continue
                 p = reg[pid]
                 target = p._clean(float(scene.bed_values.get(pid, p.default)))
-                if p.step or target == p.value or bed_alive:
+                if (p.step and pid not in smooth) or target == p.value or bed_alive:
                     if p.set(target):
                         s.bed.parameter_changed(pid)
                 else:
                     self.glides[pid] = (p, p.normalized(), p.normalized(target), target)
             s.bed.use_samples(scene.bed_samples)
+            if self.keep_alive and scene.bed_state and not bed_living:
+                s.bed.restore_state(scene.bed_state)
             if bed_alive:
                 s.bed.restore_state(scene.bed_state)
                 self.expect["bed"] = self._alive_count(s.bed)
@@ -469,6 +582,8 @@ class ScenePlayer:
                 else:
                     s._glide["bed.level"] = (lvl.normalized(), lvl.normalized(target), now,
                                              self.fade, target)
+        self._glide_kept_extras(now)
+        self._apply_mix(scene)
         self._lanes_back()
         self.t0 = now
         self.phase = "gliding"
@@ -511,8 +626,94 @@ class ScenePlayer:
                 self.log(f"After the scene: fewer alive than saved ({', '.join(lost)}; saved "
                          + ", ".join(str(p[1]) for p in parts) + ").")
 
+    def _apply_mix(self, scene) -> None:
+        """0.10.0: the mixer as it was saved; levels glide over the Swap fade (the background one is bed.level)."""
+        s = self.session
+        changed = False
+        for iid, m in scene.mix.items():
+            have = s.mix_of(iid)
+            new = {"mute": bool(m["mute"]), "solo": bool(m["solo"])}
+            if not (s.bed is not None and type(s.bed).id == iid):
+                new["db"] = float(m["db"])
+            if any(have[k] != v for k, v in new.items()):
+                have.update(new)
+                changed = True
+        if changed and not self.dipped:                # (a dip brings the lanes back itself, over half the fade)
+            s._role_fade = self.fade
+            try:
+                s._apply_lanes()
+            finally:
+                s._role_fade = None
+        s.nav.changed()
+
+    def _glide_kept_extras(self, now: float, pairs=None) -> None:
+        """The scene's settings for an extra that was already playing: they glide over the Swap fade."""
+        s = self.session
+        for inst, item in (self.kept_extras if pairs is None else pairs):
+            if inst not in s.extras:
+                continue
+            reg = s.registry_for(type(inst))
+            keep = getattr(inst, "not_in_presets", ())
+            targets = {pid: item["values"].get(pid, reg[pid].default) for pid in reg.ids()}
+            take = getattr(inst, "take_step_glide", None)
+            taken = take(targets, self.fade, now) if take else set()
+            smooth = getattr(inst, "smooth_steps", ())
+            for pid in reg.ids():
+                if pid in SHARED_PARAMETER_IDS or pid in keep or pid in taken:
+                    continue
+                p = reg[pid]
+                target = p._clean(float(targets[pid]))
+                if (p.step and pid not in smooth) or target == p.value:
+                    if p.set(target):
+                        inst.parameter_changed(pid)
+                else:
+                    self.extra_glides[(type(inst).id, pid)] = (p, inst, p.normalized(), p.normalized(target), target)
+            if item.get("samples"):
+                inst.use_samples(item["samples"])
+
+    def _start_extras(self, now: float) -> None:
+        s = self.session
+        by_id = {c.id: c for c in s.choices}
+        # 0.10.0a12 (Roy: DSP peaks at 60% in a scene change): the scene's new instruments start one after
+        # another across the Swap fade, not all in the same moment.
+        gap = min(3.0, self.fade / (len(self.scene.extras) + 1))
+        for item in list(self.pending_extras):
+            cls = by_id.get(item["id"])
+            playing = next((x for x in s.extras if type(x).id == item["id"]), None)
+            if playing is not None:                  # already there (a role change left it as an extra)
+                self.pending_extras.remove(item)
+                self.kept_extras.append((playing, item))
+                self._glide_kept_extras(now, [(playing, item)])
+                continue
+            if now - self.extras_since < self.extras_started * gap:
+                break
+            why = None if cls is not None else f"{item['id']} is not here"
+            if cls is not None:
+                have = s.mix_of(cls.id)
+                if cls.id in scene_mix(self.scene):
+                    have["db"] = scene_mix(self.scene)[cls.id]["db"]
+                else:
+                    have["db"] = item["db"]
+                why = s.add_extra(cls, item["values"], item["samples"], fade=self.fade, force=True)
+                if why is None and self.keep_alive and item.get("state") and \
+                        getattr(cls, "has_living_state", True):
+                    s.extras[-1].restore_state(item["state"])    # the organisms / objects it had
+            # a lane can be held by the old sound for the whole fade: wait for it, however long the fade is
+            waiting = why is not None and "lane" in why and now - self.extras_since <= self.fade + 20.0
+            if why is None:
+                self.extras_started += 1
+            if not waiting:
+                self.pending_extras.remove(item)
+                if why is not None:
+                    self.skipped.append(item["id"])
+                    self.log(f"The scene could not start {item['id']} as an extra: {why}.")
+
     def _advance(self, now: float) -> None:
         s = self.session
+        if self.pending_extras:
+            if not self.extras_since:
+                self.extras_since = now
+            self._start_extras(now)
         if s.bed is None or type(s.bed).id != self.scene.bed:
             self.glides = {}                         # the background changed: leave it be
         f = min(1.0, (now - self.t0) / self.fade)
@@ -524,6 +725,17 @@ class ScenePlayer:
                 value = p.from_normalized(start + (target - start) * f)
             if p.set(value) and s.bed is not None:
                 s.bed.parameter_changed(pid)
-        if f >= 1.0 and not self.glides and "bed.level" not in s._glide:
+        for key, (p, inst, start, target, exact) in list(self.extra_glides.items()):
+            done = f >= 1.0 or inst not in s.extras
+            if p.set(exact if done else p.from_normalized(start + (target - start) * f)) and inst in s.extras:
+                inst.parameter_changed(key[1])
+            if done:
+                del self.extra_glides[key]
+        if f >= 1.0 and not self.glides and not self.extra_glides and "bed.level" not in s._glide \
+                and not self.pending_extras:
+            wanted = 1 + (1 if self.scene.bed else 0) + len(self.scene.extras)
+            have = len(s.players())
+            self.log(f"Scene {self.index + 1}: {have} of {wanted} instruments playing" +
+                     (f" (could not start: {', '.join(self.skipped)})" if self.skipped else "") + ".")
             self.phase = "idle"
             self.scene = None

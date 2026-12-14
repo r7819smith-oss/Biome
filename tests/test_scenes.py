@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from biome.core.parameters import build_parameters
+from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
 from biome.core.session import PlaySession, load_mapping
 from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
@@ -129,6 +129,250 @@ class RecallTests(unittest.TestCase):
     def roles(self):
         return type(self.s.instrument).id, type(self.s.bed).id if self.s.bed else None
 
+    def test_a_scene_remembers_extras_and_the_mixer(self):
+        """0.10.0 (mixer): extras and the mixer come back; a scene without them stops them."""
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        self.s.select("resonance", keep=True)
+        self.settle(3)
+        self.assertEqual(len(self.s.players()), 4)
+        self.s.set_mix("resonance", db=-9.0)
+        self.s.set_mix("mycelium", mute=True)
+        scene = capture(self.s, "Four")
+        self.assertEqual([x["id"] for x in scene.extras], ["sediment", "mycelium"])
+        self.assertEqual(scene.mix["resonance"]["db"], -9.0)
+        self.assertTrue(scene.mix["mycelium"]["mute"])
+        again = Scene.from_json(json.loads(json.dumps(scene.to_json())))
+        self.assertEqual([x["id"] for x in again.extras], ["sediment", "mycelium"])
+        # a different rig, then back
+        for iid in ("sediment", "mycelium"):
+            self.s.stop_player(INSTRUMENTS[iid])
+        self.s.set_mix("resonance", db=0.0)
+        self.s.set_mix("mycelium", mute=False)
+        self.settle(3)
+        self.assertTrue(self.player.start(0, again))
+        self.run_until_done()
+        self.settle(2)
+        self.assertEqual({type(i).id for i in self.s.players()}, {"resonance", "orbital", "sediment", "mycelium"})
+        self.assertEqual(self.roles(), ("resonance", "orbital"))
+        self.assertEqual(self.s.mix_of("resonance")["db"], -9.0)
+        self.assertTrue(self.s.mix_of("mycelium")["mute"])
+        self.assertFalse(self.s._scene_roles)
+        # a scene with no extras stops the extras
+        plain = Scene("Plain", "resonance", bed="orbital")
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(3)
+        self.assertEqual({type(i).id for i in self.s.players()}, {"resonance", "orbital"})
+
+    def test_extras_come_back_as_saved_even_when_the_load_meter_is_high(self):
+        """0.10.0a7 (Roy: five instruments often dropped to two): the load meter still counts what is fading out,
+        so the guard must not skip a scene's extras; their settings come back as saved."""
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        self.s.select("resonance", keep=True)
+        self.settle(3)
+        pid = next(p for p in self.s.registry_for(INSTRUMENTS["sediment"]).ids() if p.startswith("sediment."))
+        reg = self.s.registry_for(INSTRUMENTS["sediment"])
+        reg[pid].set(reg[pid].from_normalized(0.8))
+        saved_value = reg[pid].value
+        scene = capture(self.s, "Four")
+        self.assertEqual({x["id"] for x in scene.extras}, {"sediment", "mycelium"})
+        self.assertEqual(next(x for x in scene.extras if x["id"] == "sediment")["values"][pid], saved_value)
+        plain = Scene("Plain", "resonance", bed="orbital")
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(3)
+        self.assertEqual(len(self.s.players()), 2)
+        reg[pid].set(reg[pid].default)
+        self.s.engine.dsp_avg = 58.0                      # the meter still counts the old sound
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.s.engine.dsp_avg = 0.0
+        self.settle(2)
+        self.assertEqual({type(i).id for i in self.s.players()}, {"resonance", "orbital", "sediment", "mycelium"})
+        self.assertEqual(reg[pid].value, saved_value, "settings as saved")
+        sed = next(i for i in self.s.extras if type(i).id == "sediment")
+        self.assertGreater(self.s.engine.lane_amps[sed.host.lane], 0.0, "and audible")
+
+    def test_five_instruments_come_back_with_a_long_fade_and_keep_alive_on(self):
+        """0.10.0a8 (Roy: still losing the setup): the bleed holds the old pair's lanes for the whole fade, so
+        the scene's extras used to give up after 6 s. Now a scene with extras that cannot bleed fades the ordinary way,
+        and an extra waits for its lane."""
+        for iid in ("sediment", "orbital", "resonance", "test_voice"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        scene = capture(self.s, "Five")
+        scene.front_state = {"x": 1}                      # something alive to bring back: the bleed is tried
+        plain = Scene("Plain", "mycelium", bed="resonance")
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(2)
+        self.assertEqual(len(self.s.players()), 2)
+        self.player.keep_alive = True
+        self.s.params["bed.fade"].set(20.0)
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done(limit=120.0)
+        self.settle(2)
+        self.assertEqual({type(i).id for i in self.s.players()}, {i["id"] for i in scene.extras} | {scene.front, scene.bed})
+        self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-6:])
+
+    def test_extras_in_both_scenes_keep_playing_and_glide_instead_of_fading_out_and_in(self):
+        """0.10.0a10 (Roy: scenes should crossfade): an extra the next scene also has keeps its lane and plays on;
+        only its settings move over the Swap fade, so five instruments never need seven lanes."""
+        for iid in ("sediment", "orbital", "resonance", "test_voice"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        a = capture(self.s, "A")
+        b = Scene.from_json(json.loads(json.dumps(a.to_json())))
+        extra = next(x for x in self.s.extras)
+        reg = self.s.registry_for(type(extra))
+        pid = next(i for i in reg.ids() if i not in SHARED_PARAMETER_IDS and not reg[i].step
+                   and i not in getattr(type(extra), "not_in_presets", ()) and reg[i].maximum > reg[i].minimum)
+        item = next(x for x in b.extras if x["id"] == type(extra).id)
+        item["values"][pid] = reg[pid].maximum if reg[pid].value < reg[pid].maximum else reg[pid].minimum
+        before = list(self.s.extras)
+        self.s.params["bed.fade"].set(10.0)
+        self.assertTrue(self.player.start(0, b))
+        lowest = 99
+        for _ in range(600):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+            lowest = min(lowest, len(self.s.players()))
+            if not self.player.busy:
+                break
+        self.assertEqual(lowest, 5, "no instrument went quiet while the scene changed")
+        self.assertEqual([id(x) for x in self.s.extras], [id(x) for x in before], "the same instruments played on")
+        self.assertAlmostEqual(reg[pid].value, item["values"][pid], places=3)
+
+    def test_five_instruments_overlap_with_five_others_while_the_old_ones_fade_out(self):
+        """0.10.0a11 (Roy: still fades out and in): with ten lanes the old five keep sounding, frozen, while the
+        scene's five start straight away on other lanes; nobody waits for the old ones to leave."""
+        e = self.s.engine
+        e.LANES, e.lane_buses, e.lane_amps = 10, tuple(10 + 2 * i for i in range(10)), [1.0] * 10
+        for iid in ("sediment", "orbital", "resonance", "test_voice"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        x = capture(self.s, "X")
+        x.front_state = {"x": 1}
+        self.s.select("mycelium", keep=True)           # another arrangement of the same five (SEDIMENT and the test voice cannot run twice: they stay)
+        self.settle(3)
+        self.assertEqual(len(self.s.players()), 5)
+        self.player.keep_alive = True
+        self.s.params["bed.fade"].set(20.0)
+        self.assertTrue(self.player.start(0, x))
+        most, five_at = 0, None
+        for _ in range(300):                           # 30 s
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+            most = max(most, len(self.s.players()) + len(self.s._blend_out))
+            if five_at is None and len(self.s.players()) == 5 and self.player.pending_extras == []:
+                five_at = self.now
+            if not self.player.busy:
+                break
+        self.assertGreater(most, 5, "old and new sounded together")
+        self.assertIsNotNone(five_at)
+        self.assertTrue(any("Recall path" in l for l in self.log))
+        self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-8:])
+        self.assertFalse(any("Not blending" in l for l in self.log), self.log[-8:])
+
+    def _sediment_extra_comes_up(self, keep_alive):
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        self.s.select("resonance", keep=True)             # sediment is now an extra
+        self.settle(3)
+        sed = next(i for i in self.s.extras if type(i).id == "sediment")
+        sed.fossils[0] = "a held sample"                  # something it holds
+        scene = Scene("Sediment behind", "orbital", bed="sediment")
+        if keep_alive:
+            scene.front_state = {"x": 1}                  # something alive: the bleed is tried
+        self.player.keep_alive = keep_alive
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done(limit=120.0)
+        self.settle(2)
+        self.assertIs(self.s.bed, sed, "the same SEDIMENT is now the background")
+        self.assertEqual(sed.fossils.get(0), "a held sample")
+        self.assertEqual([i for i in self.s.players() if type(i).id == "sediment"], [sed])
+
+    def test_sediment_keeps_its_held_samples_when_a_scene_moves_it_between_roles(self):
+        """0.10.0a12 (Roy: SEDIMENT lost its held samples and its ability to sample): an extra the scene wants in
+        the front or background is the same instrument coming up, not stopped and started again."""
+        self._sediment_extra_comes_up(False)
+
+    def test_sediment_keeps_its_held_samples_when_the_scene_bleeds_in(self):
+        self._sediment_extra_comes_up(True)
+
+    def test_new_extras_start_one_after_another_not_together(self):
+        """0.10.0a12 (Roy: DSP peaks about 60% in a scene change): the scene's new instruments are spread out."""
+        e = self.s.engine
+        e.LANES, e.lane_buses, e.lane_amps = 10, tuple(10 + 2 * i for i in range(10)), [1.0] * 10
+        for iid in ("sediment", "orbital", "resonance", "test_voice"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        five = capture(self.s, "Five")
+        plain = Scene("Plain", "mycelium", bed="resonance")
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(2)
+        self.s.params["bed.fade"].set(20.0)
+        self.assertTrue(self.player.start(0, five))
+        starts = []
+        seen = len(self.s.extras)
+        for _ in range(400):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+            if len(self.s.extras) > seen:
+                starts.append(self.now)
+            seen = len(self.s.extras)
+            if not self.player.busy:
+                break
+        self.assertGreaterEqual(len(starts), 2)
+        self.assertGreater(starts[-1] - starts[0], 2.0, "spread over time, not in one moment")
+
+    def test_mycelium_as_an_extra_comes_back_with_its_organisms(self):
+        """0.10.0a9 (Roy: it is MYCELIUM that keeps being lost): an extra MYCELIUM with no organisms is silent,
+        so a scene keeps and restores an extra's living state when "keep what's alive" is on."""
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)               # mycelium is now an extra
+        self.settle(3)
+        myc = next(i for i in self.s.extras if type(i).id == "mycelium")
+        myc.eco.plant((2, 2), 0, 0.8, 600.0)
+        myc.eco.plant((5, 5), 1, 0.6, 600.0)
+        scene = capture(self.s, "With a field")
+        saved = next(x for x in scene.extras if x["id"] == "mycelium")
+        self.assertEqual(len(saved["state"]["organisms"]), 2)
+        again = Scene.from_json(json.loads(json.dumps(scene.to_json())))
+        plain = Scene("Plain", "orbital", bed="sediment")
+        self.player.keep_alive = True
+        self.assertTrue(self.player.start(1, plain))
+        self.run_until_done()
+        self.settle(2)
+        self.assertEqual(len(self.s.players()), 2)
+        self.assertTrue(self.player.start(0, again))
+        self.run_until_done(limit=120.0)
+        self.settle(2)
+        back = next(i for i in self.s.extras if type(i).id == "mycelium")
+        self.assertEqual(len(back.eco.organisms), 2, "the field is back")
+        self.assertTrue(any("3 of 3 instruments playing" in l for l in self.log))
+
+    def test_a_scene_too_big_for_the_computer_is_refused_before_anything_stops(self):
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        self.settle(3)
+        before = {type(i).id for i in self.s.players()}
+        huge = Scene("Huge", "prism", bed="resonance", extras=[{"id": i, "values": {}, "samples": {}, "db": 0.0}
+                                                              for i in ("sediment", "orbital", "mycelium")])
+        INSTRUMENTS["prism"].dsp_cost, old = 50.0, INSTRUMENTS["prism"].dsp_cost
+        try:
+            self.assertFalse(self.player.start(2, huge))
+        finally:
+            INSTRUMENTS["prism"].dsp_cost = old
+        self.assertEqual({type(i).id for i in self.s.players()}, before)
+        self.assertTrue(any("was not recalled" in l for l in self.log))
+
     def test_capture_then_recall_restores_pair_values_and_level(self):
         self.s.set_from_screen("mycelium.density", 0.2) if "mycelium.density" in self.s.params else None
         self.s.select("orbital", keep=True)
@@ -158,6 +402,34 @@ class RecallTests(unittest.TestCase):
         bed_reg = self.s.registry_for(type(self.s.bed))
         for pid, value in scene.bed_values.items():
             self.assertAlmostEqual(bed_reg.value(pid), value, places=3, msg=pid)
+
+    def test_a_scene_brings_back_prism_with_its_bands_and_leaves_the_sources(self):
+        self.s.select("prism", keep=True)
+        self.settle(3)
+        self.assertEqual(self.roles(), ("prism", "mycelium"))
+        prism = self.s.instrument
+        self.s.set_from_screen("prism.op_3", 2)
+        self.s.set_from_screen("prism.it_3", 0.8)
+        self.s.set_from_screen("prism.lens", 1)
+        self.s.set_from_screen("prism.replace", 1)
+        self.s.set_from_screen("prism.keep", 0)
+        prism.muted = {5}
+        scene = capture(self.s, "Prism")
+        self.s.set_from_screen("prism.op_3", 0)
+        self.s.set_from_screen("prism.lens", 0)
+        self.s.set_from_screen("prism.replace", 0)
+        self.s.set_from_screen("prism.keep", 1)
+        prism.muted = set()
+        self.assertTrue(self.player.start(3, scene))
+        self.run_until_done()
+        self.settle(1)
+        prism = self.s.instrument
+        self.assertEqual(self.roles(), ("prism", "mycelium"))
+        v = self.s.params.value
+        self.assertEqual(v("prism.op_3"), 2)
+        self.assertEqual((v("prism.lens"), v("prism.replace"), v("prism.keep")), (0, 0, 1),
+                         "the sources are routing, like SEDIMENT's: scenes and presets leave them as they are")
+        self.assertAlmostEqual(v("prism.it_3"), 0.8, places=2)
 
     def test_a_scene_without_a_background_stops_it(self):
         self.s.select("orbital", keep=True)
@@ -344,7 +616,8 @@ class RecallTests(unittest.TestCase):
         self.assertEqual(len(lanes), 4, "four different lanes")
         self.assertEqual(e.lane_amps[old_front.host.lane], 0.0)       # fading out...
         self.assertEqual(e.lane_lags[old_front.host.lane], fade)
-        self.assertEqual(e.lane_amps[new_front.host.lane], 1.0)       # ...while these fade in
+        self.assertAlmostEqual(e.lane_amps[new_front.host.lane],
+                               10 ** (float(getattr(new_front, "level_trim_db", 0.0)) / 20))   # ...while these fade in
         self.assertEqual(e.lane_lags[new_front.host.lane], fade)
         self.assertEqual(e.lane_lags[new_bed.host.lane], fade)
         self.assertEqual(len(self.s._blend_out), 2, "the old ones still sound")
@@ -377,6 +650,102 @@ class RecallTests(unittest.TestCase):
             self.assertEqual(self.roles(), want, self.log[-4:])
             self.assertEqual(self.s._blend_out, [])
         self.assertEqual(len(self.s.instrument.bodies), 2)
+
+    def test_prism_and_resonance_scenes_blend_too(self):
+        """0.9.0a9 (Roy: the scenes faded out and in, they should bleed): PRISM and RESONANCE can run twice."""
+        self.s.select("resonance")
+        self.settle(3)
+        self.s.select("prism", keep=True)
+        self.settle(3)
+        self.assertEqual(self.roles(), ("prism", "resonance"))
+        scene = capture(self.s, "Bleed")
+        self.player.keep_alive = True
+        self.assertTrue(self.player.start(0, scene))
+        for _ in range(5):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+        self.assertTrue(self.player.blended, self.log[-3:])
+        self.assertEqual(self.roles(), ("prism", "resonance"))
+        self.assertEqual(len(self.s._blend_out), 1, "the old RESONANCE keeps sounding while it fades out; PRISM is kept")
+
+    def test_it_does_not_blend_when_the_load_would_pass_the_bleed_limit_and_says_why(self):
+        """0.9.0a11 (Roy: DSP 53% with two PRISMs, then a glitch): the new instruments' cost is added first."""
+        self.s.select("resonance")
+        self.settle(3)
+        self.s.select("prism", keep=True)
+        self.settle(3)
+        scene = capture(self.s, "Bleed")
+        self.player.keep_alive = True
+        self.s.engine.dsp_avg = 44.0            # PRISM is kept (no cost), but a new RESONANCE (4) would make 48
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.assertFalse(self.player.blended)
+        self.assertTrue(any("Not blending: the computer would reach about 48%" in m for m in self.log), self.log[-4:])
+        self.s.engine.dsp_avg = 4.0             # 8 in all: blends
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.assertTrue(self.player.blended)
+        self.s.engine.dsp_avg = 0.0
+
+    def test_a_prism_scene_over_prism_keeps_the_one_copy_and_morphs_its_settings(self):
+        """0.9.0rc2 (Roy: the bleed is blocked by PRISM's cost): the PRISM already playing is kept in its role,
+        no second copy starts, its lane is never dipped, and its settings glide over the Swap fade."""
+        self.s.select("mycelium")
+        self.settle(3)
+        self.s.select("prism")
+        self.settle(3)
+        prism = self.s.instrument
+        self.s.set_from_screen("prism.it_3", 0.2)
+        self.s.set_from_screen("prism.op_3", 2)
+        scene = capture(self.s, "Morph")
+        self.s.set_from_screen("prism.it_3", 0.9)
+        self.s.set_from_screen("prism.op_3", 0)
+        self.s.engine.dsp_avg = 30.0                 # a second PRISM would not fit, one copy costs nothing
+        self.player.keep_alive = True
+        starts = len([c for c in self.s.engine.of("synth_on") if c[2] == "biome_prism"])
+        self.assertTrue(self.player.start(0, scene))
+        lane = prism.host.lane
+        for _ in range(3):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+        self.assertTrue(self.player.blended, self.log[-3:])
+        self.assertIs(self.s.instrument, prism, "the same copy")
+        self.assertEqual(len([c for c in self.s.engine.of("synth_on") if c[2] == "biome_prism"]), starts)
+        self.assertEqual(self.s._blend_out, [])
+        self.assertEqual(self.s.engine.lane_amps[lane], 1.0, "never dipped")
+        self.assertEqual(self.s.params.value("prism.op_3"), 2)
+        self.run_until_done()
+        self.settle(1)
+        self.assertAlmostEqual(self.s.params.value("prism.it_3"), 0.2, places=2, msg="glided to the scene's value")
+        self.s.engine.dsp_avg = 0.0
+
+    def test_prism_changing_role_in_a_scene_is_the_same_copy_moved(self):
+        """0.9.0rc2: PRISM in front in the scene, in the background now: it moves, no second PRISM starts."""
+        self.s.select("prism")
+        self.settle(3)
+        self.s.select("mycelium", keep=True)           # MYCELIUM in front, PRISM behind
+        self.settle(3)
+        self.s.select("prism", keep=True)              # PRISM in front, MYCELIUM behind
+        self.settle(3)
+        scene = capture(self.s, "Swap")
+        self.s.select("mycelium", keep=True)           # now the other way round
+        self.settle(3)
+        prism = self.s.bed
+        self.assertEqual(type(prism).id, "prism")
+        starts = len([c for c in self.s.engine.of("synth_on") if c[2] == "biome_prism"])
+        self.s.engine.dsp_avg = 30.0
+        self.player.keep_alive = True
+        self.assertTrue(self.player.start(0, scene))
+        self.run_until_done()
+        self.settle(2)
+        self.assertTrue(self.player.blended, self.log[-3:])
+        self.assertEqual(self.roles(), ("prism", "mycelium"))
+        self.assertIs(self.s.instrument, prism, "the same PRISM, now in front")
+        self.assertEqual(len([c for c in self.s.engine.of("synth_on") if c[2] == "biome_prism"]), starts)
+        self.assertEqual(self.s.engine.lane_amps[prism.host.lane], 1.0)
+        self.s.engine.dsp_avg = 0.0
 
     def test_it_does_not_blend_when_the_computer_is_busy_or_lanes_are_short(self):
         self.s.select("orbital")

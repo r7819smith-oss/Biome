@@ -445,22 +445,32 @@ class SourcesTests(Base):
         self.s.params["resonance.exciter"].set(1)
         self.assertTrue(self.r.sample_slot_in_use("strike"))
 
-    def test_live_input_is_off_until_switched_on_and_reaches_new_and_ringing_objects(self):
+    def test_the_old_ringing_switch_is_hidden_but_still_works_when_set(self):
+        """0.9.0a8 (Roy's pick): no button or Controls entry for ringing objects with the live input."""
         self.assertEqual(self.s.params.value("resonance.input"), 0)
+        self.assertNotIn("resonance.input", [pid for g in self.r.control_groups() for pid in g[2]])
+        self.assertFalse(any(a["action"] == "input" for a in load_mapping("resonance")["buttons"]["assign"]))
         self.press(0, 7)
         self.assertEqual(self.strikes()[0][3]["in_amt"], 0.0)
         node = self.strikes()[0][1]
-        self.s.handle(ev(LCX, "press", "button_lower", 127, x=0))
-        self.s.handle(ev(LCX, "release", "button_lower", 0, x=0))
-        self.assertEqual(self.s.params.value("resonance.input"), 1)
-        self.assertTrue(any("headphones" in t for t in self.logged))
+        self.s.set_from_screen("resonance.input", 1)
         self.assertIn(("synth_set", node, {"in_amt": 0.3}), self.engine.of("synth_set"))
         self.run_for(0.1)
         self.press(2, 7)
         self.assertAlmostEqual(self.strikes()[-1][3]["in_amt"], 0.3)
-        self.s.handle(ev(LCX, "press", "button_lower", 127, x=0))
-        self.s.handle(ev(LCX, "release", "button_lower", 0, x=0))
-        self.assertIn(("synth_set", node, {"in_amt": 0.0}), self.engine.of("synth_set"))
+
+    def test_strike_with_steps_click_sample_input_and_input_strikes_with_a_slice_of_the_input(self):
+        press = lambda: (self.s.handle(ev(LCX, "press", "button_lower", 127, x=1)),
+                         self.s.handle(ev(LCX, "release", "button_lower", 0, x=1)))
+        press(); self.assertEqual(self.s.params.value("resonance.exciter"), 1)
+        press(); self.assertEqual(self.s.params.value("resonance.exciter"), 2)
+        self.assertTrue(any("slice of the live input" in t for t in self.logged))
+        self.press(0, 7)
+        call = [c for c in self.engine.of("synth_on") if c[2] == "biome_res_modal_i"][-1]
+        self.assertAlmostEqual(call[3]["in_amt"], 0.3, msg="Input level")
+        self.assertAlmostEqual(call[3]["slen"], self.s.params.value("resonance.sample_length"))
+        self.assertTrue(any("live input" in l for l in self.r._info()))
+        press(); self.assertEqual(self.s.params.value("resonance.exciter"), 0)
 
     def test_a_sudden_input_sound_strikes_the_selected_object(self):
         level = [0.0]

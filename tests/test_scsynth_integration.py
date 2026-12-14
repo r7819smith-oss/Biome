@@ -242,6 +242,184 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.assertTrue(self.wait_for_output(lambda level: level < 1e-4, timeout=3), "release did not end it")
         self.assertEqual(self.engine.failures, [])
 
+    def test_resonance_objects_hear_the_live_input(self):
+        """0.9.0a6: like PRISM (0.9.0a2), RESONANCE read the input bus with In.ar, which is
+        silent because the input stage runs after the sources; now InFeedback. A tone at the
+        object's pitch rings it when in_amt is up, and does nothing when in_amt is 0."""
+        from biome.engine.engine import OUTPUT_GROUP
+
+        def sustained(in_amt):
+            node = self.engine.synth_on("biome_res_modal", {"freq": 440.0, "amp": 0.25, "material": 1,
+                                                            "in_amt": in_amt, "damping": 1.0})
+            time.sleep(3.0)                     # the strike itself has died away by now
+            peak = 0.0
+            end = time.monotonic() + 1.0
+            while time.monotonic() < end:
+                peak = max(peak, max(self.engine.output_levels))
+                time.sleep(0.01)
+            self.engine.synth_release(node, 0.05)
+            time.sleep(0.5)
+            return peak
+
+        self.engine.set_master_db(0)
+        self.engine.client.send("/s_new", "biome_test_tone_in", 4998, 1, OUTPUT_GROUP,
+                                "out", self.engine.input_bus, "freq", 440.0, "amp", 0.3)
+        off, on = sustained(0.0), sustained(1.0)
+        self.engine.client.send("/n_free", 4998)
+        time.sleep(0.4)
+        self.assertGreater(on, max(0.003, off * 3), f"the live input rings the object ({on} vs {off})")
+        self.assertEqual(self.engine.failures, [])
+
+    def test_resonance_input_strike_lets_a_slice_of_the_input_through_and_ends(self):
+        """0.9.0a8: Strike with Input. A tone in the input is heard through a strike for about the
+        slice length and not after; with Input level 0 nothing comes through."""
+        from biome.engine.engine import OUTPUT_GROUP
+        self.engine.set_master_db(0)
+        self.engine.client.send("/s_new", "biome_test_tone_in", 4996, 1, OUTPUT_GROUP,
+                                "out", self.engine.input_bus, "freq", 440.0, "amp", 0.3)
+        time.sleep(0.3)
+        base = {"freq": 220.0, "amp": 0.25, "material": 2, "slen": 0.3, "dry": 1.0, "damping": 1.0}
+        self.engine.synth_on("biome_res_modal_i", dict(base, in_amt=0.0))
+        time.sleep(0.15)
+        self.assertLess(max(self.engine.output_levels), 0.003, "Input level 0: nothing through")
+        time.sleep(1.0)
+        self.engine.synth_on("biome_res_modal_i", dict(base, in_amt=0.6))
+        peak = 0.0
+        end = time.monotonic() + 0.4
+        while time.monotonic() < end:
+            peak = max(peak, max(self.engine.output_levels))
+            time.sleep(0.01)
+        self.assertGreater(peak, 0.01, "the slice of the input is heard")
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=6), "and it ends")
+        self.engine.client.send("/n_free", 4996)
+        time.sleep(0.3)
+        self.assertEqual(self.engine.failures, [])
+
+    def test_prism_splits_another_instruments_lane(self):
+        """0.9.0a6 (PR-D): the Instrument source reads another lane's bus. With that lane's own
+        level at 0 (Replace) the tone is heard only through PRISM's bands."""
+        from biome.engine.engine import SOURCES_GROUP
+        self.engine.set_master_db(0)
+        bus = self.engine.lane_buses[1]
+        self.engine.set_lane_amp(1, 0.0, lag=0.0)
+        self.engine.client.send("/s_new", "biome_test_tone_in", 4997, 0, SOURCES_GROUP,
+                                "out", bus, "freq", 440.0, "amp", 0.2)
+        time.sleep(0.5)
+        self.assertLess(max(self.engine.output_levels), 1e-3, "the lane is muted: silence")
+        node = self.engine.synth_on("biome_prism", {"s_sample": 0, "s_live": 0, "s_lens": 1,
+                                                    "lens_bus": bus, "in_level": 0.5, "amp": 1.0,
+                                                    "attack": 0.05})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.01), "PRISM hears the lane")
+        self.engine.synth_set(node, {"s_lens": 0.0})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "source off: silent")
+        self.engine.synth_release(node, 0.1)
+        self.engine.client.send("/n_free", 4997)
+        self.engine.set_lane_amp(1, 1.0, lag=0.0)
+        time.sleep(0.4)
+        self.assertEqual(self.engine.failures, [])
+
+    def test_prism_splits_a_sound_into_bands_and_stays_bounded(self):
+        """PR-A: a looped library sound is heard through the eight bands, the band meters
+        report, a muted band (level 0) lowers its output meter, Line in runs alone on the
+        (silent) input, and release ends the synth."""
+        from pathlib import Path
+        path = Path(__file__).resolve().parent.parent / "samples" / "demo" / "Pluck rain.wav"
+        ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
+        self.engine.set_master_db(0)
+        self.engine.buffer_load(802, str(path), [0])
+        time.sleep(0.5)
+        node = self.engine.synth_on("biome_prism", {"buf": 802, "s_sample": 1, "in_level": 1.0,
+                                                    "amp": 1.0, "attack": 0.05})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.003), "the sound is heard")
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and not any(self.engine.prism_levels):
+            time.sleep(0.05)
+        self.assertTrue(any(self.engine.prism_levels), "band meters report")
+        self.assertEqual(len(self.engine.prism_levels), 16)
+        self.assertLessEqual(max(self.engine.output_levels), ceiling + 1e-3)
+        # bands 1-8 all closed: silence; one open again: heard
+        self.engine.synth_set(node, {f"g{i}": 0.0 for i in range(1, 9)})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "all bands muted is silent")
+        self.engine.synth_set(node, {"g5": 1.0})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.001, timeout=3), "one band alone is heard")
+        # Line in alone (the silent input here), then the sound off: nothing, and no errors
+        self.engine.synth_set(node, {"s_live": 1.0, "s_sample": 0.0, **{f"g{i}": 1.0 for i in range(1, 9)}})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "silent line in is silent")
+        self.engine.synth_release(node, 0.1)
+        time.sleep(0.5)
+        self.engine.client.send("/b_free", 802)
+        self.assertEqual(self.engine.failures, [])
+
+    def dsp(self, seconds=3.0):
+        """The server's average CPU use over a few seconds (/status.reply, every half second)."""
+        readings, end = [], time.monotonic() + seconds
+        while time.monotonic() < end:
+            self.engine.request_status()
+            time.sleep(0.5)
+            readings.append(self.engine.dsp_avg)
+        return max(readings[1:] or readings)
+
+    def test_prism_operations_sound_stay_bounded_and_have_a_fixed_cost(self):
+        """PR-B, PR-C: every operation on every band is heard, stay under the
+        ceiling, and cost about the same as Original (every band always runs the same chain).
+        The CPU figures are the cloud's (JACK dummy), only a rough guide."""
+        from pathlib import Path
+        path = Path(__file__).resolve().parent.parent / "samples" / "demo" / "Pluck rain.wav"
+        ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
+        self.engine.set_master_db(0)
+        self.engine.buffer_load(803, str(path), [0])
+        time.sleep(0.5)
+        node = self.engine.synth_on("biome_prism", {"buf": 803, "s_sample": 1, "in_level": 1.0,
+                                                    "amp": 1.0, "attack": 0.05})
+        time.sleep(1.5)
+        base = self.dsp()
+        figures = {"Original": base}
+        for name, op, it in (("Freeze", 1, 1.0), ("Stretch", 2, 0.6), ("Pitch up", 3, 1.0), ("Pitch down", 3, 0.0),
+                             ("Smear", 4, 0.8), ("Pulse", 5, 1.0), ("Scatter", 6, 0.8), ("Regenerate", 7, 1.0)):
+            args = {"tempo": 120}
+            for i in range(1, 9):
+                args.update({f"op{i}": op, f"it{i}": it, f"mv{i}": 0.5})
+            self.engine.synth_set(node, args)
+            time.sleep(1.5)
+            self.assertTrue(self.wait_for_output(lambda level: level > 0.001, timeout=4), f"{name} is heard")
+            peak = 0.0
+            for _ in range(60):
+                peak = max(peak, max(self.engine.output_levels))
+                time.sleep(0.03)
+            self.assertLessEqual(peak, ceiling + 1e-3, f"{name} stays under the ceiling")
+            figures[name] = self.dsp()
+        print("PRISM DSP % (cloud, JACK dummy):", {k: round(v, 1) for k, v in figures.items()})
+        self.assertLess(max(figures.values()), 40.0, "eight bands of operations stay well inside the budget")
+        self.engine.synth_set(node, {f"op{i}": 0 for i in range(1, 9)})
+        time.sleep(0.5)
+        self.engine.synth_release(node, 0.1)
+        time.sleep(0.5)
+        self.engine.client.send("/b_free", 803)
+        self.assertEqual(self.engine.failures, [])
+
+    def test_prism_hears_the_line_in_through_its_bands(self):
+        """0.9.0a2: the input stage runs after the sources, so PRISM must read the input bus
+        with InFeedback; with In.ar it heard silence (Roy: the line in only played through
+        dry monitoring). A tone written where the input stage writes is heard through the
+        bands, and muting every band silences it."""
+        from biome.engine.engine import OUTPUT_GROUP
+        self.engine.set_master_db(0)
+        self.engine.client.send("/s_new", "biome_test_tone_in", 4999, 1, OUTPUT_GROUP,
+                                "out", self.engine.input_bus, "freq", 440.0, "amp", 0.2)
+        node = self.engine.synth_on("biome_prism", {"s_sample": 0, "s_live": 1, "in_level": 0.5,
+                                                    "amp": 1.0, "attack": 0.05})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.01), "the line in goes through PRISM")
+        self.engine.synth_set(node, {f"g{i}": 0.0 for i in range(1, 9)})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "all bands muted: silent")
+        self.engine.synth_set(node, {"g3": 1.0})
+        self.assertTrue(self.wait_for_output(lambda level: level > 0.005, timeout=3), "440 Hz is in band 4 or 3")
+        self.engine.synth_set(node, {"g3": 0.0, "g4": 0.0, "g5": 0.0})
+        self.assertTrue(self.wait_for_output(lambda level: level < 1e-3, timeout=3), "outside its band it is gone")
+        self.engine.synth_release(node, 0.1)
+        self.engine.client.send("/n_free", 4999)
+        time.sleep(0.4)
+        self.assertEqual(self.engine.failures, [])
+
     def test_input_stage_takes_gain_and_dry_level(self):
         """1D: biome_input runs in the output group and accepts its controls."""
         self.engine.set_input(12, -6)
