@@ -453,7 +453,8 @@ class SystemPage(QWidget):
             f"Audio load: {snap.dsp_avg:.1f}% average, {snap.dsp_peak:.1f}% peak; "
             f"late messages: {snap.late_messages}",
             f"Slowest control pass: {snap.loop_ms:.1f} ms; synths running: {snap.synths}",
-            f"Memory (peak): {snap.memory_mb:.0f} MB; internal errors: {snap.internal_errors}",
+            f"Memory (peak): {snap.memory_mb:.0f} MB; internal errors: {snap.internal_errors}"
+            + (f" (latest: {snap.last_error[:140]})" if getattr(snap, "last_error", "") else ""),
             f"Controllers: {connected}" + (f"; not found: {', '.join(missing)}" if missing else ""),
         ]
         if getattr(snap, "audio_lost", ""):

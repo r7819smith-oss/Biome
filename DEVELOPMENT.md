@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.1a3 (Roy's heavy scene crackled: DSP 67%, peak 128%, 62 internal errors): PRISM's operations run in pausable band synths; the System page shows the latest internal error. WAITING FOR ROY'S TEST (TESTING.md "0.10.1a3").** 0.10.1a2 below.
+
 **0.10.1a2 (Roy: "all yes" to the proposal; RESONANCE defaults to Rhythm mode; USB audio dropout watchdog and Reopen audio button) WAITING FOR ROY'S TEST (TESTING.md "0.10.1a2"). Next, one build at a time: PRISM Hear on the Launchpad, PRISM trim, scenes on Launchpad X and Launch Control, System page tidy, level trims.**
 
 **Tidy-up 0.10.1 (Roy, 2026-12-14): proposal /mnt/project-files/tidy/tidy-proposal.md. 0.10.1a1 (top bar fits at 800x480 with a background instrument) WAITING FOR ROY'S LOOK (TESTING.md "0.10.1a1"). Larger items wait for Roy's answers on the proposal.** Cloud: 981 tests (one PRISM CPU threshold read 40.8% against 40 on the slow cloud machine); 25-minute five-instrument mixer soak passed (598 screen actions, no errors, worst DSP peak 58.8%).

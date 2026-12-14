@@ -71,6 +71,9 @@ RELEASE_S = 0.6
 FEEDBACK_WARNING = ("Line in is on. Use headphones, or keep the input away from the speakers: "
                     "a microphone near them can feed back. PRISM's output is limited, but turn "
                     "Source level down first.")
+BAND_WARM_S = 0.45              # a band's synth runs this long before its result is heard (its ring
+                                # buffer fills with the live sound, as at a fresh start)
+BAND_IDLE_S = 1.5               # a band back on Original keeps its synth this long, then it is paused
 METER_STALE_S = 0.6             # without fresh meter replies the picture settles to silence
 OPERATIONS = ("Original", "Freeze", "Stretch", "Pitch", "Smear", "Pulse", "Scatter", "Regenerate")
 OPERATIONS_BUILT = 8            # PR-B built columns 1-4 (Original, Freeze, Stretch, Pitch), PR-C 5-8
@@ -119,7 +122,7 @@ class Prism(Instrument):
     effects = {"fx.reverb": 0.15, "fx.delay": 0.0, "fx.reverb_size": 0.7,
                "fx.delay_time": 0.45, "fx.delay_feedback": 0.3}
     has_living_state = False   # a scene only changes its settings: they glide over the Swap fade
-    dsp_cost = 24.0       # % of the Mac mini one copy adds at worst (Roy: 18% idle, 20-23% Scatter on all)
+    dsp_cost = 14.0       # % of the Mac mini one copy adds (0.10.1a3: bands on Original are paused; every band busy is still about 20%)
     can_blend = True      # 0.9.0a9: two copies may sound at once (a scene bleeding in)
     not_in_presets = ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.keep") \
         + tuple(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS)       # routing, not sound
@@ -131,6 +134,10 @@ class Prism(Instrument):
         self._opg: dict = {}                # band -> an operation change gliding in (see take_step_glide)
         self._own = False
         self._sent: dict = {}               # what the synth was last given
+        # 0.10.1a3: one synth per band does its operations; it is paused while the band is on
+        # Original (state per band: node, running, heard, since when it was idle / warming)
+        self._slot = None
+        self._bands: list = []
         self._active = False
         self._off = False                   # all-off pressed: stay silent until touched again
         self.muted: set = set()
@@ -233,6 +240,7 @@ class Prism(Instrument):
         self._sent = {}
         self._off = True
         e = self.engine
+        self._free_bands(RELEASE_S + 0.3)
         if node is not None and e is not None and hasattr(e, "synth_release"):
             e.synth_release(node, RELEASE_S)
         self.meters = (0.0,) * 16
@@ -241,6 +249,7 @@ class Prism(Instrument):
         self.sound.release()
         node, self.node = self.node, None
         e = self.engine
+        self._free_bands(0.3)
         if node is not None and e is not None and hasattr(e, "synth_kill"):
             e.synth_kill(node, 0.1)
 
@@ -248,6 +257,7 @@ class Prism(Instrument):
         self.sound.forget()
         self.node = None
         self._sent = {}
+        self._slot, self._bands = None, []
 
     @property
     def sounding(self) -> int:
@@ -332,9 +342,6 @@ class Prism(Instrument):
         for i in range(BANDS):
             want[f"g{i + 1}"] = self.band_gain(i)
             want[f"p{i + 1}"] = v(f"prism.pos_{i + 1}")
-            want[f"op{i + 1}"] = v(f"prism.op_{i + 1}")
-            want[f"it{i + 1}"] = v(f"prism.it_{i + 1}")
-            want[f"mv{i + 1}"] = v(f"prism.mv_{i + 1}")
         want["tempo"] = v("prism.tempo")
         for k in range(1, LENS_SLOTS):                  # the 2nd to 4th ticked instrument
             have = k < len(sources)
@@ -349,13 +356,101 @@ class Prism(Instrument):
             return
         want = self._wanted()
         if self.node is None:
-            self.node = e.synth_on("biome_prism", dict(want, attack=ATTACK_S))
+            self._start_bands(e)
+            want.update(self._band_main_values(time.monotonic()))
+            self.node = e.synth_on("biome_prism", dict(want, attack=ATTACK_S, **self._bus_values()))
             self._sent = dict(want)
+            self._push_bands(e)
             return
+        want.update(self._band_main_values(time.monotonic()))
+        self._push_bands(e)
         changed = {k: x for k, x in want.items() if self._sent.get(k) != x}
         if changed:
             e.synth_set(self.node, changed)
             self._sent.update(changed)
+
+    # The band synths (0.10.1a3) ------------------------------------------------
+
+    def _bus_values(self) -> dict:
+        e = self.engine
+        if self._slot is None or not hasattr(e, "prism_slot_buses"):
+            return {}
+        base, beat = e.prism_slot_buses(self._slot)
+        return {"bus_base": base, "beat_bus": beat}
+
+    def _start_bands(self, e) -> None:
+        """Eight band synths, started paused. Without them (a test engine, or no free copy)
+        every band simply passes straight through."""
+        self._slot, self._bands = None, []
+        if not hasattr(e, "prism_band_on"):
+            return
+        slot = e.prism_slot_take()
+        if slot is None:
+            self.log("PRISM: no free band buses; the operations are off for this copy.")
+            return
+        self._slot = slot
+        for i in range(BANDS):
+            node = e.prism_band_on(slot, i, self._band_values(i))
+            self._bands.append({"node": node, "run": False, "heard": False, "warm": 0.0,
+                                "idle": 0.0, "sent": dict(self._band_values(i))})
+
+    def _band_values(self, i: int) -> dict:
+        v = self.params.value
+        return {"opIn": float(int(v(f"prism.op_{i + 1}"))), "itIn": v(f"prism.it_{i + 1}"),
+                "mvIn": v(f"prism.mv_{i + 1}")}
+
+    def _band_main_values(self, now: float) -> dict:
+        """Which bands the main synth takes from their band synths. A band is heard once its
+        synth has run for BAND_WARM_S, and stays heard for BAND_IDLE_S after it is back on
+        Original, so its operation can fade out first."""
+        out = {}
+        for i in range(BANDS):
+            b = self._bands[i] if i < len(self._bands) else None
+            out[f"act{i + 1}"] = 1.0 if b is not None and b["heard"] else 0.0
+        return out
+
+    def _push_bands(self, e) -> None:
+        """Run, pause and feed the band synths. A band whose operation is Original has its
+        synth paused, which costs nothing. When a band is asked to do something its synth
+        wakes first and is heard BAND_WARM_S later (its ring buffer fills with the live sound
+        meanwhile, so nothing stale is heard); when it goes back to Original it is paused
+        after BAND_IDLE_S, once the operation has faded out."""
+        now = time.monotonic()
+        for i, b in enumerate(self._bands):
+            vals = self._band_values(i)
+            changed = {k: x for k, x in vals.items() if b["sent"].get(k) != x}
+            if changed:
+                e.prism_band_set(b["node"], changed)
+                b["sent"].update(vals)
+            wanted = vals["opIn"] != 0
+            if wanted:
+                b["idle"] = 0.0
+                if not b["run"]:
+                    e.prism_band_set(b["node"], {"t_reset": 1})     # its history starts now
+                    e.prism_band_run(b["node"], True)
+                    b["run"], b["warm"] = True, now + BAND_WARM_S
+                if not b["heard"] and now >= b["warm"]:
+                    b["heard"] = True
+            elif b["run"]:
+                if not b["heard"]:                 # never got to be heard: stop at once
+                    e.prism_band_run(b["node"], False)
+                    b["run"] = False
+                elif not b["idle"]:
+                    b["idle"] = now + BAND_IDLE_S
+                elif now >= b["idle"]:
+                    b["heard"] = False             # the main synth crossfades back to its own path
+                    b["idle"] = now + 0.3          # ... and the band synth is paused after that
+                    b["pausing"] = True
+            if b.get("pausing") and not b["heard"] and b["idle"] and now >= b["idle"]:
+                e.prism_band_run(b["node"], False)
+                b["run"], b["pausing"], b["idle"] = False, False, 0.0
+
+    def _free_bands(self, delay: float) -> None:
+        e = self.engine
+        bands, slot = self._bands, self._slot
+        self._bands, self._slot = [], None
+        if slot is not None and e is not None and hasattr(e, "prism_release"):
+            e.prism_release(slot, [b["node"] for b in bands], delay)
 
     # A recall or scene that changes a band's operation does not jump (0.9.0): the old
     # operation's amount fades to its neutral point over the first half of the fade, the

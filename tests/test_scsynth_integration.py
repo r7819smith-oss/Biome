@@ -359,27 +359,39 @@ class ScsynthIntegrationTests(unittest.TestCase):
             readings.append(self.engine.dsp_avg)
         return max(readings[1:] or readings)
 
-    def test_prism_operations_sound_stay_bounded_and_have_a_fixed_cost(self):
-        """PR-B, PR-C: every operation on every band is heard, stay under the
-        ceiling, and cost about the same as Original (every band always runs the same chain).
-        The CPU figures are the cloud's (JACK dummy), only a rough guide."""
+    def prism_with_bands(self, params):
+        """PRISM as the instrument runs it (0.10.1a3): the main synth, and one paused band
+        synth for each of its eight bands, over a slot's buses."""
+        slot = self.engine.prism_slot_take()
+        base, beat = self.engine.prism_slot_buses(slot)
+        bands = [self.engine.prism_band_on(slot, i, {"opIn": 0, "itIn": 0.5, "mvIn": 0.5}) for i in range(8)]
+        node = self.engine.synth_on("biome_prism", dict(params, bus_base=base, beat_bus=beat))
+        return slot, node, bands
+
+    def test_prism_operations_sound_stay_bounded_and_idle_bands_are_paused(self):
+        """PR-B, PR-C, 0.10.1a3: every operation on every band is heard and stays under the
+        ceiling; with the band synths paused (every band on Original) PRISM costs clearly less than
+        with them all running. The CPU figures are the cloud's (JACK dummy), only a rough guide."""
         from pathlib import Path
         path = Path(__file__).resolve().parent.parent / "samples" / "demo" / "Pluck rain.wav"
         ceiling = 10 ** (self.config["audio"]["limiter_ceiling_db"] / 20)
         self.engine.set_master_db(0)
         self.engine.buffer_load(803, str(path), [0])
         time.sleep(0.5)
-        node = self.engine.synth_on("biome_prism", {"buf": 803, "s_sample": 1, "in_level": 1.0,
-                                                    "amp": 1.0, "attack": 0.05})
+        slot, node, bands = self.prism_with_bands({"buf": 803, "s_sample": 1, "in_level": 1.0,
+                                                   "amp": 1.0, "attack": 0.05, "tempo": 120})
         time.sleep(1.5)
-        base = self.dsp()
-        figures = {"Original": base}
+        paused = self.dsp()
+        figures = {"Original (bands paused)": paused}
+        for n in bands:
+            self.engine.prism_band_run(n, True)
+        self.engine.synth_set(node, {f"act{i}": 1.0 for i in range(1, 9)})
+        time.sleep(1.5)
+        figures["Original (bands running)"] = self.dsp()
         for name, op, it in (("Freeze", 1, 1.0), ("Stretch", 2, 0.6), ("Pitch up", 3, 1.0), ("Pitch down", 3, 0.0),
                              ("Smear", 4, 0.8), ("Pulse", 5, 1.0), ("Scatter", 6, 0.8), ("Regenerate", 7, 1.0)):
-            args = {"tempo": 120}
-            for i in range(1, 9):
-                args.update({f"op{i}": op, f"it{i}": it, f"mv{i}": 0.5})
-            self.engine.synth_set(node, args)
+            for n in bands:
+                self.engine.prism_band_set(n, {"opIn": op, "itIn": it, "mvIn": 0.5})
             time.sleep(1.5)
             self.assertTrue(self.wait_for_output(lambda level: level > 0.001, timeout=4), f"{name} is heard")
             peak = 0.0
@@ -389,11 +401,16 @@ class ScsynthIntegrationTests(unittest.TestCase):
             self.assertLessEqual(peak, ceiling + 1e-3, f"{name} stays under the ceiling")
             figures[name] = self.dsp()
         print("PRISM DSP % (cloud, JACK dummy):", {k: round(v, 1) for k, v in figures.items()})
-        self.assertLess(max(figures.values()), 40.0, "eight bands of operations stay well inside the budget")
-        self.engine.synth_set(node, {f"op{i}": 0 for i in range(1, 9)})
+        steady = sorted(figures.values())[len(figures) // 2]      # the median: one reading can spike on a shared machine
+        self.assertLess(steady, 30.0, "eight bands of operations stay well inside the budget")
+        self.assertLess(paused, figures["Original (bands running)"] - 3.0, "paused bands cost clearly less")
+        for n in bands:
+            self.engine.prism_band_set(n, {"opIn": 0})
+        self.engine.synth_set(node, {f"act{i}": 0.0 for i in range(1, 9)})
         time.sleep(0.5)
         self.engine.synth_release(node, 0.1)
-        time.sleep(0.5)
+        self.engine.prism_release(slot, bands, 0.3)
+        time.sleep(0.8)
         self.engine.client.send("/b_free", 803)
         self.assertEqual(self.engine.failures, [])
 

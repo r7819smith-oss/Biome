@@ -1,5 +1,15 @@
 # TESTING
 
+## 0.10.1a3: PRISM's idle bands are paused; the latest internal error is shown
+
+Cloud: 989 tests; real-server test of every operation through the band synths (all heard, under the limiter ceiling); PRISM 8 and 6 minute soaks with the mixer and scenes, no errors, no leftover synths. Not a hearing test.
+
+1. Run your heavy scene again (PRISM, RESONANCE, MYCELIUM, ORBITAL). Please read the DSP on the System page with PRISM's bands all on Original, and again with a few bands on operations. It was 67% average with a 128% peak before.
+2. Press an operation on a band that has been on Original for a while: it should come in about half a second after the press (a short delay is expected); pressing another operation on a band that is already working should be immediate, as before.
+3. Put a band back on Original: the operation fades out as before.
+4. Listen for clicks or level steps when a band wakes or goes back to sleep (it goes back to sleep 1.5 s after Original).
+5. If "internal errors" is not 0 on the System page, it now says what the latest one was and where. Please photograph it, or send `macmini.sh logs 200`.
+
 ## 0.10.1a2: RESONANCE starts in Rhythm mode; sound device watchdog
 
 Cloud: 985 tests pass, including a fake Mac whose USB device vanishes and returns, changes rate, and a one-tap reopen. Real USB behaviour is not tested in the cloud.

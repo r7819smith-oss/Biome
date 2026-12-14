@@ -179,7 +179,7 @@ class PrismTests(Base):
         self.s.handle(ev(LPP, "pressure", "pad", 5, 2, 5))          # the finger lifts: pressure falls
         self.s.handle(ev(LPP, "release", "pad", 0, 2, 5))
         self.tick()
-        self.assertAlmostEqual(self.p._sent["it3"], 120 / 127, places=2)
+        self.assertAlmostEqual(self.p._bands[2]["sent"]["itIn"], 120 / 127, places=2)
         self.s.handle(ev(LPP, "press", "left_5", 127))              # Keep amount off
         self.s.handle(ev(LPP, "release", "left_5", 0))
         self.assertEqual(self.p.params.value("prism.keep"), 0)
@@ -187,7 +187,7 @@ class PrismTests(Base):
         self.s.handle(ev(LPP, "pressure", "pad", 120, 2, 5))
         self.s.handle(ev(LPP, "pressure", "pad", 5, 2, 5))
         self.tick()
-        self.assertAlmostEqual(self.p._sent["it3"], 0.2, places=2, msg="follows the pressure")
+        self.assertAlmostEqual(self.p._bands[2]["sent"]["itIn"], 0.2, places=2, msg="follows the pressure")
 
     def test_keep_amount_is_on_the_launch_control_too_and_explained_on_screen(self):
         self.s.handle(ev(LCX, "press", "button_lower", 127, x=3))
@@ -352,47 +352,47 @@ class PrismTests(Base):
         self.s.handle(ev(LPP, "press", "pad", 127, 1, 7))          # bottom row = band 1, column 2 = Freeze
         self.tick()
         self.assertEqual(self.ops()[0], 1)
-        self.assertEqual(self.p._sent["op1"], 1.0)
-        self.assertEqual(self.p._sent["it1"], 1.0)
+        self.assertEqual(self.p._bands[0]["sent"]["opIn"], 1.0)
+        self.assertEqual(self.p._bands[0]["sent"]["itIn"], 1.0)
         self.s.handle(ev(LPP, "release", "pad", 0, 1, 7))
         self.tick()
-        self.assertEqual(self.p._sent["op1"], 1.0, "the operation stays on when the pad is let go")
+        self.assertEqual(self.p._bands[0]["sent"]["opIn"], 1.0, "the operation stays on when the pad is let go")
         self.s.handle(ev(LPP, "press", "pad", 64, 2, 0))           # top row = band 8, column 3 = Stretch
         self.tick()
         self.assertEqual(self.ops()[7], 2)
-        self.assertAlmostEqual(self.p._sent["it8"], 64 / 127, places=2)
+        self.assertAlmostEqual(self.p._bands[7]["sent"]["itIn"], 64 / 127, places=2)
 
     def test_pressure_changes_the_intensity_while_held(self):
         self.s.handle(ev(LPP, "press", "pad", 40, 2, 5))           # band 3, Stretch
         self.s.handle(ev(LPP, "pressure", "pad", 120, 2, 5))
         self.tick()
-        self.assertAlmostEqual(self.p._sent["it3"], 120 / 127, places=2)
+        self.assertAlmostEqual(self.p._bands[2]["sent"]["itIn"], 120 / 127, places=2)
         self.s.handle(ev(LPP, "release", "pad", 0, 2, 5))
         self.s.handle(ev(LPP, "pressure", "pad", 10, 2, 5))
         self.tick()
-        self.assertAlmostEqual(self.p._sent["it3"], 120 / 127, places=2, msg="no pressure effect after release")
+        self.assertAlmostEqual(self.p._bands[2]["sent"]["itIn"], 120 / 127, places=2, msg="no pressure effect after release")
 
     def test_channel_pressure_follows_the_pad_held(self):
         self.s.handle(ev("Launchpad X", "press", "pad", 40, 1, 4))
         self.s.handle(ev("Launchpad X", "pressure", "pads", 100))
         self.tick()
-        self.assertAlmostEqual(self.p._sent["it4"], 100 / 127, places=2)
+        self.assertAlmostEqual(self.p._bands[3]["sent"]["itIn"], 100 / 127, places=2)
 
     def test_pitch_goes_up_with_pressure_and_down_with_shift(self):
         self.s.handle(ev(LPP, "press", "pad", 127, 3, 6))          # band 2, Pitch
         self.tick()
-        self.assertEqual(self.p._sent["op2"], 3.0)
-        self.assertEqual(self.p._sent["it2"], 1.0, "full pressure: an octave up")
+        self.assertEqual(self.p._bands[1]["sent"]["opIn"], 3.0)
+        self.assertEqual(self.p._bands[1]["sent"]["itIn"], 1.0, "full pressure: an octave up")
         self.s.handle(ev(LPP, "press", "corner_top_left", 127))
         self.s.handle(ev(LPP, "press", "pad", 127, 3, 5))          # band 3, with Shift held
         self.tick()
-        self.assertEqual(self.p._sent["it3"], 0.0, "an octave down")
+        self.assertEqual(self.p._bands[2]["sent"]["itIn"], 0.0, "an octave down")
         self.s.handle(ev(LPP, "release", "corner_top_left", 0))
 
     def test_a_soft_press_still_does_something(self):
         self.s.handle(ev(LPP, "press", "pad", 1, 1, 7))
         self.tick()
-        self.assertGreaterEqual(self.p._sent["it1"], 0.2)
+        self.assertGreaterEqual(self.p._bands[0]["sent"]["itIn"], 0.2)
 
     def test_original_undoes_an_operation(self):
         self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
@@ -400,7 +400,7 @@ class PrismTests(Base):
         self.s.handle(ev(LPP, "press", "pad", 100, 0, 7))
         self.s.handle(ev(LPP, "release", "pad", 0, 0, 7))
         self.tick()
-        self.assertEqual(self.p._sent["op1"], 0.0)
+        self.assertEqual(self.p._bands[0]["sent"]["opIn"], 0.0)
 
     def test_freeze_on_a_frozen_band_takes_a_new_picture(self):
         self.s.handle(ev(LPP, "press", "pad", 100, 1, 7))
@@ -408,12 +408,12 @@ class PrismTests(Base):
         self.tick()
         self.s.handle(ev(LPP, "press", "pad", 100, 1, 7))
         self.tick()
-        self.assertEqual(self.p._sent["op1"], 0.0, "briefly off so the freeze lets go")
+        self.assertEqual(self.p._bands[0]["sent"]["opIn"], 0.0, "briefly off so the freeze lets go")
         for _ in range(12):
             self.tick(2)
             self.now += 0.02
         self.tick()
-        self.assertEqual(self.p._sent["op1"], 1.0, "then frozen again")
+        self.assertEqual(self.p._bands[0]["sent"]["opIn"], 1.0, "then frozen again")
 
     def test_columns_five_to_eight_are_smear_pulse_scatter_regenerate(self):
         self.tick()
@@ -421,8 +421,8 @@ class PrismTests(Base):
             self.s.handle(ev(LPP, "press", "pad", 90, column, 4))      # band 4
             self.s.handle(ev(LPP, "release", "pad", 0, column, 4))
             self.tick()
-            self.assertEqual(self.p._sent["op4"], float(op))
-            self.assertAlmostEqual(self.p._sent["it4"], 90 / 127, places=2)
+            self.assertEqual(self.p._bands[3]["sent"]["opIn"], float(op))
+            self.assertAlmostEqual(self.p._bands[3]["sent"]["itIn"], 90 / 127, places=2)
         self.assertEqual([self.p.params["prism.op_4"].value_text()], ["Regenerate"])
 
     def test_pressure_changes_every_operation_but_pitch_goes_both_ways(self):
@@ -430,7 +430,7 @@ class PrismTests(Base):
             self.s.handle(ev(LPP, "press", "pad", 40, column, 3))      # band 5
             self.s.handle(ev(LPP, "pressure", "pad", 127, column, 3))
             self.tick()
-            self.assertEqual(self.p._sent["it5"], 1.0)
+            self.assertEqual(self.p._bands[4]["sent"]["itIn"], 1.0)
             self.s.handle(ev(LPP, "release", "pad", 0, column, 3))
 
     def test_movement_knobs_and_tempo_reach_the_synth(self):
@@ -441,7 +441,7 @@ class PrismTests(Base):
         self.s.set_from_screen("prism.mv_6", 0.9)
         self.s.set_from_screen("prism.tempo", 140)
         self.tick()
-        self.assertAlmostEqual(self.p._sent["mv6"], 0.9)
+        self.assertAlmostEqual(self.p._bands[5]["sent"]["mvIn"], 0.9)
         self.assertEqual(self.p._sent["tempo"], 140.0)
         self.s.handle(ev(LCX, "press", "shift", 127))
         self.assertEqual(self.p.resolve("prism.it_5"), "prism.tempo")
@@ -525,11 +525,78 @@ class PrismTests(Base):
         self.assertEqual(self.ops(), [0] * 8)
 
 
+class BandSynthTests(Base):
+    """0.10.1a3: each band's operations run in their own synth, paused while it is on Original."""
+
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+        self.clock = [1000.0]
+        patcher = mock.patch("biome.instruments.prism.time.monotonic", lambda: self.clock[0])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def calls(self, name):
+        return self.engine.of(name)
+
+    def test_eight_band_synths_start_paused_and_every_band_passes_through(self):
+        self.p.activate()
+        self.tick()
+        self.assertEqual(len(self.calls("prism_band_on")), 8)
+        self.assertEqual(self.calls("prism_band_run"), [])
+        args = self.synths()[0][3]
+        self.assertTrue(all(args[f"act{i}"] == 0.0 for i in range(1, 9)))
+        self.assertIn("bus_base", args)
+
+    def test_an_operation_wakes_its_band_and_is_heard_after_the_warm_up(self):
+        self.p.activate()
+        self.tick()
+        self.s.handle(ev(LPP, "press", "pad", 127, 1, 7))          # band 1, Freeze
+        self.tick()
+        runs = self.calls("prism_band_run")
+        self.assertEqual(len(runs), 1, "only that band wakes")
+        self.assertTrue(runs[0][2])
+        self.assertEqual(self.last_set()["act1"] if "act1" in self.last_set() else 0.0, 0.0,
+                         "not heard until its history has filled")
+        self.clock[0] += 0.6
+        self.tick()
+        self.assertEqual(self.p._sent["act1"], 1.0)
+        self.assertEqual(self.p._sent["act2"], 0.0)
+
+    def test_a_band_back_on_original_is_paused_after_its_operation_has_faded(self):
+        self.p.activate()
+        self.tick()
+        self.s.handle(ev(LPP, "press", "pad", 127, 1, 7))
+        self.tick()
+        self.clock[0] += 0.6
+        self.tick()
+        self.press(LPP, "pad", 0, 7)                                # Original again
+        self.tick()
+        self.assertEqual(self.p.params.value("prism.op_1"), 0)
+        self.assertEqual(self.p._sent["act1"], 1.0, "still passing through its band synth")
+        self.clock[0] += 2.0
+        self.tick()
+        self.assertEqual(self.p._sent["act1"], 0.0)
+        self.clock[0] += 0.5
+        self.tick()
+        runs = self.calls("prism_band_run")
+        self.assertFalse(runs[-1][2], "then it is paused")
+
+    def test_releasing_frees_the_band_synths(self):
+        self.p.activate()
+        self.tick()
+        self.p.release_all()
+        (freed,) = self.calls("prism_release")
+        self.assertEqual(len(freed[2]), 8)
+
+
 class PrismSynthDefTests(unittest.TestCase):
     def test_the_compiled_synthdef_is_committed(self):
         root = Path(__file__).resolve().parents[1] / "sc" / "synthdefs"
         self.assertTrue((root / "biome_prism.scd").exists())
         self.assertTrue((root / "biome_prism.scsyndef").exists())
+        self.assertTrue((root / "biome_prism_band.scd").exists())
+        self.assertTrue((root / "biome_prism_band.scsyndef").exists())
 
     def test_the_engine_knows_every_value_the_instrument_sends(self):
         from biome.engine.engine import AudioEngine

@@ -151,6 +151,7 @@ class Snapshot:
     late_messages: int = 0             # bundles scsynth received too late
     loop_ms: float = 0.0               # slowest control-loop pass in the last second
     internal_errors: int = 0
+    last_error: str = ""              # 0.10.1a3: the text of the latest one, shown on the System page
     synths: int = 0                    # synths running in the audio server
     memory_mb: float = 0.0             # BIOME's peak memory use
     samples: SamplesView = field(default_factory=SamplesView)   # the sample library (SL-A)
@@ -244,6 +245,7 @@ class ControlThread:
         self._restarts: list[float] = []
         self._errors = 0
         self._last_error = ""
+        self._last_where = ""
         self._loop_ms = 0.0
         self.samples = sample_library(config)
         self._samples_line = ""
@@ -824,6 +826,8 @@ class ControlThread:
         text = f"{exc.__class__.__name__}: {exc}"
         if text != self._last_error:          # report each distinct fault once
             self._last_error = text
+            tb = traceback.extract_tb(exc.__traceback__)
+            self._last_where = f"{Path(tb[-1].filename).name}:{tb[-1].lineno}" if tb else ""
             self.log(f"Internal error (BIOME carries on): {text}")
             traceback.print_exception(exc, file=sys.stderr)
 
@@ -1305,6 +1309,7 @@ class ControlThread:
             late_messages=int(getattr(getattr(engine, "server", None), "late_messages", 0)) if engine else 0,
             loop_ms=self._loop_ms,
             internal_errors=self._errors,
+            last_error=(f"{self._last_error} at {self._last_where}" if self._last_error else ""),
             synths=int(getattr(engine, "synth_count", 0)) if engine else 0,
             memory_mb=_peak_memory_mb(),
             samples=self.samples.view(),
