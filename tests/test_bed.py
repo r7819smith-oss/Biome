@@ -478,6 +478,22 @@ class BackgroundSettingsTests(unittest.TestCase):
         extra.set_rhythm(False)
         self.assertGreater(extra.params.value("resonance.coupling"), 0.0, "Coupling comes back")
 
+    def test_a_stale_changed_id_from_another_instrument_does_not_break_tick(self):
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        now = [100.0]
+        log = []
+        s = PlaySession(LaneFake(), midi, build_parameters(Mycelium, -18.0), load_mapping("mycelium"),
+                        Mycelium, log=log.append, clock=lambda: now[0], choices=list(INSTRUMENTS.values()),
+                        switch_fade_s=1.0)
+        s._changed["resonance.coupling"] = now[0]               # left over from a role swap
+        s._glide["resonance.coupling"] = (0.0, 1.0, now[0], 1.0, 0.5)
+        for _ in range(10):
+            now[0] += 0.3
+            s.tick()                                            # raised KeyError before
+        self.assertEqual(s._changed, {})
+        self.assertNotIn("resonance.coupling", s._glide)
+
 
 if __name__ == "__main__":
     unittest.main()

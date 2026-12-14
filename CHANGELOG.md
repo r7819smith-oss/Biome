@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a7
+- Fixed the internal error that remained in 0.10.1a5 (KeyError 'resonance.coupling' from session.tick, seen during a scene recall with ORBITAL in front and RESONANCE behind). The session's "recently changed settings" list and its glide list could hold a setting of the instrument that had just left the front; the tick then looked it up on the new front instrument. Both are now skipped for ids the front instrument does not have. Regression test added.
+
 ## 0.10.1a6
 - The diagnostics report is easy to reach (Roy could not find it: it was in ~/Library, which Finder hides). On the Mac mini it is now ~/BIOME/logs/diagnostics.txt (beside the logs; elsewhere beside settings.json), always shown as a full absolute path, written once at start (so you can check it exists) and then whenever something new happens; a write failure is shown on the System page. Three ways to read it: `macmini.sh diagnostics` (prints it from the MacBook; new command in the deploy tools), "problems report" at the bottom of the iPad/phone page (opens /diagnostics, needs the access code), and the System page's "Problems seen" lines. Also merged main (the 0.10.0 merge and the Mac mini documents) into this branch.
 

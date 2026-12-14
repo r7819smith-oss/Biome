@@ -330,6 +330,8 @@ class PlaySession:
 
     def _land_glides(self) -> None:
         for pid, glide in list(self._glide.items()):   # a recall still gliding lands now,
+            if pid not in self.params:
+                continue
             self._set(pid, glide[4], gliding=True)     # so the instrument's values are kept
         self._glide.clear()
 
@@ -1639,6 +1641,10 @@ class PlaySession:
 
     def _advance_glides(self, now: float) -> None:
         for pid, (start, target, t0, length, exact) in list(self._glide.items()):
+            if pid not in self.params:           # left over from another front instrument
+                del self._glide[pid]
+                self._turning.discard(pid)
+                continue
             f = min(1.0, (now - t0) / length)
             p = self.params[pid]
             if f >= 1.0:
@@ -1723,8 +1729,13 @@ class PlaySession:
             self.flush_leds()
         if self._changed and now - self._last_report >= 0.25:
             self._last_report = now
-            self.log("  " + ", ".join(self.params[pid].display() for pid in self._changed))
+            # An id can outlive a change of front instrument (a scene recall swaps the
+            # roles): report only what the current instrument still has.
+            names = [self.params[pid].display() for pid in list(self._changed)
+                     if pid in self.params]
             self._changed.clear()
+            if names:
+                self.log("  " + ", ".join(names))
 
     def close(self) -> None:
         """Shutdown: the instrument fades out what it sounds and frees its resources."""
