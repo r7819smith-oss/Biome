@@ -504,6 +504,27 @@ class PrismLensTests(unittest.TestCase):
     setUp = BedTests.setUp
     advance = BedTests.advance
 
+    def test_shift_and_the_top_row_toggle_what_prism_hears(self):
+        """0.10.1a11 (Roy: PRISM's Hear ticks on the Launchpad)."""
+        myc, prism = self.start()                          # PRISM in front, MYCELIUM behind
+        self.assertEqual(self.s.hear_ticked("mycelium"), True, "ticked by default")
+        self.assertIsNone(self.s.hear_ticked("prism"))
+        self.s.open_selector(True)
+        rows = self.s._mix_rows()
+        col = [c.id for c in self.s.choices].index("mycelium")
+        driver = self.midi.driver(LPP)
+        self.s.handle(ev(LPP, "press", "corner_top_left"))               # Shift
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["front"]))
+        self.s.handle(ev(LPP, "release", "corner_top_left"))
+        self.assertEqual(self.s.hear_ticked("mycelium"), False)
+        self.assertIs(self.s.instrument, prism, "nothing came to the front")
+        self.assertTrue(any("no longer hears" in l for l in self.log))
+        self.s.handle(ev(LPP, "press", "corner_top_left"))
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["front"]))
+        self.s.handle(ev(LPP, "release", "corner_top_left"))
+        self.assertEqual(self.s.hear_ticked("mycelium"), True)
+        self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("pad", col, rows["front"])], (90, 0, 127))
+
     def prism_sets(self):
         return [c[2] for c in self.engine.calls if c[0] == "synth_set" and "s_lens" in c[2]]
 

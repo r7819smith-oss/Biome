@@ -335,7 +335,7 @@ class PlaySessionTests(unittest.TestCase):
         self.assertEqual(len(lcx_sent), 49, "every Launch Control light once on connect (AD-51): "
                          "24 encoders, 16 strip buttons and 9 others")
         lit = [m for m in lcx_sent if any(m.data[-3:])]
-        self.assertEqual(len(lit), 8 + 5, "8 mapped encoders plus 5 buttons (2 preset 2G, record SL-D)")
+        self.assertEqual(len(lit), 8 + 7, "8 mapped encoders plus 7 buttons (2 preset 2G, record SL-D, 2 scene steps)")
 
     def test_launch_control_record_button_toggles_recording_and_lights(self):
         recording = []

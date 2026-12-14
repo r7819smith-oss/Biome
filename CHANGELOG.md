@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.1a12
+- Scenes on the Launch Control (Roy's yes). Two buttons that no instrument used, Solo (`solo_arm`) and Mute (`mute_select`), now step to the previous and the next saved scene (wrapping round; nothing happens, and the log says so, with no scene saved). Recall only: saving stays on the Launchpad Pro (Shift + button) and the screen's Scenes page. The two buttons light blue when any scene is saved. Their MIDI numbers (65 and 66, from the Programmer's Reference) have not been tried on Roy's controller.
+- Not done, and why: the Launchpad X has no spare button. Its six right-hand buttons are SEDIMENT's fossil slots and the other two are Mute and All off, and the X has no Shift to save with. Giving scenes those buttons would take the fossils off the X, which is a bigger change, so it is left for Roy to decide (the iPad page and the screen already recall scenes).
+
+## 0.10.1a11
+- PRISM's "Hear" ticks on the Launchpad (Roy's yes). With PRISM playing, on the Instruments page, Shift + tap on the top pad of an instrument's column (the row that selects the front instrument) ticks or unticks that instrument for PRISM; the pad turns violet while PRISM hears it. Without Shift the top row still brings the instrument to the front. Nothing else moves: the page's rows were all used, so a gesture was chosen over a new row.
+
 ## 0.10.1a10
 - The diagnostics report now refreshes every 30 s even when nothing is wrong, and starts with a "Running ..." line: uptime, scene recalls seen, number of DSP readings and the time of the latest, and the highest average and peak seen at all (not only over 100%). A clean run now shows what it saw, and a stale file is obvious (the "written" time and the reading count stop moving). The audio server is asked for its load twice a second (was once a second), because its peak figure is held for about a second and could slip between two readings.
 

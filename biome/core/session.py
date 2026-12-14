@@ -157,7 +157,7 @@ class SoftTakeover:
 #: Button actions handled by the framework; any other action in a mapping file belongs
 #: to the instrument (Instrument.handle_button).
 SCENE_ACTIONS = tuple(f"scene_{n}" for n in range(1, 7))     # GIG-B: Launchpad Pro right_1-6
-SHARED_ACTIONS = SCENE_ACTIONS + ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
+SHARED_ACTIONS = SCENE_ACTIONS + ("scene_previous", "scene_next", "mute", "all_off", "selector", "preset_next", "preset_previous", "record",
                   "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
                   "page_instruments", "page_samples", "page_presets", "page_controls")
 NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back", "page_controls")
@@ -1299,6 +1299,8 @@ class PlaySession:
         inst = self.player(cls.id)
         if inst is None:
             return
+        if e.y == rows["front"] and self.shift_held and self.toggle_hear(cls.id):
+            return                                        # 0.10.1a11: Shift + top row = PRISM hears this one
         if e.y == rows["front"]:                          # the selector: this one is the one you play and edit
             if inst is not self.instrument:
                 self.select(cls.id, keep=True, close=False)
@@ -1314,6 +1316,24 @@ class PlaySession:
                 self.set_mix(cls.id, db=self.MIX_STEPS[k - 1] if k > 0 else MIX_FLOOR_DB)
             else:
                 self.set_mix(cls.id, db=self.MIX_STEPS[k])
+
+    def hear_ticked(self, iid: str) -> bool | None:
+        """Does PRISM (playing) hear instrument `iid`? None when PRISM is not playing or has no tick for it."""
+        prism = self.player("prism")
+        pid = f"prism.from_{iid}"
+        if prism is None or iid == "prism" or pid not in prism.params:
+            return None
+        return bool(int(prism.params.value(pid)))
+
+    def toggle_hear(self, iid: str) -> bool:
+        """0.10.1a11 (Roy: PRISM's tick boxes on the Launchpad): flip whether PRISM hears `iid`."""
+        now = self.hear_ticked(iid)
+        if now is None:
+            return False
+        prism = self.player("prism")
+        prism.host.set_from_screen(f"prism.from_{iid}", 0 if now else 1)
+        self.log(f"PRISM {'no longer hears' if now else 'now hears'} {next(c.name for c in self.choices if c.id == iid)}.")
+        return True
 
     def toggle_player(self, cls) -> bool:
         """0.10.0 (Roy: "just a toggle with a press"): choosing an instrument that is not playing
@@ -1568,6 +1588,8 @@ class PlaySession:
             self._grid_record()
         elif action == "record" and self.record_toggle:
             self.record_toggle()
+        elif action in ("scene_previous", "scene_next") and self.scene_tap:
+            self._scene_step(-1 if action == "scene_previous" else 1)
         elif action in SCENE_ACTIONS and self.scene_tap:
             self.scene_tap(SCENE_ACTIONS.index(action), self.shift_held)
         elif action in NAV_ACTIONS or action in PAGE_ACTIONS:
@@ -1790,6 +1812,10 @@ class PlaySession:
                 index = driver.led_index(control, strip, None)
                 if index is not None:
                     colour = tuple(a.get("colour", OFF))
+                    if a["action"] in ("scene_previous", "scene_next"):
+                        leds[index] = tuple(c // (1 if any(self.scene_led(i) for i in range(8)) else 12)
+                                            for c in colour)
+                        continue
                     if a["action"] in SCENE_ACTIONS:      # GIG-B: dim empty, bright saved, white now
                         state = self.scene_led(SCENE_ACTIONS.index(a["action"]))
                         colour = (127, 127, 127) if state == 2 else tuple(
@@ -1806,6 +1832,20 @@ class PlaySession:
                                   else tuple(self.instrument.button_colour(a["action"], colour)))
                     leds[index] = colour
         return leds
+
+    def _scene_step(self, d: int) -> None:
+        """0.10.1a12: Launch Control (no Shift to save, few buttons): step to the previous or next saved
+        scene, wrapping round. Saving stays on the screen's Scenes page and the Launchpad Pro."""
+        saved = [i for i in range(8) if self.scene_led(i)]
+        if not saved:
+            self.log("No scenes are saved yet: Shift + a scene button on the Launchpad Pro, or the Scenes page, saves one.")
+            return
+        now = next((i for i in saved if self.scene_led(i) == 2), None)
+        if now is None:
+            target = saved[0] if d > 0 else saved[-1]
+        else:
+            target = saved[(saved.index(now) + d) % len(saved)]
+        self.scene_tap(target, False)
 
     def _nav_button_lit(self, action: str) -> bool:
         """Navigation buttons are bright when they do something now, dim otherwise."""
@@ -1852,6 +1892,9 @@ class PlaySession:
             r, g, b = (c // 2 for c in cls.palette[0])
             leds[driver.led_index("pad", x, rows["front"])] = (127, 127, 127) if inst is self.instrument \
                 else (r // 3, g // 3, b // 3)
+            if self.hear_ticked(cls.id):                   # 0.10.1a11: PRISM hears it: a violet pad
+                leds[driver.led_index("pad", x, rows["front"])] = (90, 0, 127) if inst is not self.instrument \
+                    else (127, 70, 127)
         if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
             # pulses between white and the instrument's own colour, so it stays recognisable
             phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S

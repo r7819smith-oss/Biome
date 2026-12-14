@@ -474,6 +474,25 @@ class RecallTests(unittest.TestCase):
         self.assertEqual(white, (127, 127, 127))
         self.assertGreater(sum(saved), sum(empty))
 
+    def test_launch_control_steps_through_saved_scenes(self):
+        """0.10.1a12 (Roy: scenes on the Launch Control): the LC's two spare buttons step to the
+        previous or next saved scene (recall only, saving stays on the screen and the Launchpad Pro).
+        The Launchpad X has no spare button: SEDIMENT uses all six right-hand ones for its fossils."""
+        from biome.hal.events import ControlEvent
+        taps = []
+        self.s.scene_tap = lambda i, shift: taps.append((i, shift))
+        state = {"now": 1}
+        self.s.scene_led = lambda i: (2 if i == state["now"] else 1 if i in (1, 3, 6) else 0)
+        LCX = "Launch Control XL 3"
+        self.s.handle(ControlEvent(LCX, "press", "mute_select", 127))      # next saved after 1: 3
+        state["now"] = 3
+        self.s.handle(ControlEvent(LCX, "press", "mute_select", 127))      # 6
+        state["now"] = 6
+        self.s.handle(ControlEvent(LCX, "press", "mute_select", 127))      # wraps to 1
+        self.s.handle(ControlEvent(LCX, "press", "solo_arm", 127))         # back: 3 is before 6, from 6
+        self.assertEqual(taps, [(3, False), (6, False), (1, False), (3, False)])
+        self.assertFalse(any(shift for _, shift in taps))
+
     def _press(self, x, y):
         from biome.hal.events import ControlEvent
         self.s.handle(ControlEvent("Launchpad Pro MK3", "press", "pad", 100, x, y))

@@ -74,6 +74,6 @@ Set the Mac's input and output to **48 kHz** (Audio MIDI Setup) and make both th
 ## 0.10.0: what PRISM hears
 
 - PRISM now **starts on Instrument** (Sound off, Line in off). Start other instruments behind it (Instruments page, Shift + the instrument's pad) and PRISM splits what they play.
-- **Choose which instruments:** the Controls page (and the iPad chips) has a "Hear ..." tick for MYCELIUM, SEDIMENT, ORBITAL, RESONANCE and Test voice, all ticked at first. Untick any you don't want it to split; PRISM hears the sum of the ticked ones that are playing (up to four). For Line in alone: Instrument off (or all unticked), Line in on.
+- **Choose which instruments:** the Controls page (and the iPad chips) has a "Hear ..." tick for MYCELIUM, SEDIMENT, ORBITAL, RESONANCE and Test voice, all ticked at first. Untick any you don't want it to split; PRISM hears the sum of the ticked ones that are playing (up to four). For Line in alone: Instrument off (or all unticked), Line in on. On a Launchpad: on the Instruments page, hold Shift and tap the top pad of an instrument's column (the row that shows which one is in front) to tick or untick it for PRISM; a violet pad means PRISM hears it.
 - **Replace** mutes only the instruments PRISM is hearing (the ticked ones); Blend lets them sound as well.
 - The Sound loop is still there: switch Sound on.

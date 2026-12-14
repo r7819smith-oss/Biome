@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.1a12: scenes on the Launch Control
+
+With two or more scenes saved: the Launch Control's Mute-select (`mute_select`) and Solo-arm (`solo_arm`) buttons step to the next and the previous saved scene. If nothing happens, the button numbers need confirming with the MIDI monitor (65 and 66 are from the manual). Cloud: unit test only. The Launchpad X is not changed (no spare button; see CHANGELOG).
+
+## 0.10.1a11: PRISM Hear on the Launchpad
+
+With PRISM and one or two other instruments playing, open the Instruments page. Hold Shift and tap the top pad (the front-selector row) of, say, MYCELIUM's column: the pad turns violet or loses the violet, and PRISM stops or starts hearing that instrument (the log says so). Without Shift the same pad still brings MYCELIUM to the front. Cloud: unit test with the pads; not tried on a Launchpad.
+
 ## 0.10.1a10: the report refreshes and says what it saw
 
 Roy: after deploy and restart, run a few scene recalls for a minute or two, then `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`. The third line starts "Running ..." and gives uptime, scene recalls, DSP readings with the latest time, highest average and peak. "written" moves on every 30 s. Cloud: 1005 tests. Not checked on the mini.
