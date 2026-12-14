@@ -231,7 +231,8 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(self.window.mute.checked)
         self.assertEqual(self.window.audio_light.text, "Audio")
         self.assertIn("Launchpad Pro MK3", self.window.midi_lights)
-        self.assertEqual(self.window.midi_lights["Launchpad Pro MK3"].text, "Launchpad")
+        self.assertEqual(self.window.midi_lights["Launchpad Pro MK3"].text,
+                         "Launchpad" if self.window.width() >= 1000 else "LP")   # 0.10.1: tiny names on small windows
 
     def test_hold_to_play_button(self):
         QTest.mousePress(self.window.note, Qt.LeftButton)
@@ -264,12 +265,9 @@ class TopBarFitTests(unittest.TestCase):
             control.command("select_instrument", "orbital", True)      # a background: the longest label
             self.assertTrue(wait_for(lambda: control.snapshot().bed != ""))
             window = MainWindow(control)
-            # With a background instrument (the longest label) at the mini's window size;
-            # the small 800x480 screen without one (its bar is full: a note in DEVELOPMENT.md).
+            # With a background instrument (the longest label) at the mini's window size and
+            # at the small 800x480 screen (0.10.1: the controller lights shorten there).
             for width, height in ((1340, 735), (800, 480)):
-                if width == 800:
-                    control.command("stop_bed")
-                    self.assertTrue(wait_for(lambda: control.snapshot().bed == ""))
                 window.resize(width, height)
                 window.show()
                 end = time.time() + 0.8

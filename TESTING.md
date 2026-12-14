@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.1a1: top bar at 800x480
+
+Cloud: the top-bar test passes at 1340x735 and 800x480 with a background instrument (needed 820 px before, 739 now of 768). Not a hearing test and not seen on Roy's screens.
+
+1. Open BIOME in a window 800 wide (or the small screen) with a background instrument running: the lights should not overlap; the controllers say LC and LP.
+2. On the mini's big window the lights still say Control and Launchpad.
+
 ## 0.10.0 final (same code as 0.10.0a12)
 
 System should say 0.10.0. Roy approved 0.10.0a12 on the mini on 2026-12-14: five instruments at once, the Launchpad mixer, a single input on both sides, the DSP budget, scenes that remember extras and the mixer, and scene changes that crossfade. Checks to repeat after a deploy:

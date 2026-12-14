@@ -370,7 +370,6 @@ class ScenePlayer:
         self._undip()
         self.phase, self.scene, self.ops, self.glides = "idle", None, [], {}
         self.kept_extras, self.extra_glides = [], {}
-        self.kept_extras, self.extra_glides = [], {}
 
     def _undip(self) -> None:
         """Let any lane held silent for a fade come back (a recall was replaced or ended)."""

@@ -31,6 +31,10 @@ LAYOUT = [
 
 SHORT_NAMES = {"Launch Control XL 3": "Control", "Launchpad Pro MK3": "Launchpad",
                "Launchpad X": "Launchpad X"}
+# 0.10.1: on a small screen (800x480) the bar is full with a background instrument, so the
+# controller lights wear two-letter names there; the colour still says connected or not.
+TINY_NAMES = {"Launch Control XL 3": "LC", "Launchpad Pro MK3": "LP", "Launchpad X": "LPX"}
+NARROW_WINDOW = 1000
 
 
 class MainWindow(QWidget):
@@ -572,7 +576,7 @@ class MainWindow(QWidget):
                 self.midi_lights[name] = light
                 self.midi_box.addWidget(light)
             connected = name in snap.controllers
-            short = SHORT_NAMES.get(name, name)
+            short = (TINY_NAMES if self.width() < NARROW_WINDOW else SHORT_NAMES).get(name, name)
             if snap.midi_error and not connected:
                 colour = theme.BAD          # MIDI itself is unavailable
             else:

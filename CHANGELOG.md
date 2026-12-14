@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.1a1
+- Top bar fits at 800x480 with a background instrument: below 1000 px wide the controller lights say LC, LP and LPX (colour unchanged; the mini's window is unchanged). The top-bar test now covers 800x480 with a background instrument.
+- A duplicated line in the scene player removed (no change in behaviour).
+
 ## 0.10.0
 - Final build of the mixer stage: same code as 0.10.0a12, approved by Roy on the mini. Docs refreshed (DEVELOPMENT, TESTING, docs/MIXER-player-guide.md). Known: one MYCELIUM voice may drop briefly at DSP peaks during a scene change and returns by itself.
 
