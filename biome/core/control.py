@@ -184,6 +184,7 @@ class ControlThread:
     RESTART_DELAY_S = 2.0
     MAX_RESTARTS = 3            # within RESTART_WINDOW_S; then BIOME stops trying
     RESTART_WINDOW_S = 120.0
+    START_RETRY_WAIT_S = 1.5    # 0.10.1a9: before the chosen devices are given up
 
     def __init__(self, config: dict, device: str | None = None, engine=None, midi=None,
                  snapshot_hz: float = 30.0, log=None, engine_factory=None):
@@ -193,6 +194,7 @@ class ControlThread:
         self._outputs: tuple = ()
         self._output_now = ""
         self.input_choice = config.get("audio", {}).get("input_device") or None     # SD-A
+        self._start_retried = False
         self._device_fallback = False    # the chosen devices failed: the last good pair for now
         self._last_good = None           # (input, output) the audio server last started on
         self._last_device = None
@@ -566,6 +568,18 @@ class ControlThread:
         except Exception as exc:     # any start-up fault leaves BIOME running, sound off
             text = str(exc) or exc.__class__.__name__
             chosen = (self.input_choice or self.output_choice) and not self.device
+            if chosen and not self._device_fallback and not self._start_retried:
+                # 0.10.1a9: a USB interface that has just come back can still be busy while the
+                # old server shuts down (Roy's log: two fallbacks, then a good start): wait a
+                # moment and try the chosen devices once more before giving them up.
+                self._start_retried = True
+                self.log(f"Audio did not start on the chosen devices ({text.splitlines()[0]}). "
+                         "Trying them once more.")
+                time.sleep(self.START_RETRY_WAIT_S)
+                try:
+                    return self._start_audio()
+                finally:
+                    self._start_retried = False
             if chosen and not self._device_fallback:
                 # A chosen input and output that cannot run together (for example at
                 # different sample rates) must not leave BIOME silent: start on the

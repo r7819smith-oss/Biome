@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.1a9
+- DSP peaks when PRISM starts (Roy's report: 132% and 140% at PRISM starts in scene recalls, with 8-34% average). Each of PRISM's eight band synths builds a ring buffer (about 1 MB) and two FFT buffers inside the audio thread when it is created, and all eight arrived in the same audio block. They now start 60 ms apart (`PRISM_BAND_GAP_S`); messages to a band that does not exist yet wait for it. Not measured on the mini (the cloud machine never showed this peak), so it needs Roy's report file.
+- USB interface busy at start (Roy's log: "Audio did not start on the chosen devices", then a good start). Before giving the chosen devices up for the Mac's sound setting, BIOME now waits 1.5 s and tries them once more.
+- "Not blending: no lane is free" was checked and is by design: 5 instruments playing plus 5 more lanes for the fade-out; a recall within 8 s of another still has the old lanes busy and falls back to fade-out-then-in.
+
 ## 0.10.1a8
 - Tools only: `macmini.sh` hands any command it does not know to the mini's own script (which every command syncs first), so an older checkout on the MacBook still reaches `diagnostics`. A deploy now prints the one-line command to update the MacBook checkout. Without the script at all: `ssh biome-mini '~/BIOME/bin/biomectl.sh diagnostics'`.
 

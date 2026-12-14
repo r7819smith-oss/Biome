@@ -109,9 +109,13 @@ class FollowTests(unittest.TestCase):
         config["presets"]["user_dir"] = str(tmp / "presets")
 
         self.fail_with = None
+        self.fail_once = None
 
         def factory():
             device = self.c._device_for_start()
+            if self.fail_once and device == self.fail_once:
+                self.fail_once = None                       # a busy device: only the first try fails
+                raise RuntimeError("audio server stopped while starting")
             if self.fail_with == "everything" or (self.fail_with and device == self.fail_with):
                 raise RuntimeError("could not initialize audio")
             engine = ServerEngine(device)
@@ -121,6 +125,7 @@ class FollowTests(unittest.TestCase):
                                                         poll_interval=60),
                                engine_factory=factory)
         self.c.DEVICE_POLL_S = 0.05
+        self.c.START_RETRY_WAIT_S = 0.0
         self.c.start()
         self.assertTrue(self.until(lambda: self.engines))
 
@@ -240,6 +245,15 @@ class FollowTests(unittest.TestCase):
         self.c.command("audio_output", None)                     # choosing again brings it back
         self.assertTrue(self.until(lambda: self.c.snapshot().audio == "running"))
         self.assertEqual(self.engines[-1].device, ("USB Audio CODEC ", "HDMI"))
+
+    def test_a_busy_device_is_tried_once_more_before_falling_back(self):
+        """0.10.1a9 (Roy's log): the USB interface failed the first start, then worked."""
+        self.fail_once = ("USB Audio CODEC ", "HDMI")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: self.engines[-1].device == ("USB Audio CODEC ", "HDMI")))
+        self.assertFalse(any("Back to" in m for m in self.c.snapshot().messages), "no fall back")
+        self.assertTrue(self.until(lambda: any("Trying them once more" in m
+                                               for m in self.c.snapshot().messages)))
 
     def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):
         """Roy's mini, 2026-12-05: Built-in Input + Built-in Output worked, then the
