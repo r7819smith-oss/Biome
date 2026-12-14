@@ -197,6 +197,7 @@ class ControlThread:
         self._output_now = ""
         self.input_choice = config.get("audio", {}).get("input_device") or None     # SD-A
         self._start_tries = 0
+        self._scene_held = None            # 0.10.1a15: a recall waiting for the running fade to end
         self._fallback_retry_at = 0.0
         self._fallback_tries = 0
         self._pub_midi = None
@@ -808,6 +809,10 @@ class ControlThread:
         self._watch_diagnostics(time.monotonic())
         if self.scene_player is not None:
             self.scene_player.tick(session.clock())
+            if self._scene_held is not None and not self.scene_player.busy \
+                    and not session._blend_out and not session._fading_out:
+                index, self._scene_held = self._scene_held, None
+                self._scene_recall(index)
 
     def _diag_context(self) -> str:
         """One line on what was going on, for the diagnostics report."""
@@ -880,6 +885,16 @@ class ControlThread:
             return
         if scene is None:
             self.log(f"Scene {index + 1} is empty: Shift + tap saves what is playing into it.")
+            return
+        session = self.session
+        if self.scene_player.busy or (session is not None and (session._blend_out or session._fading_out)):
+            # 0.10.1a15 (Roy: a recall that comes in before the last fade has ended is held): only the
+            # latest request is kept, and it is applied when the fade is over, so the blend never has to
+            # fall back to fade-out-then-in.
+            first = self._scene_held is None
+            self._scene_held = index
+            self.log(f"Scene change in progress: scene {index + 1} follows when it ends." if first else
+                     f"Scene change in progress: scene {index + 1} follows instead.")
             return
         self.scene_player.keep_alive = self.scene_keep_alive
         if self.scene_player.start(index, scene):

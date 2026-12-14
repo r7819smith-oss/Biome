@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.1a15: scene recalls wait for the fade
+
+Recall a scene, then tap another straight away: the log says "Scene change in progress: scene N follows when it ends", and the second scene starts once the first fade has finished (about the Swap fade). Tap two others quickly: only the last one is played. Listen for the old "no lane is free" fade-out-then-in no longer appearing between quick recalls. Cloud: a control-thread test and a 2-minute scene soak.
+
 ## 0.10.1a14: USB start-up tries
 
 Start BIOME with the UMC22 (or USB codec) chosen as before, ideally just after plugging it in or waking the mini. If it is slow to wake, the top bar should say "Audio starting: waiting for USB Audio CODEC (try 2 of 3)" instead of leaving you to click through the choices. If it still does not start it falls back to the Mac's setting, and about 30 s later moves back to the USB interface by itself. Levels: SEDIMENT, ORBITAL and RESONANCE trims are unchanged; please judge them by ear with the mixer (CHANGELOG says why). Cloud: tests with a fake device that wakes on the third try.
