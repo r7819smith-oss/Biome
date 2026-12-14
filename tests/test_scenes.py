@@ -372,7 +372,8 @@ class RecallTests(unittest.TestCase):
         self.assertEqual(len(lanes), 4, "four different lanes")
         self.assertEqual(e.lane_amps[old_front.host.lane], 0.0)       # fading out...
         self.assertEqual(e.lane_lags[old_front.host.lane], fade)
-        self.assertEqual(e.lane_amps[new_front.host.lane], 1.0)       # ...while these fade in
+        self.assertAlmostEqual(e.lane_amps[new_front.host.lane],
+                               10 ** (float(getattr(new_front, "level_trim_db", 0.0)) / 20))   # ...while these fade in
         self.assertEqual(e.lane_lags[new_front.host.lane], fade)
         self.assertEqual(e.lane_lags[new_bed.host.lane], fade)
         self.assertEqual(len(self.s._blend_out), 2, "the old ones still sound")

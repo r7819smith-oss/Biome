@@ -269,7 +269,7 @@ class MainWindow(QWidget):
         self.controls_button.update()
 
     def _choose_instrument(self, iid: str) -> None:
-        self.control.command("select_instrument", iid, self.home.keep)
+        self.control.command("toggle_player", iid)      # 0.10.0: a tap starts or stops it
         self.home.chose()
 
     def _escape(self) -> None:

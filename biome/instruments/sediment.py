@@ -118,6 +118,7 @@ class Layer:
 
 
 class Sediment(Instrument):
+    level_trim_db = 4.0      # 0.10.0: evened out against MYCELIUM when several instruments play
     id = "sediment"
     name = "SEDIMENT"
     concept = "Audio memory and erosion"

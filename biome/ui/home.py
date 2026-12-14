@@ -62,7 +62,7 @@ class InstrumentTile(QWidget):
             self.mix = mix
             self.update()
 
-    # The strip: a level bar, Mute, Solo and (for a background instrument) Stop, bottom right.
+    # The strip: a level bar, Mute, Solo and (for a background instrument) F = bring to the front, bottom right.
     def _strip(self) -> dict:
         s, r = self.scale, QRectF(self.rect())
         h, pad = 30 * s, 10 * s
@@ -72,7 +72,7 @@ class InstrumentTile(QWidget):
         rects = {}
         if self.mix is not None and self.mix.role != "front":
             x -= box
-            rects["stop"] = QRectF(x, top, box, h)
+            rects["front"] = QRectF(x, top, box, h)
             x -= 4 * s
         x -= box
         rects["solo"] = QRectF(x, top, box, h)
@@ -178,7 +178,7 @@ class InstrumentTile(QWidget):
         p.drawText(bar, Qt.AlignCenter, text)
         for name, label, on, on_colour in (("mute", "M", m.mute, QColor(200, 40, 40)),
                                            ("solo", "S", m.solo, QColor(220, 180, 0)),
-                                           ("stop", "×", False, QColor(theme.TRACK))):
+                                           ("front", "F", False, QColor(theme.TRACK))):
             if name not in rects:
                 continue
             p.setPen(QPen(QColor(theme.BORDER)))
@@ -201,13 +201,14 @@ class HomePage(QWidget):
 
     def __init__(self, views, parent=None):
         super().__init__(parent)
-        self.heading = QLabel("Choose an instrument  (Launchpad: ◄ ►, then OK)")
+        self.heading = QLabel("Tap an instrument to start or stop it  (Launchpad: bottom row; mixer above it)")
         self.back_button = TouchButton("Back", theme.ACCENT)
         self.back_button.clicked.connect(self.back.emit)
         # BG-A: keep the current instrument playing behind the next one (Shift on the
         # Launchpad), and stop the one in the background (Clear, then its pad)
         self.keep_button = TouchButton("Keep current playing", theme.ACCENT, checkable=True,
                                        on_text="Keeps current playing")
+        self.keep_button.hide()               # 0.10.0: a tap now starts or stops an instrument
         self.stop_button = TouchButton("Stop background", theme.ACCENT)
         self.stop_button.clicked.connect(self.stop_background.emit)
         self.stop_button.hide()

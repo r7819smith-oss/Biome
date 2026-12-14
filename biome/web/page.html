@@ -182,7 +182,7 @@
       </div>
       <div id="view-mixer" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="mixlist" class="body" style="display:flex; flex-direction:column; gap:8px"></div>
-        <div id="mixline" style="font-size:12px; color:var(--dim)">Start more instruments on the Mac (Instruments page, Shift + its pad). Levels are in dB; M mutes, S solos, x stops a background one.</div>
+        <div id="mixline" style="font-size:12px; color:var(--dim)">Start more instruments on the Mac (Instruments page, Shift + its pad). Levels are in dB; M mutes, S solos, F brings one to the front, x stops a background one.</div>
       </div>
       <div id="view-sounds" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="slots" class="row"></div>
@@ -793,7 +793,10 @@ function mixer() {
       const m = document.createElement("button"); m.textContent = "M"; m.className = "mixm"; m.onclick = () => send("mix", id, "mute");
       const so = document.createElement("button"); so.textContent = "S"; so.className = "mixs"; so.onclick = () => send("mix", id, "solo");
       row.append(label, slider, value, m, so);
-      if (role !== "front") { const x = document.createElement("button"); x.textContent = "x"; x.onclick = () => send("mix", id, "stop"); row.append(x); }
+      if (role !== "front") {
+        const f = document.createElement("button"); f.textContent = "F"; f.title = "Bring to the front"; f.onclick = () => send("mix", id, "front"); row.append(f);
+        const x = document.createElement("button"); x.textContent = "x"; x.onclick = () => send("mix", id, "stop"); row.append(x);
+      }
       box.appendChild(row);
     });
   }

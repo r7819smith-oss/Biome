@@ -96,7 +96,7 @@ class BedTests(unittest.TestCase):
         self.assertEqual(type(self.s.instrument).id, "sediment")
         self.assertFalse(self.s.switching, "no fade: the new one starts at once")
         self.assertNotEqual(myc.host.lane, self.s.instrument.host.lane)
-        self.assertEqual(self.engine.lane_amps[self.s.instrument.host.lane], 1.0)
+        self.assertAlmostEqual(self.engine.lane_amps[self.s.instrument.host.lane], 10 ** (4 / 20))   # SEDIMENT's trim
         self.assertAlmostEqual(self.engine.lane_amps[myc.host.lane], 10 ** (-6 / 20))
         ticks = []
         myc.update = lambda now, f=myc.update: (ticks.append(now), f(now))
@@ -225,16 +225,17 @@ class BedTests(unittest.TestCase):
         myc = self.s.instrument
         self.s.select("sediment", keep=True)
         self.s.open_selector(True)
-        row = self.s.selector_row
+        row = self.s.selector_row                      # 7: the bottom row; the mixer is above it
+        rows = self.s._mix_rows()
         col = [c.id for c in self.s.choices].index("mycelium")
-        self.s.handle(ev(LPP, "press", "pad", 127, col, row + 1))       # mute row
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["mute"]))
         self.assertTrue(self.s.mix_of("mycelium")["mute"])
         self.assertEqual(self.engine.lane_amps[self.s.bed.host.lane], 0.0)
-        self.s.handle(ev(LPP, "press", "pad", 127, col, row + 2))       # solo row
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["solo"]))
         self.assertTrue(self.s.mix_of("mycelium")["solo"])
         self.s.handle(ev(LCX, "press", "button_upper", 127, col))        # LC upper button 2... mutes again
         self.assertFalse(self.s.mix_of("mycelium")["mute"])
-        self.s.handle(ev(LPP, "press", "pad", 127, 7, row + 1))          # nothing playing there: ignored
+        self.s.handle(ev(LPP, "press", "pad", 127, 7, rows["mute"]))    # nothing playing there: ignored
         sed = [c.id for c in self.s.choices].index("sediment")
         self.s.handle(ev(LCX, "fader", "fader", 100, sed))
         self.assertEqual(self.s.mix_of("sediment")["db"], 0.0, "soft takeover: the fader must reach the level first")
@@ -243,7 +244,7 @@ class BedTests(unittest.TestCase):
         self.assertAlmostEqual(self.s.mix_of("sediment")["db"], self.s.fader_to_db(100 / 127), places=3)
         leds = self.s.desired_leds(LPP)
         driver = self.s.midi.driver(LPP)
-        self.assertEqual(leds[driver.led_index("pad", col, row + 2)], (127, 110, 0))
+        self.assertEqual(leds[driver.led_index("pad", col, rows["solo"])], (127, 110, 0))
         self.assertEqual(myc, self.s.bed)
 
 
@@ -278,6 +279,44 @@ class BedTests(unittest.TestCase):
         self.assertEqual(self.s.allow_new_player(type(front)) is None, True)
         self.engine.dsp_avg = 65.0
         self.assertIn("would reach", self.s.allow_new_player(type(front)))
+
+    def test_a_plain_tap_toggles_an_instrument_on_and_off(self):
+        """0.10.0 (Roy): no Shift needed; a tap starts an instrument, a tap on a playing one stops it."""
+        self.chooser()
+        self.pick("sediment")
+        self.pick("orbital")
+        self.assertEqual({type(i).id for i in self.s.players()}, {"mycelium", "sediment", "orbital"})
+        self.assertEqual(type(self.s.instrument).id, "orbital", "the newest is in front")
+        self.assertTrue(self.s.selector_open, "the page stays open for mixing")
+        self.pick("sediment")                           # playing in the background: stops
+        self.assertEqual({type(i).id for i in self.s.players()}, {"mycelium", "orbital"})
+        self.pick("orbital")                            # the front one stops: another comes to the front
+        self.assertEqual([type(i).id for i in self.s.players()], ["mycelium"])
+        self.pick("mycelium")                           # the only one: stays
+        self.assertEqual(len(self.s.players()), 1)
+        self.assertTrue(any("only instrument playing" in l for l in self.log))
+
+    def test_level_bars_on_the_pads_and_the_trim(self):
+        self.s.select("sediment", keep=True)
+        self.s.open_selector(True)
+        rows = self.s._mix_rows()
+        self.assertEqual(rows["mute"], self.s.selector_row - 1)
+        self.assertEqual(rows["bars"], [self.s.selector_row - k for k in (2, 3, 4, 5)])
+        col = [c.id for c in self.s.choices].index("mycelium")
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["bars"][1]))    # second row: -12 dB
+        self.assertEqual(self.s.mix_db(self.s.bed), -12.0)
+        driver = self.midi.driver(LPP)
+        leds = self.s.desired_leds(LPP)
+        lit = [leds[driver.led_index("pad", col, y)][1] > 20 for y in rows["bars"]]
+        self.assertEqual(lit, [True, True, False, False])
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["bars"][1]))    # the same row again: a step down
+        self.assertEqual(self.s.mix_db(self.s.bed), -24.0)
+        # the trim only applies while several instruments play
+        sed = self.s.instrument
+        self.assertAlmostEqual(self.engine.lane_amps[sed.host.lane], 10 ** (4 / 20))
+        self.s.stop_player(type(self.s.bed))
+        self.s.tick()
+        self.assertAlmostEqual(self.engine.lane_amps[sed.host.lane], 1.0)
 
     def test_prism_hears_the_ticked_instruments_only(self):
         self.s.select("sediment", keep=True)             # sediment in front, mycelium behind

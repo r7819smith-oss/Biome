@@ -231,6 +231,11 @@ class Instrument:
         over, so the session mutes that instrument's lane (it is heard only through this one)."""
         return False
 
+    #: 0.10.0 (Roy: SEDIMENT sits well below MYCELIUM, ORBITAL and RESONANCE a little below): dB added to
+    #: this instrument's lane while more than one instrument plays, so they start out about even. A first guess
+    #: by ear from Roy's report, not measured; the mixer fader moves from it.
+    level_trim_db = 0.0
+
     def silences(self, other) -> bool:
         """0.10.0: True while this instrument takes `other` (a playing instrument) over, so its
         lane is muted (PRISM's Replace); `other` is heard only through this one."""

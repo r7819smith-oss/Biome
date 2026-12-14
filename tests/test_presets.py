@@ -327,6 +327,10 @@ class ControlThreadPresetTests(unittest.TestCase):
         self.assertEqual(len(self.snap().presets), n + 1)
         self.assertEqual(c._preset_slots(s)[2], -1)
 
+    def test_a_clipping_input_is_reported(self):
+        self.c.engine.input_levels = (1.0, 0.2)
+        self.assertTrue(wait_for(lambda: any("peaking at full scale" in m for m in self.snap().messages), 5))
+
     def test_presets_belong_to_their_instrument(self):
         c = self.c
         c.command("preset_recall", "Soft swell", "factory")

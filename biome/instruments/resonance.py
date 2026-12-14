@@ -145,6 +145,7 @@ def place_of_pad(x: int, y: int) -> float:
 
 
 class Resonance(Instrument):
+    level_trim_db = 1.5      # 0.10.0: evened out against MYCELIUM when several instruments play
     id = "resonance"
     name = "RESONANCE"
     concept = "Virtual acoustic sculpture"

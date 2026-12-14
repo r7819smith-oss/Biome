@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.0a2: Launchpad mixer, toggle instruments, level trim
+
+System should say 0.10.0a2.
+1. Instruments page (Launchpad): the instruments are on the bottom row now. Tap one that is not playing: it starts and the others keep playing. Tap a playing one: it stops. No Shift needed. Shift + a playing one's pad brings it to the front.
+2. Above the instruments: red = mute, four green rows = level (tap a row for that level; the same row again goes down a step; the lowest row again = off), top yellow row = solo. Bars show each instrument's level.
+3. Balance: with MYCELIUM, SEDIMENT, ORBITAL and RESONANCE playing together, is SEDIMENT now level with the others? (+4 dB SEDIMENT, +1.5 ORBITAL/RESONANCE were guesses.) Tell me which way to move them.
+4. Line in on in PRISM: if the input touches full scale you now get a message in the log. Keep the input meter peaks below the top.
+
 ## 0.10.0a1: the mixer and PRISM's instrument ticks (overnight build)
 
 System should say 0.10.0a1.

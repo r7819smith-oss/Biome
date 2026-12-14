@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 0.10.0a2 (Roy's mixer feedback, 2026-12-14)
+
+- **A tap toggles an instrument (no Shift).** On the Instruments page (pads, screen tiles, cursor + OK) choosing an
+  instrument that is not playing starts it (it comes to the front, everything else keeps playing); choosing one that plays
+  stops it (if it was the front one the next one comes to the front). The only instrument playing cannot be stopped.
+  Shift + a playing instrument's pad brings it to the front without stopping anything (the screen tile has an F box for the same).
+  The page now stays open so you can mix. "Keep current playing" is gone from the screen.
+- **Mixer on the Launchpad, bottom-up (Roy's layout).** The instruments are on the bottom row (the selector row moved from
+  row 1 to row 8 in global.json). Above them: mutes (red), then four rows of level in green (lowest row = -24 dB, then -12, -6, 0 dB; a bar
+  is as tall as the level), then solos (yellow). Tap a level row to set that level, the same row again goes one step down (the
+  lowest one: off). Only playing instruments show bars. Launch Control: faders = level (soft takeover), upper = mute, lower = solo.
+- **Level trim** (`Instrument.level_trim_db`, applied while more than one instrument plays): SEDIMENT +4 dB, ORBITAL and
+  RESONANCE +1.5 dB against MYCELIUM, as a first guess from Roy's report (not measured); move the faders from there.
+- **Input clip warning:** if the line-in peak (after the input gain) touches full scale a few times, the log says so
+  (at most every 20 s) and what to turn down.
+
+
 ## 0.10.0a1 (the mixer: five instruments at once, 2026-12-14, overnight build for Roy's test)
 
 - **Five instruments at once.** The engine has six lanes (five playing, one spare for scene bleeds). Shift + another

@@ -274,7 +274,7 @@ class PlaySession:
             self._registries[instrument_cls.id] = reg
         return reg
 
-    def select(self, instrument_id: str, keep: bool = False) -> bool:
+    def select(self, instrument_id: str, keep: bool = False, close: bool = True) -> bool:
         """Switch to another instrument: fade the current one out, then start the new one.
         Returns False for an unknown id. Choosing the current instrument just closes the
         selector. BG-A: `keep` (Shift on the Instruments page) keeps the current one
@@ -283,7 +283,7 @@ class PlaySession:
         cls = next((c for c in self.choices if c.id == instrument_id), None)
         if cls is None:
             return False
-        if self.selector_open:
+        if self.selector_open and close:
             self.nav.open(None)
         if self._pending is None and cls is type(self.instrument):
             return True
@@ -387,10 +387,11 @@ class PlaySession:
         soloing = any(self.mix_of(type(i).id)["solo"] for i in self.players())
         if m["mute"] or (soloing and not m["solo"]):
             return 0.0
+        trim = float(getattr(inst, "level_trim_db", 0.0)) if len(self.players()) > 1 else 0.0
         if inst is self.bed:
-            return self.bed_amp()
+            return min(2.0, self.bed_amp() * 10 ** (trim / 20))
         db = m["db"]
-        return 0.0 if db <= MIX_FLOOR_DB else 10 ** (min(db, MIX_MAX_DB) / 20)
+        return 0.0 if db <= MIX_FLOOR_DB else min(2.0, 10 ** ((min(db, MIX_MAX_DB) + trim) / 20))
 
     def set_mix(self, iid: str, db: float | None = None, mute: bool | None = None,
                 solo: bool | None = None) -> None:
@@ -436,6 +437,8 @@ class PlaySession:
             self.toggle_mix(iid, what)
         elif what == "stop" and inst is not self.instrument:
             self.stop_player(type(inst))
+        elif what == "front" and inst is not self.instrument:
+            self.select(iid, keep=True)                 # the two change places
 
     @staticmethod
     def fader_to_db(position: float) -> float:
@@ -1165,16 +1168,57 @@ class PlaySession:
             nav.cell = None
             nav.changed()
 
+    MIX_STEPS = (-24.0, -12.0, -6.0, 0.0)          # the four level rows of the mixer on the pads, lowest first
+    MIX_SHOWN = (-36.0, -18.0, -9.0, -3.0)         # a row lights when the level is above this
+
+    def _mix_rows(self) -> dict:
+        """0.10.0 (Roy): the mixer on the pads, above the instrument row: mutes, then four rows
+        of level (lowest nearest the instruments), then solos. Row indexes (y) by role."""
+        d = -1 if self.selector_row >= 4 else 1
+        y = lambda n: self.selector_row + d * n
+        rows = {"mute": y(1), "bars": [y(2 + k) for k in range(4)], "solo": y(6)}
+        return rows if all(0 <= v < 8 for v in [rows["mute"], rows["solo"], *rows["bars"]]) else {}
+
     def _on_selector_pad(self, e: ControlEvent) -> None:
-        if e.kind == "press" and e.control == "pad" and e.y == self.selector_row \
-                and e.x is not None and e.x < len(self.choices):
+        if e.kind != "press" or e.control != "pad" or e.x is None or e.y is None:
+            return
+        if e.y == self.selector_row and e.x < len(self.choices):
             self._choose(self.choices[e.x])
-        elif e.kind == "press" and e.control == "pad" and e.x is not None and e.x < len(self.choices) \
-                and e.y in (self.selector_row + 1, self.selector_row + 2):
-            # 0.10.0 (mixer): under each instrument's pad, one row mutes it, the next solos it
-            cls = self.choices[e.x]
-            if self.player(cls.id) is not None:
-                self.toggle_mix(cls.id, "mute" if e.y == self.selector_row + 1 else "solo")
+            return
+        rows = self._mix_rows()
+        if not rows or e.x >= len(self.choices):
+            return
+        cls = self.choices[e.x]
+        inst = self.player(cls.id)
+        if inst is None:
+            return
+        if e.y == rows["mute"]:
+            self.toggle_mix(cls.id, "mute")
+        elif e.y == rows["solo"]:
+            self.toggle_mix(cls.id, "solo")
+        elif e.y in rows["bars"]:
+            k = rows["bars"].index(e.y)                  # 0 = the lowest row
+            now = self.mix_db(inst)
+            same = abs(now - self.MIX_STEPS[k]) < 0.5
+            if same:                                     # the same row again: one step down (or off)
+                self.set_mix(cls.id, db=self.MIX_STEPS[k - 1] if k > 0 else MIX_FLOOR_DB)
+            else:
+                self.set_mix(cls.id, db=self.MIX_STEPS[k])
+
+    def toggle_player(self, cls) -> bool:
+        """0.10.0 (Roy: "just a toggle with a press"): choosing an instrument that is not playing
+        starts it (it comes to the front, the rest keep playing); choosing one that plays stops it.
+        The only instrument playing cannot be stopped."""
+        playing = self.players()
+        if cls not in [type(i) for i in playing]:
+            return self.select(cls.id, keep=True, close=False)
+        if len(playing) <= 1:
+            self.log(f"{cls.name} is the only instrument playing: start another one first.")
+            return False
+        if cls is type(self.instrument):                 # the front one stops: the next comes to the front
+            nxt = self.bed if self.bed is not None else self.extras[0]
+            return self.select(type(nxt).id, keep=False, close=False)
+        return self.stop_player(cls)
 
     def _mixer_event(self, e: ControlEvent) -> bool:
         """0.10.0: on the Instruments page, Launch Control strip n belongs to the instrument in
@@ -1211,7 +1255,10 @@ class PlaySession:
                 self.log("Clear and then an instrument stops it only while it plays in "
                          "the background.")
             return
-        self.select(cls.id, keep=self.shift_held)
+        if self.shift_held and cls in [type(i) for i in self.players()]:
+            self.select(cls.id, keep=True, close=False)   # Shift: bring a playing one to the front
+        else:
+            self.toggle_player(cls)
 
     # Events -----------------------------------------------------------------
 
@@ -1671,17 +1718,18 @@ class PlaySession:
             div = 1 if cls is current else (2 if cls in self.background_classes()
                                             else (3 if cls.available else 6))
             leds[driver.led_index("pad", x, self.selector_row)] = (r // div, g // div, b // div)
-        for x, cls in enumerate(self.choices[:8]):         # 0.10.0: the mixer rows
-            if self.player(cls.id) is None:
+        rows = self._mix_rows()
+        for x, cls in enumerate(self.choices[:8]):         # 0.10.0: the mixer above the instrument row
+            inst = self.player(cls.id)
+            if inst is None or not rows:
                 continue
             m = self.mix_of(cls.id)
-            r, g, b = (c // 2 for c in cls.palette[0])
-            if self.selector_row + 1 < 8:
-                leds[driver.led_index("pad", x, self.selector_row + 1)] = \
-                    (110, 0, 0) if m["mute"] else (r // 3, g // 3, b // 3)
-            if self.selector_row + 2 < 8:
-                leds[driver.led_index("pad", x, self.selector_row + 2)] = \
-                    (127, 110, 0) if m["solo"] else (20, 20, 8)
+            db = self.mix_db(inst)
+            leds[driver.led_index("pad", x, rows["mute"])] = (127, 0, 0) if m["mute"] else (28, 0, 0)
+            for k, y in enumerate(rows["bars"]):
+                lit = db > self.MIX_SHOWN[k] and not m["mute"]
+                leds[driver.led_index("pad", x, y)] = (0, 90 if k < 3 else 127, 10) if lit else (0, 6, 0)
+            leds[driver.led_index("pad", x, rows["solo"])] = (127, 110, 0) if m["solo"] else (16, 16, 6)
         if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
             # pulses between white and the instrument's own colour, so it stays recognisable
             phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S

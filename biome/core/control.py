@@ -685,8 +685,26 @@ class ControlThread:
             self._samples_line = line
             self.log(line)
         session.tick()
+        self._watch_input_clip(session.clock())
         if self.scene_player is not None:
             self.scene_player.tick(session.clock())
+
+    CLIP_LEVEL = 0.98           # input peak (after the gain, 1.0 = full scale)
+
+    def _watch_input_clip(self, now: float) -> None:
+        """Roy, 2026-12-14: crackle on the line in; was the input too hot? The meter is after the
+        input gain, so a peak at full scale means the converter is (nearly) clipping. Say so, at
+        most every 20 s, after the peak has touched full scale a few times."""
+        peak = max(getattr(self.engine, "input_levels", (0.0, 0.0)) or (0.0,)) if self.engine else 0.0
+        if peak < self.CLIP_LEVEL:
+            return
+        if now - getattr(self, "_clip_hit", -1.0) >= 0.2:
+            self._clip_hit = now
+            self._clip_count = getattr(self, "_clip_count", 0) + 1
+        if self._clip_count >= 3 and now - getattr(self, "_clip_said", -100.0) >= 20.0:
+            self._clip_said, self._clip_count = now, 0
+            self.log("The line in is peaking at full scale and will distort: turn the input volume down "
+                     "(Mac Sound settings, or the gain knob on the interface), or lower Input gain on the System page.")
 
     # Scenes (GIG-B) -------------------------------------------------------------
 
@@ -798,6 +816,10 @@ class ControlThread:
                         self.scenes.rename(int(args[0]), str(args[1]))
                     except SceneError as exc:
                         self.log(str(exc))
+                elif name == "toggle_player":           # 0.10.0: a tap starts or stops an instrument
+                    cls = next((c for c in session.choices if c.id == args[0]), None)
+                    if cls is not None:
+                        session.toggle_player(cls)
                 elif name == "stop_bed":                # BG-A: fade the background out
                     session.stop_bed()
                 elif name == "mix":                     # 0.10.0: (id, "db"|"mute"|"solo"|"stop", value)
