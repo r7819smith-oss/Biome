@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a17
+- The panic control is easy to find (Roy saw none on the System page). The System page now starts with a full-width "Sound stopped? Reopen audio" button, above the sound devices. One tap on that page is enough (it is a deliberate page); it does the same as the holds: the audio restarts on the chosen devices and everything keeps playing. Where the others are: Launchpad Pro and X, hold the All off button for 2 s (Pro: the right-hand column, second from the bottom; X: the second button from the bottom of its right-hand column); iPad and phone page, the "Sound stopped? Hold to reopen the sound" button under the status line at the bottom of the page, held for 2 s.
+
 ## 0.10.1a16
 - Panic reopen for gigs (Roy: "sound stops" is the worry). One deliberate action restarts the audio server on the chosen devices, and the instruments, scene, mixer and controllers carry on and start their sound again on the new server: hold the All off button (Launchpad Pro right_7, Launchpad X scene_7) for two seconds; on the phone/iPad page hold "Sound stopped? Hold to reopen the sound" for two seconds; the System page's "Reopen audio" tap is still there. A normal tap of All off is unchanged. Also fixed while doing it: after the audio server restarted, extra instruments (the 3rd to 5th playing) were not told, so their sound did not come back; they are now (`engine_replaced` reaches the extras). Tests: the hold on the Launchpad, the command through the page and the control thread, and the extras. Checked in the cloud with a real server: five instruments playing, panic restart, five still playing and the same number of synths (23), no errors. Not tried with a real USB device dropping out.
 

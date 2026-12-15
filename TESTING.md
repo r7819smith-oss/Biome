@@ -14,6 +14,10 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.1a17: Reopen audio at the top of the System page
+
+Open System: the first button is "Sound stopped? Reopen audio". Tap it with something playing: the top bar shows Audio restarting, then everything sounds again.
+
 ## 0.10.1a16: panic reopen
 
 With several instruments and a scene playing: hold All off (right-hand column, second from the bottom on the Pro; the X's scene_7) for two seconds. The log says "All off held: reopening the sound." and "Reopening the sound (panic button).", the top bar shows Audio restarting, and every instrument (including the third to fifth) should sound again within a couple of seconds, with the mixer levels as they were. On the iPad: hold the button under the message line for two seconds. Hard to test the real failure: try unplugging the USB interface for a few seconds, plug it back, then use it. Cloud: unit tests only.

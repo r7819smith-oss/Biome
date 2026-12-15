@@ -65,8 +65,8 @@ class SystemPage(QWidget):
         self.input_mode.clicked.connect(self._next_input_mode)
         self._input_mode_now = 4
         # 0.10.1a2 (Roy): the same as choosing the sound in and out again, in one tap.
-        self.reopen = TouchButton("Reopen audio", theme.ACCENT)
-        self.reopen.clicked.connect(lambda: self.control.command("restart_audio"))
+        self.reopen = TouchButton("Sound stopped? Reopen audio", theme.WARN)
+        self.reopen.clicked.connect(lambda: self.control.command("panic_audio"))
         self.input_note = QLabel("Dry monitoring sends the inputs straight to the outputs. "
                                  "With speakers this can feed back: use headphones.")
         self.input_note.setWordWrap(True)
@@ -109,16 +109,16 @@ class SystemPage(QWidget):
         # sound devices keep a full row each, the sliders and the two screen buttons sit
         # two to a row, and the notes follow below them.
         left = QGridLayout()
-        left.addWidget(self.output, 0, 0, 1, 2)
-        left.addWidget(self.input_dev, 1, 0, 1, 2)
+        left.addWidget(self.reopen, 0, 0, 1, 2)       # 0.10.1a17: first and full width, so it is found at once
+        left.addWidget(self.output, 1, 0, 1, 2)
+        left.addWidget(self.input_dev, 2, 0, 1, 2)
         sliders = list(self.sliders.values())
         for i, slider in enumerate(sliders):
-            left.addWidget(slider, 2 + i // 2, i % 2)
-        row = 2 + (len(sliders) + 1) // 2
+            left.addWidget(slider, 3 + i // 2, i % 2)
+        row = 3 + (len(sliders) + 1) // 2
         left.addWidget(self.keep_alive, row, 0, 1, 2)
         row += 1
-        left.addWidget(self.screen, row, 0)
-        left.addWidget(self.reopen, row, 1)
+        left.addWidget(self.screen, row, 0, 1, 2)
         # 0.10.1a13 (Roy: Everyday and Advanced): the rarely used settings hide until asked for.
         self.advanced = TouchButton("Advanced settings: hidden", theme.ACCENT, checkable=True,
                                     on_text="Advanced settings: shown")

@@ -208,6 +208,20 @@ class PerformanceScreenTests(unittest.TestCase):
         QTest.mouseClick(page.advanced, Qt.LeftButton)
         self.assertFalse(page.input_mode.isVisibleTo(page))
 
+    def test_the_system_page_has_a_prominent_reopen_audio_button(self):
+        """0.10.1a17 (Roy found no panic button on the System page): first, full width, same action as the hold."""
+        from unittest import mock
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        w, page = self.window, self.window.system
+        QTest.mouseClick(w.system_button, Qt.LeftButton)
+        self.assertTrue(self.until(lambda: w.pages.currentWidget() is page))
+        self.assertIn("Reopen audio", page.reopen.text)
+        self.assertLess(page.reopen.geometry().y(), page.output.geometry().y(), "above the sound devices")
+        with mock.patch.object(page.control, "command") as command:
+            QTest.mouseClick(page.reopen, Qt.LeftButton)
+        command.assert_called_with("panic_audio")
+
     def test_screen_choices_are_remembered_in_the_settings(self):
         import json
         from unittest import mock
