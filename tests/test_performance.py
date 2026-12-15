@@ -222,6 +222,22 @@ class PerformanceScreenTests(unittest.TestCase):
             QTest.mouseClick(page.reopen, Qt.LeftButton)
         command.assert_called_with("panic_audio")
 
+    def test_the_audio_buffer_button_is_under_advanced_and_asks_for_the_next_size(self):
+        """0.10.1a18."""
+        from unittest import mock
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        w, page = self.window, self.window.system
+        QTest.mouseClick(w.system_button, Qt.LeftButton)
+        self.assertTrue(self.until(lambda: w.pages.currentWidget() is page))
+        self.assertFalse(page.buffer.isVisibleTo(page))
+        QTest.mouseClick(page.advanced, Qt.LeftButton)
+        self.assertTrue(page.buffer.isVisibleTo(page))
+        self.assertIn("256", page.buffer.text)
+        with mock.patch.object(page.control, "command") as command:
+            QTest.mouseClick(page.buffer, Qt.LeftButton)
+        command.assert_called_with("audio_buffer", 512)
+
     def test_screen_choices_are_remembered_in_the_settings(self):
         import json
         from unittest import mock

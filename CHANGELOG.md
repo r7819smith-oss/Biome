@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.1a18
+- Fewer cut-outs at big scene recalls (Roy's mini diagnostics: peaks of 103-119% at recalls of five-instrument scenes, with 36-63 synths while the old five and the new five all sounded; the Late 2014 mini has little headroom). Three changes:
+  1. A recall whose old and new instruments together would cost more than 45% of the mini (by each instrument's declared cost: PRISM 14, the others 4, test voice 2; a five-instrument scene with PRISM is about 60) no longer overlaps old and new. The old extras leave in about a second, the new ones start one after another, and the front and background change one after the other instead of blending. The log says "A big scene (about N% if old and new overlapped, limit 45%): the old sound leaves first". Smaller scenes still crossfade as before. The limit is `BLEND_MAX_OVERLAP_DSP` in `biome/core/scenes.py`.
+  2. A new Advanced setting on the System page, "Audio buffer": 256 (least delay), 512, 1024. A bigger buffer gives the audio thread more room to absorb a short burst of work (a start of PRISM, a recall) at the cost of delay: 512 frames is 10.7 ms against 5.3 ms. It is saved and the sound reopens when you change it. Worth trying 512 on the mini and listening for both the cut-outs and the feel of the pads.
+  3. The Launch Control's previous/next scene buttons from 0.10.1a12 are removed (Roy: the Launchpad handles scenes, and those two buttons acted as mutes).
+- The test that wants five instruments to overlap five others still passes because it has no PRISM (cost 18 + 16 = 34); a new test covers the PRISM case and fails without the change.
+
 ## 0.10.1a17
 - The panic control is easy to find (Roy saw none on the System page). The System page now starts with a full-width "Sound stopped? Reopen audio" button, above the sound devices. One tap on that page is enough (it is a deliberate page); it does the same as the holds: the audio restarts on the chosen devices and everything keeps playing. Where the others are: Launchpad Pro and X, hold the All off button for 2 s (Pro: the right-hand column, second from the bottom; X: the second button from the bottom of its right-hand column); iPad and phone page, the "Sound stopped? Hold to reopen the sound" button under the status line at the bottom of the page, held for 2 s.
 

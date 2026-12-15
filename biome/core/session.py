@@ -157,7 +157,7 @@ class SoftTakeover:
 #: Button actions handled by the framework; any other action in a mapping file belongs
 #: to the instrument (Instrument.handle_button).
 SCENE_ACTIONS = tuple(f"scene_{n}" for n in range(1, 7))     # GIG-B: Launchpad Pro right_1-6
-SHARED_ACTIONS = SCENE_ACTIONS + ("scene_previous", "scene_next", "mute", "all_off", "selector", "preset_next", "preset_previous", "record",
+SHARED_ACTIONS = SCENE_ACTIONS + ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
                   "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
                   "page_instruments", "page_samples", "page_presets", "page_controls")
 NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back", "page_controls")
@@ -1592,8 +1592,6 @@ class PlaySession:
             self._grid_record()
         elif action == "record" and self.record_toggle:
             self.record_toggle()
-        elif action in ("scene_previous", "scene_next") and self.scene_tap:
-            self._scene_step(-1 if action == "scene_previous" else 1)
         elif action in SCENE_ACTIONS and self.scene_tap:
             self.scene_tap(SCENE_ACTIONS.index(action), self.shift_held)
         elif action in NAV_ACTIONS or action in PAGE_ACTIONS:
@@ -1823,10 +1821,6 @@ class PlaySession:
                 index = driver.led_index(control, strip, None)
                 if index is not None:
                     colour = tuple(a.get("colour", OFF))
-                    if a["action"] in ("scene_previous", "scene_next"):
-                        leds[index] = tuple(c // (1 if any(self.scene_led(i) for i in range(8)) else 12)
-                                            for c in colour)
-                        continue
                     if a["action"] in SCENE_ACTIONS:      # GIG-B: dim empty, bright saved, white now
                         state = self.scene_led(SCENE_ACTIONS.index(a["action"]))
                         colour = (127, 127, 127) if state == 2 else tuple(
@@ -1843,20 +1837,6 @@ class PlaySession:
                                   else tuple(self.instrument.button_colour(a["action"], colour)))
                     leds[index] = colour
         return leds
-
-    def _scene_step(self, d: int) -> None:
-        """0.10.1a12: Launch Control (no Shift to save, few buttons): step to the previous or next saved
-        scene, wrapping round. Saving stays on the screen's Scenes page and the Launchpad Pro."""
-        saved = [i for i in range(8) if self.scene_led(i)]
-        if not saved:
-            self.log("No scenes are saved yet: Shift + a scene button on the Launchpad Pro, or the Scenes page, saves one.")
-            return
-        now = next((i for i in saved if self.scene_led(i) == 2), None)
-        if now is None:
-            target = saved[0] if d > 0 else saved[-1]
-        else:
-            target = saved[(saved.index(now) + d) % len(saved)]
-        self.scene_tap(target, False)
 
     def _nav_button_lit(self, action: str) -> bool:
         """Navigation buttons are bright when they do something now, dim otherwise."""

@@ -291,6 +291,20 @@ class FollowTests(unittest.TestCase):
         self.assertEqual(self.engines[2].device, ("Built-in Input", "USB Audio CODEC "))
         self.assertTrue(self.until(lambda: any("panic button" in m for m in self.c.snapshot().messages)))
 
+    def test_a_bigger_audio_buffer_is_saved_and_reopens_the_audio(self):
+        """0.10.1a18 (Roy: cut-outs): the hardware buffer can be raised from the System page."""
+        self.assertEqual(self.c.snapshot().audio_buffer, 256)
+        self.c.command("audio_buffer", 512)
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertEqual(self.c.config["audio"]["hardware_buffer_size"], 512, "the next start uses it")
+        self.assertEqual(self.c.snapshot().audio_buffer, 512)
+        settings = Path(os.environ["BIOME_SETTINGS"])
+        self.assertTrue(self.until(lambda: settings.exists() and '"hardware_buffer_size": 512' in settings.read_text()))
+        self.c.command("audio_buffer", 512)                      # the same again: nothing happens
+        self.c.command("audio_buffer", 77)                       # not a choice: ignored
+        time.sleep(0.4)
+        self.assertEqual(len(self.engines), 2)
+
     def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):
         """Roy's mini, 2026-12-05: Built-in Input + Built-in Output worked, then the
         UMC22's input with the built-in output stopped scsynth ("could not initialize

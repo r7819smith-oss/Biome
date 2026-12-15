@@ -325,6 +325,11 @@ def plan_roles(current: tuple, target: tuple, ids: list) -> list:
     raise SceneError("This scene cannot be reached from the instruments playing now.")
 
 
+# 0.10.1a18: old and new instruments may overlap in a recall only while their declared costs together stay
+# under this (% of the Mac mini; a five-instrument scene with PRISM is about 60).
+BLEND_MAX_OVERLAP_DSP = 45.0
+
+
 class ScenePlayer:
     """Runs one recall. `tick(now)` is called every control pass; it returns True while
     a recall is under way. Order: change roles (waiting for each to finish), then apply
@@ -355,6 +360,7 @@ class ScenePlayer:
         self.extra_glides: dict = {}        # (instrument id, parameter id) -> (param, instrument, start, target, exact)
         self.extras_since = 0.0
         self.extras_started = 0
+        self.light = False
 
     @property
     def busy(self) -> bool:
@@ -417,7 +423,18 @@ class ScenePlayer:
         into_role = [x for x in s.extras if type(x).id in (scene.front, scene.bed)
                      and not (getattr(type(x), "can_blend", False) and getattr(type(x), "has_living_state", True))]
         leaving = [type(x).id for x in s.extras if x not in [o for o, _ in self.kept_extras] and x not in into_role]
-        if s.extras:                                  # 0.10.0a11: the others sound on and fade out over the Swap fade
+        # 0.10.1a18 (Roy: cut-outs at big recalls on the Late 2014 mini; peaks of 103-119% while the old five
+        # and the new five all sounded): when old and new together would cost more than the mini can take, the
+        # old sound is not left to overlap: its extras leave in about a second and the new ones start one after
+        # another, and the front and background change one after the other instead of blending.
+        kept_now = {type(o).id for o, _ in self.kept_extras}
+        cost = lambda cid: float(getattr(by_id.get(cid), "dsp_cost", 8.0)) if cid in by_id else 0.0
+        overlap = sum(float(getattr(type(i), "dsp_cost", 8.0)) for i in s.players()) + \
+            sum(cost(i) for i in wanted if i not in kept_now)
+        self.light = overlap > BLEND_MAX_OVERLAP_DSP
+        if s.extras and self.light:
+            s.stop_extras(keep=[o for o, _ in self.kept_extras] + into_role)
+        elif s.extras:                                # 0.10.0a11: the others sound on and fade out over the Swap fade
             s.crossfade_extras_out(keep=[o for o, _ in self.kept_extras] + into_role, fade=self.fade)
         s._scene_roles = True
         kept_ids = {type(o).id for o, _ in self.kept_extras}
@@ -428,7 +445,8 @@ class ScenePlayer:
         self.before = (s.instrument, s.bed)
         self.scene, self.index, self.ops, self.glides = scene, int(index), ops, {}
         self.blended = False
-        self.try_blend = bool(self.allow_blend and self.keep_alive and (scene.front_state or scene.bed_state))
+        self.try_blend = bool(self.allow_blend and self.keep_alive and (scene.front_state or scene.bed_state)
+                              and not self.light)
         self.phase = "roles"
         self.log(f"Scene {index + 1}: {scene.name}" + (f" (over {self.fade:g} s)" if
                                                        ops or scene.front_values else ""))
@@ -445,6 +463,9 @@ class ScenePlayer:
             ("change instruments: " + ", ".join(" ".join(str(x) for x in o[:2]) for o in ops) if ops else
              "stay and glide" + (", then dip to bring back what was alive" if self.keep_alive and
                                  (scene.front_state or scene.bed_state) else ""))))
+        if self.light:
+            self.log(f"A big scene (about {overlap:.0f}% if old and new overlapped, limit {BLEND_MAX_OVERLAP_DSP:.0f}%): "
+                     "the old sound leaves first, so the computer is not overloaded.")
         self.log("  Recall path: " + "; ".join(how) + ".")
         return True
 

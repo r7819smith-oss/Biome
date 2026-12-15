@@ -362,26 +362,6 @@
           70,
           127
         ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "solo_arm",
-        "action": "scene_previous",
-        "colour": [
-          30,
-          70,
-          127
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "mute_select",
-        "action": "scene_next",
-        "colour": [
-          30,
-          70,
-          127
-        ]
       }
     ]
   },

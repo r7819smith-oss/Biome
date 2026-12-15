@@ -67,6 +67,10 @@ class SystemPage(QWidget):
         # 0.10.1a2 (Roy): the same as choosing the sound in and out again, in one tap.
         self.reopen = TouchButton("Sound stopped? Reopen audio", theme.WARN)
         self.reopen.clicked.connect(lambda: self.control.command("panic_audio"))
+        # 0.10.1a18 (Roy: cut-outs): a bigger audio buffer rides out short bursts of work.
+        self.buffer = TouchButton("Audio buffer: 256 (least delay)", theme.ACCENT)
+        self.buffer.clicked.connect(self._next_buffer)
+        self._buffer_now = 256
         self.input_note = QLabel("Dry monitoring sends the inputs straight to the outputs. "
                                  "With speakers this can feed back: use headphones.")
         self.input_note.setWordWrap(True)
@@ -124,12 +128,13 @@ class SystemPage(QWidget):
                                     on_text="Advanced settings: shown")
         self.advanced.toggled.connect(self._show_advanced)
         left.addWidget(self.advanced, row + 1, 0, 1, 2)
-        left.addWidget(self.input_mode, row + 2, 0, 1, 2)
-        left.addWidget(self.input_note, row + 3, 0, 1, 2)
-        left.addWidget(self.screen_note, row + 4, 0, 1, 2)
+        left.addWidget(self.buffer, row + 2, 0, 1, 2)
+        left.addWidget(self.input_mode, row + 3, 0, 1, 2)
+        left.addWidget(self.input_note, row + 4, 0, 1, 2)
+        left.addWidget(self.screen_note, row + 5, 0, 1, 2)
         left.setColumnStretch(0, 1)
         left.setColumnStretch(1, 1)
-        left.setRowStretch(row + 5, 1)
+        left.setRowStretch(row + 6, 1)
         # The phone and iPad page (WEB-A, AD-42).
         self.web = TouchButton("Phone and iPad page: off", theme.ACCENT, checkable=True,
                                on_text="Phone and iPad page: on")
@@ -184,7 +189,7 @@ class SystemPage(QWidget):
         right.addWidget(self.log)
         right.addStretch(1)
         # Advanced: the line-in mode, the phone and iPad page and updates (each only where it applies).
-        self._advanced_widgets = [self.input_mode, self.input_note, self.screen_note]
+        self._advanced_widgets = [self.buffer, self.input_mode, self.input_note, self.screen_note]
         if remote is not None:
             self._advanced_widgets += [self.web, self.web_code, self.web_note]
         if updater is not None and updater.available and updater.enabled:
@@ -302,6 +307,7 @@ class SystemPage(QWidget):
         for w in (*self.sliders.values(),):
             w.set_scale(scale)
         self.advanced.set_scale(scale)
+        self.buffer.set_scale(scale)
         self.keep_alive.set_scale(scale)
         self.input_mode.set_scale(scale)
         self.reopen.set_scale(scale)
@@ -433,11 +439,23 @@ class SystemPage(QWidget):
                        "Line in: input 2 on both sides", "Line in: inputs 1+2 mixed",
                        "Line in: automatic (one input plays on both sides)")
 
+    BUFFERS = (256, 512, 1024)
+
+    def _next_buffer(self) -> None:
+        now = self._buffer_now if self._buffer_now in self.BUFFERS else 256
+        self.control.command("audio_buffer", self.BUFFERS[(self.BUFFERS.index(now) + 1) % len(self.BUFFERS)])
+
     def _next_input_mode(self) -> None:
         self.control.command("input_mode", (self._input_mode_now + 1) % 5)
 
     def show_snapshot(self, snap) -> None:
         self._show_web()
+        frames = int(getattr(snap, "audio_buffer", 256) or 256)
+        if frames != self._buffer_now or not self.buffer.text.endswith(")"):
+            self._buffer_now = frames
+            hint = "least delay" if frames <= 256 else ("steadier" if frames == 512 else "steadiest, most delay")
+            self.buffer.text = self.buffer.on_text = f"Audio buffer: {frames} ({hint})"
+            self.buffer.update()
         self.show_update()
         self.keep_alive.set_checked(bool(getattr(snap, "scene_keep_alive", False)))
         self._input_mode_now = int(getattr(snap, "input_mode", 4))

@@ -278,6 +278,34 @@ class RecallTests(unittest.TestCase):
         self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-8:])
         self.assertFalse(any("Not blending" in l for l in self.log), self.log[-8:])
 
+    def test_a_big_scene_with_prism_does_not_overlap_old_and_new(self):
+        """0.10.1a18 (Roy: cut-outs at five-instrument recalls, peaks 103-119%): old and new would cost about 60% of
+        the mini, so the old extras leave first (no blend, no long overlap)."""
+        e = self.s.engine
+        e.LANES, e.lane_buses, e.lane_amps = 10, tuple(10 + 2 * i for i in range(10)), [1.0] * 10
+        for iid in ("sediment", "orbital", "resonance", "prism"):
+            self.s.select(iid, keep=True)
+        self.settle(3)
+        x = capture(self.s, "X")
+        x.front_state = {"x": 1}
+        self.s.select("mycelium", keep=True)
+        self.settle(3)
+        self.assertEqual(len(self.s.players()), 5)
+        self.player.keep_alive = True
+        self.s.params["bed.fade"].set(8.0)
+        self.assertTrue(self.player.start(0, x))
+        most = 0
+        for _ in range(300):
+            self.now += 0.1
+            self.s.tick()
+            self.player.tick(self.now)
+            most = max(most, len(self.s.players()) + len(self.s._blend_out))
+            if not self.player.busy:
+                break
+        self.assertTrue(any("A big scene" in l for l in self.log), self.log[-8:])
+        self.assertLessEqual(most, 6, "the old and new sounds never all played together")
+        self.assertTrue(any("5 of 5 instruments playing" in l for l in self.log), self.log[-8:])
+
     def _sediment_extra_comes_up(self, keep_alive):
         self.s.select("sediment", keep=True)
         self.s.select("orbital", keep=True)
@@ -473,25 +501,6 @@ class RecallTests(unittest.TestCase):
         empty = leds[driver.led_index("right_3", None, None)]
         self.assertEqual(white, (127, 127, 127))
         self.assertGreater(sum(saved), sum(empty))
-
-    def test_launch_control_steps_through_saved_scenes(self):
-        """0.10.1a12 (Roy: scenes on the Launch Control): the LC's two spare buttons step to the
-        previous or next saved scene (recall only, saving stays on the screen and the Launchpad Pro).
-        The Launchpad X has no spare button: SEDIMENT uses all six right-hand ones for its fossils."""
-        from biome.hal.events import ControlEvent
-        taps = []
-        self.s.scene_tap = lambda i, shift: taps.append((i, shift))
-        state = {"now": 1}
-        self.s.scene_led = lambda i: (2 if i == state["now"] else 1 if i in (1, 3, 6) else 0)
-        LCX = "Launch Control XL 3"
-        self.s.handle(ControlEvent(LCX, "press", "mute_select", 127))      # next saved after 1: 3
-        state["now"] = 3
-        self.s.handle(ControlEvent(LCX, "press", "mute_select", 127))      # 6
-        state["now"] = 6
-        self.s.handle(ControlEvent(LCX, "press", "mute_select", 127))      # wraps to 1
-        self.s.handle(ControlEvent(LCX, "press", "solo_arm", 127))         # back: 3 is before 6, from 6
-        self.assertEqual(taps, [(3, False), (6, False), (1, False), (3, False)])
-        self.assertFalse(any(shift for _, shift in taps))
 
     def _press(self, x, y):
         from biome.hal.events import ControlEvent

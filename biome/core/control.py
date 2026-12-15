@@ -99,6 +99,7 @@ class PresetView:
 class Snapshot:
     audio: str = "starting"            # starting, running, failed, stopped
     audio_detail: str = ""
+    audio_buffer: int = 256          # 0.10.1a18: the hardware buffer in frames (bigger = fewer drop-outs, more delay)
     audio_warning: str = ""          # e.g. the devices run at different or wrong sample rates
     audio_lost: str = ""             # 0.10.1a2: a sound device BIOME uses is missing or changed rate
     sample_rate: float | None = None
@@ -573,6 +574,25 @@ class ControlThread:
         self._device_fallback = False            # try the new choice
         label = choice.strip() if choice else "the Mac's sound setting"
         self._apply_device_choice(session, f"Sound output: {label}.")
+
+    BUFFER_CHOICES = (128, 256, 512, 1024)
+
+    def _set_buffer(self, session: PlaySession, frames: int) -> None:
+        """0.10.1a18 (Roy: cut-outs at scene recalls with five instruments; DSP peaks over 100%): the
+        audio buffer is the room the audio thread has to absorb a short burst of work. Doubling it
+        doubles that room for 256 frames (5 ms at 48 kHz) more delay. Saved, and the audio reopens on it."""
+        if frames == int(self.config["audio"].get("hardware_buffer_size") or 0):
+            return
+        self.config["audio"]["hardware_buffer_size"] = frames
+        self._save_settings({"audio": {"hardware_buffer_size": frames}})
+        self.log(f"Audio buffer {frames} frames ({frames / 48:.1f} ms): reopening the sound.")
+        self._device_fallback = False
+        if self.engine is not None and hasattr(self.engine, "server"):
+            self._move_audio(session, f"Reopening the sound with a {frames}-frame buffer.")
+        elif self.engine is None:
+            self._restarts.clear()
+            self._restart_at = time.monotonic()
+            self._audio, self._audio_detail = "restarting", ""
 
     def _panic_audio(self, session: PlaySession) -> None:
         """0.10.1a16 (Roy, gig readiness: "sound stops" is the worry): one deliberate action
@@ -1084,6 +1104,8 @@ class ControlThread:
                     self._choose_output(session, args[0] if args else None)
                 elif name == "audio_input":             # SD-A: the same for the input
                     self._choose_input(session, args[0] if args else None)
+                elif name == "audio_buffer" and args and int(args[0]) in self.BUFFER_CHOICES:
+                    self._set_buffer(session, int(args[0]))
                 elif name == "panic_audio":             # 0.10.1a16: held All off, the iPad page
                     self._panic_audio(session)
                 elif name == "restart_audio":           # retry after a failed start
@@ -1392,6 +1414,7 @@ class ControlThread:
         snap = Snapshot(
             audio=self._audio,
             audio_detail=self._audio_detail,
+            audio_buffer=int(self.config["audio"].get("hardware_buffer_size") or 0),
             audio_warning=self._audio_warning,
             audio_lost=self._audio_lost,
             sample_rate=getattr(getattr(engine, "server", None), "sample_rate", None) if engine else None,

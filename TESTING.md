@@ -14,6 +14,12 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.1a18: lighter big recalls, audio buffer
+
+1. Recall a scene with five instruments including PRISM, from another five-instrument scene. The log says "A big scene ... the old sound leaves first". Listen: the change is less of a smooth crossfade (the old sound leaves within about a second), and the report's peaks (`ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`) should stay under 100%.
+2. System > Advanced settings > Audio buffer: tap to 512 (the sound reopens). Repeat the same recalls and listen for cut-outs, and for any delay on the pads. Tell me which buffer you want as the default.
+3. The Launch Control's previous/next scene buttons are gone (buttons 1-4 act as mutes only).
+
 ## 0.10.1a17: Reopen audio at the top of the System page
 
 Open System: the first button is "Sound stopped? Reopen audio". Tap it with something playing: the top bar shows Audio restarting, then everything sounds again.
