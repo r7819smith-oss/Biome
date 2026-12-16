@@ -345,6 +345,19 @@ echo {q(release)} > {q(run / 'update-failed')}
         self.launch(["/bin/bash", "-c", self.helper_script(self.ready_release, back_to)])
         return True
 
+    def restart_app(self) -> bool:
+        """0.10.1a19 (Roy: a Restart button on the System page): relaunch BIOME as it is, through the same
+        biomectl script `macmini.sh restart` uses. BIOME quits cleanly (voices fade, the audio server and
+        controllers are released), and the mini's script starts it again from the current release. Scenes,
+        presets and settings are on disk and come back."""
+        if not self.available:
+            return False
+        self.log("Restarting BIOME (asked on the System page)")
+        self.launch(["/bin/bash", "-c",
+                     f"sleep 1; exec '{self.home / 'bin' / 'biomectl.sh'}' restart "
+                     f">>'{self.home / 'logs' / 'update-restart.log'}' 2>&1"])
+        return True
+
     def go_back(self) -> bool:
         if not (self.available and self.enabled and self.previous()):
             return False

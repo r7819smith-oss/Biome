@@ -67,6 +67,12 @@ class SystemPage(QWidget):
         # 0.10.1a2 (Roy): the same as choosing the sound in and out again, in one tap.
         self.reopen = TouchButton("Sound stopped? Reopen audio", theme.WARN)
         self.reopen.clicked.connect(lambda: self.control.command("panic_audio"))
+        # 0.10.1a19 (Roy: a Restart button in the System area): relaunches the whole app; two taps, so it
+        # cannot fire by accident on stage. Only where BIOME runs from the mini's release folders.
+        self.restart_app = TouchButton("Restart BIOME", theme.ACCENT)
+        self.restart_app.clicked.connect(self._restart_app_tapped)
+        if updater is None or not updater.available:
+            self.restart_app.hide()
         # 0.10.1a18 (Roy: cut-outs): a bigger audio buffer rides out short bursts of work.
         self.buffer = TouchButton("Audio buffer: 256 (least delay)", theme.ACCENT)
         self.buffer.clicked.connect(self._next_buffer)
@@ -114,12 +120,13 @@ class SystemPage(QWidget):
         # two to a row, and the notes follow below them.
         left = QGridLayout()
         left.addWidget(self.reopen, 0, 0, 1, 2)       # 0.10.1a17: first and full width, so it is found at once
-        left.addWidget(self.output, 1, 0, 1, 2)
-        left.addWidget(self.input_dev, 2, 0, 1, 2)
+        left.addWidget(self.restart_app, 1, 0, 1, 2)
+        left.addWidget(self.output, 2, 0, 1, 2)
+        left.addWidget(self.input_dev, 3, 0, 1, 2)
         sliders = list(self.sliders.values())
         for i, slider in enumerate(sliders):
-            left.addWidget(slider, 3 + i // 2, i % 2)
-        row = 3 + (len(sliders) + 1) // 2
+            left.addWidget(slider, 4 + i // 2, i % 2)
+        row = 4 + (len(sliders) + 1) // 2
         left.addWidget(self.keep_alive, row, 0, 1, 2)
         row += 1
         left.addWidget(self.screen, row, 0, 1, 2)
@@ -307,6 +314,7 @@ class SystemPage(QWidget):
         for w in (*self.sliders.values(),):
             w.set_scale(scale)
         self.advanced.set_scale(scale)
+        self.restart_app.set_scale(scale)
         self.buffer.set_scale(scale)
         self.keep_alive.set_scale(scale)
         self.input_mode.set_scale(scale)
@@ -377,6 +385,11 @@ class SystemPage(QWidget):
             u.restart()
         self.show_update()
 
+    def _restart_app_tapped(self) -> None:
+        if self._confirmed("app"):
+            self.updater.restart_app()
+        self.show_update()
+
     def _go_back_tapped(self) -> None:
         if self._confirmed("back"):
             self.updater.go_back()
@@ -390,6 +403,8 @@ class SystemPage(QWidget):
         asking, at = self._confirm
         if asking and time.monotonic() - at >= self.CONFIRM_S:
             self._confirm, asking = ("", 0.0), ""
+        self.restart_app.text = "Tap again to restart BIOME" if asking == "app" else "Restart BIOME"
+        self.restart_app.update()
         here = u.running()
         lines = [f"Playing {here['version'] or '?'}"
                  + (f" ({here['commit'][:7]})" if here["commit"] else "") + "."]

@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a19
+- Restart button on the System page (Roy). "Restart BIOME" sits under "Sound stopped? Reopen audio"; the first tap changes it to "Tap again to restart BIOME" (four seconds to confirm), so it cannot fire by accident. It relaunches the whole app through the same script as `macmini.sh restart`: BIOME quits cleanly (voices fade, audio server and controllers released) and starts again from the current release. Scenes, presets and settings are on disk and come back; what was playing does not (it starts as at a fresh start). Only shown on the mini (where BIOME runs from ~/BIOME/releases); it is the same restart the updater uses, logged in ~/BIOME/logs/update-restart.log. Reopen audio is the quick one for lost sound; Restart is for when something else has gone wrong.
+
 ## 0.10.1a18
 - Fewer cut-outs at big scene recalls (Roy's mini diagnostics: peaks of 103-119% at recalls of five-instrument scenes, with 36-63 synths while the old five and the new five all sounded; the Late 2014 mini has little headroom). Three changes:
   1. A recall whose old and new instruments together would cost more than 45% of the mini (by each instrument's declared cost: PRISM 14, the others 4, test voice 2; a five-instrument scene with PRISM is about 60) no longer overlaps old and new. The old extras leave in about a second, the new ones start one after another, and the front and background change one after the other instead of blending. The log says "A big scene (about N% if old and new overlapped, limit 45%): the old sound leaves first". Smaller scenes still crossfade as before. The limit is `BLEND_MAX_OVERLAP_DSP` in `biome/core/scenes.py`.
