@@ -135,6 +135,37 @@ class ControlThreadTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: not self.control.snapshot().scenes[1].name))
         self.assertEqual(self.control.snapshot().scene_now, -1)
 
+    def test_a_recall_during_a_fade_is_held_and_applied_when_it_ends(self):
+        """0.10.1a15 (Roy): a scene recall that comes in before the last fade has ended waits."""
+        import tempfile
+        self.control.stop()
+        os.environ["BIOME_SETTINGS"] = os.path.join(tempfile.mkdtemp(), "settings.json")
+        try:
+            self.control = ControlThread(load_config(), engine=FakeEngine(),
+                                         midi=MidiManager(backend=self.backend, profiles=load_profiles()))
+        finally:
+            del os.environ["BIOME_SETTINGS"]
+        self.control.start()
+        self.assertTrue(wait_for(lambda: self.control.snapshot().audio == "running"))
+        self.control.command("scene_save", 0, "One")
+        self.control.command("scene_save", 1, "Two")
+        self.assertTrue(wait_for(lambda: self.control.snapshot().scenes[1].name == "Two"))
+        from unittest import mock
+        from biome.core.scenes import ScenePlayer
+        busy = mock.PropertyMock(return_value=True)              # a recall is still changing things
+        patch = mock.patch.object(ScenePlayer, "busy", busy)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.control.command("scene_recall", 0)
+        self.assertTrue(wait_for(lambda: "Scene change in progress: scene 1 follows" in
+                                 " ".join(self.control.snapshot().messages)))
+        self.control.command("scene_recall", 1)                  # the latest request replaces the held one
+        self.assertTrue(wait_for(lambda: "scene 2 follows instead" in " ".join(self.control.snapshot().messages)))
+        self.assertNotIn("Scene 1:", " ".join(self.control.snapshot().messages), "nothing was applied yet")
+        busy.return_value = False                                # the fade is over
+        self.assertTrue(wait_for(lambda: "Scene 2:" in " ".join(self.control.snapshot().messages)))
+        self.assertNotIn("Scene 1:", " ".join(self.control.snapshot().messages))
+
     def test_malformed_requests_are_ignored(self):
         self.control.command("set", "no.such.parameter", 1)
         self.control.command("set_position")
@@ -231,7 +262,8 @@ class WindowTests(unittest.TestCase):
         self.assertTrue(self.window.mute.checked)
         self.assertEqual(self.window.audio_light.text, "Audio")
         self.assertIn("Launchpad Pro MK3", self.window.midi_lights)
-        self.assertEqual(self.window.midi_lights["Launchpad Pro MK3"].text, "Launchpad")
+        self.assertEqual(self.window.midi_lights["Launchpad Pro MK3"].text,
+                         "Launchpad" if self.window.width() >= 1000 else "LP")   # 0.10.1: tiny names on small windows
 
     def test_hold_to_play_button(self):
         QTest.mousePress(self.window.note, Qt.LeftButton)
@@ -264,12 +296,9 @@ class TopBarFitTests(unittest.TestCase):
             control.command("select_instrument", "orbital", True)      # a background: the longest label
             self.assertTrue(wait_for(lambda: control.snapshot().bed != ""))
             window = MainWindow(control)
-            # With a background instrument (the longest label) at the mini's window size;
-            # the small 800x480 screen without one (its bar is full: a note in DEVELOPMENT.md).
+            # With a background instrument (the longest label) at the mini's window size and
+            # at the small 800x480 screen (0.10.1: the controller lights shorten there).
             for width, height in ((1340, 735), (800, 480)):
-                if width == 800:
-                    control.command("stop_bed")
-                    self.assertTrue(wait_for(lambda: control.snapshot().bed == ""))
                 window.resize(width, height)
                 window.show()
                 end = time.time() + 0.8

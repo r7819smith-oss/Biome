@@ -39,8 +39,14 @@ class Base(unittest.TestCase):
         for e in self.midi.drain():
             self.s.handle(e)
         self.r = self.s.instrument
+        self.started_in_rhythm = bool(self.r.rhythm)       # 0.10.1a2: the default is Rhythm mode
+        self.started_coupling = self.s.params["resonance.coupling"].value
+        self.s.params["resonance.rhythm"].set(0)           # the older tests play the sculpture
         if self.coupling is not None:
             self.s.params["resonance.coupling"].set(self.coupling)
+        else:                                              # these tests want the sculpture's own Coupling
+            self.s.params["resonance.coupling"].set(0.35)
+            self.r._coupling_saved = None
         self.s.tick()
 
     def run_for(self, seconds, step=0.02):
@@ -61,6 +67,11 @@ class Base(unittest.TestCase):
 
 
 class ResonanceTests(Base):
+    def test_it_starts_in_rhythm_mode_with_coupling_off(self):
+        """0.10.1a2 (Roy): RESONANCE defaults to Rhythm mode, which starts with Coupling off."""
+        self.assertTrue(self.started_in_rhythm)
+        self.assertEqual(self.started_coupling, 0.0)
+
     def test_is_a_real_instrument(self):
         self.assertIs(INSTRUMENTS["resonance"], Resonance)
         self.assertTrue(Resonance.available)

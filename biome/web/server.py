@@ -308,6 +308,8 @@ class WebRemote:
             "scene_now": snap.scene_now, "scene_busy": snap.scene_busy,
             "mix": [[m.id, next((i.name for i in snap.instruments if i.id == m.id), m.id), m.role,
                      round(m.db, 1), m.mute, m.solo] for m in snap.mix],
+            # 0.10.1a5 (Roy: the iPad needs an instrument selector): every instrument that can start
+            "instruments": [[i.id, i.name, list(i.colour)] for i in snap.instruments if i.available],
             "instrument": snap.instrument, "instrument_id": snap.instrument_id,
             "switching": snap.switching,
             "params": params, "groups": groups,
@@ -368,12 +370,18 @@ class WebRemote:
             self.control.command(name, args[0], float(args[1]))
         elif name == "mute" and len(args) == 1 and isinstance(args[0], bool):
             self.control.command(name, args[0])
-        elif name in ("toggle_mute", "master_record", "all_off", "preset_defaults", "preset_save") and not args:
+        elif name in ("toggle_mute", "master_record", "all_off", "panic_audio", "preset_defaults", "preset_save") and not args:
             self.control.command(name)
         elif name == "mix" and len(args) in (2, 3) and args[0] in {m.id for m in snap.mix} and \
                 args[1] in ("db", "mute", "solo", "stop", "front") and \
                 (len(args) == 2 if args[1] != "db" else (len(args) == 3 and number(args[2], -48, 6))):
             self.control.command(name, *args)
+        elif name == "toggle_player" and len(args) == 1 and \
+                args[0] in {i.id for i in snap.instruments if i.available}:
+            # 0.10.1a5: the iPad starts or stops an instrument as the Instruments page does; the
+            # session still refuses a start that would pass the computer's limit, and the page
+            # needs the same access code as everything else
+            self.control.command(name, args[0])
         elif name == "scene_recall" and len(args) == 1 and isinstance(args[0], int) and \
                 not isinstance(args[0], bool) and 0 <= args[0] < len(snap.scenes) and \
                 snap.scenes[args[0]].name:
@@ -471,6 +479,16 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
             self._send(HTTPStatus.OK, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif path == "/diagnostics":
+            # 0.10.1a6: the flight recorder's report as plain text (needs the access code like the rest)
+            if not self.remote.signed_in(self.headers.get("Cookie")):
+                self._json(HTTPStatus.UNAUTHORIZED, {"signed_in": False})
+            else:
+                try:
+                    text = self.remote.control.diag.report()
+                except Exception as exc:                  # never let a report break the page
+                    text = f"The report could not be made: {exc}\n"
+                self._send(HTTPStatus.OK, text.encode("utf-8"), "text/plain; charset=utf-8")
         elif path in ("/state", "/sounds"):
             if not self.remote.signed_in(self.headers.get("Cookie")):
                 self._json(HTTPStatus.UNAUTHORIZED, {"signed_in": False})

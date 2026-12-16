@@ -72,6 +72,20 @@ class Seat:
     def __setattr__(self, name, value):
         setattr(self.session, name, value)
 
+    def set_from_screen(self, pid: str, value: float) -> None:
+        """0.10.1a4: an instrument behind the front one sets its own parameters. It used to reach
+        the session's (the front instrument's) and fail with a KeyError for any setting the front
+        one does not have (Roy's System page: KeyError 'resonance.coupling', 92 times)."""
+        own = self.__dict__["params"]
+        session = self.__dict__["session"]
+        if own is session.params or pid not in own:
+            session.set_from_screen(pid, value)
+            return
+        if own[pid].set(value):
+            for inst in (session.bed, *session.extras):
+                if inst is not None and inst.host is self:
+                    inst.parameter_changed(pid)
+
 
 def _read(name: str) -> dict:
     with (MAPPING_DIR / f"{name}.json").open(encoding="utf-8") as f:
@@ -200,6 +214,8 @@ class PlaySession:
         self.preset_slots = lambda: ((), -1, -1)   # set by the control thread: (kinds of the usable presets, current index, index waiting for a second Shift-tap)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
+        self._panic_since = None               # when All off was pressed, while it is held (0.10.1a16)
+        self.panic_audio = None                # the control thread reopens the audio (0.10.1a16)
         self.scene_tap = None                  # (index, shift held): the control thread (GIG-B)
         self.scene_led = lambda index: 0       # 0 empty, 1 saved, 2 the one playing (GIG-B)
         self.sample_ok = None                  # set by the control thread: OK on a sound (NAV-B)
@@ -316,6 +332,8 @@ class PlaySession:
 
     def _land_glides(self) -> None:
         for pid, glide in list(self._glide.items()):   # a recall still gliding lands now,
+            if pid not in self.params:
+                continue
             self._set(pid, glide[4], gliding=True)     # so the instrument's values are kept
         self._glide.clear()
 
@@ -1283,6 +1301,8 @@ class PlaySession:
         inst = self.player(cls.id)
         if inst is None:
             return
+        if e.y == rows["front"] and self.shift_held and self.toggle_hear(cls.id):
+            return                                        # 0.10.1a11: Shift + top row = PRISM hears this one
         if e.y == rows["front"]:                          # the selector: this one is the one you play and edit
             if inst is not self.instrument:
                 self.select(cls.id, keep=True, close=False)
@@ -1298,6 +1318,24 @@ class PlaySession:
                 self.set_mix(cls.id, db=self.MIX_STEPS[k - 1] if k > 0 else MIX_FLOOR_DB)
             else:
                 self.set_mix(cls.id, db=self.MIX_STEPS[k])
+
+    def hear_ticked(self, iid: str) -> bool | None:
+        """Does PRISM (playing) hear instrument `iid`? None when PRISM is not playing or has no tick for it."""
+        prism = self.player("prism")
+        pid = f"prism.from_{iid}"
+        if prism is None or iid == "prism" or pid not in prism.params:
+            return None
+        return bool(int(prism.params.value(pid)))
+
+    def toggle_hear(self, iid: str) -> bool:
+        """0.10.1a11 (Roy: PRISM's tick boxes on the Launchpad): flip whether PRISM hears `iid`."""
+        now = self.hear_ticked(iid)
+        if now is None:
+            return False
+        prism = self.player("prism")
+        prism.host.set_from_screen(f"prism.from_{iid}", 0 if now else 1)
+        self.log(f"PRISM {'no longer hears' if now else 'now hears'} {next(c.name for c in self.choices if c.id == iid)}.")
+        return True
 
     def toggle_player(self, cls) -> bool:
         """0.10.0 (Roy: "just a toggle with a press"): choosing an instrument that is not playing
@@ -1453,6 +1491,8 @@ class PlaySession:
         if e.kind in ("press", "release"):
             a = (self.button_map.get((e.device, e.control, e.x))
                  or self.button_map.get((e.device, e.control, None)))
+            if a and a["action"] == "all_off":        # 0.10.1a16: hold it for PANIC_HOLD_S: reopen the audio
+                self._panic_since = self.clock() if e.kind == "press" else None
             if a and a["action"] in SHARED_ACTIONS:
                 if e.kind == "press" and self.nav.page == "samples":
                     self._grid_diagnose(e, a["action"])
@@ -1625,6 +1665,10 @@ class PlaySession:
 
     def _advance_glides(self, now: float) -> None:
         for pid, (start, target, t0, length, exact) in list(self._glide.items()):
+            if pid not in self.params:           # left over from another front instrument
+                del self._glide[pid]
+                self._turning.discard(pid)
+                continue
             f = min(1.0, (now - t0) / length)
             p = self.params[pid]
             if f >= 1.0:
@@ -1675,8 +1719,8 @@ class PlaySession:
         self.instrument.engine_replaced()
         if self._leaving:
             self._leaving[0].engine_replaced()
-        for inst in ([self.bed] if self.bed else []) + [i for i, _ in self._fading_out] + \
-                [i for i, _ in self._blend_out]:
+        for inst in ([self.bed] if self.bed else []) + list(self.extras) + [i for i, _ in self._fading_out] + \
+                [i for i, _ in self._blend_out]:      # (0.10.1a16: the extras too: their synths are gone as well)
             inst.engine_replaced()
         self._apply_lanes()
 
@@ -1688,8 +1732,15 @@ class PlaySession:
 
     # Regular work -------------------------------------------------------------
 
+    PANIC_HOLD_S = 2.0         # 0.10.1a16: hold All off this long to reopen the audio
+
     def tick(self) -> None:
         now = self.clock()
+        if self._panic_since is not None and now - self._panic_since >= self.PANIC_HOLD_S:
+            self._panic_since = None
+            self.log("All off held: reopening the sound.")
+            if self.panic_audio:
+                self.panic_audio()
         if self._leaving:
             old, ends = self._leaving
             if now >= ends:
@@ -1709,8 +1760,13 @@ class PlaySession:
             self.flush_leds()
         if self._changed and now - self._last_report >= 0.25:
             self._last_report = now
-            self.log("  " + ", ".join(self.params[pid].display() for pid in self._changed))
+            # An id can outlive a change of front instrument (a scene recall swaps the
+            # roles): report only what the current instrument still has.
+            names = [self.params[pid].display() for pid in list(self._changed)
+                     if pid in self.params]
             self._changed.clear()
+            if names:
+                self.log("  " + ", ".join(names))
 
     def close(self) -> None:
         """Shutdown: the instrument fades out what it sounds and frees its resources."""
@@ -1827,6 +1883,9 @@ class PlaySession:
             r, g, b = (c // 2 for c in cls.palette[0])
             leds[driver.led_index("pad", x, rows["front"])] = (127, 127, 127) if inst is self.instrument \
                 else (r // 3, g // 3, b // 3)
+            if self.hear_ticked(cls.id):                   # 0.10.1a11: PRISM hears it: a violet pad
+                leds[driver.led_index("pad", x, rows["front"])] = (90, 0, 127) if inst is not self.instrument \
+                    else (127, 70, 127)
         if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
             # pulses between white and the instrument's own colour, so it stays recognisable
             phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S

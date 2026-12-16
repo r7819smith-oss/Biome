@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 import os
 from pathlib import Path
 
-from ..config import CONFIG_DIR, find_scsynth, user_settings_path
+from ..config import CONFIG_DIR, diagnostics_path, find_scsynth, user_settings_path
 from ..engine.engine import AudioEngine
 from ..engine.server import ScsynthServer, ServerError
 from ..hal.midi import MidiManager
@@ -99,7 +99,9 @@ class PresetView:
 class Snapshot:
     audio: str = "starting"            # starting, running, failed, stopped
     audio_detail: str = ""
+    audio_buffer: int = 256          # 0.10.1a18: the hardware buffer in frames (bigger = fewer drop-outs, more delay)
     audio_warning: str = ""          # e.g. the devices run at different or wrong sample rates
+    audio_lost: str = ""             # 0.10.1a2: a sound device BIOME uses is missing or changed rate
     sample_rate: float | None = None
     muted: bool = False
     params: tuple = ()                 # ParamView, in registry order
@@ -150,6 +152,10 @@ class Snapshot:
     late_messages: int = 0             # bundles scsynth received too late
     loop_ms: float = 0.0               # slowest control-loop pass in the last second
     internal_errors: int = 0
+    diag_lines: tuple = ()            # 0.10.1a4: grouped errors and DSP peaks, for the System page
+    diag_path: str = ""
+    diag_problem: str = ""            # why the report could not be written, if it could not
+    last_error: str = ""              # 0.10.1a3: the text of the latest one, shown on the System page
     synths: int = 0                    # synths running in the audio server
     memory_mb: float = 0.0             # BIOME's peak memory use
     samples: SamplesView = field(default_factory=SamplesView)   # the sample library (SL-A)
@@ -179,6 +185,9 @@ class ControlThread:
     RESTART_DELAY_S = 2.0
     MAX_RESTARTS = 3            # within RESTART_WINDOW_S; then BIOME stops trying
     RESTART_WINDOW_S = 120.0
+    START_RETRY_WAIT_S = 2.5    # 0.10.1a15: between tries of the chosen devices
+    START_TRIES = 3             # in all, before they are given up for the Mac's setting
+    FALLBACK_RETRY_S = 30.0     # after a fallback: try the chosen devices again this often, 3 times
 
     def __init__(self, config: dict, device: str | None = None, engine=None, midi=None,
                  snapshot_hz: float = 30.0, log=None, engine_factory=None):
@@ -188,6 +197,13 @@ class ControlThread:
         self._outputs: tuple = ()
         self._output_now = ""
         self.input_choice = config.get("audio", {}).get("input_device") or None     # SD-A
+        self._start_tries = 0
+        self._scene_held = None            # 0.10.1a15: a recall waiting for the running fade to end
+        self._fallback_retry_at = 0.0
+        self._fallback_tries = 0
+        self._pub_midi = None
+        self._diag_stamp = 0.0
+        self._diag_phase = "idle"
         self._device_fallback = False    # the chosen devices failed: the last good pair for now
         self._last_good = None           # (input, output) the audio server last started on
         self._last_device = None
@@ -235,11 +251,18 @@ class ControlThread:
         self._audio = "starting"
         self._audio_detail = ""
         self._audio_warning = ""
+        self._audio_lost = ""            # 0.10.1a2: devices missing from the Mac (unplugged, asleep)
+        self._rates_seen: dict = {}      # device -> the rate it ran at when BIOME last looked
+        self._auto_reopen_at = -1e9
         self._screen_note = False
         self._restart_at: float | None = None
         self._restarts: list[float] = []
         self._errors = 0
         self._last_error = ""
+        self._last_where = ""
+        from .diagnostics import Diagnostics
+        from .. import __version__ as _version
+        self.diag = Diagnostics(diagnostics_path(config.get("platform", "macos")), _version)
         self._loop_ms = 0.0
         self.samples = sample_library(config)
         self._samples_line = ""
@@ -328,6 +351,10 @@ class ControlThread:
         self._stop.set()
         if self._thread:
             self._thread.join(timeout)
+        try:
+            self.diag.write(time.monotonic(), force=bool(self.diag.groups or self.diag.peaks))
+        except Exception:
+            pass
 
     @property
     def alive(self) -> bool:
@@ -350,6 +377,9 @@ class ControlThread:
         return Path(config.get("recordings", {}).get("folder") or "~/Music/BIOME Recordings")
 
     def log(self, text: str) -> None:
+        diag = getattr(self, "diag", None)
+        if diag is not None:
+            diag.note(text)                        # 0.10.1a4: the lead-up to any problem
         self._messages = (self._messages + [text])[-6:]
         if self._log_extra:
             self._log_extra(text)
@@ -426,6 +456,8 @@ class ControlThread:
         if self.engine is None or self.device or self._given_engine_used or \
                 not hasattr(self.engine, "server"):
             return
+        if self._watch_devices(session, found, now):
+            return
         current = audio_devices.defaults()
         if current == (None, None) or current == self._started_defaults:
             return
@@ -441,10 +473,62 @@ class ControlThread:
         else:
             self._started_defaults = current       # changes BIOME does not follow
 
+    def _watch_devices(self, session: PlaySession, found, now: float) -> bool:
+        """0.10.1a2 (Roy, 2026-12-14: sound on the USB interface was lost after the mini sat
+        idle, and came back only after choosing the Sound in/out buttons again). The audio
+        server can go on running against a device that went away or changed its rate, and
+        says nothing. So every poll: (1) if a device BIOME uses is missing from the Mac, say
+        so, and reopen the sound the moment it is back; (2) if a device's rate changed since
+        BIOME last looked, reopen so the server takes up the new rate (at most once a minute).
+        Returns True when it reopened the audio."""
+        from ..hal import audio_devices
+        if (self._device_fallback and (self.input_choice or self.output_choice) and not self.device
+                and self.engine is not None and now >= self._fallback_retry_at):
+            self._fallback_retry_at = now + self.FALLBACK_RETRY_S
+            if self._fallback_tries < 3:                # 0.10.1a15: the chosen devices again, now and then
+                self._fallback_tries += 1
+                self._device_fallback = False
+                self._move_audio(session, "Trying the chosen sound devices again "
+                                          f"({self._fallback_tries} of 3).")
+                return True
+        watched = {n.strip() for n in (self._input_now, self._output_now) if n and n.strip()}
+        if not watched:
+            return False
+        missing = set()                       # an output must still have outputs, an input inputs
+        if self._output_now and self._output_now.strip() not in \
+                {d.name.strip() for d in found if d.outputs}:
+            missing.add(self._output_now.strip())
+        if self._input_now and self._input_now.strip() not in \
+                {d.name.strip() for d in found if d.inputs}:
+            missing.add(self._input_now.strip())
+        missing = sorted(missing)
+        if missing:
+            text = f"{', '.join(missing)} is not on this Mac right now"
+            if text != self._audio_lost:
+                self.log(f"{text} (unplugged, asleep or restarting?). BIOME will reopen the "
+                         "sound when it returns, or tap Reopen audio.")
+            self._audio_lost = text
+            return False
+        if self._audio_lost:                    # it was missing and is back
+            self._audio_lost = ""
+            self._rates_seen = {}
+            self._move_audio(session, "The sound device is back: reopening the sound on it.")
+            return True
+        rates = audio_devices.nominal_rates(sorted(watched))
+        seen, self._rates_seen = self._rates_seen, dict(rates)
+        changed = [n for n, r in rates.items() if n in seen and abs(seen[n] - r) > 1]
+        if changed and now - self._auto_reopen_at > 60.0:
+            self._auto_reopen_at = now
+            self._move_audio(session, f"{changed[0].strip()} changed its sample rate to "
+                                      f"{rates[changed[0]] / 1000:g} kHz: reopening the sound.")
+            return True
+        return False
+
     def _move_audio(self, session: PlaySession, message: str) -> None:
         """Restart only the audio server, on another device. Notes stop; the
         instruments, presets and controllers carry on."""
         self.log(message)
+        self._rates_seen = {}
         engine = self.engine
         self._use_engine(session, None)
         try:
@@ -491,6 +575,49 @@ class ControlThread:
         label = choice.strip() if choice else "the Mac's sound setting"
         self._apply_device_choice(session, f"Sound output: {label}.")
 
+    BUFFER_CHOICES = (128, 256, 512, 1024)
+
+    def _set_buffer(self, session: PlaySession, frames: int) -> None:
+        """0.10.1a18 (Roy: cut-outs at scene recalls with five instruments; DSP peaks over 100%): the
+        audio buffer is the room the audio thread has to absorb a short burst of work. Doubling it
+        doubles that room for 256 frames (5 ms at 48 kHz) more delay. Saved, and the audio reopens on it."""
+        if frames == int(self.config["audio"].get("hardware_buffer_size") or 0):
+            return
+        self.config["audio"]["hardware_buffer_size"] = frames
+        self._save_settings({"audio": {"hardware_buffer_size": frames}})
+        self.log(f"Audio buffer {frames} frames ({frames / 48:.1f} ms): reopening the sound.")
+        self._device_fallback = False
+        if self.engine is not None and hasattr(self.engine, "server"):
+            self._move_audio(session, f"Reopening the sound with a {frames}-frame buffer.")
+        elif self.engine is None:
+            self._restarts.clear()
+            self._restart_at = time.monotonic()
+            self._audio, self._audio_detail = "restarting", ""
+
+    def _panic_audio(self, session: PlaySession) -> None:
+        """0.10.1a16 (Roy, gig readiness: "sound stops" is the worry): one deliberate action
+        restarts the audio server on the chosen devices; the instruments, the scene and the
+        mixer carry on and start their sound again on the new server."""
+        self._device_fallback = False            # the chosen devices first
+        self._fallback_tries = 0
+        if self.engine is not None and hasattr(self.engine, "server"):
+            self._move_audio(session, "Reopening the sound (panic button).")
+        elif self.engine is None:
+            self.log("Reopening the sound (panic button).")
+            self._restarts.clear()
+            self._restart_at = time.monotonic()
+            self._audio, self._audio_detail = "restarting", ""
+        else:
+            self.log("Reopen audio is not available with this audio engine.")
+
+    def _say_audio(self) -> None:
+        """Show the audio status now, while the control thread waits inside a start."""
+        try:
+            if self.session is not None:
+                self._publish(self.session, self._pub_midi, self.engine)
+        except Exception:
+            pass
+
     def _start_audio(self):
         if self._given_engine is not None:
             engine, self._given_engine = self._given_engine, None
@@ -502,6 +629,22 @@ class ControlThread:
         except Exception as exc:     # any start-up fault leaves BIOME running, sound off
             text = str(exc) or exc.__class__.__name__
             chosen = (self.input_choice or self.output_choice) and not self.device
+            if chosen and not self._device_fallback and self._start_tries < self.START_TRIES - 1:
+                # 0.10.1a9/a15: a USB interface that has just come back (or is waking up) can still be
+                # busy or not ready (Roy: he sometimes had to click through the Sound in/out choices a
+                # few times). Wait a moment and try the chosen devices again, a few times in all,
+                # before giving them up for the Mac's sound setting. The top bar says what is going on.
+                self._start_tries += 1
+                name = (self.input_choice or self.output_choice or "the chosen device").strip()
+                self.log(f"Audio did not start on the chosen devices ({text.splitlines()[0]}). "
+                         f"Waiting for {name}: try {self._start_tries + 1} of {self.START_TRIES}.")
+                self._audio, self._audio_detail = "starting", f"waiting for {name} (try {self._start_tries + 1} of {self.START_TRIES})"
+                self._say_audio()
+                time.sleep(self.START_RETRY_WAIT_S)
+                try:
+                    return self._start_audio()
+                finally:
+                    self._start_tries = 0
             if chosen and not self._device_fallback:
                 # A chosen input and output that cannot run together (for example at
                 # different sample rates) must not leave BIOME silent: start on the
@@ -518,6 +661,8 @@ class ControlThread:
             self.log(f"Audio did not start: {text}")
             return None
         self._audio, self._audio_detail = "running", ""
+        if not self._device_fallback:
+            self._fallback_tries = 0
         device = getattr(engine, "device", None) or getattr(getattr(engine, "server", None), "device", None)
         if isinstance(device, (tuple, list)) and len(device) == 2:
             self._last_good = tuple(device)
@@ -615,12 +760,14 @@ class ControlThread:
                               log=self.log, choices=self._choices,
                               switch_fade_s=self._switch_fade_s)
         self.session = session
+        self._pub_midi = midi
         session.preset_step = lambda step: self._preset_step(session, step)
         session.preset_pad = lambda index, save=False: self._preset_pad(session, index, save)
         session.preset_slots = lambda: self._preset_slots(session)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
         self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
         session.scene_tap = self._scene_tap
+        session.panic_audio = lambda: self._panic_audio(session)
         session.scene_led = self._scene_led
         if self.scenes.problem:
             self.log(self.scenes.problem)
@@ -637,6 +784,7 @@ class ControlThread:
         session.input_level = lambda: max(getattr(self.engine, "input_levels", (0.0,)) or (0.0,)) \
             if self.engine is not None else 0.0
         self._use_engine(session, self._start_audio())
+        self.diag.write(time.monotonic(), force=True)   # exists from the start, so its place can be checked
         self.samples.rescan()                  # on a worker thread; poll() takes it in
         last_snapshot = last_status = 0.0
         slowest = 0.0
@@ -651,7 +799,7 @@ class ControlThread:
                     time.sleep(0.05)
                 slowest = max(slowest, time.monotonic() - began)
                 now = time.monotonic()
-                if now - last_status >= 1.0:
+                if now - last_status >= 0.5:
                     last_status = now
                     self._loop_ms, slowest = slowest * 1000, 0.0
                     if self.engine is not None and hasattr(self.engine, "request_status"):
@@ -695,8 +843,45 @@ class ControlThread:
             self.log(line)
         session.tick()
         self._watch_input_clip(session.clock())
+        self._watch_diagnostics(time.monotonic())
         if self.scene_player is not None:
             self.scene_player.tick(session.clock())
+            if self._scene_held is not None and not self.scene_player.busy \
+                    and not session._blend_out and not session._fading_out:
+                index, self._scene_held = self._scene_held, None
+                self._scene_recall(index)
+
+    def _diag_context(self) -> str:
+        """One line on what was going on, for the diagnostics report."""
+        s = self.session
+        e = self.engine
+        try:
+            names = [f"{type(i).name}{' (front)' if i is s.instrument else ''}" for i in s.players()]
+        except Exception:
+            names = ["?"]
+        dsp = (f"DSP {float(getattr(e, 'dsp_avg', 0.0)):.0f}% avg, {float(getattr(e, 'dsp_peak', 0.0)):.0f}% peak, "
+               f"{getattr(e, 'synth_count', '?')} synths") if e is not None else "no audio"
+        scene = ", a scene is changing" if (self.scene_player is not None and
+                                            getattr(self.scene_player, "phase", "idle") != "idle") else ""
+        return f"playing {', '.join(names)}; {dsp}{scene}"
+
+    def _watch_diagnostics(self, now: float) -> None:
+        """Note DSP peaks over 100% (with what was playing) and keep the report file up to date."""
+        e = self.engine
+        if e is not None:
+            avg, peak = float(getattr(e, "dsp_avg", 0.0)), float(getattr(e, "dsp_peak", 0.0))
+            stamp = getattr(e, "status_time", 0.0)
+            if stamp != self._diag_stamp:                  # a new reading from the audio server
+                self._diag_stamp = stamp
+                self.diag.reading(avg, peak)
+            phase = getattr(self.scene_player, "phase", "idle") if self.scene_player is not None else "idle"
+            if phase != "idle" and self._diag_phase == "idle":
+                self.diag.recall()
+            self._diag_phase = phase
+            if self.diag.peak(avg, peak, now, self._diag_context()):
+                self.log(f"Diagnostics: DSP peak {peak:.0f}% (average {avg:.0f}%): "
+                         f"{self._diag_context()}. Report: {self.diag.path}")
+        self.diag.write(now)
 
     CLIP_LEVEL = 0.98           # input peak (after the gain, 1.0 = full scale)
 
@@ -738,6 +923,16 @@ class ControlThread:
         if scene is None:
             self.log(f"Scene {index + 1} is empty: Shift + tap saves what is playing into it.")
             return
+        session = self.session
+        if self.scene_player.busy or (session is not None and (session._blend_out or session._fading_out)):
+            # 0.10.1a15 (Roy: a recall that comes in before the last fade has ended is held): only the
+            # latest request is kept, and it is applied when the fade is over, so the blend never has to
+            # fall back to fade-out-then-in.
+            first = self._scene_held is None
+            self._scene_held = index
+            self.log(f"Scene change in progress: scene {index + 1} follows when it ends." if first else
+                     f"Scene change in progress: scene {index + 1} follows instead.")
+            return
         self.scene_player.keep_alive = self.scene_keep_alive
         if self.scene_player.start(index, scene):
             self._scene_now = index
@@ -773,8 +968,16 @@ class ControlThread:
         import traceback
         self._errors += 1
         text = f"{exc.__class__.__name__}: {exc}"
+        try:
+            new = self.diag.error(exc, self._diag_context())
+        except Exception:                      # the recorder must never add to the trouble
+            new = False
+        if new:
+            self.log(f"Diagnostics: a new kind of internal error, {text}. Report: {self.diag.path}")
         if text != self._last_error:          # report each distinct fault once
             self._last_error = text
+            tb = traceback.extract_tb(exc.__traceback__)
+            self._last_where = f"{Path(tb[-1].filename).name}:{tb[-1].lineno}" if tb else ""
             self.log(f"Internal error (BIOME carries on): {text}")
             traceback.print_exception(exc, file=sys.stderr)
 
@@ -901,8 +1104,14 @@ class ControlThread:
                     self._choose_output(session, args[0] if args else None)
                 elif name == "audio_input":             # SD-A: the same for the input
                     self._choose_input(session, args[0] if args else None)
+                elif name == "audio_buffer" and args and int(args[0]) in self.BUFFER_CHOICES:
+                    self._set_buffer(session, int(args[0]))
+                elif name == "panic_audio":             # 0.10.1a16: held All off, the iPad page
+                    self._panic_audio(session)
                 elif name == "restart_audio":           # retry after a failed start
-                    if self.engine is None and self._restart_at is None:
+                    if self.engine is not None and hasattr(self.engine, "server"):
+                        self._move_audio(session, "Reopening the sound (asked on the screen).")
+                    elif self.engine is None and self._restart_at is None:
                         self._restarts.clear()
                         self._restart_at = time.monotonic()
                         self._audio = "restarting"
@@ -1205,7 +1414,9 @@ class ControlThread:
         snap = Snapshot(
             audio=self._audio,
             audio_detail=self._audio_detail,
+            audio_buffer=int(self.config["audio"].get("hardware_buffer_size") or 0),
             audio_warning=self._audio_warning,
+            audio_lost=self._audio_lost,
             sample_rate=getattr(getattr(engine, "server", None), "sample_rate", None) if engine else None,
             muted=bool(session.engine.muted) if session else False,
             params=self._param_views(),
@@ -1253,6 +1464,10 @@ class ControlThread:
             late_messages=int(getattr(getattr(engine, "server", None), "late_messages", 0)) if engine else 0,
             loop_ms=self._loop_ms,
             internal_errors=self._errors,
+            diag_lines=tuple(self.diag.summary_lines()),
+            diag_path=str(self.diag.path or ""),
+            diag_problem=self.diag.write_problem,
+            last_error=(f"{self._last_error} at {self._last_where}" if self._last_error else ""),
             synths=int(getattr(engine, "synth_count", 0)) if engine else 0,
             memory_mb=_peak_memory_mb(),
             samples=self.samples.view(),

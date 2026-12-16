@@ -64,23 +64,26 @@ class SystemPage(QWidget):
         self.input_mode = TouchButton("Line in: automatic", theme.ACCENT)
         self.input_mode.clicked.connect(self._next_input_mode)
         self._input_mode_now = 4
+        # 0.10.1a2 (Roy): the same as choosing the sound in and out again, in one tap.
+        self.reopen = TouchButton("Sound stopped? Reopen audio", theme.WARN)
+        self.reopen.clicked.connect(lambda: self.control.command("panic_audio"))
+        # 0.10.1a18 (Roy: cut-outs): a bigger audio buffer rides out short bursts of work.
+        self.buffer = TouchButton("Audio buffer: 256 (least delay)", theme.ACCENT)
+        self.buffer.clicked.connect(self._next_buffer)
+        self._buffer_now = 256
         self.input_note = QLabel("Dry monitoring sends the inputs straight to the outputs. "
                                  "With speakers this can feed back: use headphones.")
         self.input_note.setWordWrap(True)
 
-        self.picture = TouchButton("Picture: on", theme.ACCENT, checkable=True, on_text="Picture: on")
-        self.picture.text = "Picture: off"
-        self.picture.set_checked(True)
-        self.picture.toggled.connect(self.picture_changed.emit)
-        self.picture_note = QLabel("The picture is the large instrument display on the play "
-                                   "screen. Off shows the bars instead and saves processing.")
-        self.rate = TouchButton("Screen: 30 a second", theme.ACCENT)
-        self._rate = 30
-        self.rate.clicked.connect(self._toggle_rate)
-        self.rate_note = QLabel("How often the screen redraws. 15 a second uses less "
-                                "processing; the sound is not affected either way.")
-        for note in (self.picture_note, self.rate_note):
-            note.setWordWrap(True)
+        # 0.10.1a13 (Roy: "one Screen setting"): the picture on or off and the redraw rate were two
+        # buttons; one button now steps through the three useful combinations.
+        self.screen = TouchButton(self.SCREEN_MODES[0][0], theme.ACCENT)
+        self._screen_mode = 0
+        self.screen.clicked.connect(self._step_screen)
+        self.screen_note = QLabel("The large instrument display on the play screen and how often "
+                                  "the screen redraws. The lower settings use less processing; "
+                                  "the sound is not affected.")
+        self.screen_note.setWordWrap(True)
         self.samples = QLabel("")
         self.samples.setWordWrap(True)
 
@@ -110,27 +113,28 @@ class SystemPage(QWidget):
         # sound devices keep a full row each, the sliders and the two screen buttons sit
         # two to a row, and the notes follow below them.
         left = QGridLayout()
-        left.addWidget(self.output, 0, 0, 1, 2)
-        left.addWidget(self.input_dev, 1, 0, 1, 2)
+        left.addWidget(self.reopen, 0, 0, 1, 2)       # 0.10.1a17: first and full width, so it is found at once
+        left.addWidget(self.output, 1, 0, 1, 2)
+        left.addWidget(self.input_dev, 2, 0, 1, 2)
         sliders = list(self.sliders.values())
         for i, slider in enumerate(sliders):
-            left.addWidget(slider, 2 + i // 2, i % 2)
-        row = 2 + (len(sliders) + 1) // 2
+            left.addWidget(slider, 3 + i // 2, i % 2)
+        row = 3 + (len(sliders) + 1) // 2
         left.addWidget(self.keep_alive, row, 0, 1, 2)
         row += 1
-        left.addWidget(self.input_mode, row, 0, 1, 2)
-        row += 1
-        left.addWidget(self.input_note, row, 0, 1, 2)
-        left.addWidget(self.picture, row + 1, 0)
-        left.addWidget(self.rate, row + 1, 1)
-        left.addWidget(self.picture_note, row + 2, 0)
-        left.addWidget(self.rate_note, row + 2, 1)
+        left.addWidget(self.screen, row, 0, 1, 2)
+        # 0.10.1a13 (Roy: Everyday and Advanced): the rarely used settings hide until asked for.
+        self.advanced = TouchButton("Advanced settings: hidden", theme.ACCENT, checkable=True,
+                                    on_text="Advanced settings: shown")
+        self.advanced.toggled.connect(self._show_advanced)
+        left.addWidget(self.advanced, row + 1, 0, 1, 2)
+        left.addWidget(self.buffer, row + 2, 0, 1, 2)
+        left.addWidget(self.input_mode, row + 3, 0, 1, 2)
+        left.addWidget(self.input_note, row + 4, 0, 1, 2)
+        left.addWidget(self.screen_note, row + 5, 0, 1, 2)
         left.setColumnStretch(0, 1)
         left.setColumnStretch(1, 1)
-        left.setRowStretch(row + 3, 1)
-        self.picture_note.setText("The large instrument display on the play screen. Off "
-                                  "shows bars and saves processing.")
-        self.rate_note.setText("15 a second uses less processing; the sound is not affected.")
+        left.setRowStretch(row + 6, 1)
         # The phone and iPad page (WEB-A, AD-42).
         self.web = TouchButton("Phone and iPad page: off", theme.ACCENT, checkable=True,
                                on_text="Phone and iPad page: on")
@@ -167,7 +171,7 @@ class SystemPage(QWidget):
                 w.hide()
         # Long wrapped text must not set a column's width: both columns share the page
         # evenly, and the text wraps to whatever it gets.
-        for label in (self.input_note, self.picture_note, self.rate_note, self.samples):
+        for label in (self.input_note, self.screen_note, self.samples):
             label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.info = QLabel("")
         self.info.setWordWrap(True)
@@ -184,6 +188,12 @@ class SystemPage(QWidget):
         right.addWidget(self.samples)
         right.addWidget(self.log)
         right.addStretch(1)
+        # Advanced: the line-in mode, the phone and iPad page and updates (each only where it applies).
+        self._advanced_widgets = [self.buffer, self.input_mode, self.input_note, self.screen_note]
+        if remote is not None:
+            self._advanced_widgets += [self.web, self.web_code, self.web_note]
+        if updater is not None and updater.available and updater.enabled:
+            self._advanced_widgets += [self.update, self.go_back, self.update_note]
 
         # Two equal columns. Each sits in a widget that ignores its contents' preferred
         # width, so a long line in one column cannot squeeze the other.
@@ -209,7 +219,12 @@ class SystemPage(QWidget):
         self.scroll.setFrameShape(QScrollArea.NoFrame)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         outer.addWidget(self.scroll, 1)
+        self._show_advanced(False)           # after the layouts have adopted the widgets
         self.head, self.left, self.right, self.body, self.outer = head, left, right, body, outer
+
+    def _show_advanced(self, on: bool) -> None:
+        for w in self._advanced_widgets:
+            w.setVisible(bool(on) and (w is not self.go_back or getattr(self, "_previous", True)))
 
     def _web_switched(self, on: bool) -> None:
         self.web.set_checked(self.remote.switch(on))
@@ -254,18 +269,23 @@ class SystemPage(QWidget):
         super().showEvent(event)
         self.control.command("samples_rescan")      # pick up sounds added since
 
+    SCREEN_MODES = (("Screen: picture, 30 a second", True, 30),
+                    ("Screen: picture, 15 a second", True, 15),
+                    ("Screen: bars only (saves most)", False, 15))
+
     def show_settings(self, picture: bool, fps: int) -> None:
         """Show the settings the window started with (without emitting changes)."""
-        self.picture.set_checked(bool(picture))
-        self._rate = 15 if fps <= 15 else 30
-        self.rate.text = self.rate.on_text = f"Screen: {self._rate} a second"
-        self.rate.update()
+        self._screen_mode = 2 if not picture else (1 if fps <= 15 else 0)
+        self.screen.text = self.SCREEN_MODES[self._screen_mode][0]
+        self.screen.update()
 
-    def _toggle_rate(self) -> None:
-        self._rate = 15 if self._rate == 30 else 30
-        self.rate.text = self.rate.on_text = f"Screen: {self._rate} a second"
-        self.rate.update()
-        self.rate_changed.emit(self._rate)
+    def _step_screen(self) -> None:
+        self._screen_mode = (self._screen_mode + 1) % len(self.SCREEN_MODES)
+        text, picture, fps = self.SCREEN_MODES[self._screen_mode]
+        self.screen.text = text
+        self.screen.update()
+        self.rate_changed.emit(fps)
+        self.picture_changed.emit(picture)
 
     def set_scale(self, scale: float) -> None:
         gap = int(8 * scale)
@@ -277,7 +297,7 @@ class SystemPage(QWidget):
         self.update_row.setSpacing(gap)
         self.update.set_scale(scale)
         self.go_back.set_scale(scale)
-        for label in (self.input_note, self.picture_note, self.rate_note, self.info, self.log,
+        for label in (self.input_note, self.screen_note, self.info, self.log,
                       self.samples, self.web_note, self.update_note):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -286,10 +306,12 @@ class SystemPage(QWidget):
         self.back_button.setFixedWidth(int(120 * scale))
         for w in (*self.sliders.values(),):
             w.set_scale(scale)
-        self.picture.set_scale(scale)
+        self.advanced.set_scale(scale)
+        self.buffer.set_scale(scale)
         self.keep_alive.set_scale(scale)
         self.input_mode.set_scale(scale)
-        self.rate.set_scale(scale)
+        self.reopen.set_scale(scale)
+        self.screen.set_scale(scale)
         self.output.set_scale(scale)
         self.input_dev.set_scale(scale)
         self.web.set_scale(scale)
@@ -400,7 +422,8 @@ class SystemPage(QWidget):
             lines.append(f"The last update ({failed}) did not start properly, so BIOME "
                          "went back to this version.")
         previous = u.previous()
-        self.go_back.setVisible(bool(previous))
+        self._previous = bool(previous)
+        self.go_back.setVisible(bool(previous) and self.advanced.checked)
         self.go_back.text = "Tap again to go back" if asking == "back" else "Go back"
         if previous:
             lines.append(f"Go back: returns to {previous}.")
@@ -416,11 +439,23 @@ class SystemPage(QWidget):
                        "Line in: input 2 on both sides", "Line in: inputs 1+2 mixed",
                        "Line in: automatic (one input plays on both sides)")
 
+    BUFFERS = (256, 512, 1024)
+
+    def _next_buffer(self) -> None:
+        now = self._buffer_now if self._buffer_now in self.BUFFERS else 256
+        self.control.command("audio_buffer", self.BUFFERS[(self.BUFFERS.index(now) + 1) % len(self.BUFFERS)])
+
     def _next_input_mode(self) -> None:
         self.control.command("input_mode", (self._input_mode_now + 1) % 5)
 
     def show_snapshot(self, snap) -> None:
         self._show_web()
+        frames = int(getattr(snap, "audio_buffer", 256) or 256)
+        if frames != self._buffer_now or not self.buffer.text.endswith(")"):
+            self._buffer_now = frames
+            hint = "least delay" if frames <= 256 else ("steadier" if frames == 512 else "steadiest, most delay")
+            self.buffer.text = self.buffer.on_text = f"Audio buffer: {frames} ({hint})"
+            self.buffer.update()
         self.show_update()
         self.keep_alive.set_checked(bool(getattr(snap, "scene_keep_alive", False)))
         self._input_mode_now = int(getattr(snap, "input_mode", 4))
@@ -451,6 +486,14 @@ class SystemPage(QWidget):
             f"Memory (peak): {snap.memory_mb:.0f} MB; internal errors: {snap.internal_errors}",
             f"Controllers: {connected}" + (f"; not found: {', '.join(missing)}" if missing else ""),
         ]
+        diag = getattr(snap, "diag_lines", ())
+        if diag:                                    # 0.10.1a4: what went wrong, grouped (report file below)
+            lines.append("Problems seen: " + " | ".join(diag))
+            lines.append(f"Full report: {snap.diag_path}" + (f" (could not be written: {snap.diag_problem})"
+                                                         if getattr(snap, "diag_problem", "") else
+                                                         ". On the iPad page: /diagnostics, or macmini.sh diagnostics"))
+        if getattr(snap, "audio_lost", ""):
+            lines.insert(1, "WARNING: " + snap.audio_lost + ". Tap Reopen audio when it is back.")
         if getattr(snap, "audio_warning", ""):
             lines.insert(1, "WARNING: " + snap.audio_warning)
         if snap.midi_error:

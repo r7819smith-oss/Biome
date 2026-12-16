@@ -112,6 +112,19 @@ class AudioEngineTests(unittest.TestCase):
         self.assertEqual(msgs[0][:2], ("/n_set", hum))
         self.assertIn("gate", msgs[0])
 
+    def test_prism_band_synths_start_apart_and_later_messages_wait_for_them(self):
+        """0.10.1a9: eight band synths in one audio block gave DSP peaks of 130-140%."""
+        e = self.engine
+        slot = e.prism_slot_take()
+        nodes = [e.prism_band_on(slot, i, {"opIn": 0, "itIn": 0.5, "mvIn": 0.5}) for i in range(8)]
+        delays = [d for d, m in e.client.bundles if m[0][0] == "/s_new"]
+        self.assertEqual(len(delays), 8)
+        steps = [b - a for a, b in zip(delays, delays[1:])]
+        self.assertTrue(all(abs(x - e.PRISM_BAND_GAP_S) < 1e-6 for x in steps))
+        e.prism_band_run(nodes[7], True)                 # the last one does not exist yet
+        run_delay = e.client.bundles[-1][0]
+        self.assertGreater(run_delay, delays[7] - 0.02, "its run message comes after its creation")
+
     def test_a_note_can_start_later_by_the_server_clock(self):
         self.engine.synth_on("biome_orb_pluck", {"freq": 220.0}, at=0.25)
         delay, _msgs = self.engine.client.bundles[-1]

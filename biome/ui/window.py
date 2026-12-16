@@ -31,6 +31,10 @@ LAYOUT = [
 
 SHORT_NAMES = {"Launch Control XL 3": "Control", "Launchpad Pro MK3": "Launchpad",
                "Launchpad X": "Launchpad X"}
+# 0.10.1: on a small screen (800x480) the bar is full with a background instrument, so the
+# controller lights wear two-letter names there; the colour still says connected or not.
+TINY_NAMES = {"Launch Control XL 3": "LC", "Launchpad Pro MK3": "LP", "Launchpad X": "LPX"}
+NARROW_WINDOW = 1000
 
 
 class MainWindow(QWidget):
@@ -514,11 +518,19 @@ class MainWindow(QWidget):
             rate = f" {snap.sample_rate / 1000:.0f} kHz" if snap.sample_rate else ""
             self.audio_light.set_state(f"Audio{rate}", theme.OK)
         elif snap.audio in ("starting", "restarting"):
-            self.audio_light.set_state(f"Audio {snap.audio}", theme.WARN)
+            self.audio_light.set_state(f"Audio {snap.audio}: {snap.audio_detail}" if snap.audio_detail
+                                       else f"Audio {snap.audio}", theme.WARN)
         else:
             self.audio_light.set_state(f"Audio off: {snap.audio_detail}" if snap.audio_detail
                                        else "Audio off", theme.BAD)
-        self.retry.setVisible(snap.audio == "failed")
+        lost = bool(getattr(snap, "audio_lost", "")) and snap.audio == "running"
+        if lost:                                    # 0.10.1a2: a device went away; one tap reopens
+            self.audio_light.set_state("Audio: device missing", theme.WARN)
+        retry_text = "Reopen audio" if lost else "Retry audio"
+        if self.retry.text != retry_text:
+            self.retry.text = self.retry.on_text = retry_text
+            self.retry.update()
+        self.retry.setVisible(snap.audio == "failed" or lost)
         self._update_load(snap)
         self._update_midi(snap)
         self._show_update_flag()
@@ -572,7 +584,7 @@ class MainWindow(QWidget):
                 self.midi_lights[name] = light
                 self.midi_box.addWidget(light)
             connected = name in snap.controllers
-            short = SHORT_NAMES.get(name, name)
+            short = (TINY_NAMES if self.width() < NARROW_WINDOW else SHORT_NAMES).get(name, name)
             if snap.midi_error and not connected:
                 colour = theme.BAD          # MIDI itself is unavailable
             else:

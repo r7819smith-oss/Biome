@@ -18,6 +18,7 @@
     "resonance.transfer": 0.5,
     "resonance.movement": 0.5,
     "resonance.energy": 0.5,
+    "resonance.rhythm": 0,
     "resonance.random": 0.3,
     "resonance.scale": 2,
     "resonance.level_1": 0.3,

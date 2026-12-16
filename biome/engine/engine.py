@@ -101,6 +101,13 @@ class AudioEngine:
         self.resample_bus = self.input_bus + 2      # SEDIMENT's layers, fed back (SD-D)
         # BG-A (AD-49): one stereo lane bus per running instrument, mixed in at its level
         self.lane_buses = tuple(self.resample_bus + 2 + 2 * i for i in range(self.LANES))
+        # 0.10.1a3: PRISM's band buses, 32 channels a copy: eight stereo bands to its band synths,
+        # then eight stereo results back
+        self.prism_bus_base = self.lane_buses[-1] + 2
+        self._prism_free_at = [0.0] * self.PRISM_SLOTS
+        self._prism_taken = [False] * self.PRISM_SLOTS
+        self._prism_nodes: set = set()
+        self._prism_ready: dict[int, float] = {}   # band synth node -> when it exists (0.10.1a9)
         self.lane_amps = [1.0] * self.LANES
         self.lane_nodes: list = [None] * self.LANES
         self._lane_views: dict = {}
@@ -386,10 +393,17 @@ class AudioEngine:
         **{f"s_lens{k}": (0.0, 1.0) for k in (2, 3, 4)}, **{f"lens_bus{k}": (0, 4096) for k in (2, 3, 4)}, "buf": (100, 899), "rate": (0.25, 2.0), "in_level": (0.0, 1.0),
         "amp": (0.0, 1.0), "shift": (0.0, 1.0), "attack": (0.05, 30.0), "release": (0.05, 30.0),
         **{f"g{i}": (0.0, 4.0) for i in range(1, 9)}, **{f"p{i}": (-1.0, 1.0) for i in range(1, 9)},
-        # PR-B: each band's operation (0 Original, 1 Freeze, 2 Stretch, 3 Pitch shift) and intensity
-        **{f"op{i}": (0, 7) for i in range(1, 9)}, **{f"it{i}": (0.0, 1.0) for i in range(1, 9)},
-        # PR-C: each band's movement (Pulse rate, Scatter pitch stray, Regenerate delay) and the tempo
-        **{f"mv{i}": (0.0, 1.0) for i in range(1, 9)}, "tempo": (30.0, 240.0)}
+        # 0.10.1a3: which bands are being processed by their own synth (see biome_prism_band), the
+        # buses they talk over, and the tempo
+        **{f"act{i}": (0.0, 1.0) for i in range(1, 9)}, "bus_base": (0, 4000), "beat_bus": (0, 4000),
+        "tempo": (30.0, 240.0)}
+    # 0.10.1a3: each band's operations run in their own synth, paused while the band is on Original
+    INSTRUMENT_SYNTHS["biome_prism_band"] = {
+        "band_in": (0, 4000), "band_out": (0, 4000), "beat_bus": (0, 4000), "band": (0, 7),
+        "opIn": (0, 7), "itIn": (0.0, 1.0), "mvIn": (0.0, 1.0), "t_reset": (0.0, 1.0)}
+    PRISM_BAND_GAP_S = 0.06         # 0.10.1a9: gap between the eight band synths of a starting PRISM
+    PRISM_SLOTS = 3                 # copies of PRISM that can sound at once (a scene bleeding in)
+    PRISM_BEAT_BUS = 66             # control buses 66-68: each copy's shared beat
     # MYCELIUM's silent pulse clock (2D): writes ticks to CLOCK_BUS, read by Pulse synths.
     INSTRUMENT_SYNTHS["biome_myc_clock"] = {"tempo": (30.0, 200.0), "release": (0.1, 10.0)}
     CLOCK_BUS = 64          # a control bus no other BIOME synth uses
@@ -438,6 +452,66 @@ class AudioEngine:
         synthdef = self._synth_defs.get(node)
         if synthdef:
             self.client.send_bundle(self.latency, [("/n_set", node, *self._synth_args(synthdef, params))])
+
+    # PRISM's band synths (0.10.1a3) --------------------------------------------
+
+    def prism_slot_take(self):
+        """The number of a free PRISM copy (its buses), or None. A slot given back is kept for
+        a moment so a copy still fading out is never talked over."""
+        now = time.time()
+        for i in range(self.PRISM_SLOTS):
+            if not self._prism_taken[i] and self._prism_free_at[i] <= now:
+                self._prism_taken[i] = True
+                return i
+        return None
+
+    def prism_slot_buses(self, slot: int) -> tuple:
+        """(bus_base, beat_bus) of a PRISM copy."""
+        return self.prism_bus_base + 32 * slot, self.PRISM_BEAT_BUS + slot
+
+    def prism_band_on(self, slot: int, band: int, params: dict) -> int:
+        """A band's processing synth, started paused (nothing is spent until it is run)."""
+        base, beat = self.prism_slot_buses(slot)
+        args = self._synth_args("biome_prism_band", params)
+        node = next(self._node_ids)
+        # 0.10.1a9 (Roy: DSP peaks of 130-140% each time PRISM started): every band synth sets up
+        # its own ring buffer and FFT buffers inside the audio thread, and eight of them in the
+        # same audio block took longer than the block. They now start 60 ms apart.
+        offset = self.PRISM_BAND_GAP_S * band
+        self._prism_ready[node] = time.monotonic() + offset
+        self.client.send_bundle(self.latency + offset, [
+            ("/s_new", "biome_prism_band", node, 0, SOURCES_GROUP, "band_in", base + 2 * band,
+             "band_out", base + 16 + 2 * band, "beat_bus", beat, "band", band, *args),
+            ("/n_run", node, 0)])
+        self._prism_nodes.add(node)
+        return node
+
+    def _prism_wait(self, node: int) -> float:
+        """Seconds until a staggered band synth exists (later messages to it wait that long)."""
+        return max(0.0, self._prism_ready.get(node, 0.0) - time.monotonic())
+
+    def prism_band_set(self, node: int, params: dict) -> None:
+        if node in self._prism_nodes:
+            self.client.send_bundle(self.latency + self._prism_wait(node), [
+                ("/n_set", node, *self._synth_args("biome_prism_band", params))])
+
+    def prism_band_run(self, node: int, run: bool) -> None:
+        if node in self._prism_nodes:
+            # a little later than the bundle that made the synth (and paused it): the two
+            # arrived within microseconds of each other and the run was lost
+            self.client.send_bundle(self.latency + 0.03 + self._prism_wait(node),
+                                    [("/n_run", node, 1 if run else 0)])
+
+    def prism_release(self, slot: int, nodes, delay: float) -> None:
+        """A PRISM copy has been told to fade out: free its band synths once it has faded and
+        give the slot back."""
+        for node in nodes:
+            if node in self._prism_nodes:
+                self._prism_nodes.discard(node)
+                self._prism_ready.pop(node, None)
+                self.client.send_bundle(self.latency + delay, [("/n_free", node)])
+        self._prism_taken[slot] = False
+        self._prism_free_at[slot] = time.time() + delay + 0.2
 
     def synth_release(self, node: int, release: float) -> None:
         """Close the gate: the synth fades over `release` seconds, then frees itself."""

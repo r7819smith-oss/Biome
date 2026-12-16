@@ -22,8 +22,11 @@ class FakeCoreAudio:
                      12: ("HDMI", 0, 1), 13: ("USB Audio CODEC ", 1, 0),
                      14: ("USB Audio CODEC ", 0, 1)}
         self.default_in, self.default_out = 10, 12
+        self.rates = {}                      # device id -> nominal rate, when a test sets one
 
     def data(self, obj, selector, scope=ad.GLOBAL):
+        if selector == ad.NOMINAL_RATE and obj in self.rates:
+            return struct.pack("<d", self.rates[obj])
         if obj == ad.SYSTEM_OBJECT:
             ids = {ad.DEVICES: list(self.devs), ad.DEFAULT_IN: [self.default_in],
                    ad.DEFAULT_OUT: [self.default_out]}[selector]
@@ -106,9 +109,19 @@ class FollowTests(unittest.TestCase):
         config["presets"]["user_dir"] = str(tmp / "presets")
 
         self.fail_with = None
+        self.fail_once = None
+        self.fail_times = 0                                 # a device still waking up: the first n tries fail
+        self.tries = 0
 
         def factory():
             device = self.c._device_for_start()
+            if self.fail_times and device == self.fail_for:
+                self.tries += 1
+                if self.tries <= self.fail_times:
+                    raise RuntimeError("audio server stopped while starting")
+            if self.fail_once and device == self.fail_once:
+                self.fail_once = None                       # a busy device: only the first try fails
+                raise RuntimeError("audio server stopped while starting")
             if self.fail_with == "everything" or (self.fail_with and device == self.fail_with):
                 raise RuntimeError("could not initialize audio")
             engine = ServerEngine(device)
@@ -118,6 +131,7 @@ class FollowTests(unittest.TestCase):
                                                         poll_interval=60),
                                engine_factory=factory)
         self.c.DEVICE_POLL_S = 0.05
+        self.c.START_RETRY_WAIT_S = 0.0
         self.c.start()
         self.assertTrue(self.until(lambda: self.engines))
 
@@ -158,6 +172,35 @@ class FollowTests(unittest.TestCase):
         self.c.command("audio_output", None)                     # back to the Mac's setting
         self.assertTrue(self.until(lambda: len(self.engines) == 3))
         self.assertIsNone(self.engines[2].device)
+
+    def test_a_device_that_goes_away_is_reported_and_reopened_when_it_returns(self):
+        """0.10.1a2 (Roy: the USB interface went quiet after idling): a device BIOME uses
+        that vanishes from the Mac is flagged, and the sound reopens when it is back."""
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        gone = self.api.devs.pop(14)
+        self.assertTrue(self.until(lambda: "not on this Mac" in self.c.snapshot().audio_lost))
+        self.assertEqual(len(self.engines), 2)                  # not restarted while it is gone
+        self.api.devs[14] = gone
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio_lost == ""))
+        self.assertTrue(any("device is back" in m for m in self.c.snapshot().messages))
+
+    def test_a_changed_sample_rate_reopens_the_sound_once(self):
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.api.rates[14] = 48000.0
+        time.sleep(0.3)
+        self.assertEqual(len(self.engines), 2)                  # steady: nothing happens
+        self.api.rates[14] = 44100.0                            # the interface changed its rate
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        time.sleep(0.3)
+        self.assertEqual(len(self.engines), 3)                  # and only once
+
+    def test_reopen_audio_restarts_the_server_in_one_tap(self):
+        self.c.command("restart_audio")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertTrue(self.engines[0].stopped)
 
     def test_a_missing_chosen_output_falls_back(self):
         self.c.command("audio_output", "Studio Monitor")
@@ -208,6 +251,59 @@ class FollowTests(unittest.TestCase):
         self.c.command("audio_output", None)                     # choosing again brings it back
         self.assertTrue(self.until(lambda: self.c.snapshot().audio == "running"))
         self.assertEqual(self.engines[-1].device, ("USB Audio CODEC ", "HDMI"))
+
+    def test_a_busy_device_is_tried_once_more_before_falling_back(self):
+        """0.10.1a9 (Roy's log): the USB interface failed the first start, then worked."""
+        self.fail_once = ("USB Audio CODEC ", "HDMI")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: self.engines[-1].device == ("USB Audio CODEC ", "HDMI")))
+        self.assertFalse(any("Back to" in m for m in self.c.snapshot().messages), "no fall back")
+        self.assertTrue(self.until(lambda: any("try 2 of 3" in m
+                                               for m in self.c.snapshot().messages)))
+
+    def test_a_waking_device_gets_three_tries_then_the_fallback_then_tries_again(self):
+        """0.10.1a15 (Roy: he clicked through the Sound in/out choices a few times to wake the USB codec)."""
+        self.fail_for = ("USB Audio CODEC ", "HDMI")
+        self.fail_times = 2                                          # the third try works
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: self.engines[-1].device == self.fail_for))
+        self.assertFalse(any("Back to" in m for m in self.c.snapshot().messages))
+        self.assertTrue(any("try 3 of 3" in m for m in self.c.snapshot().messages))
+        self.c._last_good = None                                     # (the Mac's own setting is the way back)
+        self.tries, self.fail_times = 0, 99                          # now it never wakes: three tries, then the Mac's setting
+        self.c.command("audio_input", None)
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: any("Back to" in m for m in self.c.snapshot().messages)))
+        self.assertTrue(self.until(lambda: self.engines[-1].device is None))
+        self.c.FALLBACK_RETRY_S = 0.0                                # the chosen devices are tried again later
+        self.fail_times = 0
+        self.assertTrue(self.until(lambda: self.engines[-1].device == self.fail_for, 6.0))
+        self.assertTrue(self.until(lambda: any("Trying the chosen sound devices again" in m
+                                               for m in self.c.snapshot().messages)))
+
+    def test_the_panic_command_reopens_the_audio_on_the_chosen_devices(self):
+        """0.10.1a16: one deliberate action restarts the server, even from the Mac's fallback setting."""
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.c.command("panic_audio")
+        self.assertTrue(self.until(lambda: len(self.engines) == 3))
+        self.assertTrue(self.engines[1].stopped)
+        self.assertEqual(self.engines[2].device, ("Built-in Input", "USB Audio CODEC "))
+        self.assertTrue(self.until(lambda: any("panic button" in m for m in self.c.snapshot().messages)))
+
+    def test_a_bigger_audio_buffer_is_saved_and_reopens_the_audio(self):
+        """0.10.1a18 (Roy: cut-outs): the hardware buffer can be raised from the System page."""
+        self.assertEqual(self.c.snapshot().audio_buffer, 256)
+        self.c.command("audio_buffer", 512)
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.assertEqual(self.c.config["audio"]["hardware_buffer_size"], 512, "the next start uses it")
+        self.assertEqual(self.c.snapshot().audio_buffer, 512)
+        settings = Path(os.environ["BIOME_SETTINGS"])
+        self.assertTrue(self.until(lambda: settings.exists() and '"hardware_buffer_size": 512' in settings.read_text()))
+        self.c.command("audio_buffer", 512)                      # the same again: nothing happens
+        self.c.command("audio_buffer", 77)                       # not a choice: ignored
+        time.sleep(0.4)
+        self.assertEqual(len(self.engines), 2)
 
     def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):
         """Roy's mini, 2026-12-05: Built-in Input + Built-in Output worked, then the

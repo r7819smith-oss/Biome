@@ -53,6 +53,27 @@ class FakeEngine:
     def synth_release(self, node, release):
         self.calls.append(("synth_release", node, release))
 
+    # PRISM's band synths (0.10.1a3)
+    def prism_slot_take(self):
+        return 0
+
+    def prism_slot_buses(self, slot):
+        return 100 + 32 * slot, 66 + slot
+
+    def prism_band_on(self, slot, band, params):
+        self._next += 1
+        self.calls.append(("prism_band_on", self._next, band, dict(params)))
+        return self._next
+
+    def prism_band_set(self, node, params):
+        self.calls.append(("prism_band_set", node, dict(params)))
+
+    def prism_band_run(self, node, run):
+        self.calls.append(("prism_band_run", node, bool(run)))
+
+    def prism_release(self, slot, nodes, delay):
+        self.calls.append(("prism_release", slot, tuple(nodes), delay))
+
     def synth_kill(self, node, fade_s=0.25):
         self.calls.append(("synth_kill", node))
 

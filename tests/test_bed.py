@@ -303,6 +303,31 @@ class BedTests(unittest.TestCase):
         self.assertEqual(len(self.s.players()), 1)
         self.assertTrue(any("only instrument playing" in l for l in self.log))
 
+    def test_holding_all_off_asks_for_the_audio_to_be_reopened(self):
+        """0.10.1a16 (gig readiness): a deliberate hold, not a tap."""
+        asked = []
+        self.s.panic_audio = lambda: asked.append(1)
+        self.s.handle(ev(LPP, "press", "right_7"))                 # All off
+        self.advance(1.0)
+        self.s.handle(ev(LPP, "release", "right_7"))
+        self.advance(3.0)
+        self.assertEqual(asked, [], "a short press does nothing more")
+        self.s.handle(ev(LPP, "press", "right_7"))
+        self.advance(2.5)
+        self.assertEqual(asked, [1])
+        self.advance(2.0)
+        self.assertEqual(asked, [1], "once per hold")
+        self.s.handle(ev(LPP, "release", "right_7"))
+
+    def test_extra_instruments_hear_that_the_audio_server_was_replaced(self):
+        self.s.select("sediment", keep=True)
+        self.s.select("orbital", keep=True)
+        extra = next(iter(self.s.extras))
+        seen = []
+        extra.engine_replaced = lambda: seen.append(1)
+        self.s.engine_replaced(self.engine)
+        self.assertEqual(seen, [1])
+
     def test_the_top_row_selects_the_instrument_in_front(self):
         self.s.select("sediment", keep=True)
         self.s.open_selector(True)
@@ -451,6 +476,50 @@ class MemorySourceTests(unittest.TestCase):
                          ("Input", "Other instrument", "Both"))
 
 
+class BackgroundSettingsTests(unittest.TestCase):
+    """0.10.1a4 (Roy's System page: KeyError 'resonance.coupling' 92 times): an instrument
+    behind the front one sets its own parameters, not the front instrument's."""
+
+    def test_resonance_behind_the_front_one_starts_in_rhythm_mode_without_errors(self):
+        from biome.instruments.resonance import Resonance
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        now = [100.0]
+        log = []
+        s = PlaySession(LaneFake(), midi, build_parameters(Mycelium, -18.0), load_mapping("mycelium"),
+                        Mycelium, log=log.append, clock=lambda: now[0], choices=list(INSTRUMENTS.values()),
+                        switch_fade_s=1.0)
+        from biome.instruments.orbital import Orbital
+        for cls in (Resonance, Orbital):               # RESONANCE ends up behind ORBITAL
+            s.toggle_player(cls)
+            for _ in range(60):
+                now[0] += 0.1
+                s.tick()
+        (extra,) = [x for x in (s.bed, *s.extras) if isinstance(x, Resonance)]
+        self.assertTrue(extra.rhythm)
+        self.assertEqual(extra.params.value("resonance.coupling"), 0.0)
+        extra.host.set_from_screen("resonance.tempo", 120)             # (this raised a KeyError)
+        self.assertEqual(extra.params.value("resonance.tempo"), 120)
+        extra.set_rhythm(False)
+        self.assertGreater(extra.params.value("resonance.coupling"), 0.0, "Coupling comes back")
+
+    def test_a_stale_changed_id_from_another_instrument_does_not_break_tick(self):
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        now = [100.0]
+        log = []
+        s = PlaySession(LaneFake(), midi, build_parameters(Mycelium, -18.0), load_mapping("mycelium"),
+                        Mycelium, log=log.append, clock=lambda: now[0], choices=list(INSTRUMENTS.values()),
+                        switch_fade_s=1.0)
+        s._changed["resonance.coupling"] = now[0]               # left over from a role swap
+        s._glide["resonance.coupling"] = (0.0, 1.0, now[0], 1.0, 0.5)
+        for _ in range(10):
+            now[0] += 0.3
+            s.tick()                                            # raised KeyError before
+        self.assertEqual(s._changed, {})
+        self.assertNotIn("resonance.coupling", s._glide)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -459,6 +528,27 @@ class PrismLensTests(unittest.TestCase):
     """PRISM PR-D (0.9.0a6): the Instrument source and Replace."""
     setUp = BedTests.setUp
     advance = BedTests.advance
+
+    def test_shift_and_the_top_row_toggle_what_prism_hears(self):
+        """0.10.1a11 (Roy: PRISM's Hear ticks on the Launchpad)."""
+        myc, prism = self.start()                          # PRISM in front, MYCELIUM behind
+        self.assertEqual(self.s.hear_ticked("mycelium"), True, "ticked by default")
+        self.assertIsNone(self.s.hear_ticked("prism"))
+        self.s.open_selector(True)
+        rows = self.s._mix_rows()
+        col = [c.id for c in self.s.choices].index("mycelium")
+        driver = self.midi.driver(LPP)
+        self.s.handle(ev(LPP, "press", "corner_top_left"))               # Shift
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["front"]))
+        self.s.handle(ev(LPP, "release", "corner_top_left"))
+        self.assertEqual(self.s.hear_ticked("mycelium"), False)
+        self.assertIs(self.s.instrument, prism, "nothing came to the front")
+        self.assertTrue(any("no longer hears" in l for l in self.log))
+        self.s.handle(ev(LPP, "press", "corner_top_left"))
+        self.s.handle(ev(LPP, "press", "pad", 127, col, rows["front"]))
+        self.s.handle(ev(LPP, "release", "corner_top_left"))
+        self.assertEqual(self.s.hear_ticked("mycelium"), True)
+        self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("pad", col, rows["front"])], (90, 0, 127))
 
     def prism_sets(self):
         return [c[2] for c in self.engine.calls if c[0] == "synth_set" and "s_lens" in c[2]]

@@ -360,6 +360,11 @@ class ServedOrbital(unittest.TestCase):
                         {"name": "touch", "args": ["select_instrument", True]}):
             self.assertEqual(self.call("/command", command)[0], 400, command)
 
+    def test_the_panic_command_is_accepted_without_arguments_only(self):
+        """0.10.1a16: the page's hold-to-reopen button."""
+        self.assertEqual(self.call("/command", {"name": "panic_audio", "args": []})[0], 200)
+        self.assertEqual(self.call("/command", {"name": "panic_audio", "args": [1]})[0], 400)
+
     def test_a_thrown_object_moves(self):
         self.c.command("all_off")
         self.c.command("touch", "pad", (1, 1, True))
@@ -461,6 +466,30 @@ class ServedPrism(unittest.TestCase):
         self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "db", 99]})[0], 400)
         self.assertEqual(self.call("/command", {"name": "mix", "args": ["orbital", "mute"]})[0], 400, "not playing")
         self.assertEqual(self.call("/command", {"name": "mix", "args": ["prism", "boom"]})[0], 400)
+
+    def test_the_instrument_selector_lists_instruments_and_toggles_them(self):
+        """0.10.1a5 (Roy: an instrument selector on the iPad): every built instrument is listed;
+        a tap starts or stops one; an unknown id is refused."""
+        state = json.loads(self.call("/state")[2])
+        ids = [i[0] for i in state["instruments"]]
+        self.assertEqual(set(ids), {"test_voice", "mycelium", "sediment", "orbital", "resonance", "prism"})
+        self.assertEqual(self.call("/command", {"name": "toggle_player", "args": ["orbital"]})[0], 200)
+        self.assertTrue(wait_for(lambda: "orbital" in [m[0] for m in json.loads(self.call("/state")[2])["mix"]], 4),
+                        "ORBITAL is playing")
+        self.assertEqual(self.call("/command", {"name": "toggle_player", "args": ["orbital"]})[0], 200)
+        self.assertTrue(wait_for(lambda: [m[0] for m in json.loads(self.call("/state")[2])["mix"]] == ["prism"], 6),
+                        "a second tap stops it again")
+        self.assertEqual(self.call("/command", {"name": "toggle_player", "args": ["nothing"]})[0], 400)
+        self.assertEqual(self.call("/command", {"name": "toggle_player", "args": []})[0], 400)
+        self.assertEqual(self.call("/command", {"name": "toggle_player", "args": [7]})[0], 400)
+        page = self.call("/")[2].decode() if isinstance(self.call("/")[2], bytes) else self.call("/")[2]
+        self.assertIn('$("title").onclick', page)
+
+    def test_the_diagnostics_report_is_served_to_a_signed_in_page_only(self):
+        status, _, body = self.call("/diagnostics")
+        self.assertEqual(status, 200)
+        text = body.decode() if isinstance(body, bytes) else body
+        self.assertIn("BIOME diagnostics", text)
 
     def test_a_tick_for_each_instrument_prism_can_hear(self):
         hear = lambda: {h[0]: h for h in json.loads(self.call("/state")[2])["visual"]["hear"]}

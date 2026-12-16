@@ -1,5 +1,100 @@
 # TESTING
 
+## Morning list, 0.10.1a10 to a16 (overnight 2026-12-14)
+
+Deploy the last build, a16 (it contains all of them), then test in this order. Each line says what to listen for or look at; the sections below have details.
+
+1. a10 diagnostics: after a few minutes of play, `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`. The "Running ..." line should show recalls, readings and the highest average/peak; "written" moves every 30 s.
+2. a14 USB start: restart BIOME with the UMC22 chosen; if it is slow to wake the top bar says "waiting for ... (try 2 of 3)". Needs no clicking through.
+3. a13 System page: one Screen button (picture 30 / picture 15 / bars), Advanced settings hidden until tapped.
+4. a11 PRISM Hear: Instruments page, Shift + the top pad of an instrument's column ticks it for PRISM (violet).
+5. a12 Launch Control: Solo-arm and Mute-select step to the previous/next saved scene (button numbers unconfirmed). Launchpad X not done (no spare button).
+6. a15 scenes: tap two scenes quickly; the second waits ("Scene change in progress") and plays after the fade.
+7. a16 panic: hold All off two seconds (or the iPad button): the sound reopens with everything still playing.
+
+Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
+
+## 0.10.1a18: lighter big recalls, audio buffer
+
+1. Recall a scene with five instruments including PRISM, from another five-instrument scene. The log says "A big scene ... the old sound leaves first". Listen: the change is less of a smooth crossfade (the old sound leaves within about a second), and the report's peaks (`ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`) should stay under 100%.
+2. System > Advanced settings > Audio buffer: tap to 512 (the sound reopens). Repeat the same recalls and listen for cut-outs, and for any delay on the pads. Tell me which buffer you want as the default.
+3. The Launch Control's previous/next scene buttons are gone (buttons 1-4 act as mutes only).
+
+## 0.10.1a17: Reopen audio at the top of the System page
+
+Open System: the first button is "Sound stopped? Reopen audio". Tap it with something playing: the top bar shows Audio restarting, then everything sounds again.
+
+## 0.10.1a16: panic reopen
+
+With several instruments and a scene playing: hold All off (right-hand column, second from the bottom on the Pro; the X's scene_7) for two seconds. The log says "All off held: reopening the sound." and "Reopening the sound (panic button).", the top bar shows Audio restarting, and every instrument (including the third to fifth) should sound again within a couple of seconds, with the mixer levels as they were. On the iPad: hold the button under the message line for two seconds. Hard to test the real failure: try unplugging the USB interface for a few seconds, plug it back, then use it. Cloud: unit tests only.
+
+## 0.10.1a15: scene recalls wait for the fade
+
+Recall a scene, then tap another straight away: the log says "Scene change in progress: scene N follows when it ends", and the second scene starts once the first fade has finished (about the Swap fade). Tap two others quickly: only the last one is played. Listen for the old "no lane is free" fade-out-then-in no longer appearing between quick recalls. Cloud: a control-thread test and a 2-minute scene soak.
+
+## 0.10.1a14: USB start-up tries
+
+Start BIOME with the UMC22 (or USB codec) chosen as before, ideally just after plugging it in or waking the mini. If it is slow to wake, the top bar should say "Audio starting: waiting for USB Audio CODEC (try 2 of 3)" instead of leaving you to click through the choices. If it still does not start it falls back to the Mac's setting, and about 30 s later moves back to the USB interface by itself. Levels: SEDIMENT, ORBITAL and RESONANCE trims are unchanged; please judge them by ear with the mixer (CHANGELOG says why). Cloud: tests with a fake device that wakes on the third try.
+
+## 0.10.1a13: System page tidy
+
+Open the System page. You should see Sound out and in, the four sliders, Scenes keep what's alive, then Screen and Reopen audio side by side, then "Advanced settings: hidden". Tap Screen: it steps picture 30, picture 15, bars only (try each on the play screen). Tap Advanced: the line-in mode, the Phone and iPad page switch and access code, and (on the mini) the update buttons appear. The access-code and updater behaviour are unchanged, just behind that button. Cloud: tests and a screenshot at 800x480; not looked at on the mini.
+
+## 0.10.1a12: scenes on the Launch Control
+
+With two or more scenes saved: the Launch Control's Mute-select (`mute_select`) and Solo-arm (`solo_arm`) buttons step to the next and the previous saved scene. If nothing happens, the button numbers need confirming with the MIDI monitor (65 and 66 are from the manual). Cloud: unit test only. The Launchpad X is not changed (no spare button; see CHANGELOG).
+
+## 0.10.1a11: PRISM Hear on the Launchpad
+
+With PRISM and one or two other instruments playing, open the Instruments page. Hold Shift and tap the top pad (the front-selector row) of, say, MYCELIUM's column: the pad turns violet or loses the violet, and PRISM stops or starts hearing that instrument (the log says so). Without Shift the same pad still brings MYCELIUM to the front. Cloud: unit test with the pads; not tried on a Launchpad.
+
+## 0.10.1a10: the report refreshes and says what it saw
+
+Roy: after deploy and restart, run a few scene recalls for a minute or two, then `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`. The third line starts "Running ..." and gives uptime, scene recalls, DSP readings with the latest time, highest average and peak. "written" moves on every 30 s. Cloud: 1005 tests. Not checked on the mini.
+
+## 0.10.1a5: instrument selector on the iPad
+
+Cloud: 997 tests (a web test starts and stops an instrument through the page's command and refuses unknown ids); the page was loaded in a headless browser at iPad size, the tiles appear and a tap starts the instrument. Not tried on a real iPad. Screenshot: /mnt/project-files/milestone-0.10.1a5/ipad-instruments.png.
+
+1. On the iPad, open the page, sign in with the access code, and tap the instrument's name at the top: the Instruments view opens.
+2. Tap an instrument tile that is not playing: it starts and comes to the front; tap it again: it stops. Playing tiles are lit; the front one is bold.
+3. Start instruments until the computer is busy: a start above the DSP limit is refused with a message at the bottom of the page, as on the Mac.
+4. The level slider, M, S, F and x rows below still work.
+
+## 0.10.1a4: the Coupling error is fixed; diagnostics
+
+Cloud: 995 tests, including a RESONANCE-behind-ORBITAL test that failed before the fix with the same KeyError, and tests of the recorder and its report file. Not a hearing test.
+
+1. Run your heavy scene (with RESONANCE in it, front or behind). The "internal errors" count on the System page should stay at 0.
+2. The System page now has a "Problems seen" line if anything goes wrong (errors grouped with a count, and "DSP over 100%: n times, worst x%"), and "Full report:" with the path of diagnostics.txt. If anything shows there, please photograph the System page, or send the file (on the mini, Library/Application Support/BIOME/diagnostics.txt), or send `macmini.sh logs 200`: the log has one line for each new kind of problem.
+3. DSP peaks over 100% are recorded with what was playing at the time. Tell me if you hear crackle but nothing is listed: then the cause is not the load.
+
+## 0.10.1a3: PRISM's idle bands are paused; the latest internal error is shown
+
+Cloud: 989 tests; real-server test of every operation through the band synths (all heard, under the limiter ceiling); PRISM 8 and 6 minute soaks with the mixer and scenes, no errors, no leftover synths. Not a hearing test.
+
+1. Run your heavy scene again (PRISM, RESONANCE, MYCELIUM, ORBITAL). Please read the DSP on the System page with PRISM's bands all on Original, and again with a few bands on operations. It was 67% average with a 128% peak before.
+2. Press an operation on a band that has been on Original for a while: it should come in about half a second after the press (a short delay is expected); pressing another operation on a band that is already working should be immediate, as before.
+3. Put a band back on Original: the operation fades out as before.
+4. Listen for clicks or level steps when a band wakes or goes back to sleep (it goes back to sleep 1.5 s after Original).
+5. If "internal errors" is not 0 on the System page, it now says what the latest one was and where. Please photograph it, or send `macmini.sh logs 200`.
+
+## 0.10.1a2: RESONANCE starts in Rhythm mode; sound device watchdog
+
+Cloud: 985 tests pass, including a fake Mac whose USB device vanishes and returns, changes rate, and a one-tap reopen. Real USB behaviour is not tested in the cloud.
+
+1. Choose RESONANCE: it starts in Rhythm mode (kit colours, Coupling 0). Switch Rhythm off: the sculpture and Coupling come back. The sculpture presets (Glass garden and others) still open as the sculpture; Kit tight and Kit developing as the kit.
+2. System page: "Reopen audio" sits beside the line-in mode button. Tap it: sound stops for a moment and comes back on the same devices.
+3. With the USB interface chosen on Sound in/out, pull its USB lead: within a couple of seconds the top bar says "Audio: device missing" with a "Reopen audio" button, and the System page shows a WARNING. Plug it back: the sound reopens by itself. Please tell me if it does not, or if it reopens when nothing changed.
+4. If the sound goes quiet again with no warning, tap Reopen audio and send me the log (`macmini.sh logs 150`).
+
+## 0.10.1a1: top bar at 800x480
+
+Cloud: the top-bar test passes at 1340x735 and 800x480 with a background instrument (needed 820 px before, 739 now of 768). Not a hearing test and not seen on Roy's screens.
+
+1. Open BIOME in a window 800 wide (or the small screen) with a background instrument running: the lights should not overlap; the controllers say LC and LP.
+2. On the mini's big window the lights still say Control and Launchpad.
+
 ## 0.10.0 final (same code as 0.10.0a12)
 
 System should say 0.10.0. Roy approved 0.10.0a12 on the mini on 2026-12-14: five instruments at once, the Launchpad mixer, a single input on both sides, the DSP budget, scenes that remember extras and the mixer, and scene changes that crossfade. Checks to repeat after a deploy:

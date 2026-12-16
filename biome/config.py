@@ -67,6 +67,20 @@ def user_settings_path(platform_name: str) -> Path:
     return Path.home() / ".local" / "share" / "biome" / "settings.json"
 
 
+def diagnostics_path(platform_name: str) -> Path:
+    """0.10.1a6 (Roy could not find the report in Library, which Finder hides): on the Mac mini the
+    report sits with BIOME's logs (~/BIOME/logs/diagnostics.txt, where `macmini.sh logs` reads);
+    elsewhere, or when the settings file is moved (tests), beside the settings file. Always absolute."""
+    override = os.environ.get("BIOME_DIAGNOSTICS")
+    if override:
+        return Path(override).expanduser().resolve()
+    if not os.environ.get("BIOME_SETTINGS"):
+        logs = Path.home() / "BIOME" / "logs"
+        if logs.is_dir():
+            return (logs / "diagnostics.txt").resolve()
+    return (user_settings_path(platform_name).parent / "diagnostics.txt").resolve()
+
+
 def load_config(platform_name: str | None = None, config_dir: Path = CONFIG_DIR,
                 use_user_settings: bool = True) -> dict:
     platform_name = platform_name or detect_platform()

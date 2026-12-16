@@ -126,6 +126,14 @@ cmd_logs() {
   tail -n "$n" "$B/logs/latest.log"
 }
 
+cmd_diagnostics() {  # 0.10.1a6: BIOME's own record of its internal errors and DSP peaks
+  local f="$B/logs/diagnostics.txt"
+  [[ -e "$f" ]] || f="$HOME/Library/Application Support/BIOME/diagnostics.txt"
+  if [[ -e "$f" ]]; then echo "== $f"; cat "$f"
+  else echo "No diagnostics report yet (BIOME writes one when it sees an internal error or a DSP peak over 100%)."
+       echo "The BIOME log may still say more: macmini.sh logs 300"; fi
+}
+
 cmd_perf() {  # sample CPU and memory every 5 s for N seconds
   local secs="${1:-60}" end p
   end=$(( $(date +%s) + secs ))
@@ -200,7 +208,7 @@ cmd_soak() {  # soak MINUTES [extra soak_test.py options]
 usage() {
   cat <<'EOF'
 biomectl.sh: start | stop [--force] | restart | status | list | logs [lines] | perf [seconds]
-             diag | use <release|stable|previous> | rollback | mark-stable
+             diag | diagnostics | use <release|stable|previous> | rollback | mark-stable
              test [--scsynth] | soak [minutes] [soak options] | audio-device [NAME]
 EOF
 }
@@ -215,6 +223,7 @@ case "$c" in
   logs)        cmd_logs "$@" ;;
   perf)        cmd_perf "$@" ;;
   diag)        cmd_diag ;;
+  diagnostics) cmd_diagnostics ;;
   test)        cmd_test "$@" ;;
   soak)        cmd_soak "$@" ;;
   use|activate)

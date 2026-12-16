@@ -8,7 +8,7 @@
 #                                                 checkout; restarts BIOME if it was running)
 #   deploy/macmini/macmini.sh start [ARGS]       start BIOME on the mini's screen (ARGS go to
 #                                                run_mac.sh, e.g. --fullscreen)
-#   deploy/macmini/macmini.sh stop | restart | status | list | logs [N] | perf [SECONDS] | diag
+#   deploy/macmini/macmini.sh stop | restart | status | list | logs [N] | perf [SECONDS] | diag | diagnostics
 #   deploy/macmini/macmini.sh rollback           back to the release before the last switch
 #   deploy/macmini/macmini.sh use stable|NAME    switch to the stable or a named release
 #   deploy/macmini/macmini.sh mark-stable        remember the current release as known good
@@ -72,6 +72,7 @@ deployed $(date '+%Y-%m-%d %H:%M:%S') from $(scutil --get LocalHostName 2>/dev/n
 EOF
   "${SSH[@]}" "mv ~/BIOME/releases/$name.part ~/BIOME/releases/$name && ~/BIOME/bin/install_release.sh ~/BIOME/releases/$name"
   remote use "$name"
+  echo "Tip: this script is part of the checkout you ran it from. If a newer command (such as diagnostics) says it is unknown, run: git -C \"$REPO\" checkout --detach $ref"
   echo "Deployed. The previous release stays on the mini: 'macmini.sh rollback' returns to it."
 }
 
@@ -87,8 +88,10 @@ case "$c" in
            rsync -rtv --ignore-existing --exclude .DS_Store --exclude '._*' -e "ssh -o LogLevel=ERROR" \
              "$src" "$HOST:Music/BIOME\ Samples/"
            echo "Done. BIOME looks through the folder again when you open the Samples or System page." ;;
-  start|stop|restart|status|list|logs|perf|diag|use|rollback|mark-stable|test|soak|audio-device)
+  start|stop|restart|status|list|logs|perf|diag|diagnostics|use|rollback|mark-stable|test|soak|audio-device)
            sync_tools; remote "$c" "$@" ;;
   -h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
-  *)       die "Unknown command '$c'. Try: deploy/macmini/macmini.sh help" ;;
+  *)       # not a command this (possibly older) script knows: let the mini's own, freshly synced
+           # script try it, so a stale checkout still reaches newer commands (0.10.1a8)
+           sync_tools; remote "$c" "$@" ;;
 esac

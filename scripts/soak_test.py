@@ -516,6 +516,8 @@ def main() -> int:
                     help="five instruments at once; levels, mutes, solos, stops and restarts at random (0.10.0)")
     ap.add_argument("--scenes", action="store_true",
                     help="four saved scenes (different pairs of instruments), recalled at random (GIG-B)")
+    ap.add_argument("--solo", action="store_true",
+                    help="with --resonance: no MYCELIUM behind (for measuring its level alone)")
     ap.add_argument("--record", action="store_true",
                     help="record the master output for the whole run and check the file (GIG-A)")
     args = ap.parse_args()
@@ -571,9 +573,10 @@ def main() -> int:
         plant_mycelium(control)
     elif args.resonance:
         random.seed(args.seed)
-        plant_mycelium(control)
-        time.sleep(5)
-        control.command("select_instrument", "resonance", True)       # MYCELIUM plays on behind
+        if not args.solo:
+            plant_mycelium(control)
+            time.sleep(5)
+        control.command("select_instrument", "resonance", not args.solo)   # MYCELIUM plays on behind
         time.sleep(2.5)
         threading.Thread(target=resonance_player, args=(backend, stop, random.Random(args.seed)),
                          daemon=True).start()

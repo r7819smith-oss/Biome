@@ -229,7 +229,7 @@ class Resonance(Instrument):
             Parameter("resonance.level_6", "Stone level", 0.0, 1.0, 0.8),
             # RS-C
             # RS-D: Rhythm mode
-            Parameter("resonance.rhythm", "Rhythm mode (the sculpture as a kit)", 0, 1, 0, step=1,
+            Parameter("resonance.rhythm", "Rhythm mode (the sculpture as a kit)", 0, 1, 1, step=1,
                       labels=("Off", "On")),
             Parameter("resonance.tempo", "Tempo", 40.0, 200.0, 100.0, unit="bpm", step=1),
             Parameter("resonance.loop_bars", "Loop length", 0, 2, 1, step=1,
@@ -301,6 +301,12 @@ class Resonance(Instrument):
 
     def activate(self) -> None:
         self._last = None
+        # 0.10.1a2 (Roy): RESONANCE starts in Rhythm mode, so Coupling starts off as it does
+        # when Rhythm is switched on (it comes back when Rhythm is switched off).
+        c = self.params.value("resonance.coupling")
+        if self.rhythm and c > 0 and self._coupling_saved is None:
+            self._coupling_saved = c
+            self.host.set_from_screen("resonance.coupling", 0.0)
 
     def deactivate(self) -> None:
         self.release_all()
