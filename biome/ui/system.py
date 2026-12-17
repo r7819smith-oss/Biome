@@ -454,7 +454,7 @@ class SystemPage(QWidget):
                        "Line in: input 2 on both sides", "Line in: inputs 1+2 mixed",
                        "Line in: automatic (one input plays on both sides)")
 
-    BUFFERS = (256, 512, 1024)
+    BUFFERS = (256, 512, 1024, 0)               # 0: the card's own buffer (0.10.1a26)
 
     def _next_buffer(self) -> None:
         now = self._buffer_now if self._buffer_now in self.BUFFERS else 256
@@ -465,11 +465,12 @@ class SystemPage(QWidget):
 
     def show_snapshot(self, snap) -> None:
         self._show_web()
-        frames = int(getattr(snap, "audio_buffer", 256) or 256)
+        frames = int(getattr(snap, "audio_buffer", 256) or 0)
         if frames != self._buffer_now or not self.buffer.text.endswith(")"):
             self._buffer_now = frames
-            hint = "least delay" if frames <= 256 else ("steadier" if frames == 512 else "steadiest, most delay")
-            self.buffer.text = self.buffer.on_text = f"Audio buffer: {frames} ({hint})"
+            hint = "the card's own" if frames == 0 else "least delay" if frames <= 256 else ("steadier" if frames == 512 else "steadiest, most delay")
+            self.buffer.text = self.buffer.on_text = (f"Audio buffer: {frames} ({hint})" if frames else
+                                                      "Audio buffer: card's own (BIOME sets none)")
             self.buffer.update()
         self.show_update()
         self.keep_alive.set_checked(bool(getattr(snap, "scene_keep_alive", False)))

@@ -1,7 +1,8 @@
 {
-  "_note": "macOS: use the interface's own sample rate (set 48 kHz in Audio MIDI Setup). See biome/engine/server.py.",
+  "_note": "macOS: use the interface's own sample rate (set 48 kHz in Audio MIDI Setup). See biome/engine/server.py. hardware_buffer_size 0 (0.10.1a27): BIOME does not set the device buffer (no -Z); with -Z 256 the UMC22 line in was distorted until its format was re-applied in Audio MIDI Setup (Roy, 2026-12-17). The System page Audio buffer button still offers 256, 512 and 1024.",
   "audio": {
-    "force_sample_rate": false
+    "force_sample_rate": false,
+    "hardware_buffer_size": 0
   },
   "engine": {
     "scsynth_paths": [

@@ -304,6 +304,10 @@ class FollowTests(unittest.TestCase):
         self.c.command("audio_buffer", 77)                       # not a choice: ignored
         time.sleep(0.4)
         self.assertEqual(len(self.engines), 2)
+        self.c.command("audio_buffer", 0)                        # 0.10.1a26: the card's own buffer (no -Z)
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio_buffer == 0))
+        from biome.engine.server import build_command
+        self.assertNotIn("-Z", build_command(Path("scsynth"), self.c.config))
 
     def test_choosing_what_the_mac_already_uses_opens_it_the_macs_way(self):
         """0.10.1a21 (Roy's a20 log): naming the UMC22 failed every time, the Mac's own setting ran fine."""
@@ -323,6 +327,15 @@ class FollowTests(unittest.TestCase):
         self.fail_with = ("USB Audio CODEC ", "HDMI")
         self.c.command("audio_input", "USB Audio CODEC ")
         self.assertTrue(self.until(lambda: "44.1 kHz" in self.c.snapshot().audio_warning))
+
+    def test_switching_line_in_on_logs_the_inputs_rate_and_warns_on_a_mismatch(self):
+        """0.10.1a25 (Roy: the line in is distorted when first switched on)."""
+        self.api.rates[13] = 44100.0
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.c.session.line_in_on()
+        self.assertTrue(self.until(lambda: any("Line in on: input USB Audio CODEC is set to 44.1 kHz" in m
+                                               for m in self.c.snapshot().messages)))
 
     def test_a_flapping_device_is_not_reopened_forever(self):
         """0.10.1a20 (Roy: the UMC22 kept dropping out and switching at start-up): three automatic reopens, then
