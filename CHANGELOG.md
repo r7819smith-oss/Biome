@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a23
+- When audio will not start on the chosen devices, BIOME now also checks the sample rate each device is set to in Audio MIDI Setup and, if it is not 48 kHz (or input and output differ), shows it as the System page WARNING line and in the log ("The audio runs at 44.1 kHz, not 48 kHz (USB Audio CODEC 44.1 kHz). Set it to 48 kHz in Audio MIDI Setup."). Before, that warning appeared only after a start that worked (Roy's UMC22 had moved to 44.1 kHz).
+
 ## 0.10.1a22
 - Clear scenes from the controllers and the iPad (Roy: "clear and scene buttons to clear scenes"). Hold Clear (Launchpad Pro left_3, or the instrument's Clear button) and tap a scene button: the first tap says "Scene N (name) will be cleared: do it again to confirm" in the log, the second tap within 4 s clears it. On the iPad page the Scenes view has a Clear button (two taps, like replacing). The mini screen already had one. On ORBITAL and PRISM, where Clear is a one-shot, Clear now acts when it is let go (and not at all if a scene button was pressed meanwhile); on MYCELIUM, SEDIMENT and RESONANCE, where Clear is a held modifier, it acts at once as before.
 
