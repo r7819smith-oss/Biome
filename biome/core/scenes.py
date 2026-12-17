@@ -360,6 +360,7 @@ class ScenePlayer:
         self.extra_glides: dict = {}        # (instrument id, parameter id) -> (param, instrument, start, target, exact)
         self.extras_since = 0.0
         self.extras_started = 0
+        self._due: dict = {}                # 0.10.1a28: extra id -> seconds after the start of the fade it begins
         self.light = False
 
     @property
@@ -439,6 +440,7 @@ class ScenePlayer:
         s._scene_roles = True
         kept_ids = {type(o).id for o, _ in self.kept_extras}
         self.pending_extras = [x for x in scene.extras if x["id"] not in kept_ids]
+        self._plan_extra_starts(by_id)
         self.skipped = []
         self.extras_since = 0.0
         self.extras_started = 0
@@ -691,6 +693,28 @@ class ScenePlayer:
             if item.get("samples"):
                 inst.use_samples(item["samples"])
 
+    def _plan_extra_starts(self, by_id: dict) -> None:
+        """0.10.1a28 (Roy: scene recalls are what push the DSP): when each new extra starts. The first one
+        waits a gap, so it does not start in the same moment as the front/background change and the old
+        extras fading out; the cheapest start first and the heaviest (PRISM) last; the gap between two
+        starts follows what the two cost, so the heavy one gets a quiet beat before and after it. Never more
+        than 3 s between starts, and the last one is begun before 90% of the Swap fade is over."""
+        self._due = {}
+        items = sorted(self.pending_extras, key=lambda x: float(getattr(by_id.get(x["id"]), "dsp_cost", 8.0)))
+        self.pending_extras = items
+        if not items:
+            return
+        cost = [max(2.0, float(getattr(by_id.get(x["id"]), "dsp_cost", 8.0))) for x in items]
+        raw = [cost[0]]
+        for k in range(1, len(items)):
+            raw.append(raw[-1] + (cost[k - 1] + cost[k]) / 2.0)
+        longest_gap = max([raw[0]] + [raw[k] - raw[k - 1] for k in range(1, len(raw))])
+        unit = min(3.0 / longest_gap, 0.9 * self.fade / raw[-1])
+        for x, r in zip(items, raw):
+            self._due[x["id"]] = r * unit
+        self.log("Start order: " + ", ".join(f"{x['id']} +{self._due[x['id']]:.1f} s" for x in items) +
+                 f" (Swap fade {self.fade:g} s).")
+
     def _start_extras(self, now: float) -> None:
         s = self.session
         by_id = {c.id: c for c in s.choices}
@@ -705,7 +729,7 @@ class ScenePlayer:
                 self.kept_extras.append((playing, item))
                 self._glide_kept_extras(now, [(playing, item)])
                 continue
-            if now - self.extras_since < self.extras_started * gap:
+            if now - self.extras_since < self._due.get(item["id"], self.extras_started * gap):
                 break
             why = None if cls is not None else f"{item['id']} is not here"
             if cls is not None:

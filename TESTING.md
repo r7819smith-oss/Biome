@@ -45,6 +45,9 @@ Deploy:
 then, on its own line:
 `.worktrees/macmini/deploy/macmini/macmini.sh restart`
 
+## 0.10.1a28: scene recall start order (not tested on the mini)
+- Recall your busiest scenes several times, then read the diagnostics report and `macmini.sh logs 300` ("Start order:" lines). Compare peaks with the a27 numbers.
+
 ## 0.10.1a25: line in rate (not tested on the mini)
 - Switch PRISM Line in on right after a restart; `macmini.sh logs 300` should show a "Line in on:" line with both rates. Say whether it was distorted.
 
