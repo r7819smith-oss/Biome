@@ -660,6 +660,12 @@ class ControlThread:
         for line in text.splitlines()[1:]:
             if line.strip():
                 self.log("  " + line.strip())
+        # 0.10.1a23: a card left at another rate (Roy's UMC22 had moved to 44.1 kHz) is the usual cause: say so
+        # on the System page too, not only after a start that worked.
+        warn = self._check_device_rates(self.config["audio"].get("sample_rate") or 48000, 0)
+        if warn:
+            self._audio_warning = warn
+            self.log(warn)
 
     def _start_audio(self):
         if self._given_engine is not None:

@@ -219,6 +219,7 @@ class PlaySession:
         self.scene_clear_tap = None            # (index): Clear held + a scene button (0.10.1a22)
         self._clear_held = False
         self._clear_used = False
+        self._clear_since = 0.0
         self.scene_tap = None                  # (index, shift held): the control thread (GIG-B)
         self.scene_led = lambda index: 0       # 0 empty, 1 saved, 2 the one playing (GIG-B)
         self.sample_ok = None                  # set by the control thread: OK on a sound (NAV-B)
@@ -1528,6 +1529,7 @@ class PlaySession:
                     # button was pressed meanwhile; the others use Clear as a held modifier and get it at once.
                     if e.kind == "press":
                         self._clear_held, self._clear_used = True, False
+                        self._clear_since = self.clock()
                     else:
                         self._clear_held = False
                     if getattr(self.instrument, "clear_on_release", False):
@@ -1757,8 +1759,17 @@ class PlaySession:
 
     PANIC_HOLD_S = 2.0         # 0.10.1a16: hold All off this long to reopen the audio
 
+    CLEAR_HOLD_S = 0.5                  # 0.10.1a24: a held Clear acts by itself (see _clear_held)
+
     def tick(self) -> None:
         now = self.clock()
+        if (self._clear_held and not self._clear_used and now - self._clear_since >= self.CLEAR_HOLD_S
+                and getattr(self.instrument, "clear_on_release", False)):
+            # Roy, 2026-12-17: Clear did nothing on PRISM after a22 moved it to the release. Whatever
+            # stops the release arriving, a Clear held this long (no scene button pressed) acts anyway.
+            self._clear_used = True
+            self.instrument.handle_button("clear", True)
+            self.instrument.handle_button("clear", False)
         if self._panic_since is not None and now - self._panic_since >= self.PANIC_HOLD_S:
             self._panic_since = None
             self.log("All off held: reopening the sound.")

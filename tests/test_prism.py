@@ -258,6 +258,28 @@ class PrismTests(Base):
         self.assertEqual(self.p.muted, set())
         self.assertEqual(self.p.params.value("prism.pos_5"), 0.0)
 
+    def test_clear_still_resets_every_band_with_the_scene_chord_wired_in(self):
+        """0.10.1a24 (Roy: Clear did nothing on PRISM after a22): a tap, and a hold whose release never arrives."""
+        cleared = []
+        self.s.scene_clear_tap = cleared.append
+        ops = lambda: [int(self.p.params.value(f"prism.op_{i}")) for i in range(1, 9)]
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.assertNotEqual(ops(), [0] * 8)
+        self.press(LPP, "left_3")
+        self.assertEqual(ops(), [0] * 8)
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.s.handle(ev(LPP, "press", "left_3", 127))               # the release is lost
+        self.tick(40)
+        self.assertEqual(ops(), [0] * 8)
+        self.s.handle(ev(LPP, "release", "left_3", 0))
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.s.handle(ev(LPP, "press", "left_3", 127))               # the chord: a scene button meanwhile
+        self.s.handle(ev(LPP, "press", "right_2", 127))
+        self.s.handle(ev(LPP, "release", "left_3", 0))
+        self.tick(40)
+        self.assertEqual(cleared, [1])
+        self.assertNotEqual(ops(), [0] * 8, "the bands were not wiped")
+
     def test_all_off_silences_and_a_touch_brings_it_back(self):
         self.p.activate()
         self.tick()
@@ -676,6 +698,23 @@ class BandSynthTests(Base):
         for b in self.p._bands:
             self.assertEqual(b["sent"]["lensAmt"], 0.4)
             self.assertEqual(b["frz"]["sent"]["lensAmt"], 0.4)
+
+    def test_clear_lets_a_smooth_freeze_fade_out_and_pauses_it(self):
+        """Clear puts every band back on Original (0.10.1a22-a24); a frozen band's smooth Freeze
+        synth then fades out over Freeze time and is paused, its bus weight cleared."""
+        self.p.activate()
+        self.tick()
+        self.s.handle(ev(LPP, "press", "pad", 127, 1, 7))
+        self.tick()
+        self.clock[0] += 0.6
+        self.tick()
+        self.p.clear_bands()
+        self.tick()
+        self.assertEqual(self.p.params.value("prism.op_1"), 0)
+        self.clock[0] += 5.0
+        self.tick()
+        self.assertEqual([r[2] for r in self.calls("prism_frz_run")], [True, False])
+        self.assertEqual(len(self.calls("prism_frz_clear")), 1)
 
     def test_classic_freeze_does_not_wake_the_smooth_synth(self):
         self.s.set_from_screen("prism.freeze_classic", 1)

@@ -317,6 +317,13 @@ class FollowTests(unittest.TestCase):
         """0.10.1a21: a working fallback is not cut again and again by retries."""
         self.assertEqual(self.c.FALLBACK_TRIES, 1)
 
+    def test_a_failed_start_names_a_card_left_at_the_wrong_rate(self):
+        """0.10.1a23 (Roy: the UMC22 had moved to 44.1 kHz and the start failed with no hint)."""
+        self.api.rates[13] = self.api.rates[14] = 44100.0
+        self.fail_with = ("USB Audio CODEC ", "HDMI")
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: "44.1 kHz" in self.c.snapshot().audio_warning))
+
     def test_a_flapping_device_is_not_reopened_forever(self):
         """0.10.1a20 (Roy: the UMC22 kept dropping out and switching at start-up): three automatic reopens, then
         BIOME leaves it alone and says so; Reopen audio still works. Every reopen is in the diagnostics."""
