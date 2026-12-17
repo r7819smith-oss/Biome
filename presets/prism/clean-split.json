@@ -55,6 +55,8 @@
     "fx.delay": 0.0,
     "fx.reverb_size": 0.7,
     "fx.delay_time": 0.45,
-    "fx.delay_feedback": 0.3
+    "fx.delay_feedback": 0.3,
+    "prism.freeze_classic": 0,
+    "prism.freeze_time": 3.0
   }
 }

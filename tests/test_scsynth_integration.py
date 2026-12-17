@@ -365,7 +365,9 @@ class ScsynthIntegrationTests(unittest.TestCase):
         slot = self.engine.prism_slot_take()
         base, beat = self.engine.prism_slot_buses(slot)
         bands = [self.engine.prism_band_on(slot, i, {"opIn": 0, "itIn": 0.5, "mvIn": 0.5}) for i in range(8)]
+        self.frz_nodes = [self.engine.prism_frz_on(slot, i, {"opIn": 0, "itIn": 0.5}) for i in range(8)]
         node = self.engine.synth_on("biome_prism", dict(params, bus_base=base, beat_bus=beat))
+        time.sleep(1.0)
         return slot, node, bands
 
     def test_prism_operations_sound_stay_bounded_and_idle_bands_are_paused(self):
@@ -388,11 +390,19 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.engine.synth_set(node, {f"act{i}": 1.0 for i in range(1, 9)})
         time.sleep(1.5)
         figures["Original (bands running)"] = self.dsp()
-        for name, op, it in (("Freeze", 1, 1.0), ("Stretch", 2, 0.6), ("Pitch up", 3, 1.0), ("Pitch down", 3, 0.0),
+        for name, op, it in (("Freeze (smooth)", 1, 1.0), ("Freeze (classic)", 1, 1.0), ("Stretch", 2, 0.6), ("Pitch up", 3, 1.0), ("Pitch down", 3, 0.0),
                              ("Smear", 4, 0.8), ("Pulse", 5, 1.0), ("Scatter", 6, 0.8), ("Regenerate", 7, 1.0)):
+            smooth = "smooth" in name
             for n in bands:
-                self.engine.prism_band_set(n, {"opIn": op, "itIn": it, "mvIn": 0.5})
-            time.sleep(1.5)
+                self.engine.prism_band_set(n, {"opIn": op, "itIn": it, "mvIn": 0.5,
+                                               "frzClassic": 0.0 if smooth or op != 1 else 1.0})
+            for n in self.frz_nodes:                  # the smooth Freeze synths run only for it
+                self.engine.prism_frz_set(n, {"opIn": op, "itIn": it, "frzClassic": 0.0, "frzT": 1.0, "t_reset": 1})
+                self.engine.prism_frz_run(n, smooth)
+            if not smooth:
+                for i in range(8):
+                    self.engine.prism_frz_clear(slot, i)
+            time.sleep(4.0 if smooth else 1.5)
             self.assertTrue(self.wait_for_output(lambda level: level > 0.001, timeout=4), f"{name} is heard")
             peak = 0.0
             for _ in range(60):
@@ -409,7 +419,7 @@ class ScsynthIntegrationTests(unittest.TestCase):
         self.engine.synth_set(node, {f"act{i}": 0.0 for i in range(1, 9)})
         time.sleep(0.5)
         self.engine.synth_release(node, 0.1)
-        self.engine.prism_release(slot, bands, 0.3)
+        self.engine.prism_release(slot, bands + self.frz_nodes, 0.3)
         time.sleep(0.8)
         self.engine.client.send("/b_free", 803)
         self.assertEqual(self.engine.failures, [])

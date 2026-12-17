@@ -14,6 +14,17 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.2a1: PRISM smooth Freeze (not tested on the mini; Roy's listening test)
+
+1. Use PRISM with a sound you know (Pluck rain or a held instrument behind it). Freeze a low band (Freeze pad, press firmly). Listen: the freeze arrives slowly (a second or so, then about three seconds), is warm and wide, moves very gently, and has no whine. Press Original: it fades back slowly.
+2. Freeze the upper bands (6, 7, 8). Listen for any shrill moment: the top should be soft, never a whistle.
+3. System > Controls > Operations: Freeze: Classic switches to the old sound; Freeze time changes the fade (try 0.5 and 8). Presets: Frozen halo (classic) against Warm halo (smooth).
+4. Watch DSP on the System page with several bands frozen (smooth Freeze costs a little per frozen band, nothing otherwise) and listen for anything that jumps or steps.
+Deploy:
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-6e8nf0`
+then, on its own line:
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.1a21: USB start (not tested on the mini)
 - Deploy and restart; with the UMC22 set as Sound in and out, look in `macmini.sh logs 300` for "opening it directly". Failed starts now show "scsynth said:" lines and "Started as:". No more repeated reopens every 30 s.
 

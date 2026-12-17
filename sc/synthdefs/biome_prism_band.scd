@@ -7,11 +7,15 @@
 // nodes does not matter), and shares its beat on control bus `beat_bus`.
 //   opIn 0-7: Original, Freeze, Stretch, Pitch shift, Smear, Pulse, Scatter, Regenerate;
 //   itIn 0-1 the amount, mvIn 0-1 the movement; band 0-7 (Pulse's gates cascade by band).
-// The processing is the one 0.10.0's biome_prism ran, unchanged.
+// The processing is the one 0.10.0's biome_prism ran, unchanged, except Freeze (0.10.2a1): with
+// frzClassic 1 it is the old one (held FFT frame, phases scrambled); otherwise the smooth Freeze
+// is made by biome_prism_frz, a separate synth that only runs while the band is frozen (it costs
+// nothing otherwise) and tells this one how far it has faded in on control bus `frzBus`; this
+// synth takes that share off the band's own sound.
 // UGens: InFeedback, In, LocalIn, LocalOut, LocalBuf, BufWr, Warp1, FFT, IFFT, PV_MagFreeze,
 // PV_Diffuser, PV_MagSmear, DelayC, LeakDC, Sanitize, LagUD (SuperCollider help).
 SynthDef(\biome_prism_band, { |band_in = 900, band_out = 916, beat_bus = 90, band = 0,
-		opIn = 0, itIn = 0.5, mvIn = 0.5, t_reset = 0|
+		opIn = 0, itIn = 0.5, mvIn = 0.5, t_reset = 0, frzClassic = 0, frzBus = 100|
 	var result;
 	var b = InFeedback.ar(band_in, 2);
 		var m = (b[0] + b[1]) * 0.5;
@@ -85,12 +89,13 @@ SynthDef(\biome_prism_band, { |band_in = 900, band_out = 916, beat_bus = 90, ban
 		var y = b + (fbIn * fbk);
 		var dt = (0.02 * (30 ** mv)) - 0.0015;
 		var yc = (y * (1 - (fbk * fbk)).sqrt).tanh;
-		var wF = Lag.kr(isFrz * (it * 8).clip(0, 1), 0.1);
+		var wF = Lag.kr(isFrz * (it * 8).clip(0, 1) * frzClassic, 0.1);
+		var wFS = In.kr(frzBus).clip(0, 1);
 		var wG = Lag.kr((isStr * (it * 8).clip(0, 1)) + (isPch * (((it - 0.5).abs * 16).clip(0, 1))), 0.1);
 		var wS = Lag.kr(isSme * (it * 8).clip(0, 1), 0.1);
 		var wC = Lag.kr(isSca * (it * 8).clip(0, 1), 0.1);
 	LocalOut.ar(LeakDC.ar(DelayC.ar(y, 0.7, dt.max(0.0)).tanh));
-	result = (yc * pulse * (1 - wF - wG - wS - wC))
+	result = (yc * pulse * (1 - wF - wFS - wG - wS - wC))
 			+ ((((f * 2.2) * wF) + (g * wG) + (sme * wS)) ! 2) + (sc * wC);
 	Out.ar(band_out, Sanitize.ar(result));
 })

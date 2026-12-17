@@ -415,6 +415,31 @@ class PrismTests(Base):
         self.tick()
         self.assertEqual(self.p._bands[0]["sent"]["opIn"], 1.0, "then frozen again")
 
+    def test_freeze_is_smooth_by_default_and_classic_is_a_switch(self):
+        """0.10.2a1 (PRISM-G1): the band synths get the Freeze switch, the Freeze synths the time too."""
+        self.assertEqual(self.p.params.value("prism.freeze_classic"), 0)
+        self.assertEqual(self.p.params.value("prism.freeze_time"), 3.0)
+        self.tick()
+        self.assertEqual(self.p._bands[0]["sent"]["frzClassic"], 0.0)
+        self.assertEqual(self.p._bands[0]["frz"]["sent"]["frzT"], 3.0)
+        self.s.set_from_screen("prism.freeze_classic", 1)
+        self.s.set_from_screen("prism.freeze_time", 6.0)
+        self.tick()
+        for b in self.p._bands:
+            self.assertEqual(b["sent"]["frzClassic"], 1.0)
+            self.assertEqual(b["frz"]["sent"]["frzClassic"], 1.0)
+            self.assertEqual(b["frz"]["sent"]["frzT"], 6.0)
+
+    def test_the_new_freeze_settings_are_inside_the_engine_ranges(self):
+        from biome.engine.engine import AudioEngine as Engine
+        for synth, pid, key in (("biome_prism_band", "prism.freeze_classic", "frzClassic"),
+                                ("biome_prism_frz", "prism.freeze_classic", "frzClassic"),
+                                ("biome_prism_frz", "prism.freeze_time", "frzT")):
+            ranges = Engine.INSTRUMENT_SYNTHS[synth]
+            param = next(q for q in Prism.parameters() if q.id == pid)
+            self.assertGreaterEqual(param.minimum, ranges[key][0])
+            self.assertLessEqual(param.maximum, ranges[key][1])
+
     def test_columns_five_to_eight_are_smear_pulse_scatter_regenerate(self):
         self.tick()
         for column, op in ((4, 4), (5, 5), (6, 6), (7, 7)):
@@ -564,6 +589,7 @@ class BandSynthTests(Base):
         self.assertEqual(self.p._sent["act2"], 0.0)
 
     def test_a_band_back_on_original_is_paused_after_its_operation_has_faded(self):
+        self.s.set_from_screen("prism.freeze_classic", 1)           # (the smooth Freeze's synth is tested below)
         self.p.activate()
         self.tick()
         self.s.handle(ev(LPP, "press", "pad", 127, 1, 7))
@@ -582,12 +608,49 @@ class BandSynthTests(Base):
         runs = self.calls("prism_band_run")
         self.assertFalse(runs[-1][2], "then it is paused")
 
+    def test_the_smooth_freeze_synth_runs_only_while_a_band_is_frozen_and_fading(self):
+        """0.10.2a1: the smooth Freeze's synth is paused until Freeze is chosen (it costs nothing
+        before), keeps running for the Freeze time after, then is paused with its weight cleared; the
+        band's own synth stays awake meanwhile so the frozen sound is not cut short."""
+        self.p.activate()
+        self.tick()
+        self.assertEqual(len(self.calls("prism_frz_on")), 8)
+        self.assertEqual(self.calls("prism_frz_run"), [])
+        self.s.handle(ev(LPP, "press", "pad", 127, 1, 7))          # band 1, Freeze
+        self.tick()
+        runs = self.calls("prism_frz_run")
+        self.assertEqual([r[2] for r in runs], [True], "only band 1's Freeze synth wakes")
+        self.clock[0] += 0.6
+        self.tick()
+        self.press(LPP, "pad", 0, 7)                                # Original again
+        self.tick()
+        self.clock[0] += 2.0                                        # past the band's usual 1.5 s
+        self.tick()
+        self.assertEqual(self.p._sent["act1"], 1.0, "its band synth waits for the Freeze to fade out")
+        self.assertEqual(len(self.calls("prism_frz_run")), 1)
+        self.clock[0] += 2.0                                        # Freeze time 3 s + tail
+        self.tick()
+        self.assertEqual([r[2] for r in self.calls("prism_frz_run")], [True, False])
+        self.assertEqual(len(self.calls("prism_frz_clear")), 1, "the weight on its bus is cleared")
+        self.clock[0] += 2.5
+        self.tick()
+        self.assertEqual(self.p._sent["act1"], 0.0, "then the band is back on its own path")
+
+    def test_classic_freeze_does_not_wake_the_smooth_synth(self):
+        self.s.set_from_screen("prism.freeze_classic", 1)
+        self.p.activate()
+        self.tick()
+        self.s.handle(ev(LPP, "press", "pad", 127, 1, 7))
+        self.tick()
+        self.assertEqual(self.calls("prism_frz_run"), [])
+        self.assertTrue(self.calls("prism_band_run")[-1][2])
+
     def test_releasing_frees_the_band_synths(self):
         self.p.activate()
         self.tick()
         self.p.release_all()
         (freed,) = self.calls("prism_release")
-        self.assertEqual(len(freed[2]), 8)
+        self.assertEqual(len(freed[2]), 16, "eight band synths and eight Freeze synths")
 
 
 class PrismSynthDefTests(unittest.TestCase):
