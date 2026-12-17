@@ -216,6 +216,9 @@ class PlaySession:
         self.record_toggle = None              # set by the control thread (SL-D)
         self._panic_since = None               # when All off was pressed, while it is held (0.10.1a16)
         self.panic_audio = None                # the control thread reopens the audio (0.10.1a16)
+        self.scene_clear_tap = None            # (index): Clear held + a scene button (0.10.1a22)
+        self._clear_held = False
+        self._clear_used = False
         self.scene_tap = None                  # (index, shift held): the control thread (GIG-B)
         self.scene_led = lambda index: 0       # 0 empty, 1 saved, 2 the one playing (GIG-B)
         self.sample_ok = None                  # set by the control thread: OK on a sound (NAV-B)
@@ -1515,6 +1518,19 @@ class PlaySession:
                         return
                     if a["action"] in ("modifier", "shift", "clear"):
                         return                   # SP-B: on the sample grid these are its own
+                if a["action"] == "clear" and self.scene_clear_tap and not self.switching:
+                    # 0.10.1a22: Clear is also half of "Clear + scene button". Instruments where Clear is a
+                    # one-shot or a toggle (ORBITAL, PRISM) get it when it is let go, and only if no scene
+                    # button was pressed meanwhile; the others use Clear as a held modifier and get it at once.
+                    if e.kind == "press":
+                        self._clear_held, self._clear_used = True, False
+                    else:
+                        self._clear_held = False
+                    if getattr(self.instrument, "clear_on_release", False):
+                        if e.kind == "release" and not self._clear_used:
+                            self.instrument.handle_button("clear", True)
+                            self.instrument.handle_button("clear", False)
+                        return
                 self.instrument.handle_button(a["action"], e.kind == "press")
 
     def _turn(self, pid: str, ticks: int) -> None:
@@ -1592,6 +1608,9 @@ class PlaySession:
             self._grid_record()
         elif action == "record" and self.record_toggle:
             self.record_toggle()
+        elif action in SCENE_ACTIONS and self.scene_clear_tap and self._clear_held:
+            self._clear_used = True              # 0.10.1a22 (Roy): Clear held + a scene button clears that scene
+            self.scene_clear_tap(SCENE_ACTIONS.index(action))
         elif action in SCENE_ACTIONS and self.scene_tap:
             self.scene_tap(SCENE_ACTIONS.index(action), self.shift_held)
         elif action in NAV_ACTIONS or action in PAGE_ACTIONS:
