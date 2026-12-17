@@ -611,7 +611,7 @@ class ControlThread:
         label = choice.strip() if choice else "the Mac's sound setting"
         self._apply_device_choice(session, f"Sound output: {label}.")
 
-    BUFFER_CHOICES = (128, 256, 512, 1024)
+    BUFFER_CHOICES = (0, 128, 256, 512, 1024)       # 0 (0.10.1a26): the card's own buffer; BIOME does not set it (no -Z)
 
     def _set_buffer(self, session: PlaySession, frames: int) -> None:
         """0.10.1a18 (Roy: cut-outs at scene recalls with five instruments; DSP peaks over 100%): the
@@ -621,7 +621,8 @@ class ControlThread:
             return
         self.config["audio"]["hardware_buffer_size"] = frames
         self._save_settings({"audio": {"hardware_buffer_size": frames}})
-        self.log(f"Audio buffer {frames} frames ({frames / 48:.1f} ms): reopening the sound.")
+        self.log((f"Audio buffer {frames} frames ({frames / 48:.1f} ms)" if frames else
+                  "Audio buffer: the card's own (BIOME sets none)") + ": reopening the sound.")
         self._device_fallback = False
         if self.engine is not None and hasattr(self.engine, "server"):
             self._move_audio(session, f"Reopening the sound with a {frames}-frame buffer.")
@@ -726,6 +727,9 @@ class ControlThread:
                     if isinstance(device, (tuple, list)) and len(device) == 2
                     else "the Mac's sound setting")
             self.log(f"Audio running: {pair}, {rate / 1000:g} kHz.")
+            cmd = getattr(getattr(engine, "server", None), "command", None)
+            if cmd:
+                self.log("  Audio server started as: " + " ".join(f"'{c}'" if " " in str(c) else str(c) for c in cmd[1:]))
             want = self.config["audio"].get("sample_rate")
             self._audio_warning = self._check_device_rates(want or 48000, rate)
             if self._audio_warning:

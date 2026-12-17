@@ -304,6 +304,10 @@ class FollowTests(unittest.TestCase):
         self.c.command("audio_buffer", 77)                       # not a choice: ignored
         time.sleep(0.4)
         self.assertEqual(len(self.engines), 2)
+        self.c.command("audio_buffer", 0)                        # 0.10.1a26: the card's own buffer (no -Z)
+        self.assertTrue(self.until(lambda: self.c.snapshot().audio_buffer == 0))
+        from biome.engine.server import build_command
+        self.assertNotIn("-Z", build_command(Path("scsynth"), self.c.config))
 
     def test_choosing_what_the_mac_already_uses_opens_it_the_macs_way(self):
         """0.10.1a21 (Roy's a20 log): naming the UMC22 failed every time, the Mac's own setting ran fine."""

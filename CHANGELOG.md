@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a26
+- Experiment for the distorted line in (Roy: clean after he re-applies the UMC22's format in Audio MIDI Setup, distorted again after every BIOME Reopen audio, so BIOME's own start of the server puts the card in the bad state). BIOME starts scsynth with `-Z 256`, which makes it set the card's hardware buffer size, and a USB card can reconfigure its stream for that. System > Advanced "Audio buffer" now has a fourth choice, "card's own (BIOME sets none)", which leaves out `-Z` (the channel counts are already 2 and 2, and the rate is already left to the card). The log now also shows the exact options the audio server was started with ("Audio server started as: ..."). Not a fix until Roy confirms it on the mini; the default stays 256.
+
 ## 0.10.1a25
 - Line in distorted when first switched on (Roy: changing the format in Audio MIDI Setup and back cures it). Cause not confirmed; a rate mismatch between the input and the audio server is the first suspect. Each time PRISM's Line in is switched on, the log now says "Line in on: input X is set to N kHz; the audio server runs at M kHz; input mode ...", and if the two differ the System page shows a WARNING (tap Reopen audio, or set 48 kHz in Audio MIDI Setup). No automatic reopen yet. The input's channel count is not logged (no safe Core Audio call in place for it).
 
