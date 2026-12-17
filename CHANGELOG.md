@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a28
+- Flatter scene recalls (Roy: scene changes are what push the DSP). The new instruments of a scene now start in a planned order: the first one waits a gap (before, it began in the very moment the front/background changed and the old extras started fading), the cheapest start first and the heaviest (PRISM) last, and the gap between two starts follows what the two instruments cost, so PRISM has a quiet beat before and after it. Never more than 3 s between starts, and the last start comes before 90% of the Swap fade has run. The sound is unchanged; only when things start. The log shows the plan for each recall: "Start order: mycelium +1.2 s, prism +4.8 s (Swap fade 8 s)." to compare with the diagnostics report.
+
 ## 0.10.1a27
 - On the Mac mini BIOME no longer sets the audio device's buffer by default (`hardware_buffer_size` 0 in config/macos.json, so no `-Z`). Roy's a26 test: with "card's own" the UMC22 line in was clean, while `-Z 256` left it distorted after every start until the format was re-applied in Audio MIDI Setup. The Audio buffer button on System > Advanced still offers 256, 512 and 1024 (and a saved choice is kept); the Linux and default config still use 256. Latency is now whatever the card uses (not measured here); the DSP load is unchanged, since only the device's buffer differs.
 

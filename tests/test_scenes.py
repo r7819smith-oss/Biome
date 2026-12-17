@@ -360,6 +360,21 @@ class RecallTests(unittest.TestCase):
         self.assertGreaterEqual(len(starts), 2)
         self.assertGreater(starts[-1] - starts[0], 2.0, "spread over time, not in one moment")
 
+    def test_the_start_order_is_cheapest_first_with_the_first_one_delayed(self):
+        """0.10.1a28 (Roy: recalls push the DSP): the first extra waits, PRISM starts last, gaps are capped."""
+        by_id = {c.id: c for c in self.s.choices}
+        self.player.fade = 20.0
+        self.player.pending_extras = [{"id": i} for i in ("prism", "sediment", "orbital")]
+        self.player._plan_extra_starts(by_id)
+        order = [x["id"] for x in self.player.pending_extras]
+        self.assertEqual(order[-1], "prism")
+        due = [self.player._due[i] for i in order]
+        self.assertGreater(due[0], 0.5, "not in the moment the fade starts")
+        self.assertTrue(all(b > a for a, b in zip(due, due[1:])))
+        self.assertTrue(all(b - a <= 3.0 + 1e-9 for a, b in zip([0.0] + due, due)))
+        self.assertLessEqual(due[-1], 0.9 * 20.0)
+        self.assertTrue(any("Start order:" in m for m in self.log))
+
     def test_mycelium_as_an_extra_comes_back_with_its_organisms(self):
         """0.10.0a9 (Roy: it is MYCELIUM that keeps being lost): an extra MYCELIUM with no organisms is silent,
         so a scene keeps and restores an extra's living state when "keep what's alive" is on."""
