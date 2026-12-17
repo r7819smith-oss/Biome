@@ -14,6 +14,16 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.2a2: PRISM Freeze cap and gentler blends (not tested on the mini)
+
+1. Dropouts: the scene where a1 gave 101-112% peaks (five instruments, PRISM in front, all eight bands on Freeze). Read the DSP peaks in `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`. Bands 5-8 frozen after the first four now use a lighter, slightly less wide Freeze.
+2. Gentle blends: on a band with Smear, then Stretch, then Scatter, turn its top knob slowly from 0 up. At the bottom you should hear almost only the band itself, the effect growing smoothly and never jumping. Press a pad very softly: a light touch only.
+3. Blend time: Controls > Operations > Blend time at 0.5 and 8 s; change a band's operation and listen to the cross-dissolve. Blend: Classic is the old behaviour (try it against Gentle). Presets: Frozen halo and Clean split are Classic, Warm halo Gentle.
+Deploy:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-6e8nf0`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.2a1: PRISM smooth Freeze (not tested on the mini; Roy's listening test)
 
 1. Use PRISM with a sound you know (Pluck rain or a held instrument behind it). Freeze a low band (Freeze pad, press firmly). Listen: the freeze arrives slowly (a second or so, then about three seconds), is warm and wide, moves very gently, and has no whine. Press Original: it fades back slowly.

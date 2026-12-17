@@ -7,6 +7,10 @@
 // nodes does not matter), and shares its beat on control bus `beat_bus`.
 //   opIn 0-7: Original, Freeze, Stretch, Pitch shift, Smear, Pulse, Scatter, Regenerate;
 //   itIn 0-1 the amount, mvIn 0-1 the movement; band 0-7 (Pulse's gates cascade by band).
+// 0.10.2a2 (PRISM-G2): `gentle` 1 is the softer way an operation is mixed in: the wet share follows the
+// knob as it^1.5 (so the lower half is a little of the effect, not nearly all of it), the dry sound
+// is what is left, and each share glides over `blendT` seconds (0.5 to 8) so an operation fades in
+// and out; `gentle` 0 is the old mix (full wet from 12% of the knob, 0.1 s glide).
 // The processing is the one 0.10.0's biome_prism ran, unchanged, except Freeze (0.10.2a1): with
 // frzClassic 1 it is the old one (held FFT frame, phases scrambled); otherwise the smooth Freeze
 // is made by biome_prism_frz, a separate synth that only runs while the band is frozen (it costs
@@ -15,7 +19,7 @@
 // UGens: InFeedback, In, LocalIn, LocalOut, LocalBuf, BufWr, Warp1, FFT, IFFT, PV_MagFreeze,
 // PV_Diffuser, PV_MagSmear, DelayC, LeakDC, Sanitize, LagUD (SuperCollider help).
 SynthDef(\biome_prism_band, { |band_in = 900, band_out = 916, beat_bus = 90, band = 0,
-		opIn = 0, itIn = 0.5, mvIn = 0.5, t_reset = 0, frzClassic = 0, frzBus = 100|
+		opIn = 0, itIn = 0.5, mvIn = 0.5, t_reset = 0, frzClassic = 0, frzBus = 100, gentle = 1, blendT = 2|
 	var result;
 	var b = InFeedback.ar(band_in, 2);
 		var m = (b[0] + b[1]) * 0.5;
@@ -89,13 +93,16 @@ SynthDef(\biome_prism_band, { |band_in = 900, band_out = 916, beat_bus = 90, ban
 		var y = b + (fbIn * fbk);
 		var dt = (0.02 * (30 ** mv)) - 0.0015;
 		var yc = (y * (1 - (fbk * fbk)).sqrt).tanh;
-		var wF = Lag.kr(isFrz * (it * 8).clip(0, 1) * frzClassic, 0.1);
+		var curve = { |x| (gentle * (x.max(0) ** 1.5)) + ((1 - gentle) * (x * 8).clip(0, 1)) };
+		var pcurve = { |x| (gentle * ((x.abs * 2).clip(0, 1) ** 1.5)) + ((1 - gentle) * (x.abs * 16).clip(0, 1)) };
+		var lagT = (gentle * blendT.clip(0.5, 8)) + ((1 - gentle) * 0.1);
+		var wF = Lag.kr(isFrz * curve.value(it) * frzClassic, lagT);
 		var wFS = In.kr(frzBus).clip(0, 1);
-		var wG = Lag.kr((isStr * (it * 8).clip(0, 1)) + (isPch * (((it - 0.5).abs * 16).clip(0, 1))), 0.1);
-		var wS = Lag.kr(isSme * (it * 8).clip(0, 1), 0.1);
-		var wC = Lag.kr(isSca * (it * 8).clip(0, 1), 0.1);
+		var wG = Lag.kr((isStr * curve.value(it)) + (isPch * pcurve.value(it - 0.5)), lagT);
+		var wS = Lag.kr(isSme * curve.value(it), lagT);
+		var wC = Lag.kr(isSca * curve.value(it), lagT);
 	LocalOut.ar(LeakDC.ar(DelayC.ar(y, 0.7, dt.max(0.0)).tanh));
-	result = (yc * pulse * (1 - wF - wFS - wG - wS - wC))
+	result = (yc * pulse * (1 - wF - wFS - wG - wS - wC).max(0))
 			+ ((((f * 2.2) * wF) + (g * wG) + (sme * wS)) ! 2) + (sc * wC);
 	Out.ar(band_out, Sanitize.ar(result));
 })

@@ -57,6 +57,8 @@
     "fx.delay_time": 0.45,
     "fx.delay_feedback": 0.3,
     "prism.freeze_classic": 0,
-    "prism.freeze_time": 3.0
+    "prism.freeze_time": 3.0,
+    "prism.gentle": 1,
+    "prism.blend_time": 2.0
   }
 }

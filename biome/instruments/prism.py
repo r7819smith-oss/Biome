@@ -73,6 +73,7 @@ FEEDBACK_WARNING = ("Line in is on. Use headphones, or keep the input away from 
                     "Source level down first.")
 BAND_WARM_S = 0.45              # a band's synth runs this long before its result is heard (its ring
                                 # buffer fills with the live sound, as at a fresh start)
+FREEZE_FULL_MAX = 4             # smooth Freezes that use the full synth at once; more use the lite one
 FREEZE_TAIL_S = 0.7             # a smooth Freeze synth keeps running this long after its fade (Freeze time) ends
 BAND_IDLE_S = 1.5               # a band back on Original keeps its synth this long, then it is paused
 METER_STALE_S = 0.6             # without fresh meter replies the picture settles to silence
@@ -201,6 +202,11 @@ class Prism(Instrument):
         params.append(Parameter("prism.freeze_classic", "Freeze", 0, 1, 0, step=1,
                                 labels=("Smooth", "Classic")))
         params.append(Parameter("prism.freeze_time", "Freeze time", 0.5, 8.0, 3.0, unit="s"))
+        # 0.10.2a2 (PRISM-G2): gentler blends. Gentle mixes an operation in as a share that follows the
+        # knob softly (the lower half is a little of the effect) and glides over Blend time; Classic is
+        # the older mix (nearly all effect from a light touch, a 0.1 s glide), kept by the older factory presets.
+        params.append(Parameter("prism.gentle", "Blend", 0, 1, 1, step=1, labels=("Classic", "Gentle")))
+        params.append(Parameter("prism.blend_time", "Blend time", 0.5, 8.0, 2.0, unit="s"))
         return params
 
     @classmethod
@@ -223,7 +229,7 @@ class Prism(Instrument):
                 ("Operations", None, tuple(f"prism.op_{i + 1}" for i in range(BANDS))
                  + tuple(f"prism.it_{i + 1}" for i in range(BANDS))
                  + tuple(f"prism.mv_{i + 1}" for i in range(BANDS))
-                 + ("prism.tempo", "prism.freeze_classic", "prism.freeze_time")),
+                 + ("prism.tempo", "prism.freeze_classic", "prism.freeze_time", "prism.gentle", "prism.blend_time")),
                 ("Space", None, ("fx.reverb", "fx.reverb_size", "fx.delay", "fx.delay_time",
                                  "fx.delay_feedback", "master.volume")))
 
@@ -408,13 +414,15 @@ class Prism(Instrument):
     def _band_values(self, i: int) -> dict:
         v = self.params.value
         return {"opIn": float(int(v(f"prism.op_{i + 1}"))), "itIn": v(f"prism.it_{i + 1}"),
-                "mvIn": v(f"prism.mv_{i + 1}"), "frzClassic": float(int(v("prism.freeze_classic")))}
+                "mvIn": v(f"prism.mv_{i + 1}"), "frzClassic": float(int(v("prism.freeze_classic"))),
+                "gentle": float(int(v("prism.gentle"))), "blendT": v("prism.blend_time")}
 
     def _frz_values(self, i: int) -> dict:
         """What a band's smooth Freeze synth is told (0.10.2a1)."""
         v = self.params.value
         return {"opIn": float(int(v(f"prism.op_{i + 1}"))), "itIn": v(f"prism.it_{i + 1}"),
-                "frzClassic": float(int(v("prism.freeze_classic"))), "frzT": v("prism.freeze_time")}
+                "frzClassic": float(int(v("prism.freeze_classic"))), "frzT": v("prism.freeze_time"),
+                "gentle": float(int(v("prism.gentle")))}
 
     def _band_main_values(self, now: float) -> dict:
         """Which bands the main synth takes from their band synths. A band is heard once its
@@ -456,7 +464,8 @@ class Prism(Instrument):
                     e.prism_band_run(b["node"], False)
                     b["run"] = False
                 elif not b["idle"]:
-                    b["idle"] = now + BAND_IDLE_S
+                    # long enough for the operation to fade out over Blend time (0.10.2a2)
+                    b["idle"] = now + max(BAND_IDLE_S, vals["blendT"] * vals["gentle"] + 0.5)
                 elif now >= b["idle"]:
                     b["heard"] = False             # the main synth crossfades back to its own path
                     b["idle"] = now + 0.3          # ... and the band synth is paused after that
@@ -468,37 +477,53 @@ class Prism(Instrument):
     def _push_frz(self, e, i: int, b: dict, now: float) -> bool:
         """Run, feed and pause a band's smooth Freeze synth (0.10.2a1). It runs while the band is
         on Freeze (smooth) and for the fade-out after, then is paused, so a band that is not frozen
-        costs nothing for it. Returns True while it is running."""
-        f = b.get("frz")
-        if f is None:
+        costs nothing for it. Returns True while it is running.
+        0.10.2a2 (Roy's mini dropped out with many bands frozen): at most FREEZE_FULL_MAX bands use
+        the full Freeze synth at once; further ones use a lite one (4 grains, one read for both
+        sides: the same soft sound, less wide, about half the cost), made when first needed."""
+        full = b.get("frz")
+        if full is None:
             return False
         vals = self._frz_values(i)
-        changed = {k: x for k, x in vals.items() if f["sent"].get(k) != x}
-        if changed:
-            e.prism_frz_set(f["node"], changed)
-            f["sent"].update(vals)
         want = vals["opIn"] == 1 and not vals["frzClassic"]
+        variants = [f for f in (full, b.get("frzl")) if f is not None]
+        active = next((f for f in variants if f["run"]), None)
+        if want and active is None:
+            full_running = sum(1 for o in self._bands if o.get("frz", {}).get("run"))
+            if full_running >= FREEZE_FULL_MAX:
+                if b.get("frzl") is None and hasattr(e, "prism_frz_on") and self._slot is not None:
+                    b["frzl"] = {"node": e.prism_frz_on(self._slot, i, vals, lite=True), "run": False,
+                                 "off_at": 0.0, "sent": dict(vals)}
+                active = b.get("frzl")
+            else:
+                active = full
+        use = active if active is not None else full
+        changed = {k: x for k, x in vals.items() if use["sent"].get(k) != x}
+        if changed:
+            e.prism_frz_set(use["node"], changed)
+            use["sent"].update(vals)
         if want:
-            f["off_at"] = 0.0
-            if not f["run"]:
-                e.prism_frz_set(f["node"], {"t_reset": 1})       # its history starts now
-                e.prism_frz_run(f["node"], True)
-                f["run"] = True
-        elif f["run"]:
-            if not f["off_at"]:
-                f["off_at"] = now + vals["frzT"] + FREEZE_TAIL_S      # it fades out over the Freeze time
-            elif now >= f["off_at"]:
-                e.prism_frz_run(f["node"], False)
+            use["off_at"] = 0.0
+            if not use["run"]:
+                e.prism_frz_set(use["node"], {"t_reset": 1})       # its history starts now
+                e.prism_frz_run(use["node"], True)
+                use["run"] = True
+        elif use["run"]:
+            if not use["off_at"]:
+                use["off_at"] = now + vals["frzT"] + FREEZE_TAIL_S      # it fades out over the Freeze time
+            elif now >= use["off_at"]:
+                e.prism_frz_run(use["node"], False)
                 e.prism_frz_clear(self._slot, i)                  # a paused synth would leave its weight on the bus
-                f["run"], f["off_at"] = False, 0.0
-        return f["run"]
+                use["run"], use["off_at"] = False, 0.0
+        return use["run"]
 
     def _free_bands(self, delay: float) -> None:
         e = self.engine
         bands, slot = self._bands, self._slot
         self._bands, self._slot = [], None
         if slot is not None and e is not None and hasattr(e, "prism_release"):
-            nodes = [b["node"] for b in bands] + [b["frz"]["node"] for b in bands if "frz" in b]
+            nodes = [b["node"] for b in bands] + [b["frz"]["node"] for b in bands if "frz" in b] \
+                + [b["frzl"]["node"] for b in bands if b.get("frzl")]
             e.prism_release(slot, nodes, delay)
 
     # A recall or scene that changes a band's operation does not jump (0.9.0): the old

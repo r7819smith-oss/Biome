@@ -365,7 +365,7 @@ class ScsynthIntegrationTests(unittest.TestCase):
         slot = self.engine.prism_slot_take()
         base, beat = self.engine.prism_slot_buses(slot)
         bands = [self.engine.prism_band_on(slot, i, {"opIn": 0, "itIn": 0.5, "mvIn": 0.5}) for i in range(8)]
-        self.frz_nodes = [self.engine.prism_frz_on(slot, i, {"opIn": 0, "itIn": 0.5}) for i in range(8)]
+        self.frz_nodes = [self.engine.prism_frz_on(slot, i, {"opIn": 0, "itIn": 0.5}, lite=i >= 4) for i in range(8)]   # 4 full, 4 lite as PRISM does
         node = self.engine.synth_on("biome_prism", dict(params, bus_base=base, beat_bus=beat))
         time.sleep(1.0)
         return slot, node, bands
@@ -395,7 +395,8 @@ class ScsynthIntegrationTests(unittest.TestCase):
             smooth = "smooth" in name
             for n in bands:
                 self.engine.prism_band_set(n, {"opIn": op, "itIn": it, "mvIn": 0.5,
-                                               "frzClassic": 0.0 if smooth or op != 1 else 1.0})
+                                               "frzClassic": 0.0 if smooth or op != 1 else 1.0,
+                                               "gentle": 1.0, "blendT": 0.5})
             for n in self.frz_nodes:                  # the smooth Freeze synths run only for it
                 self.engine.prism_frz_set(n, {"opIn": op, "itIn": it, "frzClassic": 0.0, "frzT": 1.0, "t_reset": 1})
                 self.engine.prism_frz_run(n, smooth)

@@ -432,7 +432,10 @@ class PrismTests(Base):
 
     def test_the_new_freeze_settings_are_inside_the_engine_ranges(self):
         from biome.engine.engine import AudioEngine as Engine
-        for synth, pid, key in (("biome_prism_band", "prism.freeze_classic", "frzClassic"),
+        for synth, pid, key in (("biome_prism_band", "prism.gentle", "gentle"),
+                                ("biome_prism_band", "prism.blend_time", "blendT"),
+                                ("biome_prism_frzl", "prism.gentle", "gentle"),
+                                ("biome_prism_band", "prism.freeze_classic", "frzClassic"),
                                 ("biome_prism_frz", "prism.freeze_classic", "frzClassic"),
                                 ("biome_prism_frz", "prism.freeze_time", "frzT")):
             ranges = Engine.INSTRUMENT_SYNTHS[synth]
@@ -600,7 +603,7 @@ class BandSynthTests(Base):
         self.tick()
         self.assertEqual(self.p.params.value("prism.op_1"), 0)
         self.assertEqual(self.p._sent["act1"], 1.0, "still passing through its band synth")
-        self.clock[0] += 2.0
+        self.clock[0] += 3.0                                        # Blend time 2 s + 0.5
         self.tick()
         self.assertEqual(self.p._sent["act1"], 0.0)
         self.clock[0] += 0.5
@@ -635,6 +638,33 @@ class BandSynthTests(Base):
         self.clock[0] += 2.5
         self.tick()
         self.assertEqual(self.p._sent["act1"], 0.0, "then the band is back on its own path")
+
+    def test_only_four_bands_use_the_full_freeze_synth_the_rest_use_the_lite_one(self):
+        """0.10.2a2: Roy's mini dropped out with many bands frozen; the fifth and later smooth
+        Freezes use a lighter synth."""
+        self.p.activate()
+        self.tick()
+        for row in range(8):
+            self.s.handle(ev(LPP, "press", "pad", 127, 1, 7 - row))
+            self.tick()
+        self.assertEqual(len(self.calls("prism_frz_on")), 8 + 4, "four lite synths are made when needed")
+        lite = [c for c in self.calls("prism_frz_on") if c[4]]
+        self.assertEqual(len(lite), 4)
+        running = [r for r in self.calls("prism_frz_run") if r[2]]
+        self.assertEqual(len(running), 8)
+        full_nodes = {c[1] for c in self.calls("prism_frz_on") if not c[4]}
+        self.assertEqual(sum(1 for r in running if r[1] in full_nodes), 4)
+
+    def test_gentle_blend_settings_reach_the_band_synths(self):
+        self.tick()
+        self.assertEqual(self.p._bands[0]["sent"]["gentle"], 1.0)
+        self.assertEqual(self.p._bands[0]["sent"]["blendT"], 2.0)
+        self.s.set_from_screen("prism.gentle", 0)
+        self.s.set_from_screen("prism.blend_time", 5.0)
+        self.tick()
+        self.assertEqual(self.p._bands[3]["sent"]["gentle"], 0.0)
+        self.assertEqual(self.p._bands[3]["sent"]["blendT"], 5.0)
+        self.assertEqual(self.p._bands[3]["frz"]["sent"]["gentle"], 0.0)
 
     def test_classic_freeze_does_not_wake_the_smooth_synth(self):
         self.s.set_from_screen("prism.freeze_classic", 1)

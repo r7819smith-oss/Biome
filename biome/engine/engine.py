@@ -402,11 +402,13 @@ class AudioEngine:
     INSTRUMENT_SYNTHS["biome_prism_band"] = {
         "band_in": (0, 4000), "band_out": (0, 4000), "beat_bus": (0, 4000), "band": (0, 7),
         "opIn": (0, 7), "itIn": (0.0, 1.0), "mvIn": (0.0, 1.0), "t_reset": (0.0, 1.0),
-        "frzClassic": (0, 1), "frzBus": (0, 4000)}
+        "frzClassic": (0, 1), "frzBus": (0, 4000), "gentle": (0, 1), "blendT": (0.5, 8.0)}
     # 0.10.2a1: the smooth Freeze of a band, a small synth paused unless the band is frozen
     INSTRUMENT_SYNTHS["biome_prism_frz"] = {
         "band_in": (0, 4000), "band_out": (0, 4000), "frzBus": (0, 4000), "opIn": (0, 7),
-        "itIn": (0.0, 1.0), "frzClassic": (0, 1), "frzT": (0.5, 8.0), "t_reset": (0.0, 1.0)}
+        "itIn": (0.0, 1.0), "frzClassic": (0, 1), "frzT": (0.5, 8.0), "t_reset": (0.0, 1.0),
+        "gentle": (0, 1)}
+    INSTRUMENT_SYNTHS["biome_prism_frzl"] = INSTRUMENT_SYNTHS["biome_prism_frz"]
     PRISM_FRZ_BUS = 100             # control buses 100-123: each copy's eight Freeze weights (8 a copy)
     PRISM_BAND_GAP_S = 0.06         # 0.10.1a9: gap between the eight band synths of a starting PRISM
     PRISM_SLOTS = 3                 # copies of PRISM that can sound at once (a scene bleeding in)
@@ -499,20 +501,21 @@ class AudioEngine:
         self._prism_defs[node] = "biome_prism_band"
         return node
 
-    def prism_frz_on(self, slot: int, band: int, params: dict) -> int:
+    def prism_frz_on(self, slot: int, band: int, params: dict, lite: bool = False) -> int:
         """A band's smooth Freeze synth (0.10.2a1), started paused and a little after the band
         synths (it sets up its own buffer, like them)."""
         base, _ = self.prism_slot_buses(slot)
-        args = self._synth_args("biome_prism_frz", params)
+        name = "biome_prism_frzl" if lite else "biome_prism_frz"
+        args = self._synth_args(name, params)
         node = next(self._node_ids)
         offset = self.PRISM_BAND_GAP_S * (band + 0.5) + self.PRISM_BAND_GAP_S * 8
         self._prism_ready[node] = time.monotonic() + offset
         self.client.send_bundle(self.latency + offset, [
-            ("/s_new", "biome_prism_frz", node, 0, SOURCES_GROUP, "band_in", base + 2 * band,
+            ("/s_new", name, node, 0, SOURCES_GROUP, "band_in", base + 2 * band,
              "band_out", base + 16 + 2 * band, "frzBus", self.prism_frz_bus(slot, band), *args),
             ("/n_run", node, 0)])
         self._prism_nodes.add(node)
-        self._prism_defs[node] = "biome_prism_frz"
+        self._prism_defs[node] = name
         return node
 
     def prism_frz_set(self, node: int, params: dict) -> None:
