@@ -258,6 +258,28 @@ class PrismTests(Base):
         self.assertEqual(self.p.muted, set())
         self.assertEqual(self.p.params.value("prism.pos_5"), 0.0)
 
+    def test_clear_still_resets_every_band_with_the_scene_chord_wired_in(self):
+        """0.10.1a24 (Roy: Clear did nothing on PRISM after a22): a tap, and a hold whose release never arrives."""
+        cleared = []
+        self.s.scene_clear_tap = cleared.append
+        ops = lambda: [int(self.p.params.value(f"prism.op_{i}")) for i in range(1, 9)]
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.assertNotEqual(ops(), [0] * 8)
+        self.press(LPP, "left_3")
+        self.assertEqual(ops(), [0] * 8)
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.s.handle(ev(LPP, "press", "left_3", 127))               # the release is lost
+        self.tick(40)
+        self.assertEqual(ops(), [0] * 8)
+        self.s.handle(ev(LPP, "release", "left_3", 0))
+        self.s.handle(ev(LPP, "press", "pad", 100, 2, 7))
+        self.s.handle(ev(LPP, "press", "left_3", 127))               # the chord: a scene button meanwhile
+        self.s.handle(ev(LPP, "press", "right_2", 127))
+        self.s.handle(ev(LPP, "release", "left_3", 0))
+        self.tick(40)
+        self.assertEqual(cleared, [1])
+        self.assertNotEqual(ops(), [0] * 8, "the bands were not wiped")
+
     def test_all_off_silences_and_a_touch_brings_it_back(self):
         self.p.activate()
         self.tick()
