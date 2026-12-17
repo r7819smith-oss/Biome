@@ -386,6 +386,9 @@ class WebRemote:
                 not isinstance(args[0], bool) and 0 <= args[0] < len(snap.scenes) and \
                 snap.scenes[args[0]].name:
             self.control.command(name, args[0])
+        elif name == "scene_clear_tap" and len(args) == 1 and isinstance(args[0], int) and \
+                not isinstance(args[0], bool) and 0 <= args[0] < len(snap.scenes):
+            self.control.command(name, args[0])      # 0.10.1a22: asks again, like replacing a scene
         elif name == "scene_save" and 1 <= len(args) <= 2 and isinstance(args[0], int) and \
                 not isinstance(args[0], bool) and 0 <= args[0] < max(8, len(snap.scenes)) and \
                 (len(args) == 1 or (isinstance(args[1], str) and len(args[1]) <= SCENE_NAME_MAX)):

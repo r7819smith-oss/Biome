@@ -179,7 +179,7 @@
       </div>
       <div id="view-scenes" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
         <div id="scenelist" class="body"></div>
-        <div id="scenerow" class="row"><button id="scenesave" disabled>Choose a slot, then Save here</button></div>
+        <div id="scenerow" class="row"><button id="scenesave" disabled>Choose a slot, then Save here</button><button id="sceneclear" disabled style="flex:0 0 auto">Clear</button></div>
         <div id="sceneline" style="font-size:12px; color:var(--dim)"></div>
       </div>
       <div id="view-mixer" class="view hidden" style="flex-direction:column; gap:6px; flex:1; min-height:0">
@@ -770,7 +770,7 @@ function presets() {
 // GIG-B/GIG-D: tap a scene to recall it. "Save here" stores what is playing in the
 // highlighted slot (a saved slot needs a second tap within 4 s); renaming and clearing
 // stay on the screen.
-let sceneSel = -1, sceneArmed = 0;
+let sceneSel = -1, sceneArmed = 0, sceneClearArmed = 0;
 function scenes() {
   const box = $("scenelist"), s = state, list = s.scenes || [];
   const key = list.map((x) => x.join("/")).join("|");
@@ -790,6 +790,9 @@ function scenes() {
   sv.textContent = sceneSel < 0 ? "Choose a slot, then Save here" :
     (picked && picked[0] && Date.now() - sceneArmed < 4000) ? `Tap again to replace ${sceneSel + 1}` :
     `Save here (slot ${sceneSel + 1})`;
+  const cl = $("sceneclear"), filled = !!(picked && picked[0]);
+  cl.disabled = !filled;
+  cl.textContent = filled && Date.now() - sceneClearArmed < 4000 ? `Tap again to clear ${sceneSel + 1}` : "Clear";
   $("sceneline").textContent = s.scene_busy ? "Changing the rig..." :
     s.scene_now >= 0 ? `Scene ${s.scene_now + 1} was the last one recalled or saved.` : "";
 }
@@ -856,6 +859,13 @@ function mixer() {
     row.querySelector(".mixs").classList.toggle("on", solo);
   });
 }
+$("sceneclear").onclick = () => {
+  if (sceneSel < 0 || !state || !state.scenes[sceneSel][0]) return;
+  if (Date.now() - sceneClearArmed >= 4000) { sceneClearArmed = Date.now(); setTimeout(scenes, 4100); }
+  else sceneClearArmed = 0;
+  send("scene_clear_tap", sceneSel);
+  scenes();
+};
 $("scenesave").onclick = () => {
   if (sceneSel < 0 || !state) return;
   const filled = !!state.scenes[sceneSel][0];

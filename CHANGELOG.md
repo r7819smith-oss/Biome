@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a22
+- Clear scenes from the controllers and the iPad (Roy: "clear and scene buttons to clear scenes"). Hold Clear (Launchpad Pro left_3, or the instrument's Clear button) and tap a scene button: the first tap says "Scene N (name) will be cleared: do it again to confirm" in the log, the second tap within 4 s clears it. On the iPad page the Scenes view has a Clear button (two taps, like replacing). The mini screen already had one. On ORBITAL and PRISM, where Clear is a one-shot, Clear now acts when it is let go (and not at all if a scene button was pressed meanwhile); on MYCELIUM, SEDIMENT and RESONANCE, where Clear is a held modifier, it acts at once as before.
+
 ## 0.10.1a21
 - USB Audio CODEC would not start on the mini (Roy's a20 logs, also at 48 kHz): every attempt with the codec named explicitly failed, while the fallback (no names, the Mac's own setting, the same card) ran fine. Changes: (1) when the chosen input and output are what the Mac's setting already uses, BIOME opens the Mac's setting directly ("The chosen sound devices are the Mac's own setting: opening it directly"); (2) a failed start now logs everything scsynth said and the exact command it was started with (before, only the first generic line); (3) after a fallback the chosen devices are tried again once (`FALLBACK_TRIES`, was 3, every 30 s), because each failed try cut the working sound; Reopen audio or choosing a device tries again; (4) the report's `fallback:` text now says it is running on the Mac setting. Cause of the failure with explicit names is not confirmed: the new log lines should show it.
 
