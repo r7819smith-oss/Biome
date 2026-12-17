@@ -14,6 +14,9 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.1a21: USB start (not tested on the mini)
+- Deploy and restart; with the UMC22 set as Sound in and out, look in `macmini.sh logs 300` for "opening it directly". Failed starts now show "scsynth said:" lines and "Started as:". No more repeated reopens every 30 s.
+
 ## 0.10.1a20: flapping devices, reopens in the report
 
 Start BIOME as usual and read `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt` after the first minutes: the "Audio reopens" list shows each reopen with its reason, and the line above it shows the buffer and devices. If the USB card keeps changing, after three reopens in 3 minutes the log says BIOME leaves it alone; tap Reopen audio when it is steady. Cloud: a test that flaps a fake device five times (three reopens, then none).

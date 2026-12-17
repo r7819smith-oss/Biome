@@ -187,7 +187,8 @@ class ControlThread:
     RESTART_WINDOW_S = 120.0
     START_RETRY_WAIT_S = 2.5    # 0.10.1a15: between tries of the chosen devices
     START_TRIES = 3             # in all, before they are given up for the Mac's setting
-    FALLBACK_RETRY_S = 30.0     # after a fallback: try the chosen devices again this often, 3 times
+    FALLBACK_RETRY_S = 30.0     # after a fallback: try the chosen devices again once, after this long
+    FALLBACK_TRIES = 1          # 0.10.1a21 (was 3): each failed try cuts the working sound
 
     def __init__(self, config: dict, device: str | None = None, engine=None, midi=None,
                  snapshot_hz: float = 30.0, log=None, engine_factory=None):
@@ -436,7 +437,14 @@ class ControlThread:
                 self.log(f"Sound in: {self._input_now} (chosen on the System page)")
             if out:
                 self.log(f"Sound out: {self._output_now} (chosen on the System page)")
-            return (inp or mac_in, out or mac_out)
+            pair = (inp or mac_in, out or mac_out)
+            if pair[0].strip() == (mac_in or "").strip() and pair[1].strip() == (mac_out or "").strip():
+                # 0.10.1a21 (Roy's a20 log): naming the devices explicitly failed on the UMC22 every
+                # time, while no names (the Mac's own setting, the same card) ran fine. When the choice
+                # is what the Mac already uses, open it the Mac's way.
+                self.log("The chosen sound devices are the Mac's own setting: opening it directly.")
+                return None
+            return pair
         if inp or out:
             self.log("The Mac has no sound input or output set, so BIOME uses the Mac's "
                      "sound setting.")
@@ -487,11 +495,12 @@ class ControlThread:
         if (self._device_fallback and (self.input_choice or self.output_choice) and not self.device
                 and self.engine is not None and now >= self._fallback_retry_at):
             self._fallback_retry_at = now + self.FALLBACK_RETRY_S
-            if self._fallback_tries < 3:                # 0.10.1a15: the chosen devices again, now and then
+            if self._fallback_tries < self.FALLBACK_TRIES:   # 0.10.1a21: once only (a working fallback is not cut again and again)
                 self._fallback_tries += 1
                 self._device_fallback = False
                 if self._auto_move(session, "Trying the chosen sound devices again "
-                                            f"({self._fallback_tries} of 3)."):
+                                            f"({self._fallback_tries} of {self.FALLBACK_TRIES}). If this fails, BIOME stays on the "
+                                            "Mac's sound setting until you tap Reopen audio or choose a device."):
                     return True
                 self._device_fallback = True
         watched = {n.strip() for n in (self._input_now, self._output_now) if n and n.strip()}
@@ -587,6 +596,7 @@ class ControlThread:
         self.input_choice = choice
         self._save_settings({"audio": {"input_device": choice}})
         self._device_fallback = False            # try the new choice
+        self._fallback_tries = 0
         label = choice.strip() if choice else "the Mac's sound setting"
         self._apply_device_choice(session, f"Sound in: {label}.")
 
@@ -597,6 +607,7 @@ class ControlThread:
         self.output_choice = choice
         self._save_settings({"audio": {"output_device": choice}})
         self._device_fallback = False            # try the new choice
+        self._fallback_tries = 0
         label = choice.strip() if choice else "the Mac's sound setting"
         self._apply_device_choice(session, f"Sound output: {label}.")
 
@@ -643,6 +654,13 @@ class ControlThread:
         except Exception:
             pass
 
+    def _log_start_failure(self, text: str) -> None:
+        """0.10.1a21: the log used to keep only the first line of a failed start, which hides
+        scsynth's own reason. Log the rest too (what scsynth said, and how it was started)."""
+        for line in text.splitlines()[1:]:
+            if line.strip():
+                self.log("  " + line.strip())
+
     def _start_audio(self):
         if self._given_engine is not None:
             engine, self._given_engine = self._given_engine, None
@@ -661,6 +679,7 @@ class ControlThread:
                 # before giving them up for the Mac's sound setting. The top bar says what is going on.
                 self._start_tries += 1
                 name = (self.input_choice or self.output_choice or "the chosen device").strip()
+                self._log_start_failure(text)
                 self.log(f"Audio did not start on the chosen devices ({text.splitlines()[0]}). "
                          f"Waiting for {name}: try {self._start_tries + 1} of {self.START_TRIES}.")
                 self._audio, self._audio_detail = "starting", f"waiting for {name} (try {self._start_tries + 1} of {self.START_TRIES})"
@@ -677,6 +696,7 @@ class ControlThread:
                 # tried again next time or when chosen again.
                 back = (f"{self._last_good[0].strip()} and {self._last_good[1].strip()}"
                         if self._last_good else "the Mac's sound setting")
+                self._log_start_failure(text)
                 self.log(f"Audio did not start on the chosen devices ({text.splitlines()[0]}). "
                          f"Back to {back}. Some pairs, such as the UMC22's input with the "
                          "built-in output, do not work together.")
@@ -909,7 +929,7 @@ class ControlThread:
         a = self.config.get("audio", {})
         self.diag.info = (f"Audio buffer {a.get('hardware_buffer_size')} frames; in: {self._input_now or 'Mac setting'}; "
                           f"out: {self._output_now or 'Mac setting'}; chosen in: {self.input_choice or '-'}, "
-                          f"out: {self.output_choice or '-'}; fallback: {'yes' if self._device_fallback else 'no'}.")
+                          f"out: {self.output_choice or '-'}; fallback: {'yes: the chosen devices did not start, running on the Mac setting' if self._device_fallback else 'no'}.")
         self.diag.write(now)
 
     CLIP_LEVEL = 0.98           # input peak (after the gain, 1.0 = full scale)

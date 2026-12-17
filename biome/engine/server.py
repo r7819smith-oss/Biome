@@ -135,6 +135,7 @@ class ScsynthServer:
                     "The audio server stopped while starting. This usually means the audio "
                     "device is missing, busy, or does not support the requested settings.\n"
                     + self.recent_output(lines=40)
+                    + "\nStarted as: " + " ".join(repr(c) if " " in c else c for c in self.command[1:])
                     + (f"\nWhat to try: {advice}" if advice else ""))
             reply = status(self.client, timeout=0.25)
             if reply is not None:

@@ -305,6 +305,18 @@ class FollowTests(unittest.TestCase):
         time.sleep(0.4)
         self.assertEqual(len(self.engines), 2)
 
+    def test_choosing_what_the_mac_already_uses_opens_it_the_macs_way(self):
+        """0.10.1a21 (Roy's a20 log): naming the UMC22 failed every time, the Mac's own setting ran fine."""
+        self.api.default_in, self.api.default_out = 13, 14
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: any("opening it directly" in m for m in self.c.snapshot().messages)))
+        self.assertTrue(self.until(lambda: self.engines[-1].device is None))
+
+    def test_the_chosen_devices_are_retried_once_after_a_fallback(self):
+        """0.10.1a21: a working fallback is not cut again and again by retries."""
+        self.assertEqual(self.c.FALLBACK_TRIES, 1)
+
     def test_a_flapping_device_is_not_reopened_forever(self):
         """0.10.1a20 (Roy: the UMC22 kept dropping out and switching at start-up): three automatic reopens, then
         BIOME leaves it alone and says so; Reopen audio still works. Every reopen is in the diagnostics."""
