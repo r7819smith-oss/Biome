@@ -216,6 +216,7 @@ class PlaySession:
         self.record_toggle = None              # set by the control thread (SL-D)
         self._panic_since = None               # when All off was pressed, while it is held (0.10.1a16)
         self.panic_audio = None                # the control thread reopens the audio (0.10.1a16)
+        self.line_in_on = None                 # (): Line in was switched on (0.10.1a25)
         self.scene_clear_tap = None            # (index): Clear held + a scene button (0.10.1a22)
         self._clear_held = False
         self._clear_used = False

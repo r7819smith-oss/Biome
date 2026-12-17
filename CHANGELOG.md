@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a25
+- Line in distorted when first switched on (Roy: changing the format in Audio MIDI Setup and back cures it). Cause not confirmed; a rate mismatch between the input and the audio server is the first suspect. Each time PRISM's Line in is switched on, the log now says "Line in on: input X is set to N kHz; the audio server runs at M kHz; input mode ...", and if the two differ the System page shows a WARNING (tap Reopen audio, or set 48 kHz in Audio MIDI Setup). No automatic reopen yet. The input's channel count is not logged (no safe Core Audio call in place for it).
+
 ## 0.10.2a3
 - PRISM-G3, stage 3 of the PRISM proposal (Roy: "start stage 3"). **Lens amount** (Controls > Operations, saved in presets, default 1): one master control that scales every band's operation together, including Pulse depth, Regenerate feedback and the Freeze weight; glides over half a second. 0 is the untouched sound. **Instrument heard direct** (Controls > Source, a routing setting, not in presets, default 1): when PRISM listens to another instrument, how much of that instrument's own lane is still heard beside PRISM; 1 is Blend as before, 0 is the same as Replace (Replace still works and wins). Implemented as `Instrument.direct_share` read by the session's lane levels. New factory preset **Soft lens** (light Smear and Stretch, Gentle, Blend time 4 s, Lens amount 0.7); all presets name Lens amount. Player guide (docs/PRISM-player-guide.md) updated. The full manual PDF is not rebuilt (waits for the 0.10.x merges, as noted before).
 - Not merged in this build: a23/a24 (Clear on PRISM) from claude/project-thread-k4px0j.

@@ -735,6 +735,28 @@ class ControlThread:
                          "If the sound is gritty, set both to the same rate in Audio MIDI Setup.")
         return engine
 
+    def _line_in_on(self) -> None:
+        """0.10.1a25 (Roy: the line in is distorted when first switched on; changing the format in Audio
+        MIDI Setup and back cures it). Each time Line in is switched on, log the rate the input is set to
+        and the rate the audio server runs at, and show the System page warning if they differ."""
+        try:
+            from ..hal import audio_devices
+            name = (self._input_now or "").strip() or (audio_devices.defaults()[0] or "").strip()
+            rates = audio_devices.nominal_rates([name]) if name else {}
+            running = getattr(getattr(self.engine, "server", None), "sample_rate", None)
+            rate = next(iter(rates.values()), None)
+            self.log(f"Line in on: input {name or 'unknown'} is set to "
+                     f"{f'{rate / 1000:g} kHz' if rate else 'an unknown rate'}; the audio server runs at "
+                     f"{f'{running / 1000:g} kHz' if running else 'an unknown rate'}; input mode "
+                     f"{INPUT_MODES[self.input_mode]}.")
+            if rate and running and abs(rate - running) > 1:
+                self._audio_warning = (f"{name} is set to {rate / 1000:g} kHz but the audio runs at "
+                                       f"{running / 1000:g} kHz, so the line in will sound distorted. Tap "
+                                       "Reopen audio, or set it to 48 kHz in Audio MIDI Setup.")
+                self.log(self._audio_warning)
+        except Exception:                               # never stop the sound for a log line
+            pass
+
     def _check_device_rates(self, target: float, running: float) -> str:
         """Roy, 2026-12-13: crackle on the line in went away when the Mac mini's input was
         set from 44.1 kHz to another format. Compare what Audio MIDI Setup says the input
@@ -819,6 +841,7 @@ class ControlThread:
         self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
         session.scene_tap = self._scene_tap
         session.scene_clear_tap = self._scene_clear_tap
+        session.line_in_on = self._line_in_on
         session.panic_audio = lambda: self._panic_audio(session)
         session.scene_led = self._scene_led
         if self.scenes.problem:

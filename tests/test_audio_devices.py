@@ -324,6 +324,15 @@ class FollowTests(unittest.TestCase):
         self.c.command("audio_input", "USB Audio CODEC ")
         self.assertTrue(self.until(lambda: "44.1 kHz" in self.c.snapshot().audio_warning))
 
+    def test_switching_line_in_on_logs_the_inputs_rate_and_warns_on_a_mismatch(self):
+        """0.10.1a25 (Roy: the line in is distorted when first switched on)."""
+        self.api.rates[13] = 44100.0
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        self.c.session.line_in_on()
+        self.assertTrue(self.until(lambda: any("Line in on: input USB Audio CODEC is set to 44.1 kHz" in m
+                                               for m in self.c.snapshot().messages)))
+
     def test_a_flapping_device_is_not_reopened_forever(self):
         """0.10.1a20 (Roy: the UMC22 kept dropping out and switching at start-up): three automatic reopens, then
         BIOME leaves it alone and says so; Reopen audio still works. Every reopen is in the diagnostics."""

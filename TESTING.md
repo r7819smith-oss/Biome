@@ -45,6 +45,9 @@ Deploy:
 then, on its own line:
 `.worktrees/macmini/deploy/macmini/macmini.sh restart`
 
+## 0.10.1a25: line in rate (not tested on the mini)
+- Switch PRISM Line in on right after a restart; `macmini.sh logs 300` should show a "Line in on:" line with both rates. Say whether it was distorted.
+
 ## 0.10.1a22: clearing scenes (not tested on the mini)
 - Launchpad Pro: hold Clear (left_3), tap a saved scene button (right_1-6): the log asks, tap again to clear. Tap Clear alone on ORBITAL/PRISM: it should still work (now on release). iPad: Scenes view, pick a slot, Clear, tap again.
 

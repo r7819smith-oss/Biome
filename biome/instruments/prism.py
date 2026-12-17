@@ -649,6 +649,9 @@ class Prism(Instrument):
                          "page) and PRISM will split it.")
         if pid == "prism.live" and self.live_on:
             self.log(FEEDBACK_WARNING)
+            hook = getattr(self.host, "line_in_on", None)
+            if callable(hook):
+                hook()                      # 0.10.1a25: the control thread logs the input's rate
         if pid == "prism.sample" and self.sample_on:
             self.log(f"PRISM plays {self.sound.rel} on a loop (change it: Samples page, tap a sound, "
                      "Use for Source).")
