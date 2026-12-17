@@ -107,13 +107,13 @@ class StoreTests(unittest.TestCase):
                 self.assertEqual(reg[pid]._clean(v), v, f"{info.name} {pid} out of range")
 
     def test_prism_factory_presets(self):
-        """PR-F: eight PRISM presets, each naming every parameter, all in range; none turns on a source."""
+        """PR-F: ten PRISM presets, each naming every parameter, all in range; none turns on a source."""
         from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
         from biome.instruments.prism import Prism
         reg = build_parameters(Prism)
         own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS and pid not in Prism.not_in_presets]
         factory = [p for p in self.store.list("prism") if p.kind == "factory"]
-        self.assertEqual(len(factory), 8)
+        self.assertEqual(len(factory), 10)
         for info in factory:
             self.assertEqual(info.problem, "")
             values = self.store.load(info, "prism")

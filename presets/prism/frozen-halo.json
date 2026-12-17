@@ -4,7 +4,7 @@
   "instrument": "prism",
   "name": "Frozen halo",
   "saved": "2026-12-13T12:00:00Z",
-  "_note": "Factory preset (PR-F). The top three bands held still like a photograph (press Freeze again for a new one); the low end plays on.",
+  "_note": "Factory preset (PR-F). The top three bands held still like a photograph (press Freeze again for a new one); the low end plays on. (0.10.2: keeps the classic Freeze; Warm halo is the same with the smooth one.)",
   "parameters": {
     "prism.op_1": 0,
     "prism.it_1": 0.5,
@@ -55,6 +55,11 @@
     "fx.delay": 0.0,
     "fx.reverb_size": 0.9,
     "fx.delay_time": 0.45,
-    "fx.delay_feedback": 0.3
+    "fx.delay_feedback": 0.3,
+    "prism.freeze_classic": 1,
+    "prism.freeze_time": 3.0,
+    "prism.gentle": 0,
+    "prism.blend_time": 2.0,
+    "prism.lens_amount": 1.0
   }
 }

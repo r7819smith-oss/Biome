@@ -107,6 +107,7 @@ class AudioEngine:
         self._prism_free_at = [0.0] * self.PRISM_SLOTS
         self._prism_taken = [False] * self.PRISM_SLOTS
         self._prism_nodes: set = set()
+        self._prism_defs: dict = {}              # node -> its SynthDef (band or Freeze synth)
         self._prism_ready: dict[int, float] = {}   # band synth node -> when it exists (0.10.1a9)
         self.lane_amps = [1.0] * self.LANES
         self.lane_nodes: list = [None] * self.LANES
@@ -400,7 +401,15 @@ class AudioEngine:
     # 0.10.1a3: each band's operations run in their own synth, paused while the band is on Original
     INSTRUMENT_SYNTHS["biome_prism_band"] = {
         "band_in": (0, 4000), "band_out": (0, 4000), "beat_bus": (0, 4000), "band": (0, 7),
-        "opIn": (0, 7), "itIn": (0.0, 1.0), "mvIn": (0.0, 1.0), "t_reset": (0.0, 1.0)}
+        "opIn": (0, 7), "itIn": (0.0, 1.0), "mvIn": (0.0, 1.0), "t_reset": (0.0, 1.0),
+        "frzClassic": (0, 1), "frzBus": (0, 4000), "gentle": (0, 1), "blendT": (0.5, 8.0), "lensAmt": (0.0, 1.0)}
+    # 0.10.2a1: the smooth Freeze of a band, a small synth paused unless the band is frozen
+    INSTRUMENT_SYNTHS["biome_prism_frz"] = {
+        "band_in": (0, 4000), "band_out": (0, 4000), "frzBus": (0, 4000), "opIn": (0, 7),
+        "itIn": (0.0, 1.0), "frzClassic": (0, 1), "frzT": (0.5, 8.0), "t_reset": (0.0, 1.0),
+        "gentle": (0, 1), "lensAmt": (0.0, 1.0)}
+    INSTRUMENT_SYNTHS["biome_prism_frzl"] = INSTRUMENT_SYNTHS["biome_prism_frz"]
+    PRISM_FRZ_BUS = 100             # control buses 100-123: each copy's eight Freeze weights (8 a copy)
     PRISM_BAND_GAP_S = 0.06         # 0.10.1a9: gap between the eight band synths of a starting PRISM
     PRISM_SLOTS = 3                 # copies of PRISM that can sound at once (a scene bleeding in)
     PRISM_BEAT_BUS = 66             # control buses 66-68: each copy's shared beat
@@ -469,6 +478,10 @@ class AudioEngine:
         """(bus_base, beat_bus) of a PRISM copy."""
         return self.prism_bus_base + 32 * slot, self.PRISM_BEAT_BUS + slot
 
+    def prism_frz_bus(self, slot: int, band: int) -> int:
+        """The control bus that carries band `band`'s Freeze weight (0.10.2a1)."""
+        return self.PRISM_FRZ_BUS + 8 * slot + band
+
     def prism_band_on(self, slot: int, band: int, params: dict) -> int:
         """A band's processing synth, started paused (nothing is spent until it is run)."""
         base, beat = self.prism_slot_buses(slot)
@@ -481,10 +494,39 @@ class AudioEngine:
         self._prism_ready[node] = time.monotonic() + offset
         self.client.send_bundle(self.latency + offset, [
             ("/s_new", "biome_prism_band", node, 0, SOURCES_GROUP, "band_in", base + 2 * band,
-             "band_out", base + 16 + 2 * band, "beat_bus", beat, "band", band, *args),
+             "band_out", base + 16 + 2 * band, "beat_bus", beat, "band", band,
+             "frzBus", self.prism_frz_bus(slot, band), *args),
             ("/n_run", node, 0)])
         self._prism_nodes.add(node)
+        self._prism_defs[node] = "biome_prism_band"
         return node
+
+    def prism_frz_on(self, slot: int, band: int, params: dict, lite: bool = False) -> int:
+        """A band's smooth Freeze synth (0.10.2a1), started paused and a little after the band
+        synths (it sets up its own buffer, like them)."""
+        base, _ = self.prism_slot_buses(slot)
+        name = "biome_prism_frzl" if lite else "biome_prism_frz"
+        args = self._synth_args(name, params)
+        node = next(self._node_ids)
+        offset = self.PRISM_BAND_GAP_S * (band + 0.5) + self.PRISM_BAND_GAP_S * 8
+        self._prism_ready[node] = time.monotonic() + offset
+        self.client.send_bundle(self.latency + offset, [
+            ("/s_new", name, node, 0, SOURCES_GROUP, "band_in", base + 2 * band,
+             "band_out", base + 16 + 2 * band, "frzBus", self.prism_frz_bus(slot, band), *args),
+            ("/n_run", node, 0)])
+        self._prism_nodes.add(node)
+        self._prism_defs[node] = name
+        return node
+
+    def prism_frz_set(self, node: int, params: dict) -> None:
+        self.prism_band_set(node, params)
+
+    def prism_frz_run(self, node: int, run: bool) -> None:
+        self.prism_band_run(node, run)
+
+    def prism_frz_clear(self, slot: int, band: int) -> None:
+        """Set a band's Freeze weight to 0 (a paused Freeze synth leaves its last value on the bus)."""
+        self.client.send_bundle(self.latency + 0.05, [("/c_set", self.prism_frz_bus(slot, band), 0.0)])
 
     def _prism_wait(self, node: int) -> float:
         """Seconds until a staggered band synth exists (later messages to it wait that long)."""
@@ -493,7 +535,7 @@ class AudioEngine:
     def prism_band_set(self, node: int, params: dict) -> None:
         if node in self._prism_nodes:
             self.client.send_bundle(self.latency + self._prism_wait(node), [
-                ("/n_set", node, *self._synth_args("biome_prism_band", params))])
+                ("/n_set", node, *self._synth_args(self._prism_defs.get(node, "biome_prism_band"), params))])
 
     def prism_band_run(self, node: int, run: bool) -> None:
         if node in self._prism_nodes:
@@ -509,7 +551,10 @@ class AudioEngine:
             if node in self._prism_nodes:
                 self._prism_nodes.discard(node)
                 self._prism_ready.pop(node, None)
+                self._prism_defs.pop(node, None)
                 self.client.send_bundle(self.latency + delay, [("/n_free", node)])
+        self.client.send_bundle(self.latency + delay + 0.1, [
+            ("/c_setn", self.PRISM_FRZ_BUS + 8 * slot, 8, *([0.0] * 8))])
         self._prism_taken[slot] = False
         self._prism_free_at[slot] = time.time() + delay + 0.2
 

@@ -71,6 +71,20 @@ class FakeEngine:
     def prism_band_run(self, node, run):
         self.calls.append(("prism_band_run", node, bool(run)))
 
+    def prism_frz_on(self, slot, band, params, lite=False):
+        self._next += 1
+        self.calls.append(("prism_frz_on", self._next, band, dict(params), lite))
+        return self._next
+
+    def prism_frz_set(self, node, params):
+        self.calls.append(("prism_frz_set", node, dict(params)))
+
+    def prism_frz_run(self, node, run):
+        self.calls.append(("prism_frz_run", node, bool(run)))
+
+    def prism_frz_clear(self, slot, band):
+        self.calls.append(("prism_frz_clear", slot, band))
+
     def prism_release(self, slot, nodes, delay):
         self.calls.append(("prism_release", slot, tuple(nodes), delay))
 

@@ -236,6 +236,11 @@ class Instrument:
     #: by ear from Roy's report, not measured; the mixer fader moves from it.
     level_trim_db = 0.0
 
+    def direct_share(self, other) -> float:
+        """0.10.2a3: the share (0-1) of `other`'s lane that is still heard directly while this
+        instrument takes it in (PRISM's Instrument heard direct); 1 for every other instrument."""
+        return 1.0
+
     def silences(self, other) -> bool:
         """0.10.0: True while this instrument takes `other` (a playing instrument) over, so its
         lane is muted (PRISM's Replace); `other` is heard only through this one."""

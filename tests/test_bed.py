@@ -584,6 +584,23 @@ class PrismLensTests(unittest.TestCase):
         self.advance(0.2)
         self.assertGreater(self.engine.lane_amps[myc.host.lane], 0.0)
 
+    def test_instrument_heard_direct_sets_how_much_of_the_other_lane_is_heard(self):
+        """0.10.2a3: between Blend (1) and Replace (0)."""
+        myc, prism = self.start()
+        self.s.set_from_screen("prism.lens", 1)
+        self.advance(0.2)
+        full = self.engine.lane_amps[myc.host.lane]
+        self.s.set_from_screen("prism.direct", 0.5)
+        self.advance(0.2)
+        self.assertAlmostEqual(self.engine.lane_amps[myc.host.lane], full * 0.5)
+        self.s.set_from_screen("prism.replace", 1)
+        self.advance(0.2)
+        self.assertEqual(self.engine.lane_amps[myc.host.lane], 0.0, "Replace is still silent")
+        self.s.set_from_screen("prism.replace", 0)
+        self.s.set_from_screen("prism.lens", 0)
+        self.advance(0.2)
+        self.assertAlmostEqual(self.engine.lane_amps[myc.host.lane], full, msg="not taken in: untouched")
+
     def test_with_nothing_else_playing_it_says_so_and_stays_silent_on_that_source(self):
         self.s.select("prism")
         self.advance(2.0)

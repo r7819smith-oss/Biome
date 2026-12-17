@@ -499,7 +499,11 @@ class PlaySession:
                     quiet.add(id(other))
         for inst in self.players():
             if isinstance(inst.host, Seat):
-                amp = 0.0 if id(inst) in quiet else self.player_amp(inst)
+                share = 1.0
+                for other in self.players():
+                    if other is not inst:
+                        share = min(share, other.direct_share(inst))
+                amp = 0.0 if id(inst) in quiet else self.player_amp(inst) * share
                 e.set_lane_amp(inst.host.lane, amp, lag=lag)
 
     def other_bus(self, seat) -> int | None:
