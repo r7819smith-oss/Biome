@@ -54,6 +54,9 @@ class Diagnostics:
         self.max_avg = 0.0                  # highest average and peak seen at all (not only over 100%)
         self.max_peak = 0.0
         self.last_reading = ""              # clock time of the latest DSP reading
+        self.reopens: list = []             # 0.10.1a20: (time, why) of every audio reopen, latest last
+        self.reopen_count = 0
+        self.info = ""                      # audio buffer, rate and devices, set by the control thread
 
     # Recording ------------------------------------------------------------------
 
@@ -89,6 +92,12 @@ class Diagnostics:
         self.max_avg = max(self.max_avg, avg)
         self.max_peak = max(self.max_peak, peak)
         self.last_reading = _clock()
+
+    def reopen(self, why: str) -> None:
+        self.reopen_count += 1
+        self.reopens.append((_clock(), why))
+        del self.reopens[:-30]
+        self._dirty = True
 
     def recall(self) -> None:
         self.recalls += 1
@@ -138,7 +147,9 @@ class Diagnostics:
         out = [f"BIOME diagnostics {self.version}, started {self.started}, written {_clock()}",
                f"Internal errors: {self.error_total} in {len(self.groups)} kinds. "
                f"DSP peaks over {PEAK_LIMIT:.0f}%: {self.peak_count} (worst {self.worst_peak:.0f}%).",
-               self.running_line(), ""]
+               self.running_line()] + ([self.info] if self.info else []) + \
+              [f"Audio reopens: {self.reopen_count}" + (" (latest last)" if self.reopens else "")] + \
+              [f"   {t}  {w}" for t, w in self.reopens[-12:]] + [""]
         for g in sorted(self.groups.values(), key=lambda g: -g["count"]):
             out += [f"== {g['count']} x {g['text']}  at {g['where']}  (first {g['first']}, latest {g['last']})",
                     f"   first time: {g['context']}", "   just before:"]

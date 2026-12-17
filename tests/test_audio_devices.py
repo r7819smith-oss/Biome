@@ -305,6 +305,38 @@ class FollowTests(unittest.TestCase):
         time.sleep(0.4)
         self.assertEqual(len(self.engines), 2)
 
+    def test_choosing_what_the_mac_already_uses_opens_it_the_macs_way(self):
+        """0.10.1a21 (Roy's a20 log): naming the UMC22 failed every time, the Mac's own setting ran fine."""
+        self.api.default_in, self.api.default_out = 13, 14
+        self.c.command("audio_input", "USB Audio CODEC ")
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: any("opening it directly" in m for m in self.c.snapshot().messages)))
+        self.assertTrue(self.until(lambda: self.engines[-1].device is None))
+
+    def test_the_chosen_devices_are_retried_once_after_a_fallback(self):
+        """0.10.1a21: a working fallback is not cut again and again by retries."""
+        self.assertEqual(self.c.FALLBACK_TRIES, 1)
+
+    def test_a_flapping_device_is_not_reopened_forever(self):
+        """0.10.1a20 (Roy: the UMC22 kept dropping out and switching at start-up): three automatic reopens, then
+        BIOME leaves it alone and says so; Reopen audio still works. Every reopen is in the diagnostics."""
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        before = len(self.engines)
+        for _ in range(5):
+            gone = self.api.devs.pop(14)
+            self.assertTrue(self.until(lambda: "not on this Mac" in self.c.snapshot().audio_lost))
+            self.api.devs[14] = gone
+            time.sleep(0.4)
+        self.assertTrue(self.until(lambda: any("keep changing" in m for m in self.c.snapshot().messages)))
+        self.assertEqual(len(self.engines) - before, 3, "three automatic reopens, then it stopped")
+        self.c.command("panic_audio")                            # a deliberate one still works
+        self.assertTrue(self.until(lambda: len(self.engines) - before == 4))
+        report = self.c.diag.report()
+        self.assertIn("Audio reopens:", report)
+        self.assertIn("device is back", report)
+        self.assertIn("Audio buffer", report)
+
     def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):
         """Roy's mini, 2026-12-05: Built-in Input + Built-in Output worked, then the
         UMC22's input with the built-in output stopped scsynth ("could not initialize

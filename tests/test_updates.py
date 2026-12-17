@@ -227,6 +227,27 @@ class UpdaterTests(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_QT, "PySide6 not installed")
 class SystemPageUpdates(unittest.TestCase):
+    def test_restart_button_needs_two_taps_and_runs_the_mini_script(self):
+        """0.10.1a19 (Roy: a Restart button on the System page)."""
+        from PySide6.QtWidgets import QApplication
+        from biome.ui.system import SystemPage
+        QApplication.instance() or QApplication([])
+        t = UpdaterTests("test_check_finds_a_newer_build")
+        t.setUp()
+        c = type("C", (), {"command": lambda *a: None,
+                           "snapshot": lambda self: type("S", (), {"params": ()})()})()
+        page = SystemPage(c, updater=t.u)
+        self.assertFalse(page.restart_app.isHidden())
+        self.assertEqual(page.restart_app.text, "Restart BIOME")
+        page._restart_app_tapped()
+        self.assertEqual(t.launched, [], "one tap only asks")
+        self.assertEqual(page.restart_app.text, "Tap again to restart BIOME")
+        page._restart_app_tapped()
+        self.assertEqual(len(t.launched), 1)
+        self.assertIn("biomectl.sh' restart", t.launched[0][2])
+        plain = SystemPage(c)                                  # not on the mini: no button
+        self.assertTrue(plain.restart_app.isHidden())
+
     def test_buttons_follow_the_steps(self):
         from PySide6.QtWidgets import QApplication
         from biome.ui.system import SystemPage
