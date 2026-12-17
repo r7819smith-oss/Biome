@@ -138,12 +138,40 @@ class LoopEditTests(unittest.TestCase):
 
     def test_shift_then_hold_reuses_the_fossil_shift_made(self):
         self.loop_layer()
-        self.button("corner_top_left")          # Shift while a loop plays keeps it
-        self.button("left_4")                   # Shift + Latch = Hold this loop
+        self.button("corner_top_left")          # Shift alone while a loop plays keeps it
         self.button("corner_top_left", False)
         self.assertEqual(len(self.keeps()), 1)
-        self.assertIsNotNone(self.m.layers[0].hold_slot)
-        self.assertFalse(self.m.latch, "Latch itself did not change")
+        self.lc("button_upper", 7)              # Hold this loop: reuses that fossil
+        self.assertEqual(len(self.keeps()), 1)
+        self.assertEqual(self.m.layers[0].hold_slot, 0)
+
+    def test_launchpad_shift_and_left_column_edit_the_loop(self):
+        layer = self.loop_layer()
+        span0 = layer.span_s
+        self.button("corner_top_left")
+        self.button("left_4")                   # Shift + Latch: start earlier
+        self.assertAlmostEqual(layer.span_s, span0 * 1.08, places=3)
+        self.button("left_5")                   # Shift + Reverse: start later
+        self.assertAlmostEqual(layer.span_s, span0 * 1.08 * 0.92, places=3)
+        self.button("left_6")                   # Shift + Loop length: end earlier
+        self.assertLess(layer.span_s, span0)
+        self.button("left_7")                   # Shift + Hold still: end later
+        self.assertFalse(self.m.latch)
+        self.assertFalse(self.m.reverse)
+        self.assertIsNone(self.m.still)
+        self.assertEqual(self.m.loop_beats, 0)
+        self.button("left_3")                   # Shift + Clear: Hold this loop
+        self.button("corner_top_left", False)
+        self.assertEqual(len(self.keeps()), 1, "one copy, and Shift itself kept nothing more")
+        self.assertIsNotNone(layer.hold_slot)
+        self.assertFalse(self.m.clearing)
+
+    def test_buttons_still_mean_themselves_without_shift(self):
+        self.loop_layer()
+        self.button("left_4")
+        self.assertTrue(self.m.latch)
+        self.button("left_5")
+        self.assertTrue(self.m.reverse)
 
     def test_forgetting_the_fossil_stops_the_held_layer(self):
         self.loop_layer()

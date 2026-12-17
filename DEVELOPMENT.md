@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**0.10.3a1 SD-L1 (SEDIMENT loop handles and Hold this loop; Roy 2026-12-17: "yes" to the loop-control proposal, stage 1). WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI (TESTING.md "0.10.3a1"). Stages SD-L2 (crossfade, musical lengths), SD-L3 (direction, speed, drift, morph) and SD-L4 (fossil loops, scenes, manual) each wait for his OK.** Branch claude/project-thread-2b3zst, off main 0.10.2a3. Done: start/end handles on Launch Control strips 5 and 6 with glided edits, Hold this loop (copy-out to a fossil slot), 10 new tests (1045 in all pass in the cloud). Not tested: how it sounds and the DSP, on the mini; no real audio server was available in this cloud session.
+**0.10.3a2 (Roy: edit loops on the Launchpad: Shift + the left column). 0.10.3a1 SD-L1 (SEDIMENT loop handles and Hold this loop; Roy 2026-12-17: "yes" to the loop-control proposal, stage 1). WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI (TESTING.md "0.10.3a1"). Stages SD-L2 (crossfade, musical lengths), SD-L3 (direction, speed, drift, morph) and SD-L4 (fossil loops, scenes, manual) each wait for his OK.** Branch claude/project-thread-2b3zst, off main 0.10.2a3. Done: start/end handles on Launch Control strips 5 and 6 with glided edits, Hold this loop (copy-out to a fossil slot), 10 new tests (1045 in all pass in the cloud). Not tested: how it sounds and the DSP, on the mini; no real audio server was available in this cloud session.
 
 **0.10.2a3 PRISM-G3 (Lens amount, Instrument heard direct, Soft lens preset, guide). WAITING FOR ROY'S LISTENING TEST (TESTING.md "0.10.2a3"). Stage 3 is the last PRISM depth stage. 0.10.2a2 approved by Roy on the mini (PR #10 open to merge it).**
 

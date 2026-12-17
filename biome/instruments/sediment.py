@@ -88,6 +88,9 @@ EDGE_GAP_S = 1.0               # an older handle stops this far short of the mem
 GLIDE_TAU_S = 0.3              # a handle edit glides: 95% of the way in about 0.9 s
 GLIDE_SEND_S = 0.05            # and is sent to the server at most this often
 HOLD_SWITCH_S = 0.4            # the copy is made on the server first; then the layer moves onto it
+#: Launchpad Pro: with Shift held, the left column's buttons edit the newest layer's loop.
+SHIFT_EDITS = {"clear": "hold_loop", "latch": "start_earlier", "reverse": "start_later",
+               "loop_length": "end_earlier", "hold_still": "end_later"}
 LOOP_EDITS = ("start_earlier", "start_later", "end_earlier", "end_later", "hold_loop")
 SHAPING = ("sediment.erosion", "sediment.resample", "sediment.movement", "sediment.drift",
            "sediment.saturation", "sediment.diffusion")
@@ -178,6 +181,7 @@ class Sediment(Instrument):
         self._shift_down: float | None = None
         self._shift_used = False
         self._eroded_at = 0.0
+        self._mod_used = False                         # Shift did something else while held
         self._glide_at = 0.0                           # SD-L1: when handle glides were last sent
 
     # Description --------------------------------------------------------------
@@ -480,6 +484,7 @@ class Sediment(Instrument):
             self._held.add(key)
             velocity = max(1, event.value) / 127
             if self.modifier:
+                self._mod_used = True
                 self._keep_fossil(event.x, event.y)
             elif self.clearing:
                 self._clear_pad(key, event.x, event.y)
@@ -647,10 +652,17 @@ class Sediment(Instrument):
             if pressed:
                 self._layer_button(action)
             return
+        if pressed and self.modifier and action in SHIFT_EDITS:
+            # SD-L1: with Shift held the left column edits the newest layer's loop
+            self._mod_used = True
+            self._edit_newest(SHIFT_EDITS[action])
+            return
         if action == "modifier":
             if pressed and not self.modifier:
+                self._mod_used = False
+            elif not pressed and self.modifier and not self._mod_used:
                 playing = [l for l in self.layers.values() if l.fossil is None]
-                if playing:                   # keep what is sounding (newest press)
+                if playing:                   # Shift tapped alone: keep what is sounding
                     self._keep_layer(max(playing, key=lambda l: l.at))
             self.modifier = pressed
         elif action == "clear":
@@ -663,6 +675,7 @@ class Sediment(Instrument):
             if pressed:
                 self._held.add(key)
                 if self.modifier or self.clearing:
+                    self._mod_used = self._mod_used or self.modifier
                     self._forget_fossil(slot)
                 elif self.latch and self._layer_at(key) is not None:
                     self._release(self._layer_at(key))
@@ -676,8 +689,6 @@ class Sediment(Instrument):
                             self._release(layer)
         elif not pressed:
             return
-        elif action == "latch" and self.modifier:
-            self._edit_newest("hold_loop")      # Shift + Latch: Hold this loop (Launchpad Pro)
         elif action == "latch":
             self.latch = not self.latch
             if not self.latch:                 # let go of what no hand is holding
