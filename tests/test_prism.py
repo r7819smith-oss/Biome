@@ -432,7 +432,9 @@ class PrismTests(Base):
 
     def test_the_new_freeze_settings_are_inside_the_engine_ranges(self):
         from biome.engine.engine import AudioEngine as Engine
-        for synth, pid, key in (("biome_prism_band", "prism.gentle", "gentle"),
+        for synth, pid, key in (("biome_prism_band", "prism.lens_amount", "lensAmt"),
+                                ("biome_prism_frz", "prism.lens_amount", "lensAmt"),
+                                ("biome_prism_band", "prism.gentle", "gentle"),
                                 ("biome_prism_band", "prism.blend_time", "blendT"),
                                 ("biome_prism_frzl", "prism.gentle", "gentle"),
                                 ("biome_prism_band", "prism.freeze_classic", "frzClassic"),
@@ -665,6 +667,15 @@ class BandSynthTests(Base):
         self.assertEqual(self.p._bands[3]["sent"]["gentle"], 0.0)
         self.assertEqual(self.p._bands[3]["sent"]["blendT"], 5.0)
         self.assertEqual(self.p._bands[3]["frz"]["sent"]["gentle"], 0.0)
+
+    def test_lens_amount_reaches_every_band_and_freeze_synth(self):
+        self.tick()
+        self.assertEqual(self.p._bands[0]["sent"]["lensAmt"], 1.0)
+        self.s.set_from_screen("prism.lens_amount", 0.4)
+        self.tick()
+        for b in self.p._bands:
+            self.assertEqual(b["sent"]["lensAmt"], 0.4)
+            self.assertEqual(b["frz"]["sent"]["lensAmt"], 0.4)
 
     def test_classic_freeze_does_not_wake_the_smooth_synth(self):
         self.s.set_from_screen("prism.freeze_classic", 1)

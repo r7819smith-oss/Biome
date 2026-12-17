@@ -402,12 +402,12 @@ class AudioEngine:
     INSTRUMENT_SYNTHS["biome_prism_band"] = {
         "band_in": (0, 4000), "band_out": (0, 4000), "beat_bus": (0, 4000), "band": (0, 7),
         "opIn": (0, 7), "itIn": (0.0, 1.0), "mvIn": (0.0, 1.0), "t_reset": (0.0, 1.0),
-        "frzClassic": (0, 1), "frzBus": (0, 4000), "gentle": (0, 1), "blendT": (0.5, 8.0)}
+        "frzClassic": (0, 1), "frzBus": (0, 4000), "gentle": (0, 1), "blendT": (0.5, 8.0), "lensAmt": (0.0, 1.0)}
     # 0.10.2a1: the smooth Freeze of a band, a small synth paused unless the band is frozen
     INSTRUMENT_SYNTHS["biome_prism_frz"] = {
         "band_in": (0, 4000), "band_out": (0, 4000), "frzBus": (0, 4000), "opIn": (0, 7),
         "itIn": (0.0, 1.0), "frzClassic": (0, 1), "frzT": (0.5, 8.0), "t_reset": (0.0, 1.0),
-        "gentle": (0, 1)}
+        "gentle": (0, 1), "lensAmt": (0.0, 1.0)}
     INSTRUMENT_SYNTHS["biome_prism_frzl"] = INSTRUMENT_SYNTHS["biome_prism_frz"]
     PRISM_FRZ_BUS = 100             # control buses 100-123: each copy's eight Freeze weights (8 a copy)
     PRISM_BAND_GAP_S = 0.06         # 0.10.1a9: gap between the eight band synths of a starting PRISM

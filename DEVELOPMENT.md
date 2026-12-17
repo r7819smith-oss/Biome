@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.2a3 PRISM-G3 (Lens amount, Instrument heard direct, Soft lens preset, guide). WAITING FOR ROY'S LISTENING TEST (TESTING.md "0.10.2a3"). Stage 3 is the last PRISM depth stage. 0.10.2a2 approved by Roy on the mini (PR #10 open to merge it).**
+
 **0.10.2a2 (Roy 12-17: a1 smooth Freeze "much better", mini dropouts; "go ahead" on stage 2): Freeze cap (4 full, rest lite) and PRISM-G2 gentler blends (Blend Gentle/Classic, Blend time). WAITING FOR ROY'S LISTENING TEST (TESTING.md "0.10.2a2"). Stage 3 (Lens amount, instrument Blend balance, manual) waits for his OK.**
 
 **0.10.2a1 PRISM-G1 (stage 1 of the PRISM depth proposal, approved by Roy 2026-12-17): smooth, slow Freeze with a "Freeze: Classic" switch and a Freeze time. WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI (TESTING.md "0.10.2a1"). Stage 2 (wet/dry, softer curve, Blend time) and stage 3 (Lens amount, instrument Blend balance, manual) wait for his OK.** Branch claude/project-thread-6e8nf0, off main 0.10.1a21. Done: the smooth Freeze synth, two settings, presets (Warm halo new, Frozen halo kept classic), tests (1025 pass in the cloud), a real-server DSP check. Not tested: how it sounds, on the mini; DSP measured in the cloud only.

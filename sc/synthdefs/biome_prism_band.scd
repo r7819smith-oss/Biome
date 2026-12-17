@@ -19,7 +19,7 @@
 // UGens: InFeedback, In, LocalIn, LocalOut, LocalBuf, BufWr, Warp1, FFT, IFFT, PV_MagFreeze,
 // PV_Diffuser, PV_MagSmear, DelayC, LeakDC, Sanitize, LagUD (SuperCollider help).
 SynthDef(\biome_prism_band, { |band_in = 900, band_out = 916, beat_bus = 90, band = 0,
-		opIn = 0, itIn = 0.5, mvIn = 0.5, t_reset = 0, frzClassic = 0, frzBus = 100, gentle = 1, blendT = 2|
+		opIn = 0, itIn = 0.5, mvIn = 0.5, t_reset = 0, frzClassic = 0, frzBus = 100, gentle = 1, blendT = 2, lensAmt = 1|
 	var result;
 	var b = InFeedback.ar(band_in, 2);
 		var m = (b[0] + b[1]) * 0.5;
@@ -85,10 +85,11 @@ SynthDef(\biome_prism_band, { |band_in = 900, band_out = 916, beat_bus = 90, ban
 		var x = (In.kr(beat_bus) * steps) + (band / 8);
 		var open = (x - x.floor) < 0.5;
 		var gate = LagUD.ar(K2A.ar(open), 0.003, 0.012);
-		var pulse = 1 - (isPul * it * (1 - gate));
+		var la = Lag.kr(lensAmt.clip(0, 1), 0.5);      // 0.10.2a3 Lens amount: scales every operation
+		var pulse = 1 - (isPul * it * la * (1 - gate));
 		// Regenerate: the band feeds back through a delay (`mv`: 20 ms to 600 ms); `it` is how
 		// much comes back (up to 0.9, softly clipped, made up so a steady tone is not louder).
-		var fbk = Lag.kr(isReg * it * 0.9, 0.1);
+		var fbk = Lag.kr(isReg * it * la * 0.9, 0.1);
 		var fbIn = LocalIn.ar(2);
 		var y = b + (fbIn * fbk);
 		var dt = (0.02 * (30 ** mv)) - 0.0015;
@@ -96,11 +97,11 @@ SynthDef(\biome_prism_band, { |band_in = 900, band_out = 916, beat_bus = 90, ban
 		var curve = { |x| (gentle * (x.max(0) ** 1.5)) + ((1 - gentle) * (x * 8).clip(0, 1)) };
 		var pcurve = { |x| (gentle * ((x.abs * 2).clip(0, 1) ** 1.5)) + ((1 - gentle) * (x.abs * 16).clip(0, 1)) };
 		var lagT = (gentle * blendT.clip(0.5, 8)) + ((1 - gentle) * 0.1);
-		var wF = Lag.kr(isFrz * curve.value(it) * frzClassic, lagT);
+		var wF = Lag.kr(isFrz * curve.value(it) * frzClassic, lagT) * la;
 		var wFS = In.kr(frzBus).clip(0, 1);
-		var wG = Lag.kr((isStr * curve.value(it)) + (isPch * pcurve.value(it - 0.5)), lagT);
-		var wS = Lag.kr(isSme * curve.value(it), lagT);
-		var wC = Lag.kr(isSca * curve.value(it), lagT);
+		var wG = Lag.kr((isStr * curve.value(it)) + (isPch * pcurve.value(it - 0.5)), lagT) * la;
+		var wS = Lag.kr(isSme * curve.value(it), lagT) * la;
+		var wC = Lag.kr(isSca * curve.value(it), lagT) * la;
 	LocalOut.ar(LeakDC.ar(DelayC.ar(y, 0.7, dt.max(0.0)).tanh));
 	result = (yc * pulse * (1 - wF - wFS - wG - wS - wC).max(0))
 			+ ((((f * 2.2) * wF) + (g * wG) + (sme * wS)) ! 2) + (sc * wC);

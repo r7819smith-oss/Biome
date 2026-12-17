@@ -127,7 +127,7 @@ class Prism(Instrument):
     has_living_state = False   # a scene only changes its settings: they glide over the Swap fade
     dsp_cost = 14.0       # % of the Mac mini one copy adds (0.10.1a3: bands on Original are paused; every band busy is still about 20%)
     can_blend = True      # 0.9.0a9: two copies may sound at once (a scene bleeding in)
-    not_in_presets = ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.keep") \
+    not_in_presets = ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.keep", "prism.direct") \
         + tuple(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS)       # routing, not sound
     sample_slots = {"source": "Source sound"}               # the button reads "Use for Source"
 
@@ -208,6 +208,10 @@ class Prism(Instrument):
         # the older mix (nearly all effect from a light touch, a 0.1 s glide), kept by the older factory presets.
         params.append(Parameter("prism.gentle", "Blend", 0, 1, 1, step=1, labels=("Classic", "Gentle")))
         params.append(Parameter("prism.blend_time", "Blend time", 0.5, 8.0, 2.0, unit="s"))
+        # 0.10.2a3 (PRISM-G3): one master amount for every band's operation, and how much of the
+        # instrument PRISM listens to is still heard directly beside PRISM's own sound.
+        params.append(Parameter("prism.lens_amount", "Lens amount", 0.0, 1.0, 1.0))
+        params.append(Parameter("prism.direct", "Instrument heard direct", 0.0, 1.0, 1.0))
         return params
 
     @classmethod
@@ -222,7 +226,7 @@ class Prism(Instrument):
                 "in (off at start; headphones advised).")
 
     def control_groups(self) -> tuple:
-        return (("Source", None, ("prism.sample", "prism.live", "prism.lens", "prism.replace",
+        return (("Source", None, ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.direct",
                                   *(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS), "prism.in_level", "prism.speed",
                                   "prism.level", "prism.shift")),
                 ("Levels", None, tuple(f"prism.band_{i + 1}" for i in range(BANDS))),
@@ -230,7 +234,7 @@ class Prism(Instrument):
                 ("Operations", None, tuple(f"prism.op_{i + 1}" for i in range(BANDS))
                  + tuple(f"prism.it_{i + 1}" for i in range(BANDS))
                  + tuple(f"prism.mv_{i + 1}" for i in range(BANDS))
-                 + ("prism.tempo", "prism.freeze_classic", "prism.freeze_time", "prism.gentle", "prism.blend_time")),
+                 + ("prism.tempo", "prism.freeze_classic", "prism.freeze_time", "prism.gentle", "prism.blend_time", "prism.lens_amount")),
                 ("Space", None, ("fx.reverb", "fx.reverb_size", "fx.delay", "fx.delay_time",
                                  "fx.delay_feedback", "master.volume")))
 
@@ -316,6 +320,13 @@ class Prism(Instrument):
 
     def silences_other(self) -> bool:
         return self.lens_on and self.replace_on and self.lens_bus() is not None
+
+    def direct_share(self, other) -> float:
+        """0.10.2a3: how much of `other`'s own lane is still heard beside PRISM: 0 on Replace, else the
+        Instrument heard direct setting (1 is as before), for an instrument PRISM takes in."""
+        if not (self.lens_on and type(other).id in {i for i, _ in self.lens_sources()}):
+            return 1.0
+        return 0.0 if self.replace_on else float(self.params.value("prism.direct"))
 
     def silences(self, other) -> bool:
         """Replace: an instrument PRISM takes in is heard only through PRISM."""
@@ -416,14 +427,15 @@ class Prism(Instrument):
         v = self.params.value
         return {"opIn": float(int(v(f"prism.op_{i + 1}"))), "itIn": v(f"prism.it_{i + 1}"),
                 "mvIn": v(f"prism.mv_{i + 1}"), "frzClassic": float(int(v("prism.freeze_classic"))),
-                "gentle": float(int(v("prism.gentle"))), "blendT": v("prism.blend_time")}
+                "gentle": float(int(v("prism.gentle"))), "blendT": v("prism.blend_time"),
+                "lensAmt": v("prism.lens_amount")}
 
     def _frz_values(self, i: int) -> dict:
         """What a band's smooth Freeze synth is told (0.10.2a1)."""
         v = self.params.value
         return {"opIn": float(int(v(f"prism.op_{i + 1}"))), "itIn": v(f"prism.it_{i + 1}"),
                 "frzClassic": float(int(v("prism.freeze_classic"))), "frzT": v("prism.freeze_time"),
-                "gentle": float(int(v("prism.gentle")))}
+                "gentle": float(int(v("prism.gentle"))), "lensAmt": v("prism.lens_amount")}
 
     def _band_main_values(self, now: float) -> dict:
         """Which bands the main synth takes from their band synths. A band is heard once its
@@ -627,7 +639,7 @@ class Prism(Instrument):
             self._off = False
         if self._opg and not self._own and pid.startswith(("prism.op_", "prism.it_")):
             self._opg.pop(int(pid.rsplit("_", 1)[1]) - 1, None)     # a hand on it ends its glide
-        if pid in ("prism.lens", "prism.replace"):
+        if pid in ("prism.lens", "prism.replace", "prism.direct"):
             apply = getattr(self.host, "_apply_lanes", None)
             if callable(apply):
                 apply()

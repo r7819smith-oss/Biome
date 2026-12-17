@@ -14,6 +14,16 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.2a3: PRISM Lens amount, Instrument heard direct, Soft lens (not tested on the mini)
+
+1. Lens amount (Controls > Operations): with several bands on Smear, Stretch, Freeze, move it from 1 down to 0: the effects fade away together to the plain sound, and back, smoothly.
+2. Instrument heard direct (Controls > Source), with PRISM in front of another instrument (Instrument source on, Blend): at 1 you hear both as before; move down and the instrument's own sound fades while PRISM's version stays; 0 sounds like Replace.
+3. Preset Soft lens: a gentle, airy change to a sound.
+Deploy:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-6e8nf0`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.2a2: PRISM Freeze cap and gentler blends (not tested on the mini)
 
 1. Dropouts: the scene where a1 gave 101-112% peaks (five instruments, PRISM in front, all eight bands on Freeze). Read the DSP peaks in `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`. Bands 5-8 frozen after the first four now use a lighter, slightly less wide Freeze.

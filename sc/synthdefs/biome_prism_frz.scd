@@ -15,7 +15,7 @@
 (
 var make = { |name, overlaps, mono|
 	SynthDef(name, { |band_in = 900, band_out = 916, frzBus = 100, opIn = 0, itIn = 0.5,
-		frzClassic = 0, frzT = 3, t_reset = 0, gentle = 1|
+		frzClassic = 0, frzT = 3, t_reset = 0, gentle = 1, lensAmt = 1|
 	var b = InFeedback.ar(band_in, 2);
 	var m = (b[0] + b[1]) * 0.5;
 	var isFrz = (opIn.round |==| 1);
@@ -44,7 +44,7 @@ var make = { |name, overlaps, mono|
 		LPF.ar(gs, 5000) * breath
 	};
 	var fz = if(mono) { var one = fread.value(0.045); [one, one] } { [fread.value(0.045), fread.value(0.06)] };
-	var wFS = wFs * ((gentle * (it.max(0) ** 1.5)) + ((1 - gentle) * (it * 8).clip(0, 1)));
+	var wFS = Lag.kr(lensAmt.clip(0, 1), 0.5) * wFs * ((gentle * (it.max(0) ** 1.5)) + ((1 - gentle) * (it * 8).clip(0, 1)));
 	Out.kr(frzBus, wFS);
 	Out.ar(band_out, Sanitize.ar(fz * wFS));
 })

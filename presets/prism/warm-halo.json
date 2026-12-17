@@ -59,6 +59,7 @@
     "prism.freeze_classic": 0,
     "prism.freeze_time": 3.0,
     "prism.gentle": 1,
-    "prism.blend_time": 2.0
+    "prism.blend_time": 2.0,
+    "prism.lens_amount": 1.0
   }
 }

@@ -15,7 +15,7 @@ Each row is a band. Each column is an operation. Press a pad, the operation stay
 | Column | Operation | What you hear |
 |---|---|---|
 | 1 | Original | the band as it is |
-| 2 | Freeze | the band held still like a photograph. Press again for a new picture |
+| 2 | Freeze | the last second or two of the band held as a slow, soft, wide hum that drifts gently and fades in and out over Freeze time (0.10.2). Press again for a new picture. Controls > Operations > Freeze: Classic brings back the older held tone |
 | 3 | Stretch | the band slowed down into a long smear, without changing pitch |
 | 4 | Pitch | the band moved up or down. Hold Shift (Pro MK3 top left corner) to go down |
 | 5 | Smear | the band's colours blurred together |
@@ -56,6 +56,14 @@ A scene remembers PRISM's operations, amounts, levels, positions and the sound i
 
 ## Presets
 Eight factory presets on the Presets page: Clean split, Stretched bed, Frozen halo, Pitch ladder, Smear cloud, Pulse grid, Scatter dust, Echo bloom. A preset sets the bands (operations, amounts, levels, positions) and the effects, never the sources: Sound, Line in, Instrument, Blend/Replace and Keep amount stay as you have them.
+
+## Gentler blends (0.10.2)
+In Controls > Operations:
+- **Blend: Gentle** (default) makes the top knob and the pad's strength follow the effect softly, so a little Smear, Stretch, Pitch or Scatter is a real place on the knob; **Classic** is the older mix (nearly all effect from a light touch). The older factory presets are set to Classic; Warm halo and Soft lens are Gentle.
+- **Blend time** (0.5 to 8 s): how long an operation takes to fade in or out. Changing a band's operation is a slow cross-dissolve.
+- **Freeze time** (0.5 to 8 s): how long a Freeze takes to arrive and to leave. At most four bands use the full Freeze at once; others use a lighter one that is a little less wide.
+- **Lens amount**: one master control that scales every band's operation together (0 is the untouched sound, 1 as set).
+- **Instrument heard direct** (Source group): when PRISM listens to another instrument, how much of that instrument is still heard as itself beside PRISM (1 is Blend as before, 0 is the same as Replace).
 
 ## Computer load
 PRISM costs about 18% of the Mac mini when idle, and 20 to 25% with Scatter on every band. A scene never starts a second PRISM: the one playing stays, and its settings glide to the scene's over the Swap fade, while any other instrument in the scene fades in and the old one fades out. BIOME only bleeds when the total load would stay under 45%; otherwise it fades out and then in, and the log says why.
