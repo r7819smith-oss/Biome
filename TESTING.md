@@ -14,6 +14,17 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a1: SEDIMENT loop handles and Hold this loop (not tested on the mini; Roy's listening test)
+
+1. Record some sound for a minute or so. Hold one pad and press another in the same row: a loop. On the Launch Control press upper 5 (start earlier) and lower 5 (start later) a few times, and upper 6 / lower 6 for the end. Listen: each press should glide in over about a second, never click, jump or squeak. Hold Shift on the Launch Control for finer steps. Try to make the loop very short: it stops at 0.25 s.
+2. Hold this loop: while a loop plays, press upper 7 on the Launch Control (or Shift + Latch on the Launchpad Pro). Let go of the pad: the loop keeps playing. Wait two minutes; it should not change or vanish as the memory moves on. A gold fossil button lights and pulses in the layer's colour. Nudge the handles inside the held loop.
+3. Listen for: any shrill moment, whine, click, or anything that jumps. Also play with all four layers looping, and recall a scene with SEDIMENT: read the DSP peaks in `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`.
+4. Tell me if the Launch Control buttons feel like the right place, or if you would rather have the Launchpad pads for editing.
+Deploy:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.2a3: PRISM Lens amount, Instrument heard direct, Soft lens (not tested on the mini)
 
 1. Lens amount (Controls > Operations): with several bands on Smear, Stretch, Freeze, move it from 1 down to 0: the effects fade away together to the plain sound, and back, smoothly.
