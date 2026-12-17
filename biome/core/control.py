@@ -961,7 +961,7 @@ class ControlThread:
                 self.log(f"Diagnostics: DSP peak {peak:.0f}% (average {avg:.0f}%): "
                          f"{self._diag_context()}. Report: {self.diag.path}")
         a = self.config.get("audio", {})
-        self.diag.info = (f"Audio buffer {a.get('hardware_buffer_size')} frames; in: {self._input_now or 'Mac setting'}; "
+        self.diag.info = (f"Audio buffer {a.get('hardware_buffer_size') or 'the device own'} frames; in: {self._input_now or 'Mac setting'}; "
                           f"out: {self._output_now or 'Mac setting'}; chosen in: {self.input_choice or '-'}, "
                           f"out: {self.output_choice or '-'}; fallback: {'yes: the chosen devices did not start, running on the Mac setting' if self._device_fallback else 'no'}.")
         self.diag.write(now)

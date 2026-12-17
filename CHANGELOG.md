@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.1a27
+- On the Mac mini BIOME no longer sets the audio device's buffer by default (`hardware_buffer_size` 0 in config/macos.json, so no `-Z`). Roy's a26 test: with "card's own" the UMC22 line in was clean, while `-Z 256` left it distorted after every start until the format was re-applied in Audio MIDI Setup. The Audio buffer button on System > Advanced still offers 256, 512 and 1024 (and a saved choice is kept); the Linux and default config still use 256. Latency is now whatever the card uses (not measured here); the DSP load is unchanged, since only the device's buffer differs.
+
 ## 0.10.1a26
 - Experiment for the distorted line in (Roy: clean after he re-applies the UMC22's format in Audio MIDI Setup, distorted again after every BIOME Reopen audio, so BIOME's own start of the server puts the card in the bad state). BIOME starts scsynth with `-Z 256`, which makes it set the card's hardware buffer size, and a USB card can reconfigure its stream for that. System > Advanced "Audio buffer" now has a fourth choice, "card's own (BIOME sets none)", which leaves out `-Z` (the channel counts are already 2 and 2, and the rate is already left to the card). The log now also shows the exact options the audio server was started with ("Audio server started as: ..."). Not a fix until Roy confirms it on the mini; the default stays 256.
 
