@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.1a20
+- A flapping USB device no longer sends BIOME into reopen after reopen (Roy, 2026-12-17: at start-up the UMC22 kept dropping out and switching, giving cut-outs, then DSP cut-outs later). Every automatic reopen (the Mac's default changed, a device came back, a device changed rate, the chosen devices tried again) is itself a cut-out. After three of them in 3 minutes BIOME stops doing it by itself for 5 minutes and says so in the log ("The sound has been reopened 3 times ... tap Reopen audio when the device is steady"). Reopen audio, the panic hold and the buffer change always work. Limits: `AUTO_REOPEN_MAX`, `AUTO_REOPEN_WINDOW_S`, `AUTO_REOPEN_PAUSE_S` in `ControlThread`.
+- The diagnostics report now lists every audio reopen with its reason ("Audio reopens: n", latest 12) and a line with the audio buffer, the devices in use, the chosen devices and whether BIOME is on the fallback, so the first minutes of a start can be read from it.
+
 ## 0.10.1a19
 - Restart button on the System page (Roy). "Restart BIOME" sits under "Sound stopped? Reopen audio"; the first tap changes it to "Tap again to restart BIOME" (four seconds to confirm), so it cannot fire by accident. It relaunches the whole app through the same script as `macmini.sh restart`: BIOME quits cleanly (voices fade, audio server and controllers released) and starts again from the current release. Scenes, presets and settings are on disk and come back; what was playing does not (it starts as at a fresh start). Only shown on the mini (where BIOME runs from ~/BIOME/releases); it is the same restart the updater uses, logged in ~/BIOME/logs/update-restart.log. Reopen audio is the quick one for lost sound; Restart is for when something else has gone wrong.
 

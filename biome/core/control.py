@@ -198,6 +198,8 @@ class ControlThread:
         self._output_now = ""
         self.input_choice = config.get("audio", {}).get("input_device") or None     # SD-A
         self._start_tries = 0
+        self._auto_reopens: list[float] = []
+        self._auto_pause_until = 0.0
         self._scene_held = None            # 0.10.1a15: a recall waiting for the running fade to end
         self._fallback_retry_at = 0.0
         self._fallback_tries = 0
@@ -465,11 +467,11 @@ class ControlThread:
         in_moved = self.input_choice is None and current[0] != self._started_defaults[0]
         if out_moved:
             out = (current[1] or "").strip()
-            self._move_audio(session, f"The Mac's sound output is now {out}: moving "
-                                      "BIOME's sound there.")
+            self._auto_move(session, f"The Mac's sound output is now {out}: moving "
+                                     "BIOME's sound there.")
         elif in_moved:
-            self._move_audio(session, f"The Mac's sound input is now {(current[0] or '').strip()}: "
-                                      "listening there.")
+            self._auto_move(session, f"The Mac's sound input is now {(current[0] or '').strip()}: "
+                                     "listening there.")
         else:
             self._started_defaults = current       # changes BIOME does not follow
 
@@ -488,9 +490,10 @@ class ControlThread:
             if self._fallback_tries < 3:                # 0.10.1a15: the chosen devices again, now and then
                 self._fallback_tries += 1
                 self._device_fallback = False
-                self._move_audio(session, "Trying the chosen sound devices again "
-                                          f"({self._fallback_tries} of 3).")
-                return True
+                if self._auto_move(session, "Trying the chosen sound devices again "
+                                            f"({self._fallback_tries} of 3)."):
+                    return True
+                self._device_fallback = True
         watched = {n.strip() for n in (self._input_now, self._output_now) if n and n.strip()}
         if not watched:
             return False
@@ -512,22 +515,44 @@ class ControlThread:
         if self._audio_lost:                    # it was missing and is back
             self._audio_lost = ""
             self._rates_seen = {}
-            self._move_audio(session, "The sound device is back: reopening the sound on it.")
-            return True
+            return self._auto_move(session, "The sound device is back: reopening the sound on it.")
         rates = audio_devices.nominal_rates(sorted(watched))
         seen, self._rates_seen = self._rates_seen, dict(rates)
         changed = [n for n, r in rates.items() if n in seen and abs(seen[n] - r) > 1]
         if changed and now - self._auto_reopen_at > 60.0:
             self._auto_reopen_at = now
-            self._move_audio(session, f"{changed[0].strip()} changed its sample rate to "
-                                      f"{rates[changed[0]] / 1000:g} kHz: reopening the sound.")
-            return True
+            return self._auto_move(session, f"{changed[0].strip()} changed its sample rate to "
+                                            f"{rates[changed[0]] / 1000:g} kHz: reopening the sound.")
         return False
+
+    AUTO_REOPEN_MAX = 3         # 0.10.1a20: automatic reopens allowed within AUTO_REOPEN_WINDOW_S ...
+    AUTO_REOPEN_WINDOW_S = 180.0
+    AUTO_REOPEN_PAUSE_S = 300.0  # ... then none for this long (a device that keeps changing is left alone)
+
+    def _auto_move(self, session: PlaySession, message: str) -> bool:
+        """An automatic reopen (the Mac's default changed, a device came back or changed rate, the chosen
+        devices tried again). Roy, 2026-12-17: the UMC22 kept dropping out and switching at start-up and
+        each reopen is itself a cut-out. After AUTO_REOPEN_MAX in AUTO_REOPEN_WINDOW_S BIOME stops doing it
+        by itself for AUTO_REOPEN_PAUSE_S and says so; Reopen audio still works. Returns True if it reopened."""
+        now = time.monotonic()
+        if now < self._auto_pause_until:
+            return False
+        self._auto_reopens = [t for t in self._auto_reopens if now - t < self.AUTO_REOPEN_WINDOW_S]
+        if len(self._auto_reopens) >= self.AUTO_REOPEN_MAX:
+            self._auto_pause_until = now + self.AUTO_REOPEN_PAUSE_S
+            self.log(f"The sound has been reopened {len(self._auto_reopens)} times in {self.AUTO_REOPEN_WINDOW_S:.0f} s "
+                     "because the audio devices keep changing. BIOME leaves it as it is for a few minutes; "
+                     "tap Reopen audio when the device is steady.")
+            return False
+        self._auto_reopens.append(now)
+        self._move_audio(session, message)
+        return True
 
     def _move_audio(self, session: PlaySession, message: str) -> None:
         """Restart only the audio server, on another device. Notes stop; the
         instruments, presets and controllers carry on."""
         self.log(message)
+        self.diag.reopen(message)
         self._rates_seen = {}
         engine = self.engine
         self._use_engine(session, None)
@@ -881,6 +906,10 @@ class ControlThread:
             if self.diag.peak(avg, peak, now, self._diag_context()):
                 self.log(f"Diagnostics: DSP peak {peak:.0f}% (average {avg:.0f}%): "
                          f"{self._diag_context()}. Report: {self.diag.path}")
+        a = self.config.get("audio", {})
+        self.diag.info = (f"Audio buffer {a.get('hardware_buffer_size')} frames; in: {self._input_now or 'Mac setting'}; "
+                          f"out: {self._output_now or 'Mac setting'}; chosen in: {self.input_choice or '-'}, "
+                          f"out: {self.output_choice or '-'}; fallback: {'yes' if self._device_fallback else 'no'}.")
         self.diag.write(now)
 
     CLIP_LEVEL = 0.98           # input peak (after the gain, 1.0 = full scale)

@@ -305,6 +305,26 @@ class FollowTests(unittest.TestCase):
         time.sleep(0.4)
         self.assertEqual(len(self.engines), 2)
 
+    def test_a_flapping_device_is_not_reopened_forever(self):
+        """0.10.1a20 (Roy: the UMC22 kept dropping out and switching at start-up): three automatic reopens, then
+        BIOME leaves it alone and says so; Reopen audio still works. Every reopen is in the diagnostics."""
+        self.c.command("audio_output", "USB Audio CODEC ")
+        self.assertTrue(self.until(lambda: len(self.engines) == 2))
+        before = len(self.engines)
+        for _ in range(5):
+            gone = self.api.devs.pop(14)
+            self.assertTrue(self.until(lambda: "not on this Mac" in self.c.snapshot().audio_lost))
+            self.api.devs[14] = gone
+            time.sleep(0.4)
+        self.assertTrue(self.until(lambda: any("keep changing" in m for m in self.c.snapshot().messages)))
+        self.assertEqual(len(self.engines) - before, 3, "three automatic reopens, then it stopped")
+        self.c.command("panic_audio")                            # a deliberate one still works
+        self.assertTrue(self.until(lambda: len(self.engines) - before == 4))
+        report = self.c.diag.report()
+        self.assertIn("Audio reopens:", report)
+        self.assertIn("device is back", report)
+        self.assertIn("Audio buffer", report)
+
     def test_a_failing_pair_goes_back_to_the_last_one_that_worked(self):
         """Roy's mini, 2026-12-05: Built-in Input + Built-in Output worked, then the
         UMC22's input with the built-in output stopped scsynth ("could not initialize

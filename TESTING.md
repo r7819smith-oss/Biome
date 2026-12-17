@@ -14,6 +14,10 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.1a20: flapping devices, reopens in the report
+
+Start BIOME as usual and read `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt` after the first minutes: the "Audio reopens" list shows each reopen with its reason, and the line above it shows the buffer and devices. If the USB card keeps changing, after three reopens in 3 minutes the log says BIOME leaves it alone; tap Reopen audio when it is steady. Cloud: a test that flaps a fake device five times (three reopens, then none).
+
 ## 0.10.1a19: Restart BIOME button
 
 System page: tap "Restart BIOME" once (it asks "Tap again to restart BIOME"), wait more than four seconds and it goes back to normal; tap twice quickly and BIOME quits, then starts again by itself in about ten seconds, with scenes and settings as they were. Check `macmini.sh status` shows a new PID and the same release. Cloud: unit test with a fake launcher; the real relaunch is only tested on the mini.
