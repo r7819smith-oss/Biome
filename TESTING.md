@@ -35,6 +35,9 @@ Deploy:
 then, on its own line:
 `.worktrees/macmini/deploy/macmini/macmini.sh restart`
 
+## 0.10.1a22: clearing scenes (not tested on the mini)
+- Launchpad Pro: hold Clear (left_3), tap a saved scene button (right_1-6): the log asks, tap again to clear. Tap Clear alone on ORBITAL/PRISM: it should still work (now on release). iPad: Scenes view, pick a slot, Clear, tap again.
+
 ## 0.10.1a21: USB start (not tested on the mini)
 - Deploy and restart; with the UMC22 set as Sound in and out, look in `macmini.sh logs 300` for "opening it directly". Failed starts now show "scsynth said:" lines and "Started as:". No more repeated reopens every 30 s.
 

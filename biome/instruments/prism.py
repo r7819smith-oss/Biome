@@ -116,6 +116,7 @@ LENS_SLOTS = 4
 
 
 class Prism(Instrument):
+    clear_on_release = True        # 0.10.1a22: Clear + a scene button clears a scene, so Clear acts on release
     id = "prism"
     name = "PRISM"
     concept = "Sound decomposition"

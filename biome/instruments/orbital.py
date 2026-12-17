@@ -212,6 +212,7 @@ def scale_hz(family: int, degree: int, key: int, scale: int, octave: int = 0) ->
 
 
 class Orbital(Instrument):
+    clear_on_release = True        # 0.10.1a22: Clear + a scene button clears a scene, so Clear acts on release
     dsp_cost = 4.0       # 0.10.0: % of the Mac mini one more copy adds (Roy: five instruments, PRISM 18%, about 26% in all)
     level_trim_db = 1.5      # 0.10.0: evened out against MYCELIUM when several instruments play
     id = "orbital"

@@ -812,6 +812,7 @@ class ControlThread:
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
         self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
         session.scene_tap = self._scene_tap
+        session.scene_clear_tap = self._scene_clear_tap
         session.panic_audio = lambda: self._panic_audio(session)
         session.scene_led = self._scene_led
         if self.scenes.problem:
@@ -1005,6 +1006,30 @@ class ControlThread:
         except SceneError as exc:
             self.log(str(exc))
 
+    def _scene_clear_tap(self, index: int) -> None:
+        self._scene_clear(index)
+
+    def _scene_clear(self, index: int, force: bool = False) -> None:
+        """0.10.1a22 (Roy: clear and scene buttons to clear scenes). Clear held + a scene button, or Clear on
+        the iPad page: a saved scene needs a second tap within SCENE_CONFIRM_S, like replacing one."""
+        try:
+            old = self.scenes.get(index)
+            if old is None:
+                self.log(f"Scene {index + 1} is already empty.")
+                return
+            now = time.monotonic()
+            armed = self._scene_confirm[0] == -2 - index and now - self._scene_confirm[1] <= SCENE_CONFIRM_S
+            if not armed and not force:
+                self._scene_confirm = (-2 - index, now)
+                self.log(f"Scene {index + 1} ({old.name}) will be cleared: do it again to confirm.")
+                return
+            self._scene_confirm = (-1, 0.0)
+            self.scenes.clear(index)
+            self._scene_now = -1 if self._scene_now == index else self._scene_now
+            self.log(f"Scene {index + 1} cleared.")
+        except SceneError as exc:
+            self.log(str(exc))
+
     def _scene_view(self) -> tuple:
         names = {c.id: c.name for c in self._choices}
         return tuple(SceneView(s.name, names.get(s.front, s.front),
@@ -1060,13 +1085,10 @@ class ControlThread:
                     self._scene_save(int(args[0]), str(args[1]) if len(args) > 1 else "")
                 elif name == "scene_save_now":          # slot (, name): the screen has asked already
                     self._scene_save(int(args[0]), str(args[1]) if len(args) > 1 else "", force=True)
-                elif name == "scene_clear":
-                    try:
-                        self.scenes.clear(int(args[0]))
-                        self._scene_now = -1 if self._scene_now == int(args[0]) else self._scene_now
-                        self.log(f"Scene {int(args[0]) + 1} cleared.")
-                    except SceneError as exc:
-                        self.log(str(exc))
+                elif name == "scene_clear":             # the screen has asked already
+                    self._scene_clear(int(args[0]), force=True)
+                elif name == "scene_clear_tap":         # the iPad page: asks again if it is saved
+                    self._scene_clear(int(args[0]))
                 elif name == "input_mode":              # 0.10.0: 0 stereo, 1 input 1, 2 input 2, 3 mixed
                     self.input_mode = max(0, min(4, int(args[0])))
                     if hasattr(self.engine, "set_input_mode"):

@@ -482,6 +482,25 @@ class RecallTests(unittest.TestCase):
         with self.assertRaises(SceneError):
             capture(self.s, "x")
 
+    def test_clear_held_and_a_scene_button_clears_that_scene(self):
+        """0.10.1a22 (Roy): Clear + a scene button; an instrument's Clear (ORBITAL, PRISM) waits for the release."""
+        from biome.hal.events import ControlEvent
+        LPP = "Launchpad Pro MK3"
+        cleared, taps, pressed = [], [], []
+        self.s.scene_tap = lambda i, shift: taps.append(i)
+        self.s.scene_clear_tap = lambda i: cleared.append(i)
+        self.s.instrument.handle_button = lambda a, p: pressed.append((a, p))
+        self.s.instrument.clear_on_release = True
+        self.s.handle(ControlEvent(LPP, "press", "left_3", 127))            # Clear
+        self.s.handle(ControlEvent(LPP, "press", "right_2", 127))           # scene 2
+        self.s.handle(ControlEvent(LPP, "release", "left_3", 0))
+        self.assertEqual((cleared, taps, pressed), ([1], [], []), "the instrument did not clear")
+        self.s.handle(ControlEvent(LPP, "press", "left_3", 127))            # a plain Clear tap still clears
+        self.s.handle(ControlEvent(LPP, "release", "left_3", 0))
+        self.assertEqual(pressed, [("clear", True), ("clear", False)])
+        self.s.handle(ControlEvent(LPP, "press", "right_1", 127))           # no Clear held: a recall
+        self.assertEqual(taps, [0])
+
     def test_launchpad_scene_buttons_tap_and_shift_tap(self):
         from biome.hal.events import ControlEvent
         taps = []

@@ -143,7 +143,12 @@ class Served(unittest.TestCase):
         self.assertEqual(self.c.snapshot().scenes[6].name, "Kept")
         self.call("/command", {"name": "scene_save", "args": [6]})          # second tap: replaces
         self.assertTrue(wait_for(lambda: "Saved scene 7" in " ".join(self.c.snapshot().messages)))
-        self.c.command("scene_clear", 6)
+        for args in ([8], ["0"], [True], [-1], []):
+            self.assertEqual(self.call("/command", {"name": "scene_clear_tap", "args": args})[0], 400, args)
+        self.call("/command", {"name": "scene_clear_tap", "args": [6]})     # 0.10.1a22: first tap asks only
+        self.assertTrue(wait_for(lambda: "will be cleared" in " ".join(self.c.snapshot().messages)))
+        self.assertTrue(self.c.snapshot().scenes[6].name)
+        self.call("/command", {"name": "scene_clear_tap", "args": [6]})     # second tap clears
         self.assertTrue(wait_for(lambda: not self.c.snapshot().scenes[6].name and
                                  self.c.snapshot().scene_now == -1))
 
