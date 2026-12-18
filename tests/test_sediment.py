@@ -426,9 +426,9 @@ class FossilAndLoopTests(PlayingTests):
         self.assertEqual(self.m.sounding, 1, "still held")
         self.release(5, 2)
         self.assertEqual(self.m.sounding, 0)
-        for _ in range(3):
+        for _ in range(6):
             self.button("left_6")
-        self.assertEqual(self.m.loop_beats, 0, "free again after 1, 2, 4")
+        self.assertEqual(self.m.loop_beats, 0, "free again after 1, 2, 4, 8, 1/2, 1/4")
 
     def test_clear_and_pad_stops_that_layer(self):
         self.record(60)
@@ -767,6 +767,9 @@ class RealServerTests(unittest.TestCase):
                                 ("tone, extreme", {"start": 1.5 / MEMORY_S, "amp": 0.25,
                                                    "speed": 2.0, "grain": 1.0, "density": 40,
                                                    "scatter": 1.0}),
+                                ("tone, crossfade", {"start": 0.5 / MEMORY_S, "span": 1.5 / MEMORY_S,
+                                                     "amp": 0.25, "xfade": 0.5, "density": 40,
+                                                     "scatter": 0.3}),
                                 ("silence", {"start": 0.05 / MEMORY_S, "span": 0.4 / MEMORY_S,
                                              "amp": 0.25, "scatter": 0.0})):
                 layer = engine.synth_on("biome_sed_layer", dict(base, **extra))

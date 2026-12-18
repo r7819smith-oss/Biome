@@ -1,0 +1,300 @@
+"""SEDIMENT SD-L1: loop handles (start and end nudged, gliding) and Hold this loop
+(proposal /depth/sediment-sample-handling.md, stage 1). Fake engine and controllers."""
+
+import unittest
+
+from biome.hal.events import ControlEvent
+from biome.instruments.sediment import MEMORY_S, MIN_LOOP_S
+import test_sediment as ts
+
+LC = "Launch Control XL 3"
+
+
+class LoopEditTests(unittest.TestCase):
+    setUp = ts.SedimentTests.setUp
+    tick = ts.SedimentTests.tick
+    pads = ts.SedimentTests.pads
+    record = ts.PlayingTests.record
+    press = ts.PlayingTests.press
+    release = ts.PlayingTests.release
+    layers_on = ts.PlayingTests.layers_on
+    button = ts.FossilAndLoopTests.button
+    keeps = ts.FossilAndLoopTests.keeps
+
+    def lc(self, control, strip, pressed=True):
+        self.s.handle(ControlEvent(LC, "press" if pressed else "release", control,
+                                   127 if pressed else 0, strip - 1))
+
+    def sets(self):
+        return [c[2] for c in self.engine.calls if c[0] == "synth_set"]
+
+    def glide(self, seconds=2.0):
+        for _ in range(int(seconds / 0.02)):
+            self.clock.t += 0.02
+            self.s.tick()
+
+    def loop_layer(self):
+        self.record(60)
+        self.press(6, 1)
+        self.press(2, 1)                        # a loop between two pads (9.4 s)
+        self.release(2, 1)
+        return self.m.layers[0]
+
+    def test_start_handle_moves_earlier_and_glides_without_jumping(self):
+        layer = self.loop_layer()
+        span0 = layer.span_s
+        n0 = len(self.sets())
+        self.lc("button_upper", 5)              # start earlier
+        self.assertEqual(len(self.sets()), n0, "nothing jumps at once")
+        self.glide()
+        sent = self.sets()[n0:]
+        self.assertGreater(len(sent), 5, "arrives in many small steps")
+        spans = [s["span"] for s in sent]
+        self.assertEqual(spans, sorted(spans), "grows steadily")
+        self.assertAlmostEqual(spans[-1] * MEMORY_S, span0 * 1.08, delta=0.01)
+        self.assertLess(max(b - a for a, b in zip(spans, spans[1:])) * MEMORY_S, 0.2,
+                        "no step is bigger than a fraction of a second")
+        self.assertAlmostEqual(layer.span_s, span0 * 1.08, places=3)
+
+    def test_end_handle_moves_the_newer_edge(self):
+        layer = self.loop_layer()
+        newer0, span0 = layer.ago, layer.span_s
+        self.lc("button_upper", 6)              # end earlier: the newer edge goes back in time
+        self.assertAlmostEqual(layer.ago, newer0 + span0 * 0.08, places=3)
+        self.assertAlmostEqual(layer.ago + layer.span_s, newer0 + span0, places=3,
+                               msg="the start stays where it was")
+        self.lc("button_lower", 6)
+        self.lc("button_lower", 6)
+        self.assertLess(layer.ago, newer0 + span0 * 0.08)
+
+    def test_fine_step_with_shift_and_a_shortest_loop(self):
+        layer = self.loop_layer()
+        span0 = layer.span_s
+        self.lc("shift", 1)
+        self.lc("button_upper", 5)
+        self.lc("shift", 1, False)
+        self.assertAlmostEqual(layer.span_s, span0 * 1.02, places=3)
+        for _ in range(60):
+            self.lc("button_lower", 5)          # start later, again and again
+            self.glide(0.1)
+        self.assertGreaterEqual(layer.span_s, MIN_LOOP_S - 1e-6)
+        self.assertTrue(any("cannot be shorter" in m for m in self.logged))
+
+    def test_a_handle_never_goes_through_the_memorys_wrap_point(self):
+        self.record(120)
+        self.press(0, 7)                        # the oldest pad: near the wrap point
+        self.press(7, 7)
+        layer = self.m.layers[0]
+        for _ in range(30):
+            self.lc("button_upper", 5)          # start earlier, as far as it will go
+        self.assertLessEqual(layer.ago + layer.span_s, MEMORY_S - 1.0 + 1e-6)
+
+    def test_nothing_playing_says_so(self):
+        self.lc("button_upper", 5)
+        self.assertTrue(any("Nothing is playing" in m for m in self.logged))
+
+    def test_hold_copies_the_loop_then_moves_the_layer_onto_the_copy(self):
+        layer = self.loop_layer()
+        span = layer.span_s
+        self.lc("button_upper", 7)              # Hold this loop
+        (keep,) = self.keeps()
+        _, pairs, start, frames, total, paths = keep
+        lead = layer.hold_lead
+        self.assertAlmostEqual(lead, span / 2, delta=0.01, msg="half a loop of lead-in for the crossfade")
+        self.assertAlmostEqual(frames / 48000, span + lead, delta=0.01, msg="the whole loop and its lead-in")
+        self.assertIn(0, self.m.fossils)
+        self.assertTrue(layer.latched, "keeps going without the pad")
+        self.assertFalse(layer.held)
+        self.glide(1.0)
+        self.assertTrue(layer.held)
+        switch = [s for s in self.sets() if "bufl" in s][-1]
+        total = span + lead
+        self.assertEqual((switch["bufl"], switch["bufr"]), (80, 81))
+        self.assertAlmostEqual(switch["start"], lead / total, places=4, msg="starts after the lead-in")
+        self.assertAlmostEqual(switch["span"] * total, span, delta=0.01, msg="the loop itself")
+        self.assertEqual(self.m.sounding, 1)
+        self.assertEqual(self.m.visual_state()["marks"][0][4], 0, "shown on its fossil")
+
+    def test_a_held_loop_survives_and_its_handles_work_inside_the_copy(self):
+        layer = self.loop_layer()
+        self.lc("button_upper", 7)
+        self.glide(1.0)
+        self.record(120)                        # the memory wraps over the original
+        self.assertEqual(self.m.sounding, 1)
+        n0 = len(self.sets())
+        self.lc("button_upper", 6)              # end earlier: inside the copy, trims it
+        self.glide()
+        last = self.sets()[-1]
+        self.assertEqual(len(self.keeps()), 1, "no second copy")
+        self.assertLess(last["span"], 0.67)
+        self.assertGreater(last["span"], 0.55)
+        self.assertGreater(len(self.sets()), n0 + 3)
+
+    def test_hold_refuses_a_loop_over_30_seconds(self):
+        layer = self.loop_layer()
+        self.record(55)                         # more memory, so the loop can grow
+        for _ in range(20):
+            self.lc("button_upper", 5)          # start earlier, again and again: over 30 s
+        self.assertGreater(layer.span_s, 30.0)
+        self.lc("button_upper", 7)
+        self.assertEqual(self.keeps(), [])
+        self.assertTrue(any("at most 30 s" in m for m in self.logged))
+
+    def test_shift_then_hold_reuses_the_fossil_shift_made(self):
+        self.loop_layer()
+        self.button("corner_top_left")          # Shift alone while a loop plays keeps it
+        self.button("corner_top_left", False)
+        self.assertEqual(len(self.keeps()), 1)
+        self.lc("button_upper", 7)              # Hold this loop: reuses that fossil
+        self.assertEqual(len(self.keeps()), 1)
+        self.assertEqual(self.m.layers[0].hold_slot, 0)
+
+    def test_launchpad_shift_and_arrows_edit_the_loop(self):
+        layer = self.loop_layer()
+        span0 = layer.span_s
+        self.button("corner_top_left")          # Shift held
+        self.button("top_1")                    # Shift + left arrow: start earlier
+        self.assertAlmostEqual(layer.span_s, span0 * 1.08, places=3)
+        self.button("top_2")                    # Shift + right arrow: start later
+        self.assertAlmostEqual(layer.span_s, span0 * 1.08 * 0.92, places=3)
+        newer = layer.ago
+        self.button("left_2")                   # Shift + down arrow: shorter
+        self.assertLess(layer.span_s, span0)
+        self.assertGreater(layer.ago, newer, "the end (newer edge) moved back")
+        shorter = layer.span_s
+        self.button("left_1")                   # Shift + up arrow: longer
+        self.assertGreater(layer.span_s, shorter)
+        self.button("top_3")                    # Shift + OK: Hold this loop
+        self.button("corner_top_left", False)
+        self.assertEqual(len(self.keeps()), 1, "one copy, and Shift itself kept nothing more")
+        self.assertIsNotNone(layer.hold_slot)
+        self.assertTrue(any("Shift held" in m for m in self.logged))
+
+    def test_arrows_without_shift_still_navigate(self):
+        layer = self.loop_layer()
+        span0 = layer.span_s
+        self.button("top_1")
+        self.button("left_1")
+        self.assertEqual(layer.span_s, span0)
+
+    def test_shift_clear_chooses_which_loop_is_edited(self):
+        self.record(90)
+        self.button("left_4")                   # Latch on, so the loops keep playing
+        for y in (1, 3):
+            self.press(2, y)
+            self.press(5, y)
+            self.release(5, y)
+            self.release(2, y)
+            self.clock.t += 1.0
+        self.assertEqual(sorted(self.m.layers), [0, 1])
+        newest = self.m.layers[1]
+        first = self.m.layers[0]
+        spans = (first.span_s, newest.span_s)
+        self.button("corner_top_left")
+        self.button("top_1")                    # edits the newest by default
+        self.assertGreater(newest.span_s, spans[1])
+        self.assertEqual(first.span_s, spans[0])
+        self.button("left_3")                   # Shift + Clear: the next layer (wraps to 1)
+        self.assertTrue(any("Editing layer 1" in m for m in self.logged))
+        self.assertFalse(self.m.clearing)
+        self.button("top_1")
+        self.assertGreater(first.span_s, spans[0])
+        self.button("left_3")                   # and back to layer 2
+        self.button("corner_top_left", False)
+        self.assertEqual(self.m.edit_layer, 1)
+        self.press(2, 5)                        # a new layer is edited from then on
+        self.release(2, 5)
+        self.assertIsNone(self.m.edit_layer)
+
+    def test_half_and_double_with_shift_on_the_left_column(self):
+        layer = self.loop_layer()
+        span0, older0 = layer.span_s, layer.ago + layer.span_s
+        self.button("corner_top_left")
+        self.button("left_6")                   # Shift + Loop length: Half
+        self.assertAlmostEqual(layer.span_s, span0 / 2, places=3)
+        self.assertAlmostEqual(layer.ago + layer.span_s, older0, places=3, msg="the start stays")
+        self.button("left_7")                   # Shift + Hold still: Double
+        self.button("left_7")
+        self.assertAlmostEqual(layer.span_s, span0 * 2, places=3)
+        self.button("corner_top_left", False)
+        self.assertIsNone(self.m.still, "Hold still itself did not change")
+        self.assertEqual(self.m.loop_beats, 0)
+
+    def test_snap_puts_handles_and_lengths_on_quarter_beats(self):
+        layer = self.loop_layer()
+        self.s.set_from_screen("sediment.snap", 1.0)
+        q = 60 / 90 / 4
+        self.lc("button_upper", 5)              # start earlier: by a quarter beat, length on the grid
+        self.assertAlmostEqual(layer.span_s / q, round(layer.span_s / q), places=3)
+        before = layer.span_s
+        self.lc("button_upper", 5)
+        self.assertAlmostEqual(layer.span_s - before, q, places=3)
+        self.button("corner_top_left")
+        self.button("left_6")
+        self.button("corner_top_left", False)
+        self.assertAlmostEqual(layer.span_s / q, round(layer.span_s / q), places=3)
+
+    def test_musical_loop_lengths_cycle_and_return_to_free(self):
+        from biome.instruments.sediment import LOOP_BEATS
+        seen = []
+        for _ in range(len(LOOP_BEATS)):
+            self.button("left_6")
+            seen.append(self.m.loop_beats)
+        self.assertEqual(seen, list(LOOP_BEATS[1:]) + [0])
+        self.assertIn(0.25, seen)
+        self.assertIn(8, seen)
+
+    def test_crossfade_is_sent_to_layers_and_saved_as_a_setting(self):
+        self.record(60)
+        self.press(3, 1)
+        self.assertEqual(self.layers_on()[-1][3]["xfade"], 0.2, "on by default")
+        self.s.set_from_screen("sediment.crossfade", 0.4)
+        self.assertEqual(self.sets()[-1]["xfade"], 0.4)
+        self.s.set_from_screen("sediment.crossfade", 0.0)
+        self.assertEqual(self.sets()[-1]["xfade"], 0.0, "0 is the old hard seam")
+
+    def test_shift_arrow_with_nothing_playing_says_why(self):
+        self.button("corner_top_left")
+        self.button("top_1")
+        self.button("corner_top_left", False)
+        self.assertTrue(any("did not edit a loop" in m and "Latch" in m for m in self.logged))
+
+    def test_shift_arrows_also_work_on_the_controls_view(self):
+        layer = self.loop_layer()
+        self.s.nav.view = "controls"
+        span0 = layer.span_s
+        self.button("corner_top_left")
+        self.button("top_1")
+        self.button("corner_top_left", False)
+        self.assertGreater(layer.span_s, span0)
+
+    def test_a_loop_lights_its_whole_stretch_and_travels_as_one(self):
+        layer = self.loop_layer()
+        before = dict(self.m._loop_pads(layer, self.clock()))
+        roles = list(before.values())
+        self.assertEqual(roles.count("start"), 1)
+        self.assertEqual(roles.count("end"), 1)
+        self.assertGreater(roles.count("inside"), 1)
+        self.clock.t += 15.0                    # fifteen seconds on: one row down, as one piece
+        after = dict(self.m._loop_pads(layer, self.clock()))
+        self.assertEqual(after, {(x, y + 1): r for (x, y), r in before.items()})
+
+    def test_buttons_still_mean_themselves_without_shift(self):
+        self.loop_layer()
+        self.button("left_4")
+        self.assertTrue(self.m.latch)
+        self.button("left_5")
+        self.assertTrue(self.m.reverse)
+
+    def test_forgetting_the_fossil_stops_the_held_layer(self):
+        self.loop_layer()
+        self.lc("button_upper", 7)
+        self.glide(1.0)
+        self.button("left_3")                   # Clear + fossil forgets it
+        self.button("track_select_1")
+        self.button("left_3", False)
+        self.assertEqual(self.m.sounding, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

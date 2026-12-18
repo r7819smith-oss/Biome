@@ -14,6 +14,67 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a6: seamless loops, musical lengths, Half/Double, Snap (not tested on the mini)
+
+1. Make a loop (Latch on, hold a pad, tap another in the same row). On Controls > Memory set **Loop crossfade** to 0 (old hard seam), then to 0.2 and 0.5. Listen at the point where the loop wraps: it should get smoother, with no bump or tick, at the cost of a slightly blurred seam. Try it with something rhythmic and with a held note.
+2. **Loop length** (left column, Fixed Length): each press steps free, 1, 2, 4, 8, 1/2, 1/4 beat at the Tempo. Set the Tempo to a beat you can tap along to and check the loops are in time.
+3. **Half / Double:** hold Shift and press Fixed Length (half) or Play (double). It acts on the loop chosen with Shift + Clear and glides, no click.
+4. **Snap to tempo** (Controls > Memory, Snap to tempo On): Shift + arrows now move a quarter beat per press and lengths land on the grid.
+5. **Hold this loop** (Shift + OK), then listen to the held loop's seam with the crossfade up. The copy is a little longer than before (lead-in).
+6. Listen for anything shrill, any whine, click or jump. DSP: `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt` with four layers looping.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
+## 0.10.3a5: choose which loop to edit (not tested on the mini)
+
+Latch on, make two or three loops in different rows. Hold Shift and press Clear: the log says which layer is now edited and that loop's pads brighten while the others dim. Shift + arrows then edit that one. Press Shift + Clear again for the next.
+Deploy:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
+## 0.10.3a4: Shift + arrows, with log lines saying what happened (not tested on the mini)
+
+Turn **Latch (Duplicate)** on first, make a loop, then hold **Shift** and press the arrows. Then run `.worktrees/macmini/deploy/macmini/macmini.sh logs` and send the last lines containing "Shift".
+Deploy:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
+## 0.10.3a3: SEDIMENT loop editing with Shift + arrows (not tested on the mini)
+
+See the posted guide: make a loop (Duplicate on, hold a pad, tap another in the same row); the whole stretch lights (start full colour, end paler, between dim) and drifts down as one. Hold Shift: left/right arrow = start earlier/later, up/down = longer/shorter, OK = Hold this loop.
+Get it running (the mini kept the old release last time):
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+It must say "release ...v0.10.3a3-..." when it starts.
+
+## 0.10.3a2: SEDIMENT loop editing on the Launchpad Pro, left column (replaced by a3)
+
+Hold Shift (top-left corner) and use the left column: Clear = Hold this loop, Latch = start earlier, Reverse = start later, Loop length = end earlier, Hold still = end later. Shift tapped alone while a layer plays still keeps it as a fossil, now on release. Otherwise as 0.10.3a1 below (the Launch Control buttons still work).
+Deploy:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
+## 0.10.3a1: SEDIMENT loop handles and Hold this loop (not tested on the mini; Roy's listening test)
+
+1. Record some sound for a minute or so. Hold one pad and press another in the same row: a loop. On the Launch Control press upper 5 (start earlier) and lower 5 (start later) a few times, and upper 6 / lower 6 for the end. Listen: each press should glide in over about a second, never click, jump or squeak. Hold Shift on the Launch Control for finer steps. Try to make the loop very short: it stops at 0.25 s.
+2. Hold this loop: while a loop plays, press upper 7 on the Launch Control (on the Launchpad Pro, see 0.10.3a2). Let go of the pad: the loop keeps playing. Wait two minutes; it should not change or vanish as the memory moves on. A gold fossil button lights and pulses in the layer's colour. Nudge the handles inside the held loop.
+3. Listen for: any shrill moment, whine, click, or anything that jumps. Also play with all four layers looping, and recall a scene with SEDIMENT: read the DSP peaks in `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`.
+4. Tell me if the Launch Control buttons feel like the right place, or if you would rather have the Launchpad pads for editing.
+Deploy:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.2a3: PRISM Lens amount, Instrument heard direct, Soft lens (not tested on the mini)
 
 1. Lens amount (Controls > Operations): with several bands on Smear, Stretch, Freeze, move it from 1 down to 0: the effects fade away together to the plain sound, and back, smoothly.
