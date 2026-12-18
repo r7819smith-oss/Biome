@@ -14,6 +14,19 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a9: fossils loop; loops in presets and scenes (not tested on the mini)
+
+1. Make a loop, then **Shift + OK** to hold it. A gold fossil button lights. Press Latch off or use Clear to stop the layer, then press the gold fossil button: it should replay the **loop** (not the longer copy), with its seam crossfaded.
+2. With the fossil playing, hold Shift and press the **left/right/up/down arrows** to reshape it, then **Shift + OK**: the log says "Fossil 1 will replay this loop". Stop it and press its gold button again: it should play the reshaped loop.
+3. Save a preset (Presets page) with those fossils. Change something, then recall the preset: the fossils should replay the same loops.
+4. Scene: play a held loop and a fossil on two layers, set the System page's "Scenes keep what's alive" on, and save a scene (Shift + a right-hand scene button). Stop everything, then recall it: the two layers should come back with the same loops and way of moving. (Loops over the live memory do not come back: Hold them first.)
+5. Listen for any click or jump when layers come back, and check the DSP in the diagnostics report after scene recalls.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/sediment-loops-s4-17976214675026`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.3a8: Morph (not tested on the mini)
 
 1. Make a loop on layer 1 and let it play (Latch on). Hold **Shift** and press **Latch** (left column): the Latch button pulses white and the log says "Morph armed".
