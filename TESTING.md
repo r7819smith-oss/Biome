@@ -14,6 +14,19 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a8: Morph (not tested on the mini)
+
+1. Make a loop on layer 1 and let it play (Latch on). Hold **Shift** and press **Latch** (left column): the Latch button pulses white and the log says "Morph armed".
+2. Press a single pad in another row that has sound. The old loop should fade out and the new moment fade in together over about 3 seconds, on the same layer colour, and stay after you let go.
+3. Controls > Loops > **Morph time**: try 1 and 5 seconds. Try morphing a held loop (Shift + OK first) and a fossil.
+4. Press Shift + Latch twice to cancel. Latch on its own still works as before.
+5. Listen for a click, a dip in level during the morph, or anything shrill. DSP: `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`.
+Deploy, stop, restart (new branch):
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/sediment-loops-s4-17976214675026`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.3a7: moving loops (not tested on the mini)
 
 1. Make a loop (Latch on, hold a pad, tap another in the same row). Hold **Shift** and press **Reverse** (the left-column button): the log says "Layer 1 moves ping-pong". It should now run to the end and back with no seam. Press again for **wander** (the position drifts slowly about the loop), and again for forward.
