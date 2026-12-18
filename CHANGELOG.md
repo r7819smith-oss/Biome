@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.3a3
+- Roy's test of a2 (he actually ran 0.10.2a3: the deploy said the old BIOME was "still running after 15 s" and the restart started the old release; stop --force first). His feedback: the left-column Shift buttons were confusing and the two loop pads looked wrong (one still, one moving).
+- **Loop editing moved to the arrows.** Hold **Shift** while a loop plays: **left arrow** = loop start earlier (longer), **right arrow** = start later (shorter), **up arrow** = loop longer (end later), **down arrow** = shorter (end earlier), **OK** (Session) = Hold this loop. Done through `Sediment.intercept_shared`; only while Shift is held, a layer is playing and the Launchpad shows the playing view (not the Controls, Samples or Instruments pages). Without Shift the arrows navigate as before. The left column is back to its old jobs (the a2 Shift meanings are gone). The Launch Control buttons stay.
+- **A loop now lights its whole stretch.** Before, the held pad (older edge) drifted down with the sound while the second pad stayed fixed where it was pressed, which looked like a pad moving "continuously" and a pad standing still. Now every pad in the loop is lit dim in the layer's colour, its **start** (older end, left in the row) at full colour and its **end** (newer end) paler, and the whole thing travels down the grid as one piece as the sound ages.
+- Shift: a one-line hint is logged the first time Shift is held with a layer playing. Shift + pad (keep a fossil) is unchanged and covered by tests; it refuses a silent pad with a log line.
+- Tests: tests/test_sediment_loops.py (14).
+
 ## 0.10.3a2
 - Roy: loop editing on the Launchpad rather than the Launch Control. Every Launchpad Pro MK3 button was already taken, so the left column gets a second meaning while **Shift** (top-left corner) is held: Clear = **Hold this loop**, Latch = loop **start earlier**, Reverse = start **later**, Loop length = **end earlier**, Hold still = end **later**. Without Shift they do what they always did. The Launch Control buttons stay as well. Same step (8% of the loop) and glide as before; the finer step (2%) is still on the Launch Control Shift only, since the Launchpad's Shift is busy being the layer key.
 - Change: Shift used to keep the playing layer as a fossil the moment it was pressed. That would have made a fossil every time you used Shift to edit, so it now happens when Shift is let go **without** having been used for anything (Shift tapped alone). Shift + pad and Shift + fossil button are unchanged.

@@ -145,26 +145,44 @@ class LoopEditTests(unittest.TestCase):
         self.assertEqual(len(self.keeps()), 1)
         self.assertEqual(self.m.layers[0].hold_slot, 0)
 
-    def test_launchpad_shift_and_left_column_edit_the_loop(self):
+    def test_launchpad_shift_and_arrows_edit_the_loop(self):
         layer = self.loop_layer()
         span0 = layer.span_s
-        self.button("corner_top_left")
-        self.button("left_4")                   # Shift + Latch: start earlier
+        self.button("corner_top_left")          # Shift held
+        self.button("top_1")                    # Shift + left arrow: start earlier
         self.assertAlmostEqual(layer.span_s, span0 * 1.08, places=3)
-        self.button("left_5")                   # Shift + Reverse: start later
+        self.button("top_2")                    # Shift + right arrow: start later
         self.assertAlmostEqual(layer.span_s, span0 * 1.08 * 0.92, places=3)
-        self.button("left_6")                   # Shift + Loop length: end earlier
+        newer = layer.ago
+        self.button("left_2")                   # Shift + down arrow: shorter
         self.assertLess(layer.span_s, span0)
-        self.button("left_7")                   # Shift + Hold still: end later
-        self.assertFalse(self.m.latch)
-        self.assertFalse(self.m.reverse)
-        self.assertIsNone(self.m.still)
-        self.assertEqual(self.m.loop_beats, 0)
-        self.button("left_3")                   # Shift + Clear: Hold this loop
+        self.assertGreater(layer.ago, newer, "the end (newer edge) moved back")
+        shorter = layer.span_s
+        self.button("left_1")                   # Shift + up arrow: longer
+        self.assertGreater(layer.span_s, shorter)
+        self.button("top_3")                    # Shift + OK: Hold this loop
         self.button("corner_top_left", False)
         self.assertEqual(len(self.keeps()), 1, "one copy, and Shift itself kept nothing more")
         self.assertIsNotNone(layer.hold_slot)
-        self.assertFalse(self.m.clearing)
+        self.assertTrue(any("Shift held" in m for m in self.logged))
+
+    def test_arrows_without_shift_still_navigate(self):
+        layer = self.loop_layer()
+        span0 = layer.span_s
+        self.button("top_1")
+        self.button("left_1")
+        self.assertEqual(layer.span_s, span0)
+
+    def test_a_loop_lights_its_whole_stretch_and_travels_as_one(self):
+        layer = self.loop_layer()
+        before = dict(self.m._loop_pads(layer, self.clock()))
+        roles = list(before.values())
+        self.assertEqual(roles.count("start"), 1)
+        self.assertEqual(roles.count("end"), 1)
+        self.assertGreater(roles.count("inside"), 1)
+        self.clock.t += 15.0                    # fifteen seconds on: one row down, as one piece
+        after = dict(self.m._loop_pads(layer, self.clock()))
+        self.assertEqual(after, {(x, y + 1): r for (x, y), r in before.items()})
 
     def test_buttons_still_mean_themselves_without_shift(self):
         self.loop_layer()

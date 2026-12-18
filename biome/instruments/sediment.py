@@ -88,9 +88,9 @@ EDGE_GAP_S = 1.0               # an older handle stops this far short of the mem
 GLIDE_TAU_S = 0.3              # a handle edit glides: 95% of the way in about 0.9 s
 GLIDE_SEND_S = 0.05            # and is sent to the server at most this often
 HOLD_SWITCH_S = 0.4            # the copy is made on the server first; then the layer moves onto it
-#: Launchpad Pro: with Shift held, the left column's buttons edit the newest layer's loop.
-SHIFT_EDITS = {"clear": "hold_loop", "latch": "start_earlier", "reverse": "start_later",
-               "loop_length": "end_earlier", "hold_still": "end_later"}
+#: Launchpad Pro: with Shift held and a loop playing, the arrow buttons and OK edit it.
+SHIFT_ARROWS = {"nav_left": "start_earlier", "nav_right": "start_later",
+                "nav_up": "end_later", "nav_down": "end_earlier", "ok": "hold_loop"}
 LOOP_EDITS = ("start_earlier", "start_later", "end_earlier", "end_later", "hold_loop")
 SHAPING = ("sediment.erosion", "sediment.resample", "sediment.movement", "sediment.drift",
            "sediment.saturation", "sediment.diffusion")
@@ -181,6 +181,7 @@ class Sediment(Instrument):
         self._shift_down: float | None = None
         self._shift_used = False
         self._eroded_at = 0.0
+        self._shift_told = False                       # the Shift hint is logged once
         self._mod_used = False                         # Shift did something else while held
         self._glide_at = 0.0                           # SD-L1: when handle glides were last sent
 
@@ -652,14 +653,13 @@ class Sediment(Instrument):
             if pressed:
                 self._layer_button(action)
             return
-        if pressed and self.modifier and action in SHIFT_EDITS:
-            # SD-L1: with Shift held the left column edits the newest layer's loop
-            self._mod_used = True
-            self._edit_newest(SHIFT_EDITS[action])
-            return
         if action == "modifier":
             if pressed and not self.modifier:
                 self._mod_used = False
+                if self.layers and not self._shift_told:
+                    self._shift_told = True
+                    self.log("Shift held: arrows edit the loop (left/right start, up/down "
+                             "length), OK holds it, a pad keeps a fossil.")
             elif not pressed and self.modifier and not self._mod_used:
                 playing = [l for l in self.layers.values() if l.fossil is None]
                 if playing:                   # Shift tapped alone: keep what is sounding
@@ -727,6 +727,20 @@ class Sediment(Instrument):
 
 
     # Loop handles and Hold this loop (SD-L1) -----------------------------------------
+
+    def intercept_shared(self, action: str) -> bool:
+        """Launchpad Pro, Shift held and a loop playing (Roy, 2026-12-18): Shift + the arrows
+        edit the newest layer's loop (left: start earlier, right: start later, up: longer,
+        down: shorter) and Shift + OK holds it. Not on the Controls, Samples or Instruments
+        pages, where the arrows have their own jobs."""
+        edit = SHIFT_ARROWS.get(action)
+        nav = getattr(self.host, "nav", None)
+        if edit is None or not self.modifier or not self.layers or getattr(nav, "page", None) is not None \
+                or getattr(nav, "view", "picture") == "controls":
+            return False
+        self._mod_used = True
+        self._edit_newest(edit)
+        return True
 
     def _edit_newest(self, action: str) -> None:
         """Loop edits act on the layer played last (the newest press)."""
@@ -1152,15 +1166,46 @@ class Sediment(Instrument):
         now = self.clock()
         pulse = 0.65 + 0.35 * math.sin(now * 2 * math.pi * 2)   # BIOME's own pulse (R4)
         for layer in self.layers.values():
-            where = self._layer_pad(layer, now)
             k = pulse * (0.7 + 0.3 * layer.pressure)
             colour = tuple(int(c * k) // 2 for c in LAYER_COLOURS[layer.index])
-            if where is not None:
-                leds[driver.led_index("pad", *where)] = colour
-            if layer.end is not None and layer.end[0] == device:    # a loop's other end
-                leds[driver.led_index("pad", layer.end[1], layer.end[2])] = tuple(
-                    c * 2 // 3 for c in colour)
+            for where, role in self._loop_pads(layer, now):
+                if role == "inside":                       # the stretch between the two ends
+                    leds[driver.led_index("pad", *where)] = tuple(int(c * 0.35) for c in colour)
+                elif role == "end":                        # the newer end: paler
+                    leds[driver.led_index("pad", *where)] = tuple(
+                        min(127, c + (127 - c) // 2) for c in colour)
+                else:                                      # a single moment, or the start
+                    leds[driver.led_index("pad", *where)] = colour
         return leds
+
+    def _loop_pads(self, layer: Layer, now: float) -> list:
+        """The pads a layer lights, as ((x, y), role): a single moment is one pad; a loop
+        lights the whole stretch it plays, dim inside, its start (the older end, left in
+        the row) in the layer's colour and its end (the newer end) paler. All of it drifts
+        down the grid as the sound ages, so the loop is seen travelling as one piece."""
+        first = self._layer_pad(layer, now)
+        if first is None:
+            return []
+        length = self.params.value("sediment.length")
+        per_pad = length / ROWS / COLS
+        if layer.span_s <= per_pad * 1.5:
+            return [(first, "start")]
+        t = self.still if self.still is not None else now
+        newer = layer.ago + (t - layer.at)
+        older = newer + layer.span_s
+        out = {}
+        age = newer
+        while age < older:
+            pad = self._age_pad(age, length)
+            if pad is not None:
+                out[pad] = "inside"
+            age += per_pad / 2
+        end, start = self._age_pad(newer, length), self._age_pad(older - 1e-6, length)
+        if end is not None:
+            out[end] = "end"
+        if start is not None:
+            out[start] = "start"
+        return list(out.items())
 
     def visual_state(self) -> dict:
         length = self.params.value("sediment.length")

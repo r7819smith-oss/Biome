@@ -14,7 +14,17 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
-## 0.10.3a2: SEDIMENT loop editing on the Launchpad Pro (not tested on the mini)
+## 0.10.3a3: SEDIMENT loop editing with Shift + arrows (not tested on the mini)
+
+See the posted guide: make a loop (Duplicate on, hold a pad, tap another in the same row); the whole stretch lights (start full colour, end paler, between dim) and drifts down as one. Hold Shift: left/right arrow = start earlier/later, up/down = longer/shorter, OK = Hold this loop.
+Get it running (the mini kept the old release last time):
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+It must say "release ...v0.10.3a3-..." when it starts.
+
+## 0.10.3a2: SEDIMENT loop editing on the Launchpad Pro, left column (replaced by a3)
 
 Hold Shift (top-left corner) and use the left column: Clear = Hold this loop, Latch = start earlier, Reverse = start later, Loop length = end earlier, Hold still = end later. Shift tapped alone while a layer plays still keeps it as a fossil, now on release. Otherwise as 0.10.3a1 below (the Launch Control buttons still work).
 Deploy:
