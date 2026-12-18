@@ -429,6 +429,18 @@ class LoopEditTests(unittest.TestCase):
         self.m.save_state()
         self.assertTrue(any("still being saved" in m for m in self.logged))
 
+    def test_latch_starts_on_and_the_button_turns_it_off(self):
+        """0.10.3a12 (Roy: Latch is more likely wanted than not)."""
+        from biome.instruments.sediment import LATCH_DEFAULT
+        self.assertTrue(LATCH_DEFAULT)
+        self.m.latch = LATCH_DEFAULT            # as a new session starts
+        self.record(60)
+        self.press(4, 1)
+        self.release(4, 1)
+        self.assertTrue(len(self.m.layers) == 1 and self.m.latch, "keeps playing after the pad is let go")
+        self.button("left_4")                   # Latch off
+        self.assertFalse(self.m.latch)
+
     def test_shift_arrow_with_nothing_playing_says_why(self):
         self.button("corner_top_left")
         self.button("top_1")

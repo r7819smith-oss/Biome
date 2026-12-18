@@ -5,7 +5,7 @@
 SEDIMENT listens to the line input and keeps the last two minutes. The pad grid is that memory: the newest sound is at the top right, and it settles down the grid as it ages. A pad brings that moment back as a soft grain cloud.
 
 ## Make a loop
-1. Turn **Latch** (the Duplicate button) on, so what you press keeps playing.
+1. **Latch** (the Duplicate button) starts on, so what you press keeps playing until pressed again. Press the button once to turn it off (pads then stop when let go).
 2. Hold one pad and, still holding it, press another pad in the **same row**. Let go of both. That stretch repeats.
 3. The loop lights as one piece: its **start** (the older end, to the left in the row) in the layer's colour, its **end** a little paler, and the pads between dim. It drifts down the grid as the sound ages.
 

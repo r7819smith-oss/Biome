@@ -14,6 +14,9 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a12: Latch starts on (not tested on the mini)
+Start SEDIMENT: pads keep playing after release. Press Duplicate (Latch): it turns off and pads stop on release.
+
 ## 0.10.3a11: scene recall of held loops when SEDIMENT is an extra (not tested on the mini)
 
 As 0.10.3a10 below. Whichever role SEDIMENT has (front, background or one of the extras), a scene saved with a held loop should bring the loop back playing, with "Scenes keep what's alive" on. Check the log after saving and after recalling (`macmini.sh logs`): save should say "Scene saves SEDIMENT: layer 1 on fossil 1", recall "Scene recall: layer 1 plays fossil 1 again". If it still fails, send me those log lines.

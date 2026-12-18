@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.3a12
+- SEDIMENT: Latch now starts on (Roy: more likely wanted than not). Press the Latch (Duplicate) button to turn it off.
+
 ## 0.10.3a11
 - Roy's a10 test (confirmed running a10): the saved loop still did not come back on scene recall. **Cause found and reproduced in a test:** when SEDIMENT is one of the *extra* instruments (not the front or background one) and the scene keeps it playing, the scene player only glided its settings and loaded its sounds; it never gave it its living state, so the held loops saved in the scene were never restarted (MYCELIUM, ORBITAL and the others never hit this because a scene with something alive restarts them fresh, but SEDIMENT cannot run twice, so it is kept). A kept extra that cannot run twice is now given its saved state (with "Scenes keep what's alive" on). The a10 fix (a fossil loaded again was freed by the old one's delayed free) was a real second bug, and stays. The new test fails on a10 (0 layers back) and passes now.
 - **Log lines you asked for.** On save: "Scene saves SEDIMENT: layer 1 on fossil 1. Fossils in the scene: 1." (or which layers play the live memory and cannot be kept, or that a fossil is still being saved to the library). On recall: "Loading fossils 1 from the sample library.", "Scene recall: 1 SEDIMENT layer(s) to bring back (fossils 1); fossils now loaded: 1.", then "Scene recall: layer 1 plays fossil 1 again (loop 9.4 s)." or why not.

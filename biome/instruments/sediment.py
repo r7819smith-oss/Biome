@@ -87,6 +87,7 @@ MIN_LOOP_S = 0.25              # a nudged loop never gets shorter (a tiny loop b
 EDGE_GAP_S = 1.0               # an older handle stops this far short of the memory's wrap point
 GLIDE_TAU_S = 0.3              # a handle edit glides: 95% of the way in about 0.9 s
 GLIDE_SEND_S = 0.05            # and is sent to the server at most this often
+LATCH_DEFAULT = True           # Roy 2026-12-18: pads keep playing until pressed again, from the start
 RESTORE_WAIT_S = 6.0           # a scene waits this long for its fossils to load before dropping a layer
 HOLD_SWITCH_S = 0.4            # the copy is made on the server first; then the layer moves onto it
 #: Launchpad Pro: with Shift held and a loop playing, the arrow buttons and OK edit it.
@@ -174,7 +175,7 @@ class Sediment(Instrument):
         self.fossils: dict[int, Fossil] = {}           # by slot (SD-C)
         self.modifier = False                          # Shift (Pro MK3 top-left) held
         self.clearing = False                          # Clear held
-        self.latch = False
+        self.latch = LATCH_DEFAULT                     # 0.10.3a12 (Roy): Latch starts on; the button turns it off
         self.reverse = False
         self.loop_beats = 0
         self.still: float | None = None                # Hold still: when the map stopped
