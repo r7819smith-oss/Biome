@@ -14,6 +14,15 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a10: scene recall of fossils and held loops (not tested on the mini)
+
+Repeat step 4 of 0.10.3a9: hold a loop (Shift + OK) and play a fossil on a second layer. **Wait about 10 seconds** (the fossil is being saved to the sample library) and watch the log for "still being saved": if it appears, wait and save the scene again. System page: "Scenes keep what's alive" on. Save the scene (Shift + a right-hand scene button), stop everything, recall it: the fossils should be on their buttons **and sound**, and the layers should be playing again. Do it a few times, and also after switching to another instrument and back to SEDIMENT.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/sediment-loops-s4-17976214675026`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.3a9: fossils loop; loops in presets and scenes (not tested on the mini)
 
 1. Make a loop, then **Shift + OK** to hold it. A gold fossil button lights. Press Latch off or use Clear to stop the layer, then press the gold fossil button: it should replay the **loop** (not the longer copy), with its seam crossfaded.

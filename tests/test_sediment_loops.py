@@ -394,6 +394,41 @@ class LoopEditTests(unittest.TestCase):
         self.m.restore_state({"layers": [{"nonsense": True}, "x"]})
         self.tick()
 
+    def test_a_fossil_loaded_again_is_not_freed_after_it(self):
+        """0.10.3a10 (Roy: a scene's fossil showed on the buttons but did not play): forgetting a
+        fossil sends a delayed free of its buffers; a replacement loaded straight into the same
+        buffers was freed by it. A slot about to be loaded again must not be freed."""
+        class Lib:
+            user_folder = "/x"
+            def find(self, rel):
+                return type("S", (), {"seconds": 6.0, "path": f"/x/{rel}", "channels": 2})()
+        self.m.host.sample_library = Lib()
+        self.m.use_samples({"fossil_1": "Fossils/a.wav", "fossil_2": "Fossils/b.wav"})
+        self.engine.memory.clear()
+        self.m.use_samples({"fossil_1": "Fossils/a.wav", "fossil_1_loop": "0.1,0.5"})
+        frees = [m for m in self.engine.memory if m[0] == "free"]
+        self.assertEqual(frees, [("free", 82, 83)], "only the slot that is gone is freed")
+        self.assertEqual(self.m.fossils[0].loop, (0.1, 0.5))
+
+    def test_a_reload_keeps_the_loop_points(self):
+        class Lib:
+            user_folder = "/x"
+            def find(self, rel):
+                return type("S", (), {"seconds": 6.0, "path": f"/x/{rel}", "channels": 2})()
+        self.m.host.sample_library = Lib()
+        self.m.use_samples({"fossil_1": "Fossils/a.wav", "fossil_1_loop": "0.2,0.4"})
+        self.m._reload = True
+        self.tick()
+        self.assertEqual(self.m.fossils[0].loop, (0.2, 0.4))
+
+    def test_a_scene_saved_before_the_fossil_file_exists_says_so(self):
+        self.loop_layer()
+        self.lc("button_upper", 7)
+        self.glide(1.0)
+        self.assertIsNone(self.m.fossils[0].rel)
+        self.m.save_state()
+        self.assertTrue(any("still being saved" in m for m in self.logged))
+
     def test_shift_arrow_with_nothing_playing_says_why(self):
         self.button("corner_top_left")
         self.button("top_1")

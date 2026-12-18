@@ -1202,7 +1202,7 @@ class Sediment(Instrument):
                  "under the grid to play it.")
         return slot
 
-    def _forget_fossil(self, slot: int, quiet: bool = False) -> None:
+    def _forget_fossil(self, slot: int, quiet: bool = False, free: bool = True) -> None:
         fossil = self.fossils.pop(slot, None)
         if fossil is None:
             return
@@ -1211,7 +1211,7 @@ class Sediment(Instrument):
                 self._release(layer, quick=True)
             elif layer.kept == slot:
                 layer.kept = None
-        if self.engine is not None and hasattr(self.engine, "fossil_free"):
+        if free and self.engine is not None and hasattr(self.engine, "fossil_free"):
             self.engine.fossil_free(*fossil.bufs)
         if not quiet:
             self.log(f"Fossil {slot + 1} cleared." + (f" Its file stays in the sample library "
@@ -1223,7 +1223,9 @@ class Sediment(Instrument):
         if sample is None:
             self.log(f"Fossil {slot + 1} ({rel}) is not in the sample library any more.")
             return False
-        self.fossils[slot] = Fossil(slot, sample.seconds, rel)
+        old = self.fossils.get(slot)
+        self.fossils[slot] = Fossil(slot, sample.seconds, rel,
+                                    loop=old.loop if old is not None and old.rel == rel else None)
         if self._can_record() and hasattr(self.engine, "fossil_load"):
             self.engine.fossil_load(*buffers(slot), str(sample.path), sample.channels)
         return True
@@ -1311,7 +1313,9 @@ class Sediment(Instrument):
         if not wanted:
             return
         for slot in list(self.fossils):
-            self._forget_fossil(slot, quiet=True)
+            # a slot that is about to be loaded again is not freed: the free is sent for a quarter
+            # second later and would free the new sound too (0.10.3a10: a scene's fossil was silent)
+            self._forget_fossil(slot, quiet=True, free=slot not in wanted)
         for slot, rel in sorted(wanted.items()):
             if self._load_fossil(slot, rel) and slot in loops:
                 self.fossils[slot].loop = loops[slot]
@@ -1327,6 +1331,10 @@ class Sediment(Instrument):
             if slot is None:
                 continue
             start, span = layer.goal or (layer.cur_start, layer.cur_span)
+            fossil = self.fossils.get(slot)
+            if fossil is not None and not fossil.rel:
+                self.log(f"Fossil {slot + 1} is still being saved to the sample library, so this scene "
+                         "cannot remember it yet: save the scene again in a few seconds.")
             out.append({"layer": layer.index, "slot": slot, "start": round(start, 5),
                         "span": round(span, 5), "mode": layer.mode, "reverse": layer.reverse})
         return {"layers": out}
