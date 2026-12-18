@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.3a4
+- Roy's a3 test: the loop picture is clear, but Shift + arrows "just navigated". Cause not confirmed from the cloud (the tests pass with the real button path), so this build does two things. **Every Shift + arrow press now says in the log what happened:** when it cannot edit, the line says why: no layer playing (a loop stops when the pads are let go unless Latch / Duplicate is on, the most likely cause), or a page open. And the Shift hint is logged the first time Shift is held, whether or not a layer is playing, so the log proves Shift is seen. **Shift + arrows now also work while the screen is on its Controls view** (a3 refused there; the Shift arrows had no other job on that view).
+- Tests: tests/test_sediment_loops.py (16).
+
 ## 0.10.3a3
 - Roy's test of a2 (he actually ran 0.10.2a3: the deploy said the old BIOME was "still running after 15 s" and the restart started the old release; stop --force first). His feedback: the left-column Shift buttons were confusing and the two loop pads looked wrong (one still, one moving).
 - **Loop editing moved to the arrows.** Hold **Shift** while a loop plays: **left arrow** = loop start earlier (longer), **right arrow** = start later (shorter), **up arrow** = loop longer (end later), **down arrow** = shorter (end earlier), **OK** (Session) = Hold this loop. Done through `Sediment.intercept_shared`; only while Shift is held, a layer is playing and the Launchpad shows the playing view (not the Controls, Samples or Instruments pages). Without Shift the arrows navigate as before. The left column is back to its old jobs (the a2 Shift meanings are gone). The Launch Control buttons stay.

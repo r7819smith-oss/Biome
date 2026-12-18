@@ -14,6 +14,15 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a4: Shift + arrows, with log lines saying what happened (not tested on the mini)
+
+Turn **Latch (Duplicate)** on first, make a loop, then hold **Shift** and press the arrows. Then run `.worktrees/macmini/deploy/macmini/macmini.sh logs` and send the last lines containing "Shift".
+Deploy:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.3a3: SEDIMENT loop editing with Shift + arrows (not tested on the mini)
 
 See the posted guide: make a loop (Duplicate on, hold a pad, tap another in the same row); the whole stretch lights (start full colour, end paler, between dim) and drifts down as one. Hold Shift: left/right arrow = start earlier/later, up/down = longer/shorter, OK = Hold this loop.

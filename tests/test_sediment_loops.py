@@ -173,6 +173,21 @@ class LoopEditTests(unittest.TestCase):
         self.button("left_1")
         self.assertEqual(layer.span_s, span0)
 
+    def test_shift_arrow_with_nothing_playing_says_why(self):
+        self.button("corner_top_left")
+        self.button("top_1")
+        self.button("corner_top_left", False)
+        self.assertTrue(any("did not edit a loop" in m and "Latch" in m for m in self.logged))
+
+    def test_shift_arrows_also_work_on_the_controls_view(self):
+        layer = self.loop_layer()
+        self.s.nav.view = "controls"
+        span0 = layer.span_s
+        self.button("corner_top_left")
+        self.button("top_1")
+        self.button("corner_top_left", False)
+        self.assertGreater(layer.span_s, span0)
+
     def test_a_loop_lights_its_whole_stretch_and_travels_as_one(self):
         layer = self.loop_layer()
         before = dict(self.m._loop_pads(layer, self.clock()))

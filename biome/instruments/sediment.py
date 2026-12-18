@@ -656,7 +656,7 @@ class Sediment(Instrument):
         if action == "modifier":
             if pressed and not self.modifier:
                 self._mod_used = False
-                if self.layers and not self._shift_told:
+                if not self._shift_told:
                     self._shift_told = True
                     self.log("Shift held: arrows edit the loop (left/right start, up/down "
                              "length), OK holds it, a pad keeps a fossil.")
@@ -731,16 +731,25 @@ class Sediment(Instrument):
     def intercept_shared(self, action: str) -> bool:
         """Launchpad Pro, Shift held and a loop playing (Roy, 2026-12-18): Shift + the arrows
         edit the newest layer's loop (left: start earlier, right: start later, up: longer,
-        down: shorter) and Shift + OK holds it. Not on the Controls, Samples or Instruments
-        pages, where the arrows have their own jobs."""
+        down: shorter) and Shift + OK holds it. Not on the Samples, Presets or Instruments
+        pages, where Shift + arrow has its own jobs. Every Shift + arrow press says in the
+        log what it did, or why not (a3: Roy's Shift + arrows "just navigated")."""
         edit = SHIFT_ARROWS.get(action)
-        nav = getattr(self.host, "nav", None)
-        if edit is None or not self.modifier or not self.layers or getattr(nav, "page", None) is not None \
-                or getattr(nav, "view", "picture") == "controls":
+        if edit is None or not self.modifier:
             return False
-        self._mod_used = True
-        self._edit_newest(edit)
-        return True
+        nav = getattr(self.host, "nav", None)
+        page = getattr(nav, "page", None)
+        if page is not None:
+            why = f"the {page} page is open (press Back to return to playing)"
+        elif not self.layers:
+            why = ("no layer is playing: a loop stops when you let go of the pads unless "
+                   "Latch (Duplicate) is on, so turn Latch on first")
+        else:
+            self._mod_used = True
+            self._edit_newest(edit)
+            return True
+        self.log(f"Shift + {action.replace('nav_', '')} did not edit a loop: {why}.")
+        return False
 
     def _edit_newest(self, action: str) -> None:
         """Loop edits act on the layer played last (the newest press)."""
