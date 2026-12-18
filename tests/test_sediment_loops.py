@@ -282,6 +282,165 @@ class LoopEditTests(unittest.TestCase):
         self.assertAlmostEqual(last["tspeed"], 0.1, places=2)
         self.assertEqual(last["ldrift"], 0.6)
 
+    def test_shift_latch_then_a_pad_morphs_the_chosen_layer(self):
+        layer = self.loop_layer()
+        layer.latched = True
+        self.button("corner_top_left")
+        self.button("left_4")                   # Shift + Latch: arm Morph
+        self.button("corner_top_left", False)
+        self.assertTrue(self.m.morph_armed)
+        self.assertFalse(self.m.latch, "Latch itself did not change")
+        n_on = len(self.layers_on())
+        self.press(3, 2)                        # the next pad
+        self.assertFalse(self.m.morph_armed, "one pad only")
+        self.assertEqual(len(self.layers_on()), n_on + 1)
+        new = self.layers_on()[-1][3]
+        self.assertEqual(new["attack"], 3.0, "fades in over Morph time")
+        rel = [c for c in self.engine.calls if c[0] == "synth_release"][-1]
+        self.assertEqual(rel[2], 3.0, "the old one fades out over the same time")
+        self.assertEqual(self.m.sounding, 1, "still one layer")
+        self.assertEqual(self.m.layers[0].pad[1:], (3, 2))
+        self.assertTrue(self.m.layers[0].latched, "it stays after the pad is let go")
+        self.release(3, 2)
+        self.assertEqual(self.m.sounding, 1)
+        self.assertEqual(self.m.edit_layer, 0)
+
+    def test_morph_with_nothing_playing_cancels_and_arming_again_disarms(self):
+        self.record(60)
+        self.button("corner_top_left")
+        self.button("left_4")
+        self.button("corner_top_left", False)
+        self.press(3, 4)
+        self.assertTrue(any("Morph cancelled" in m for m in self.logged))
+        self.assertEqual(self.m.sounding, 0)
+        self.button("corner_top_left")
+        self.button("left_4")
+        self.button("left_4")
+        self.button("corner_top_left", False)
+        self.assertFalse(self.m.morph_armed)
+
+    def test_a_held_loop_is_a_fossil_that_replays_its_loop(self):
+        layer = self.loop_layer()
+        self.lc("button_upper", 7)
+        self.glide(1.0)
+        fossil = self.m.fossils[0]
+        self.assertIsNotNone(fossil.loop)
+        self.m.release_all()
+        self.button("track_select_1")           # play the fossil from its gold button
+        on = self.layers_on()[-1][3]
+        self.assertAlmostEqual(on["start"], fossil.loop[0], places=4)
+        self.assertAlmostEqual(on["span"], fossil.loop[1], places=4)
+        self.assertLess(on["span"], 1.0, "the loop, not the whole copy with its lead-in")
+
+    def test_shift_ok_on_a_fossil_stores_its_loop_points(self):
+        self.loop_layer()
+        self.lc("button_upper", 7)
+        self.glide(1.0)
+        self.m.release_all()
+        self.button("track_select_1")
+        self.button("corner_top_left")
+        self.button("top_2")                    # start later (inside the fossil)
+        self.glide(2.0)
+        self.button("top_3")                    # Shift + OK: store the loop points
+        self.button("corner_top_left", False)
+        fossil = self.m.fossils[0]
+        layer = self.m.layers[0]
+        self.assertAlmostEqual(fossil.loop[0], layer.cur_start, places=3)
+        self.assertTrue(any("will replay this loop" in m for m in self.logged))
+        choices = {}
+        fossil.rel = "Fossils/a.wav"
+        choices = self.m.sample_choices()
+        self.assertIn("fossil_1_loop", choices)
+
+    def test_loop_points_come_back_from_a_preset_or_scene(self):
+        from biome.instruments.sediment_fossils import Fossil
+        class Lib:
+            user_folder = "/x"
+            def find(self, rel):
+                return type("S", (), {"seconds": 12.0, "path": f"/x/{rel}", "channels": 2})()
+        self.m.host.sample_library = Lib()
+        self.m.use_samples({"fossil_3": "Fossils/a.wav", "fossil_3_loop": "0.25000,0.50000",
+                            "fossil_4": "Fossils/b.wav", "fossil_4_loop": "nonsense"})
+        self.assertEqual(self.m.fossils[2].loop, (0.25, 0.5))
+        self.assertIsNone(self.m.fossils[3].loop, "a bad value is ignored")
+        self.assertEqual(self.m.sample_choices()["fossil_3_loop"], "0.25000,0.50000")
+
+    def test_scene_state_brings_back_a_held_loop(self):
+        layer = self.loop_layer()
+        self.lc("button_upper", 7)
+        self.glide(1.0)
+        state = self.m.save_state()
+        self.assertEqual(len(state["layers"]), 1)
+        import json
+        json.dumps(state)
+        self.m.release_all()
+        self.assertEqual(self.m.sounding, 0)
+        self.m.restore_state(state)
+        self.tick()
+        self.assertEqual(self.m.sounding, 1)
+        on = self.layers_on()[-1][3]
+        self.assertEqual((on["bufl"], on["bufr"]), (80, 81))
+        self.assertAlmostEqual(on["start"], state["layers"][0]["start"], places=4)
+        self.assertTrue(self.m.layers[0].latched)
+
+    def test_scene_state_waits_for_its_fossil_then_gives_up(self):
+        self.m.restore_state({"layers": [{"layer": 0, "slot": 5, "start": 0.1, "span": 0.5}]})
+        self.tick()
+        self.assertEqual(self.m.sounding, 0)
+        self.assertEqual(len(self.m._restore), 1, "still waiting")
+        self.clock.t += 7.0
+        self.tick()
+        self.assertEqual(self.m._restore, [])
+        self.m.restore_state({"layers": [{"nonsense": True}, "x"]})
+        self.tick()
+
+    def test_a_fossil_loaded_again_is_not_freed_after_it(self):
+        """0.10.3a10 (Roy: a scene's fossil showed on the buttons but did not play): forgetting a
+        fossil sends a delayed free of its buffers; a replacement loaded straight into the same
+        buffers was freed by it. A slot about to be loaded again must not be freed."""
+        class Lib:
+            user_folder = "/x"
+            def find(self, rel):
+                return type("S", (), {"seconds": 6.0, "path": f"/x/{rel}", "channels": 2})()
+        self.m.host.sample_library = Lib()
+        self.m.use_samples({"fossil_1": "Fossils/a.wav", "fossil_2": "Fossils/b.wav"})
+        self.engine.memory.clear()
+        self.m.use_samples({"fossil_1": "Fossils/a.wav", "fossil_1_loop": "0.1,0.5"})
+        frees = [m for m in self.engine.memory if m[0] == "free"]
+        self.assertEqual(frees, [("free", 82, 83)], "only the slot that is gone is freed")
+        self.assertEqual(self.m.fossils[0].loop, (0.1, 0.5))
+
+    def test_a_reload_keeps_the_loop_points(self):
+        class Lib:
+            user_folder = "/x"
+            def find(self, rel):
+                return type("S", (), {"seconds": 6.0, "path": f"/x/{rel}", "channels": 2})()
+        self.m.host.sample_library = Lib()
+        self.m.use_samples({"fossil_1": "Fossils/a.wav", "fossil_1_loop": "0.2,0.4"})
+        self.m._reload = True
+        self.tick()
+        self.assertEqual(self.m.fossils[0].loop, (0.2, 0.4))
+
+    def test_a_scene_saved_before_the_fossil_file_exists_says_so(self):
+        self.loop_layer()
+        self.lc("button_upper", 7)
+        self.glide(1.0)
+        self.assertIsNone(self.m.fossils[0].rel)
+        self.m.save_state()
+        self.assertTrue(any("still being saved" in m for m in self.logged))
+
+    def test_latch_starts_on_and_the_button_turns_it_off(self):
+        """0.10.3a12 (Roy: Latch is more likely wanted than not)."""
+        from biome.instruments.sediment import LATCH_DEFAULT
+        self.assertTrue(LATCH_DEFAULT)
+        self.m.latch = LATCH_DEFAULT            # as a new session starts
+        self.record(60)
+        self.press(4, 1)
+        self.release(4, 1)
+        self.assertTrue(len(self.m.layers) == 1 and self.m.latch, "keeps playing after the pad is let go")
+        self.button("left_4")                   # Latch off
+        self.assertFalse(self.m.latch)
+
     def test_shift_arrow_with_nothing_playing_says_why(self):
         self.button("corner_top_left")
         self.button("top_1")

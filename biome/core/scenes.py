@@ -692,6 +692,11 @@ class ScenePlayer:
                     self.extra_glides[(type(inst).id, pid)] = (p, inst, p.normalized(), p.normalized(target), target)
             if item.get("samples"):
                 inst.use_samples(item["samples"])
+            # 0.10.3a11 (Roy: SEDIMENT's saved loop did not come back): an extra that stays playing and
+            # cannot run twice (SEDIMENT) was never given its living state, only its settings and sounds
+            if self.keep_alive and item.get("state") and getattr(type(inst), "has_living_state", True) \
+                    and not getattr(type(inst), "can_blend", False):
+                inst.restore_state(item["state"])
 
     def _plan_extra_starts(self, by_id: dict) -> None:
         """0.10.1a28 (Roy: scene recalls are what push the DSP): when each new extra starts. The first one

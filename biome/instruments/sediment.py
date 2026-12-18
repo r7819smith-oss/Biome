@@ -87,6 +87,8 @@ MIN_LOOP_S = 0.25              # a nudged loop never gets shorter (a tiny loop b
 EDGE_GAP_S = 1.0               # an older handle stops this far short of the memory's wrap point
 GLIDE_TAU_S = 0.3              # a handle edit glides: 95% of the way in about 0.9 s
 GLIDE_SEND_S = 0.05            # and is sent to the server at most this often
+LATCH_DEFAULT = True           # Roy 2026-12-18: pads keep playing until pressed again, from the start
+RESTORE_WAIT_S = 6.0           # a scene waits this long for its fossils to load before dropping a layer
 HOLD_SWITCH_S = 0.4            # the copy is made on the server first; then the layer moves onto it
 #: Launchpad Pro: with Shift held and a loop playing, the arrow buttons and OK edit it.
 SHIFT_ARROWS = {"nav_left": "start_earlier", "nav_right": "start_later",
@@ -173,7 +175,7 @@ class Sediment(Instrument):
         self.fossils: dict[int, Fossil] = {}           # by slot (SD-C)
         self.modifier = False                          # Shift (Pro MK3 top-left) held
         self.clearing = False                          # Clear held
-        self.latch = False
+        self.latch = LATCH_DEFAULT                     # 0.10.3a12 (Roy): Latch starts on; the button turns it off
         self.reverse = False
         self.loop_beats = 0
         self.still: float | None = None                # Hold still: when the map stopped
@@ -188,6 +190,9 @@ class Sediment(Instrument):
         self._shift_used = False
         self._eroded_at = 0.0
         self._shift_told = False                       # the Shift hint is logged once
+        self._restore: list = []                       # SD-L4: layers a scene is bringing back
+        self._restore_until = 0.0
+        self.morph_armed = False                       # SD-L4: Shift + Latch, then a pad
         self.default_mode = 0                          # SD-L3: new loops start in the last mode chosen
         self.edit_layer: int | None = None             # chosen with Shift + Clear; None = newest
         self._mod_used = False                         # Shift did something else while held
@@ -226,6 +231,7 @@ class Sediment(Instrument):
             # slow wandering of the read position inside it
             Parameter("sediment.loop_speed", "Loop speed", 0.02, 2.0, 1.0, curve="exp", unit="x"),
             Parameter("sediment.loop_drift", "Loop drift", 0.0, 1.0, 0.0),
+            Parameter("sediment.morph_time", "Morph time", 1.0, 5.0, 3.0, curve="exp", unit="s"),
             Parameter("sediment.snap", "Snap to tempo", 0.0, 1.0, 0.0, step=1.0, labels=("Off", "On")),
             Parameter("sediment.erosion", "Erosion", 0.0, 1.0, 0.0),
             Parameter("sediment.resample", "Resample", 0.0, 0.7, 0.0),
@@ -247,7 +253,7 @@ class Sediment(Instrument):
                                     "sediment.fossil_level", "sediment.tempo"))]
         groups.append(("Shaping", None, SHAPING))
         groups.append(("Loops", None, ("sediment.crossfade", "sediment.loop_speed",
-                                       "sediment.loop_drift", "sediment.snap")))
+                                       "sediment.loop_drift", "sediment.morph_time", "sediment.snap")))
         for n in range(1, LAYERS + 1):
             groups.append((f"Layer {n}", LAYER_COLOURS[n - 1],
                            tuple(f"sediment.{k}_{n}" for k in ("level", "speed", "size", "scatter",
@@ -360,6 +366,8 @@ class Sediment(Instrument):
             self._reload_fossils()
         self._fossil_events()
         self._glide_and_hold(now)
+        if self._restore and self._active and self._can_record():
+            self._restore_layers(now)
         if self.layers and now - self._eroded_at >= ERODE_EVERY_S:
             self._eroded_at = now                # older and older: wear follows (SD-D)
             if self.params.value("sediment.erosion") > 0:
@@ -518,6 +526,13 @@ class Sediment(Instrument):
                         and l.pad[2] == event.y]
                 if held:
                     self._loop(max(held, key=lambda l: l.at), key, event.x, event.y)
+                elif self.morph_armed:
+                    self.morph_armed = False
+                    target = self._target()
+                    if target is None:
+                        self.log("Morph cancelled: nothing is playing to morph.")
+                    else:
+                        self._press(key, event.x, event.y, velocity, morph=target)
                 else:
                     self._press(key, event.x, event.y, velocity)
         elif event.kind == "release":
@@ -539,7 +554,7 @@ class Sediment(Instrument):
         self._release(quietest, quick=True)
         return quietest.index
 
-    def _press(self, key: tuple, x: int, y: int, velocity: float) -> None:
+    def _press(self, key: tuple, x: int, y: int, velocity: float, morph: Layer | None = None) -> None:
         if self.node is None or self._frame is None:
             return                            # nothing recorded yet
         ago, span = self._pad_slice(x, y)
@@ -555,9 +570,31 @@ class Sediment(Instrument):
         sr = self._sr()
         frames = self._memory_frames()
         start = ((self._now_frame() - (ago + span) * sr) / frames) % 1.0
+        if morph is not None:                 # SD-L4 Morph: the new moment takes the old one's place
+            self._morph_into(morph, key, ago, span, velocity, start, span * sr / frames)
+            return
         index = self._take_layer()
         layer = Layer(index, None, key, ago, self.clock(), span, velocity, reverse=self.reverse)
         self._start(layer, MEMORY_BUFFER, MEMORY_BUFFER - 1, start, span * sr / frames)
+
+    def _morph_into(self, old: Layer, key: tuple, ago: float, span: float, velocity: float,
+                    start: float, span_frac: float) -> None:
+        """Morph: the old layer fades out over Morph time while a new one, on the same layer
+        number (so the same colour, level and knobs), fades in over the same time at the new
+        moment. Two layers sound together while it happens; nothing is cut or stepped."""
+        t = self.params.value("sediment.morph_time")
+        index = old.index
+        del self.layers[index]
+        if old.node is not None and self.engine is not None:
+            self.engine.synth_release(old.node, t)
+            self._bound_fading(old.node, t)
+        layer = Layer(index, None, key, ago, self.clock(), span, velocity, reverse=old.reverse,
+                      latched=True)
+        self._start(layer, MEMORY_BUFFER, MEMORY_BUFFER - 1, start, span_frac, attack=t)
+        layer.mode = old.mode                  # it moves the way the old one did
+        self.engine.synth_set(layer.node, {"mode": layer.mode})
+        self.edit_layer = index                # and stays the chosen one
+        self.log(f"Layer {index + 1} morphs to the new moment over {t:g} s.")
 
     def _press_fossil(self, slot: int) -> None:
         fossil = self.fossils.get(slot)
@@ -565,18 +602,22 @@ class Sediment(Instrument):
             self.log(f"Fossil {slot + 1} is empty: hold Shift and press a pad to keep a moment.")
             return
         loop = self._loop_s()
+        first = 0.0
         span = min(1.0, loop / fossil.seconds) if loop and fossil.seconds > 0 else 1.0
+        if fossil.loop is not None and not loop:       # a fossil replays the loop it was stored with
+            first, span = fossil.loop
         index = self._take_layer()
         layer = Layer(index, None, ("fossil", slot), 0.0, self.clock(), fossil.seconds * span,
                       FOSSIL_VELOCITY, fossil=slot, reverse=self.reverse)
-        self._start(layer, *fossil.bufs, 0.0, span)
+        self._start(layer, *fossil.bufs, first, span)
 
-    def _start(self, layer: Layer, bufl: int, bufr: int, start: float, span: float) -> None:
+    def _start(self, layer: Layer, bufl: int, bufr: int, start: float, span: float,
+               attack: float = 0.02) -> None:
         layer.mode = self.default_mode
         args = self._layer_args(layer)
         args.update({"bufl": bufl, "bufr": bufr, "start": start, "span": span,
                      "pan": (layer.index - 1.5) * 0.25,
-                     "attack": 0.02, "release": self.params.value("sediment.release")})
+                     "attack": attack, "release": self.params.value("sediment.release")})
         layer.node = self.engine.synth_on("biome_sed_layer", args)
         layer.cur_start, layer.cur_span = start, span
         self.layers[layer.index] = layer
@@ -715,6 +756,12 @@ class Sediment(Instrument):
                             self._release(layer)
         elif not pressed:
             return
+        elif action == "latch" and self.modifier:
+            self._mod_used = True                  # Shift + Latch: arm Morph for the next pad
+            self.morph_armed = not self.morph_armed
+            self.log("Morph armed: press a pad and the chosen layer glides to that moment over "
+                     f"{self.params.value('sediment.morph_time'):g} s." if self.morph_armed
+                     else "Morph off.")
         elif action == "latch":
             self.latch = not self.latch
             if not self.latch:                 # let go of what no hand is holding
@@ -927,6 +974,7 @@ class Sediment(Instrument):
                 lead = min(layer.hold_lead, total)
                 layer.cur_start, layer.cur_span = lead / total, min(1.0 - lead / total, layer.span_s / total)
                 layer.span_s = layer.cur_span * total
+                fossil.loop = (layer.cur_start, layer.cur_span)       # the fossil replays this loop
                 self.engine.synth_set(layer.node, {"bufl": fossil.bufs[0], "bufr": fossil.bufs[1],
                                                    "start": layer.cur_start, "span": layer.cur_span})
                 self.log(f"Layer {layer.index + 1} now plays its own copy (fossil "
@@ -952,8 +1000,14 @@ class Sediment(Instrument):
         """Hold this loop: copy it out of the memory into a fossil slot (at most 30 s), keep
         it playing after the pad is let go, and move the layer onto the copy once it is made.
         The memory can wrap over the original; the copy stays (and is saved like any fossil)."""
-        if layer.fossil is not None:
-            self.log(f"Layer {layer.index + 1} already plays a fossil, which is kept.")
+        if layer.fossil is not None or layer.held:
+            slot = layer.fossil if layer.fossil is not None else layer.hold_slot
+            fossil = self.fossils.get(slot)
+            if fossil is not None:                 # Shift + OK on a fossil: store its loop points
+                start, span = layer.goal or (layer.cur_start, layer.cur_span)
+                fossil.loop = (round(start, 5), round(span, 5))
+                self.log(f"Fossil {slot + 1} will replay this loop ({span * fossil.seconds:.2f} s) "
+                         "whenever it is played.")
             return
         if layer.hold_slot is not None:
             self.log(f"Layer {layer.index + 1} is already held (fossil {layer.hold_slot + 1}).")
@@ -1064,6 +1118,9 @@ class Sediment(Instrument):
             return colour if self.modifier else dim(colour)
         if action == "clear":
             return colour if self.clearing else dim(colour)
+        if action == "latch" and self.morph_armed:
+            k = 0.65 + 0.35 * math.sin(self.clock() * 2 * math.pi * 3)
+            return tuple(int(c * k) for c in (127, 127, 127))      # armed: pulses white
         if action in ("latch", "reverse", "hold_still"):
             on = {"latch": self.latch, "reverse": self.reverse,
                   "hold_still": self.still is not None}[action]
@@ -1146,7 +1203,7 @@ class Sediment(Instrument):
                  "under the grid to play it.")
         return slot
 
-    def _forget_fossil(self, slot: int, quiet: bool = False) -> None:
+    def _forget_fossil(self, slot: int, quiet: bool = False, free: bool = True) -> None:
         fossil = self.fossils.pop(slot, None)
         if fossil is None:
             return
@@ -1155,7 +1212,7 @@ class Sediment(Instrument):
                 self._release(layer, quick=True)
             elif layer.kept == slot:
                 layer.kept = None
-        if self.engine is not None and hasattr(self.engine, "fossil_free"):
+        if free and self.engine is not None and hasattr(self.engine, "fossil_free"):
             self.engine.fossil_free(*fossil.bufs)
         if not quiet:
             self.log(f"Fossil {slot + 1} cleared." + (f" Its file stays in the sample library "
@@ -1167,7 +1224,9 @@ class Sediment(Instrument):
         if sample is None:
             self.log(f"Fossil {slot + 1} ({rel}) is not in the sample library any more.")
             return False
-        self.fossils[slot] = Fossil(slot, sample.seconds, rel)
+        old = self.fossils.get(slot)
+        self.fossils[slot] = Fossil(slot, sample.seconds, rel,
+                                    loop=old.loop if old is not None and old.rel == rel else None)
         if self._can_record() and hasattr(self.engine, "fossil_load"):
             self.engine.fossil_load(*buffers(slot), str(sample.path), sample.channels)
         return True
@@ -1228,22 +1287,106 @@ class Sediment(Instrument):
     # Presets: fossils are files in the sample library, saved like chosen sounds ------
 
     def sample_choices(self) -> dict:
-        return {f"fossil_{s + 1}": f.rel for s, f in sorted(self.fossils.items()) if f.rel}
+        out = {}
+        for s, f in sorted(self.fossils.items()):
+            if f.rel:
+                out[f"fossil_{s + 1}"] = f.rel
+                if f.loop is not None:               # SD-L4: and the loop it replays
+                    out[f"fossil_{s + 1}_loop"] = f"{f.loop[0]:.5f},{f.loop[1]:.5f}"
+        return out
 
     def use_samples(self, choices: dict) -> None:
         """A preset with fossils brings back its own set; one without leaves them as
         they are."""
-        wanted = {}
+        wanted, loops = {}, {}
         for k, v in (choices or {}).items():
             tail = str(k).rsplit("_", 1)[-1]
             if str(k).startswith("fossil_") and tail.isdigit() and 1 <= int(tail) <= FOSSILS and v:
                 wanted[int(tail) - 1] = str(v)
+            elif str(k).startswith("fossil_") and str(k).endswith("_loop") and v:
+                n = str(k)[len("fossil_"):-len("_loop")]
+                try:
+                    a, b = (float(x) for x in str(v).split(","))
+                except ValueError:
+                    continue
+                if n.isdigit() and 1 <= int(n) <= FOSSILS and 0 <= a < 1 and 0 < b <= 1:
+                    loops[int(n) - 1] = (a, b)
         if not wanted:
+            if choices and any(str(k).startswith("fossil_") for k in choices):
+                self.log("Scene or preset fossils could not be read (bad entries ignored).")
             return
+        self.log("Loading fossils " + ", ".join(str(s + 1) for s in sorted(wanted)) + " from the sample library.")
         for slot in list(self.fossils):
-            self._forget_fossil(slot, quiet=True)
+            # a slot that is about to be loaded again is not freed: the free is sent for a quarter
+            # second later and would free the new sound too (0.10.3a10: a scene's fossil was silent)
+            self._forget_fossil(slot, quiet=True, free=slot not in wanted)
         for slot, rel in sorted(wanted.items()):
-            self._load_fossil(slot, rel)
+            if self._load_fossil(slot, rel) and slot in loops:
+                self.fossils[slot].loop = loops[slot]
+
+    # Scenes (SD-L4): the layers playing a fossil or a held loop come back with their loop points
+
+    def save_state(self) -> dict:
+        """Layers reading a fossil or a held copy: their fossil, loop points, how they move.
+        Loops over the live memory are not saved: the memory they read is gone by then."""
+        out, live = [], []
+        for layer in self.layers.values():
+            slot = layer.fossil if layer.fossil is not None else (layer.hold_slot if layer.held else None)
+            if slot is None:
+                live.append(layer.index + 1)
+                continue
+            start, span = layer.goal or (layer.cur_start, layer.cur_span)
+            fossil = self.fossils.get(slot)
+            if fossil is not None and not fossil.rel:
+                self.log(f"Fossil {slot + 1} is still being saved to the sample library, so this scene "
+                         "cannot remember it yet: save the scene again in a few seconds.")
+            out.append({"layer": layer.index, "slot": slot, "start": round(start, 5),
+                        "span": round(span, 5), "mode": layer.mode, "reverse": layer.reverse})
+        saved = ", ".join(f"layer {x['layer'] + 1} on fossil {x['slot'] + 1}" for x in out)
+        self.log("Scene saves SEDIMENT: " + (saved or "no layer playing a fossil or a held loop") + "."
+                 + (f" Layer{'s' if len(live) > 1 else ''} {', '.join(map(str, live))} "
+                    "play the live memory, which a scene cannot keep: hold them first (Shift + OK)."
+                    if live else "")
+                 + f" Fossils in the scene: {', '.join(str(s + 1) for s, f in sorted(self.fossils.items()) if f.rel) or 'none'}.")
+        return {"layers": out}
+
+    def restore_state(self, state: dict) -> None:
+        """Replace what is playing with the saved fossil layers, once the fossils are loaded."""
+        self.release_all()
+        self._restore = [dict(x) for x in (state or {}).get("layers", []) if isinstance(x, dict)]
+        self._restore_until = self.clock() + RESTORE_WAIT_S
+        self.log(f"Scene recall: {len(self._restore)} SEDIMENT layer(s) to bring back"
+                 + (f" (fossils {', '.join(str(int(x.get('slot', -1)) + 1) for x in self._restore)})"
+                    if self._restore else " (the scene holds none: it was saved with no layer playing a fossil or a held loop)")
+                 + f"; fossils now loaded: {', '.join(str(s + 1) for s in sorted(self.fossils)) or 'none'}.")
+
+    def _restore_layers(self, now: float) -> None:
+        pending, self._restore = self._restore, []
+        for item in pending:
+            try:
+                slot, index = int(item["slot"]), int(item.get("layer", 0))
+                start, span = float(item["start"]), float(item["span"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            fossil = self.fossils.get(slot)
+            if fossil is None:
+                if now < self._restore_until:
+                    self._restore.append(item)       # its file may still be loading
+                else:
+                    self.log(f"Scene recall: fossil {slot + 1} never loaded, so layer {index + 1} "
+                             "was not brought back.")
+                continue
+            if not (0 <= index < LAYERS and 0 <= slot < FOSSILS) or index in self.layers \
+                    or not (0 <= start < 1 and 0 < span <= 1):
+                continue
+            layer = Layer(index, None, ("fossil", slot), 0.0, now, fossil.seconds * span,
+                          FOSSIL_VELOCITY, fossil=slot, reverse=bool(item.get("reverse")), latched=True)
+            self._start(layer, *fossil.bufs, start, span)
+            self.log(f"Scene recall: layer {index + 1} plays fossil {slot + 1} again "
+                     f"(loop {span * fossil.seconds:.2f} s).")
+            layer.mode = int(item.get("mode", 0)) % len(LOOP_MODES)
+            self.engine.synth_set(layer.node, {"mode": layer.mode})
+        self.edit_layer = None
 
     def _layer_pad(self, layer: Layer, now: float) -> tuple | None:
         """Where that moment is on the grid now (it settles down as it ages). With Hold

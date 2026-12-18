@@ -78,6 +78,7 @@ class SedimentTests(unittest.TestCase):
         for e in self.midi.drain():
             self.s.handle(e)
         self.m = self.s.instrument
+        self.m.latch = False       # (0.10.3a12: Latch starts on; these tests are about pads that stop on release)
         self.s.tick()
 
     def tick(self):

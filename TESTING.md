@@ -14,6 +14,53 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a12: Latch starts on (not tested on the mini)
+Start SEDIMENT: pads keep playing after release. Press Duplicate (Latch): it turns off and pads stop on release.
+
+## 0.10.3a11: scene recall of held loops when SEDIMENT is an extra (not tested on the mini)
+
+As 0.10.3a10 below. Whichever role SEDIMENT has (front, background or one of the extras), a scene saved with a held loop should bring the loop back playing, with "Scenes keep what's alive" on. Check the log after saving and after recalling (`macmini.sh logs`): save should say "Scene saves SEDIMENT: layer 1 on fossil 1", recall "Scene recall: layer 1 plays fossil 1 again". If it still fails, send me those log lines.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/sediment-loops-s4-17976214675026`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
+## 0.10.3a10: scene recall of fossils and held loops (not tested on the mini)
+
+Repeat step 4 of 0.10.3a9: hold a loop (Shift + OK) and play a fossil on a second layer. **Wait about 10 seconds** (the fossil is being saved to the sample library) and watch the log for "still being saved": if it appears, wait and save the scene again. System page: "Scenes keep what's alive" on. Save the scene (Shift + a right-hand scene button), stop everything, recall it: the fossils should be on their buttons **and sound**, and the layers should be playing again. Do it a few times, and also after switching to another instrument and back to SEDIMENT.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/sediment-loops-s4-17976214675026`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
+## 0.10.3a9: fossils loop; loops in presets and scenes (not tested on the mini)
+
+1. Make a loop, then **Shift + OK** to hold it. A gold fossil button lights. Press Latch off or use Clear to stop the layer, then press the gold fossil button: it should replay the **loop** (not the longer copy), with its seam crossfaded.
+2. With the fossil playing, hold Shift and press the **left/right/up/down arrows** to reshape it, then **Shift + OK**: the log says "Fossil 1 will replay this loop". Stop it and press its gold button again: it should play the reshaped loop.
+3. Save a preset (Presets page) with those fossils. Change something, then recall the preset: the fossils should replay the same loops.
+4. Scene: play a held loop and a fossil on two layers, set the System page's "Scenes keep what's alive" on, and save a scene (Shift + a right-hand scene button). Stop everything, then recall it: the two layers should come back with the same loops and way of moving. (Loops over the live memory do not come back: Hold them first.)
+5. Listen for any click or jump when layers come back, and check the DSP in the diagnostics report after scene recalls.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/sediment-loops-s4-17976214675026`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
+## 0.10.3a8: Morph (not tested on the mini)
+
+1. Make a loop on layer 1 and let it play (Latch on). Hold **Shift** and press **Latch** (left column): the Latch button pulses white and the log says "Morph armed".
+2. Press a single pad in another row that has sound. The old loop should fade out and the new moment fade in together over about 3 seconds, on the same layer colour, and stay after you let go.
+3. Controls > Loops > **Morph time**: try 1 and 5 seconds. Try morphing a held loop (Shift + OK first) and a fossil.
+4. Press Shift + Latch twice to cancel. Latch on its own still works as before.
+5. Listen for a click, a dip in level during the morph, or anything shrill. DSP: `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`.
+Deploy, stop, restart (new branch):
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/sediment-loops-s4-17976214675026`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.3a7: moving loops (not tested on the mini)
 
 1. Make a loop (Latch on, hold a pad, tap another in the same row). Hold **Shift** and press **Reverse** (the left-column button): the log says "Layer 1 moves ping-pong". It should now run to the end and back with no seam. Press again for **wander** (the position drifts slowly about the loop), and again for forward.

@@ -41,6 +41,7 @@ class Fossil:
     parts: tuple = ()          # the server's two mono files, until joined
     written: set = field(default_factory=set)
     state: str = "ready"       # ready, saving, failed
+    loop: tuple | None = None  # SD-L4: (start, span) as fractions of the fossil: the loop it replays
 
     @property
     def bufs(self) -> tuple:
