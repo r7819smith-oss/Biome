@@ -50,6 +50,8 @@
     "fx.reverb_size": 0.7,
     "fx.delay_time": 0.75,
     "fx.delay_feedback": 0.5,
-    "sediment.crossfade": 0.2
+    "sediment.crossfade": 0.2,
+    "sediment.loop_speed": 1.0,
+    "sediment.loop_drift": 0.0
   }
 }

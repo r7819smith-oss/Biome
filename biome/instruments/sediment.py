@@ -91,6 +91,10 @@ HOLD_SWITCH_S = 0.4            # the copy is made on the server first; then the 
 #: Launchpad Pro: with Shift held and a loop playing, the arrow buttons and OK edit it.
 SHIFT_ARROWS = {"nav_left": "start_earlier", "nav_right": "start_later",
                 "nav_up": "end_later", "nav_down": "end_earlier", "ok": "hold_loop"}
+LOOP_MODES = ("forward", "ping-pong", "wander")
+MODE_TEXT = ("the play point runs through the loop and starts again",
+             "the play point goes to the end and back, with no seam",
+             "the play point wanders about the loop on slow noise")
 LOOP_EDITS = ("start_earlier", "start_later", "end_earlier", "end_later", "hold_loop")
 SHAPING = ("sediment.erosion", "sediment.resample", "sediment.movement", "sediment.drift",
            "sediment.saturation", "sediment.diffusion")
@@ -135,6 +139,7 @@ class Layer:
     hold_at: float = 0.0       # when to switch the layer over to that copy
     held: bool = False         # the layer now reads the copy, not the memory
     kept: int | None = None    # a fossil Shift kept from this layer, if its loop is unchanged
+    mode: int = 0              # SD-L3: 0 forward, 1 ping-pong, 2 wander (how the play point moves)
     hold_lead: float = 0.0     # seconds of the sound before the loop's start kept in the copy (crossfade)
 
 
@@ -183,6 +188,7 @@ class Sediment(Instrument):
         self._shift_used = False
         self._eroded_at = 0.0
         self._shift_told = False                       # the Shift hint is logged once
+        self.default_mode = 0                          # SD-L3: new loops start in the last mode chosen
         self.edit_layer: int | None = None             # chosen with Shift + Clear; None = newest
         self._mod_used = False                         # Shift did something else while held
         self._glide_at = 0.0                           # SD-L1: when handle glides were last sent
@@ -216,6 +222,10 @@ class Sediment(Instrument):
             # SD-L2: the seam of a loop blends into the sound just before its start; Snap puts
             # handle steps and Half/Double on quarter beats of the Tempo
             Parameter("sediment.crossfade", "Loop crossfade", 0.0, 0.5, 0.2),
+            # SD-L3: how fast the play point travels through a loop (the pitch stays), and a
+            # slow wandering of the read position inside it
+            Parameter("sediment.loop_speed", "Loop speed", 0.02, 2.0, 1.0, curve="exp", unit="x"),
+            Parameter("sediment.loop_drift", "Loop drift", 0.0, 1.0, 0.0),
             Parameter("sediment.snap", "Snap to tempo", 0.0, 1.0, 0.0, step=1.0, labels=("Off", "On")),
             Parameter("sediment.erosion", "Erosion", 0.0, 1.0, 0.0),
             Parameter("sediment.resample", "Resample", 0.0, 0.7, 0.0),
@@ -234,9 +244,10 @@ class Sediment(Instrument):
     def control_groups(self) -> tuple:
         groups = [("Memory", None, ("sediment.memory_in", "sediment.source", "sediment.length",
                                     "sediment.release",
-                                    "sediment.fossil_level", "sediment.tempo",
-                                    "sediment.crossfade", "sediment.snap"))]
+                                    "sediment.fossil_level", "sediment.tempo"))]
         groups.append(("Shaping", None, SHAPING))
+        groups.append(("Loops", None, ("sediment.crossfade", "sediment.loop_speed",
+                                       "sediment.loop_drift", "sediment.snap")))
         for n in range(1, LAYERS + 1):
             groups.append((f"Layer {n}", LAYER_COLOURS[n - 1],
                            tuple(f"sediment.{k}_{n}" for k in ("level", "speed", "size", "scatter",
@@ -414,7 +425,8 @@ class Sediment(Instrument):
                 self.engine.synth_set(layer.node, self._layer_args(layer))
         elif pid == "sediment.resample" and self.node is not None and self.engine is not None:
             self.engine.memory_set(self.node, {"resample": self.params.value(pid)})
-        elif pid in SHAPING or pid == "sediment.crossfade":
+        elif pid in SHAPING or pid in ("sediment.crossfade", "sediment.loop_speed",
+                                        "sediment.loop_drift"):
             for layer in self.layers.values():
                 self.engine.synth_set(layer.node, self._layer_args(layer))
         elif pid == "sediment.fossil_level":
@@ -475,7 +487,8 @@ class Sediment(Instrument):
                 "width": v(f"sediment.width_{n}"), "erode": self._erode(layer),
                 "move": v("sediment.movement"), "drift": v("sediment.drift"),
                 "sat": v("sediment.saturation"), "diffuse": v("sediment.diffusion"),
-                "xfade": v("sediment.crossfade")}
+                "xfade": v("sediment.crossfade"), "mode": layer.mode,
+                "tspeed": v("sediment.loop_speed"), "ldrift": v("sediment.loop_drift")}
 
     def _erode(self, layer: Layer) -> float:
         """How worn a layer's moment is: Erosion times its age over Memory length.
@@ -559,6 +572,7 @@ class Sediment(Instrument):
         self._start(layer, *fossil.bufs, 0.0, span)
 
     def _start(self, layer: Layer, bufl: int, bufr: int, start: float, span: float) -> None:
+        layer.mode = self.default_mode
         args = self._layer_args(layer)
         args.update({"bufl": bufl, "bufr": bufr, "start": start, "span": span,
                      "pan": (layer.index - 1.5) * 0.25,
@@ -709,6 +723,9 @@ class Sediment(Instrument):
                         self._release(layer)
             self.log("Latch on: pads keep playing until pressed again." if self.latch
                      else "Latch off.")
+        elif action == "reverse" and self.modifier:
+            self._mod_used = True                  # Shift + Reverse: how the chosen loop moves
+            self._cycle_mode()
         elif action == "reverse":
             self.reverse = not self.reverse
             self.log("Reverse: the next presses play backwards." if self.reverse
@@ -787,6 +804,19 @@ class Sediment(Instrument):
         names = ("teal", "pink", "violet", "green")
         self.log(f"Editing layer {nxt + 1} ({names[nxt]}): its loop is brighter on the pads."
                  if len(order) > 1 else f"Only layer {nxt + 1} is playing: Shift + arrows edit it.")
+
+    def _cycle_mode(self) -> None:
+        """Shift + Reverse: the chosen loop goes forward, then ping-pong, then wanders; loops
+        made afterwards start in that mode."""
+        layer = self._target()
+        mode = ((layer.mode if layer is not None else self.default_mode) + 1) % len(LOOP_MODES)
+        self.default_mode = mode
+        if layer is None:
+            self.log(f"New loops will move {LOOP_MODES[mode]}: {MODE_TEXT[mode]}.")
+            return
+        layer.mode = mode
+        self.engine.synth_set(layer.node, {"mode": mode})
+        self.log(f"Layer {layer.index + 1} moves {LOOP_MODES[mode]}: {MODE_TEXT[mode]}.")
 
     def _edit_newest(self, action: str) -> None:
         """Loop edits act on the chosen layer, or the one played last."""

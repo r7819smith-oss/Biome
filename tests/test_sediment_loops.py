@@ -253,6 +253,35 @@ class LoopEditTests(unittest.TestCase):
         self.s.set_from_screen("sediment.crossfade", 0.0)
         self.assertEqual(self.sets()[-1]["xfade"], 0.0, "0 is the old hard seam")
 
+    def test_shift_reverse_cycles_how_the_loop_moves(self):
+        layer = self.loop_layer()
+        self.assertEqual(layer.mode, 0)
+        self.button("corner_top_left")
+        self.button("left_5")                   # Shift + Reverse: ping-pong
+        self.assertEqual((layer.mode, self.sets()[-1]["mode"]), (1, 1))
+        self.button("left_5")                   # wander
+        self.assertEqual(layer.mode, 2)
+        self.button("left_5")                   # and round to forward
+        self.assertEqual(layer.mode, 0)
+        self.button("left_5")
+        self.button("corner_top_left", False)
+        self.assertFalse(self.m.reverse, "Reverse itself did not change")
+        self.assertTrue(any("ping-pong" in m for m in self.logged))
+        self.press(2, 3)                        # the next loop starts in the mode last chosen
+        self.release(2, 3)
+        self.assertEqual(self.layers_on()[-1][3]["mode"], 1)
+
+    def test_loop_speed_and_drift_reach_the_layers_and_default_to_the_old_sound(self):
+        self.record(60)
+        self.press(3, 1)
+        args = self.layers_on()[-1][3]
+        self.assertEqual((args["tspeed"], args["ldrift"], args["mode"]), (1.0, 0.0, 0))
+        self.s.set_from_screen("sediment.loop_speed", 0.1)
+        self.s.set_from_screen("sediment.loop_drift", 0.6)
+        last = self.sets()[-1]
+        self.assertAlmostEqual(last["tspeed"], 0.1, places=2)
+        self.assertEqual(last["ldrift"], 0.6)
+
     def test_shift_arrow_with_nothing_playing_says_why(self):
         self.button("corner_top_left")
         self.button("top_1")

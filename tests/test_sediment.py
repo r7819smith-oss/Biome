@@ -295,7 +295,7 @@ class PlayingTests(SedimentTests):
         self.m.engine_replaced()
         self.assertEqual(self.m.sounding, 0, "forgotten with the old server")
         labels = [g[0] for g in self.m.control_groups()]
-        self.assertEqual(labels, ["Memory", "Shaping", "Layer 1", "Layer 2", "Layer 3",
+        self.assertEqual(labels, ["Memory", "Shaping", "Loops", "Layer 1", "Layer 2", "Layer 3",
                                   "Layer 4", "Space"])
 
 
@@ -770,6 +770,13 @@ class RealServerTests(unittest.TestCase):
                                 ("tone, crossfade", {"start": 0.5 / MEMORY_S, "span": 1.5 / MEMORY_S,
                                                      "amp": 0.25, "xfade": 0.5, "density": 40,
                                                      "scatter": 0.3}),
+                                ("tone, ping-pong", {"start": 0.5 / MEMORY_S, "span": 1.5 / MEMORY_S,
+                                                     "amp": 0.25, "mode": 1, "density": 40,
+                                                     "scatter": 0.3}),
+                                ("tone, wander slow drift", {"start": 0.5 / MEMORY_S,
+                                                             "span": 1.5 / MEMORY_S, "amp": 0.25,
+                                                             "mode": 2, "tspeed": 0.02,
+                                                             "ldrift": 1.0, "xfade": 0.5}),
                                 ("silence", {"start": 0.05 / MEMORY_S, "span": 0.4 / MEMORY_S,
                                              "amp": 0.25, "scatter": 0.0})):
                 layer = engine.synth_on("biome_sed_layer", dict(base, **extra))
