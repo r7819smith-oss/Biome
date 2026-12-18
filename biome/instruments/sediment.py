@@ -182,6 +182,7 @@ class Sediment(Instrument):
         self._shift_used = False
         self._eroded_at = 0.0
         self._shift_told = False                       # the Shift hint is logged once
+        self.edit_layer: int | None = None             # chosen with Shift + Clear; None = newest
         self._mod_used = False                         # Shift did something else while held
         self._glide_at = 0.0                           # SD-L1: when handle glides were last sent
 
@@ -558,6 +559,7 @@ class Sediment(Instrument):
         layer.node = self.engine.synth_on("biome_sed_layer", args)
         layer.cur_start, layer.cur_span = start, span
         self.layers[layer.index] = layer
+        self.edit_layer = None                   # a new layer is the one edited, until another is chosen
 
     def _loop(self, layer: Layer, key: tuple, x: int, y: int) -> None:
         """Hold one pad and press another in the same row: loop the stretch between them."""
@@ -659,12 +661,15 @@ class Sediment(Instrument):
                 if not self._shift_told:
                     self._shift_told = True
                     self.log("Shift held: arrows edit the loop (left/right start, up/down "
-                             "length), OK holds it, a pad keeps a fossil.")
+                             "length), OK holds it, Clear chooses which loop, a pad keeps a fossil.")
             elif not pressed and self.modifier and not self._mod_used:
                 playing = [l for l in self.layers.values() if l.fossil is None]
                 if playing:                   # Shift tapped alone: keep what is sounding
                     self._keep_layer(max(playing, key=lambda l: l.at))
             self.modifier = pressed
+        elif action == "clear" and pressed and self.modifier:
+            self._mod_used = True                  # Shift + Clear: choose which loop is edited
+            self._select_next()
         elif action == "clear":
             self.clearing = pressed
         elif action.startswith("fossil_"):
@@ -751,12 +756,30 @@ class Sediment(Instrument):
         self.log(f"Shift + {action.replace('nav_', '')} did not edit a loop: {why}.")
         return False
 
+    def _target(self) -> Layer | None:
+        """The layer loop edits act on: the one chosen with Shift + Clear, else the newest."""
+        chosen = self.layers.get(self.edit_layer) if self.edit_layer is not None else None
+        return chosen or (max(self.layers.values(), key=lambda l: l.at) if self.layers else None)
+
+    def _select_next(self) -> None:
+        """Shift + Clear: edit the next playing layer (by layer number, wrapping)."""
+        if not self.layers:
+            self.log("Nothing is playing: no loop to choose.")
+            return
+        order = sorted(self.layers)
+        now = self._target().index
+        nxt = order[(order.index(now) + 1) % len(order)]
+        self.edit_layer = nxt
+        names = ("teal", "pink", "violet", "green")
+        self.log(f"Editing layer {nxt + 1} ({names[nxt]}): its loop is brighter on the pads."
+                 if len(order) > 1 else f"Only layer {nxt + 1} is playing: Shift + arrows edit it.")
+
     def _edit_newest(self, action: str) -> None:
-        """Loop edits act on the layer played last (the newest press)."""
+        """Loop edits act on the chosen layer, or the one played last."""
         if not self.layers:
             self.log("Nothing is playing: press a pad, then edit its loop.")
             return
-        layer = max(self.layers.values(), key=lambda l: l.at)
+        layer = self._target()
         if action == "hold_loop":
             self._hold_loop(layer)
         else:
@@ -1174,12 +1197,14 @@ class Sediment(Instrument):
                 leds[driver.led_index("pad", x, y)] = (r // 2, g // 2, b // 2)   # 0-127
         now = self.clock()
         pulse = 0.65 + 0.35 * math.sin(now * 2 * math.pi * 2)   # BIOME's own pulse (R4)
+        target = self._target() if len(self.layers) > 1 else None
         for layer in self.layers.values():
             k = pulse * (0.7 + 0.3 * layer.pressure)
             colour = tuple(int(c * k) // 2 for c in LAYER_COLOURS[layer.index])
+            inside = 0.75 if layer is target else (0.2 if target is not None else 0.35)
             for where, role in self._loop_pads(layer, now):
                 if role == "inside":                       # the stretch between the two ends
-                    leds[driver.led_index("pad", *where)] = tuple(int(c * 0.35) for c in colour)
+                    leds[driver.led_index("pad", *where)] = tuple(int(c * inside) for c in colour)
                 elif role == "end":                        # the newer end: paler
                     leds[driver.led_index("pad", *where)] = tuple(
                         min(127, c + (127 - c) // 2) for c in colour)

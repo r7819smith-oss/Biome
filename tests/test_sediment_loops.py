@@ -173,6 +173,35 @@ class LoopEditTests(unittest.TestCase):
         self.button("left_1")
         self.assertEqual(layer.span_s, span0)
 
+    def test_shift_clear_chooses_which_loop_is_edited(self):
+        self.record(90)
+        self.button("left_4")                   # Latch on, so the loops keep playing
+        for y in (1, 3):
+            self.press(2, y)
+            self.press(5, y)
+            self.release(5, y)
+            self.release(2, y)
+            self.clock.t += 1.0
+        self.assertEqual(sorted(self.m.layers), [0, 1])
+        newest = self.m.layers[1]
+        first = self.m.layers[0]
+        spans = (first.span_s, newest.span_s)
+        self.button("corner_top_left")
+        self.button("top_1")                    # edits the newest by default
+        self.assertGreater(newest.span_s, spans[1])
+        self.assertEqual(first.span_s, spans[0])
+        self.button("left_3")                   # Shift + Clear: the next layer (wraps to 1)
+        self.assertTrue(any("Editing layer 1" in m for m in self.logged))
+        self.assertFalse(self.m.clearing)
+        self.button("top_1")
+        self.assertGreater(first.span_s, spans[0])
+        self.button("left_3")                   # and back to layer 2
+        self.button("corner_top_left", False)
+        self.assertEqual(self.m.edit_layer, 1)
+        self.press(2, 5)                        # a new layer is edited from then on
+        self.release(2, 5)
+        self.assertIsNone(self.m.edit_layer)
+
     def test_shift_arrow_with_nothing_playing_says_why(self):
         self.button("corner_top_left")
         self.button("top_1")

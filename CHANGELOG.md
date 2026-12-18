@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.3a5
+- Roy's a4 test: Shift + arrows work (log shows edits on layers 1 to 3); but there was no way to choose which loop is edited (it was always the one played last). **Shift + Clear chooses the next playing layer** (layer 1, 2, 3, 4, then round again). The chosen loop's pads are drawn brighter (the other loops dim) whenever more than one layer plays, and the log says "Editing layer 2 (pink)". A newly started layer becomes the edited one again until you choose another. Only the Shift + Clear combination changed; Clear alone (hold + pad stops a layer) is unchanged.
+- Tests: tests/test_sediment_loops.py (17).
+
 ## 0.10.3a4
 - Roy's a3 test: the loop picture is clear, but Shift + arrows "just navigated". Cause not confirmed from the cloud (the tests pass with the real button path), so this build does two things. **Every Shift + arrow press now says in the log what happened:** when it cannot edit, the line says why: no layer playing (a loop stops when the pads are let go unless Latch / Duplicate is on, the most likely cause), or a page open. And the Shift hint is logged the first time Shift is held, whether or not a layer is playing, so the log proves Shift is seen. **Shift + arrows now also work while the screen is on its Controls view** (a3 refused there; the Shift arrows had no other job on that view).
 - Tests: tests/test_sediment_loops.py (16).
