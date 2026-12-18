@@ -30,14 +30,23 @@
 //     backwards) and fades in, so at the seam the loop is already reading the sound that
 //     leads into its start. The total number of grains stays the same, so the level does
 //     too. 0 gives the old hard seam.
+// SD-L3 moving loops (all slow, never stepped):
+//   mode: 0 forward, 1 ping-pong (the play point goes to the end and back, no seam), 2
+//     wander (the play point drifts about the loop on slow noise, a cycle of about 20 s).
+//     Changing it moves where new grains read from; the grains already sounding finish.
+//   tspeed: 0.02-2, how fast the play point travels through the loop, apart from `speed`
+//     (which is pitch and travel together): slow, the same notes smear into a drone.
+//     Smoothed over a second.
+//   ldrift: 0-1, a slow wandering of the read position inside the loop (a cycle of about
+//     25 s, up to 15% of the loop at 1), so a held loop evolves rather than repeating.
 // At most 48 grains at once per channel. Writes to the private mix bus only; every
 // value clamped and smoothed, like the other BIOME synths.
 SynthDef(\biome_sed_layer, { |out = 0, fb_bus = 1000, gate = 1, bufl = 0, bufr = 0, start = 0,
 		span = 0.01, speed = 1, dir = 1, grain = 0.15, scatter = 0.2, density = 10, amp = 0.05,
 		pan = 0, attack = 0.03, release = 1.5, erode = 0, tone = 0.5, width = 1, move = 0,
-		drift = 0, sat = 0, diffuse = 0, xfade = 0|
+		drift = 0, sat = 0, diffuse = 0, xfade = 0, mode = 0, tspeed = 1, ldrift = 0|
 	var sp, dr, dur, dens, sc, trig, travel, pos, frames, gpan, l, r, m, s, sig, env, overlap,
-		er, tn, wd, mv, df, st, g, ap, rate, xf, sd, rel, fwd, dist, zone, xx, pa, pb, pos2, trig2, u;
+		er, tn, wd, mv, df, st, g, ap, rate, xf, sd, rel, fwd, dist, zone, xx, pa, pb, pos2, trig2, u, ts, ld, md, q, wander, tri;
 	er = Lag.kr(erode.clip(0, 1), 0.5);
 	tn = Lag.kr(tone.clip(0, 1), 0.1);
 	wd = Lag.kr(width.clip(0, 1), 0.1);
@@ -53,9 +62,16 @@ SynthDef(\biome_sed_layer, { |out = 0, fb_bus = 1000, gate = 1, bufl = 0, bufr =
 	frames = BufFrames.kr(bufl).max(1);
 	trig = Impulse.kr(dens) + (Dust.kr(dens * sc) * (sc > 0.05));
 	trig = CoinGate.kr(1 - (er * 0.7), trig);
-	travel = Phasor.kr(0, rate * BufSampleRate.kr(bufl) / frames / ControlRate.ir
-		/ span.clip(0.0001, 1), 0, 1);
-	pos = (start + (travel * span.clip(0.0001, 1))
+	ts = Lag.kr(tspeed.clip(0.02, 2), 1.0);
+	ld = Lag.kr(ldrift.clip(0, 1), 1.0);
+	md = mode.clip(0, 2).round;
+	travel = Phasor.kr(0, rate * ts * (1 - ((md > 0.5) * (md < 1.5) * 0.5)) * BufSampleRate.kr(bufl)
+		/ frames / ControlRate.ir / span.clip(0.0001, 1), 0, 1);
+	tri = 1 - ((2 * travel) - 1).abs;
+	wander = 0.5 + (0.45 * LFNoise1.kr(0.05 * ts * sp.abs.max(0.25)));
+	q = Select.kr(md, [travel, tri, wander]);
+	q = (q + (LFNoise1.kr(0.04) * ld * 0.15)).wrap(0, 1);
+	pos = (start + (q * span.clip(0.0001, 1))
 		+ (TRand.kr(-1, 1, trig) * sc.squared * span.clip(0.0001, 1) * 2)).wrap(0, 1);
 	gpan = TRand.kr(sc.neg * 0.7, sc * 0.7, trig);
 	xf = Lag.kr(xfade.clip(0, 0.5), 0.5);

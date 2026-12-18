@@ -14,6 +14,19 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a7: moving loops (not tested on the mini)
+
+1. Make a loop (Latch on, hold a pad, tap another in the same row). Hold **Shift** and press **Reverse** (the left-column button): the log says "Layer 1 moves ping-pong". It should now run to the end and back with no seam. Press again for **wander** (the position drifts slowly about the loop), and again for forward.
+2. **Loop speed** (Controls > Loops): turn it down to 0.1 or lower. The same sound should crawl and smear into a drone while the pitch stays. Back to 1 is the old speed. Listen for anything shrill or thin at slow speeds; if so, turn the layer's Tone down.
+3. **Loop drift** (Controls > Loops): turn it up slowly with a held loop. The loop should slowly evolve, a cycle of tens of seconds, never jump.
+4. Try the combination: wander, loop speed 0.2, drift 0.5, crossfade 0.3 on a held loop (Shift + OK) and leave it for a few minutes.
+5. Listen for any shrill moment, whine, click or jump, and check the DSP: `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt` with four layers moving.
+Deploy, stop, restart (new branch name):
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/sediment-loops-s3-179760403320085`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.3a6: seamless loops, musical lengths, Half/Double, Snap (not tested on the mini)
 
 1. Make a loop (Latch on, hold a pad, tap another in the same row). On Controls > Memory set **Loop crossfade** to 0 (old hard seam), then to 0.2 and 0.5. Listen at the point where the loop wraps: it should get smoother, with no bump or tick, at the cost of a slightly blurred seam. Try it with something rhythmic and with a held note.
