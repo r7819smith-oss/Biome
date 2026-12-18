@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.10.4a1
+- **MYCELIUM warmth, stage 1 (MY-T1; Roy approved the proposal depth/mycelium-warmth-stage1.md).** New **Warmth** setting (0 to 1, MYCELIUM Controls, Sound tab; saved in MYCELIUM presets, 0 in all seven factory presets). **At 0 the sound is the same as before** (offline check: Mist identical, Bloom and Drone within about 0.5 dB on average). At 1:
+  - **Bloom:** partials fade out above about 5 kHz (the top ones weigh less), the three close notes of the dense cluster beat at no more than about 0.35, 0.7 and 1 Hz whatever the note, a quiet sub-octave and soft fifth below sit under it, then a soft low-pass (5 kHz) and 35 Hz high-pass.
+  - **Drone:** the two-octave-up shimmer partial gives way to a soft octave, the beating partner never beats faster than 0.5 Hz, a quiet detuned low hum is added, a 10 to 30 s swell is added, same soft low-pass and high-pass.
+  - **Mist:** the band cannot narrow below a floor that rises with pitch (less whistle), same soft low-pass and high-pass (Air becomes haze).
+  - Changes glide over 2 s. No new voices; sine count rises by two or three in Bloom and one or two in Drone.
+- Offline check (my own, not how it sounds): at Warmth 1, energy above 2 kHz fell, for example Bloom at 880 Hz from 20% to 1.6%, nothing above 5 kHz in Bloom or Drone, Mist above 5 kHz from 21% to 0.2% at 1.76 kHz. Level is 0.5 to 3 dB lower at Warmth 1.
+- Tests: test_mycelium (Warmth default 0, reaches Drone, Mist and Bloom only, changes reach playing synths); presets include the new setting.
+
 ## 0.10.3a12
 - SEDIMENT: Latch now starts on (Roy: more likely wanted than not). Press the Latch (Duplicate) button to turn it off.
 

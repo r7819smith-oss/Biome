@@ -219,6 +219,9 @@ class Mycelium(Instrument):
             Parameter("mycelium.key", "Key", 0, 11, 2, step=1, labels=KEY_NAMES),
             Parameter("mycelium.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1,
                       labels=SCALE_NAMES),
+            # Warmth (0.10.4 MY-T1, Roy's tone principle): softens Bloom, Drone and Mist;
+            # 0 is exactly the earlier sound.
+            Parameter("mycelium.warmth", "Warmth", 0.0, 1.0, 0.0),
             # Interactions (2C)
             Parameter("mycelium.spread", "Spread", 0.0, 1.0, 0.7),
             Parameter("mycelium.mutation", "Mutation", 0.0, 1.0, 0.3),
@@ -543,7 +546,7 @@ class Mycelium(Instrument):
                       "mycelium.harmony", "mycelium.buildup")
     MOVES_CONTROLS = ("mycelium.movement", "mycelium.movement_on", "mycelium.contest",
                       "mycelium.contest_on")
-    SOUND_CONTROLS = ("mycelium.key", "mycelium.scale", "mycelium.tempo", "fx.delay",
+    SOUND_CONTROLS = ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.tempo", "fx.delay",
                       "fx.delay_time", "fx.delay_feedback", "fx.reverb", "fx.reverb_size",
                       "master.volume")
 
@@ -728,7 +731,7 @@ class Mycelium(Instrument):
             if not self.needs_sound(species):        # freed once its grains have faded
                 self.sounds[species].let_go()
             self.log(f"{SPECIES_NAMES[species]}: {'grains of ' + self.sounds[species].rel if on else 'synth'}")
-        if pid in ("mycelium.key", "mycelium.scale", "mycelium.pluck_density",
+        if pid in ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.pluck_density",
                    "mycelium.tempo", "mycelium.pulse_chaos") or \
                 pid.startswith(self.PER_SPECIES):
             self._resend = True

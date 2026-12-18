@@ -198,6 +198,8 @@ class SpeciesVoices:
             return values
         if name in ("drone", "mist", "bloom", "wanderer"):   # Motion (2G); Wanderer drift (SG-E)
             values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
+        if name in ("drone", "mist", "bloom"):           # Warmth (0.10.4 MY-T1)
+            values["warm"] = round(self._opt("mycelium.warmth", 0.0), 3)
         for key, _, _ in CHARACTER.get(name, ()):        # each voice's own controls (0.4.2)
             values[SYNTH_ARG.get(key, key)] = round(p(f"mycelium.{key}_{name}"), 3)
         if name == "wanderer":                           # its pitch scatter, as in grains

@@ -482,6 +482,27 @@ class SoundTests(unittest.TestCase):
                 for scale in range(4):
                     self.assertLessEqual(pitch_hz(x, y, 11, scale), 2000.0)
 
+    def test_warmth_reaches_drone_mist_and_bloom_only(self):
+        """0.10.4 MY-T1: Warmth defaults to 0 (the old sound), goes to the three softened voices
+        and to no other, and a change reaches playing organisms."""
+        from biome.instruments.mycelium import SPECIES
+        self.assertEqual(self.s.params.value("mycelium.warmth"), 0.0)
+        self.assertIn("mycelium.warmth", type(self.m).SOUND_CONTROLS)
+        for i, name in enumerate(SPECIES):
+            self.s.set_from_screen("mycelium.species", i)
+            self.tap(i, 7 - (i % 4))
+        self.advance(0.5)
+        started = {c[2]: c[3] for c in self.engine.of("synth_on")}
+        for synth in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
+            self.assertEqual(started[synth]["warm"], 0.0, synth)
+        self.s.set_from_screen("mycelium.warmth", 0.8)
+        self.advance(1.0)
+        updates = [c for c in self.engine.calls if "warm" in str(c[-1])]
+        self.assertTrue(updates, "a Warmth change reaches the playing synths")
+        for synth, args in started.items():
+            if synth not in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
+                self.assertNotIn("warm", args, synth)
+
     def test_each_organism_gets_a_synth_of_its_species(self):
         self.tap(0, 7)
         self.s.set_from_screen("mycelium.species", 2)
