@@ -282,6 +282,43 @@ class LoopEditTests(unittest.TestCase):
         self.assertAlmostEqual(last["tspeed"], 0.1, places=2)
         self.assertEqual(last["ldrift"], 0.6)
 
+    def test_shift_latch_then_a_pad_morphs_the_chosen_layer(self):
+        layer = self.loop_layer()
+        layer.latched = True
+        self.button("corner_top_left")
+        self.button("left_4")                   # Shift + Latch: arm Morph
+        self.button("corner_top_left", False)
+        self.assertTrue(self.m.morph_armed)
+        self.assertFalse(self.m.latch, "Latch itself did not change")
+        n_on = len(self.layers_on())
+        self.press(3, 2)                        # the next pad
+        self.assertFalse(self.m.morph_armed, "one pad only")
+        self.assertEqual(len(self.layers_on()), n_on + 1)
+        new = self.layers_on()[-1][3]
+        self.assertEqual(new["attack"], 3.0, "fades in over Morph time")
+        rel = [c for c in self.engine.calls if c[0] == "synth_release"][-1]
+        self.assertEqual(rel[2], 3.0, "the old one fades out over the same time")
+        self.assertEqual(self.m.sounding, 1, "still one layer")
+        self.assertEqual(self.m.layers[0].pad[1:], (3, 2))
+        self.assertTrue(self.m.layers[0].latched, "it stays after the pad is let go")
+        self.release(3, 2)
+        self.assertEqual(self.m.sounding, 1)
+        self.assertEqual(self.m.edit_layer, 0)
+
+    def test_morph_with_nothing_playing_cancels_and_arming_again_disarms(self):
+        self.record(60)
+        self.button("corner_top_left")
+        self.button("left_4")
+        self.button("corner_top_left", False)
+        self.press(3, 4)
+        self.assertTrue(any("Morph cancelled" in m for m in self.logged))
+        self.assertEqual(self.m.sounding, 0)
+        self.button("corner_top_left")
+        self.button("left_4")
+        self.button("left_4")
+        self.button("corner_top_left", False)
+        self.assertFalse(self.m.morph_armed)
+
     def test_shift_arrow_with_nothing_playing_says_why(self):
         self.button("corner_top_left")
         self.button("top_1")

@@ -188,6 +188,7 @@ class Sediment(Instrument):
         self._shift_used = False
         self._eroded_at = 0.0
         self._shift_told = False                       # the Shift hint is logged once
+        self.morph_armed = False                       # SD-L4: Shift + Latch, then a pad
         self.default_mode = 0                          # SD-L3: new loops start in the last mode chosen
         self.edit_layer: int | None = None             # chosen with Shift + Clear; None = newest
         self._mod_used = False                         # Shift did something else while held
@@ -226,6 +227,7 @@ class Sediment(Instrument):
             # slow wandering of the read position inside it
             Parameter("sediment.loop_speed", "Loop speed", 0.02, 2.0, 1.0, curve="exp", unit="x"),
             Parameter("sediment.loop_drift", "Loop drift", 0.0, 1.0, 0.0),
+            Parameter("sediment.morph_time", "Morph time", 1.0, 5.0, 3.0, curve="exp", unit="s"),
             Parameter("sediment.snap", "Snap to tempo", 0.0, 1.0, 0.0, step=1.0, labels=("Off", "On")),
             Parameter("sediment.erosion", "Erosion", 0.0, 1.0, 0.0),
             Parameter("sediment.resample", "Resample", 0.0, 0.7, 0.0),
@@ -247,7 +249,7 @@ class Sediment(Instrument):
                                     "sediment.fossil_level", "sediment.tempo"))]
         groups.append(("Shaping", None, SHAPING))
         groups.append(("Loops", None, ("sediment.crossfade", "sediment.loop_speed",
-                                       "sediment.loop_drift", "sediment.snap")))
+                                       "sediment.loop_drift", "sediment.morph_time", "sediment.snap")))
         for n in range(1, LAYERS + 1):
             groups.append((f"Layer {n}", LAYER_COLOURS[n - 1],
                            tuple(f"sediment.{k}_{n}" for k in ("level", "speed", "size", "scatter",
@@ -518,6 +520,13 @@ class Sediment(Instrument):
                         and l.pad[2] == event.y]
                 if held:
                     self._loop(max(held, key=lambda l: l.at), key, event.x, event.y)
+                elif self.morph_armed:
+                    self.morph_armed = False
+                    target = self._target()
+                    if target is None:
+                        self.log("Morph cancelled: nothing is playing to morph.")
+                    else:
+                        self._press(key, event.x, event.y, velocity, morph=target)
                 else:
                     self._press(key, event.x, event.y, velocity)
         elif event.kind == "release":
@@ -539,7 +548,7 @@ class Sediment(Instrument):
         self._release(quietest, quick=True)
         return quietest.index
 
-    def _press(self, key: tuple, x: int, y: int, velocity: float) -> None:
+    def _press(self, key: tuple, x: int, y: int, velocity: float, morph: Layer | None = None) -> None:
         if self.node is None or self._frame is None:
             return                            # nothing recorded yet
         ago, span = self._pad_slice(x, y)
@@ -555,9 +564,31 @@ class Sediment(Instrument):
         sr = self._sr()
         frames = self._memory_frames()
         start = ((self._now_frame() - (ago + span) * sr) / frames) % 1.0
+        if morph is not None:                 # SD-L4 Morph: the new moment takes the old one's place
+            self._morph_into(morph, key, ago, span, velocity, start, span * sr / frames)
+            return
         index = self._take_layer()
         layer = Layer(index, None, key, ago, self.clock(), span, velocity, reverse=self.reverse)
         self._start(layer, MEMORY_BUFFER, MEMORY_BUFFER - 1, start, span * sr / frames)
+
+    def _morph_into(self, old: Layer, key: tuple, ago: float, span: float, velocity: float,
+                    start: float, span_frac: float) -> None:
+        """Morph: the old layer fades out over Morph time while a new one, on the same layer
+        number (so the same colour, level and knobs), fades in over the same time at the new
+        moment. Two layers sound together while it happens; nothing is cut or stepped."""
+        t = self.params.value("sediment.morph_time")
+        index = old.index
+        del self.layers[index]
+        if old.node is not None and self.engine is not None:
+            self.engine.synth_release(old.node, t)
+            self._bound_fading(old.node, t)
+        layer = Layer(index, None, key, ago, self.clock(), span, velocity, reverse=old.reverse,
+                      latched=True)
+        self._start(layer, MEMORY_BUFFER, MEMORY_BUFFER - 1, start, span_frac, attack=t)
+        layer.mode = old.mode                  # it moves the way the old one did
+        self.engine.synth_set(layer.node, {"mode": layer.mode})
+        self.edit_layer = index                # and stays the chosen one
+        self.log(f"Layer {index + 1} morphs to the new moment over {t:g} s.")
 
     def _press_fossil(self, slot: int) -> None:
         fossil = self.fossils.get(slot)
@@ -571,12 +602,13 @@ class Sediment(Instrument):
                       FOSSIL_VELOCITY, fossil=slot, reverse=self.reverse)
         self._start(layer, *fossil.bufs, 0.0, span)
 
-    def _start(self, layer: Layer, bufl: int, bufr: int, start: float, span: float) -> None:
+    def _start(self, layer: Layer, bufl: int, bufr: int, start: float, span: float,
+               attack: float = 0.02) -> None:
         layer.mode = self.default_mode
         args = self._layer_args(layer)
         args.update({"bufl": bufl, "bufr": bufr, "start": start, "span": span,
                      "pan": (layer.index - 1.5) * 0.25,
-                     "attack": 0.02, "release": self.params.value("sediment.release")})
+                     "attack": attack, "release": self.params.value("sediment.release")})
         layer.node = self.engine.synth_on("biome_sed_layer", args)
         layer.cur_start, layer.cur_span = start, span
         self.layers[layer.index] = layer
@@ -715,6 +747,12 @@ class Sediment(Instrument):
                             self._release(layer)
         elif not pressed:
             return
+        elif action == "latch" and self.modifier:
+            self._mod_used = True                  # Shift + Latch: arm Morph for the next pad
+            self.morph_armed = not self.morph_armed
+            self.log("Morph armed: press a pad and the chosen layer glides to that moment over "
+                     f"{self.params.value('sediment.morph_time'):g} s." if self.morph_armed
+                     else "Morph off.")
         elif action == "latch":
             self.latch = not self.latch
             if not self.latch:                 # let go of what no hand is holding
@@ -1064,6 +1102,9 @@ class Sediment(Instrument):
             return colour if self.modifier else dim(colour)
         if action == "clear":
             return colour if self.clearing else dim(colour)
+        if action == "latch" and self.morph_armed:
+            k = 0.65 + 0.35 * math.sin(self.clock() * 2 * math.pi * 3)
+            return tuple(int(c * k) for c in (127, 127, 127))      # armed: pulses white
         if action in ("latch", "reverse", "hold_still"):
             on = {"latch": self.latch, "reverse": self.reverse,
                   "hold_still": self.still is not None}[action]
