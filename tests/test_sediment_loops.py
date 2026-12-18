@@ -99,15 +99,19 @@ class LoopEditTests(unittest.TestCase):
         self.lc("button_upper", 7)              # Hold this loop
         (keep,) = self.keeps()
         _, pairs, start, frames, total, paths = keep
-        self.assertAlmostEqual(frames / 48000, span, delta=0.01, msg="the whole loop")
+        lead = layer.hold_lead
+        self.assertAlmostEqual(lead, span / 2, delta=0.01, msg="half a loop of lead-in for the crossfade")
+        self.assertAlmostEqual(frames / 48000, span + lead, delta=0.01, msg="the whole loop and its lead-in")
         self.assertIn(0, self.m.fossils)
         self.assertTrue(layer.latched, "keeps going without the pad")
         self.assertFalse(layer.held)
         self.glide(1.0)
         self.assertTrue(layer.held)
         switch = [s for s in self.sets() if "bufl" in s][-1]
-        self.assertEqual((switch["bufl"], switch["bufr"], switch["start"], switch["span"]),
-                         (80, 81, 0.0, 1.0))
+        total = span + lead
+        self.assertEqual((switch["bufl"], switch["bufr"]), (80, 81))
+        self.assertAlmostEqual(switch["start"], lead / total, places=4, msg="starts after the lead-in")
+        self.assertAlmostEqual(switch["span"] * total, span, delta=0.01, msg="the loop itself")
         self.assertEqual(self.m.sounding, 1)
         self.assertEqual(self.m.visual_state()["marks"][0][4], 0, "shown on its fossil")
 
@@ -122,8 +126,8 @@ class LoopEditTests(unittest.TestCase):
         self.glide()
         last = self.sets()[-1]
         self.assertEqual(len(self.keeps()), 1, "no second copy")
-        self.assertLess(last["span"], 1.0)
-        self.assertGreater(last["span"], 0.8)
+        self.assertLess(last["span"], 0.67)
+        self.assertGreater(last["span"], 0.55)
         self.assertGreater(len(self.sets()), n0 + 3)
 
     def test_hold_refuses_a_loop_over_30_seconds(self):
@@ -201,6 +205,53 @@ class LoopEditTests(unittest.TestCase):
         self.press(2, 5)                        # a new layer is edited from then on
         self.release(2, 5)
         self.assertIsNone(self.m.edit_layer)
+
+    def test_half_and_double_with_shift_on_the_left_column(self):
+        layer = self.loop_layer()
+        span0, older0 = layer.span_s, layer.ago + layer.span_s
+        self.button("corner_top_left")
+        self.button("left_6")                   # Shift + Loop length: Half
+        self.assertAlmostEqual(layer.span_s, span0 / 2, places=3)
+        self.assertAlmostEqual(layer.ago + layer.span_s, older0, places=3, msg="the start stays")
+        self.button("left_7")                   # Shift + Hold still: Double
+        self.button("left_7")
+        self.assertAlmostEqual(layer.span_s, span0 * 2, places=3)
+        self.button("corner_top_left", False)
+        self.assertIsNone(self.m.still, "Hold still itself did not change")
+        self.assertEqual(self.m.loop_beats, 0)
+
+    def test_snap_puts_handles_and_lengths_on_quarter_beats(self):
+        layer = self.loop_layer()
+        self.s.set_from_screen("sediment.snap", 1.0)
+        q = 60 / 90 / 4
+        self.lc("button_upper", 5)              # start earlier: by a quarter beat, length on the grid
+        self.assertAlmostEqual(layer.span_s / q, round(layer.span_s / q), places=3)
+        before = layer.span_s
+        self.lc("button_upper", 5)
+        self.assertAlmostEqual(layer.span_s - before, q, places=3)
+        self.button("corner_top_left")
+        self.button("left_6")
+        self.button("corner_top_left", False)
+        self.assertAlmostEqual(layer.span_s / q, round(layer.span_s / q), places=3)
+
+    def test_musical_loop_lengths_cycle_and_return_to_free(self):
+        from biome.instruments.sediment import LOOP_BEATS
+        seen = []
+        for _ in range(len(LOOP_BEATS)):
+            self.button("left_6")
+            seen.append(self.m.loop_beats)
+        self.assertEqual(seen, list(LOOP_BEATS[1:]) + [0])
+        self.assertIn(0.25, seen)
+        self.assertIn(8, seen)
+
+    def test_crossfade_is_sent_to_layers_and_saved_as_a_setting(self):
+        self.record(60)
+        self.press(3, 1)
+        self.assertEqual(self.layers_on()[-1][3]["xfade"], 0.2, "on by default")
+        self.s.set_from_screen("sediment.crossfade", 0.4)
+        self.assertEqual(self.sets()[-1]["xfade"], 0.4)
+        self.s.set_from_screen("sediment.crossfade", 0.0)
+        self.assertEqual(self.sets()[-1]["xfade"], 0.0, "0 is the old hard seam")
 
     def test_shift_arrow_with_nothing_playing_says_why(self):
         self.button("corner_top_left")

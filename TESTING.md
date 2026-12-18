@@ -14,6 +14,20 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.3a6: seamless loops, musical lengths, Half/Double, Snap (not tested on the mini)
+
+1. Make a loop (Latch on, hold a pad, tap another in the same row). On Controls > Memory set **Loop crossfade** to 0 (old hard seam), then to 0.2 and 0.5. Listen at the point where the loop wraps: it should get smoother, with no bump or tick, at the cost of a slightly blurred seam. Try it with something rhythmic and with a held note.
+2. **Loop length** (left column, Fixed Length): each press steps free, 1, 2, 4, 8, 1/2, 1/4 beat at the Tempo. Set the Tempo to a beat you can tap along to and check the loops are in time.
+3. **Half / Double:** hold Shift and press Fixed Length (half) or Play (double). It acts on the loop chosen with Shift + Clear and glides, no click.
+4. **Snap to tempo** (Controls > Memory, Snap to tempo On): Shift + arrows now move a quarter beat per press and lengths land on the grid.
+5. **Hold this loop** (Shift + OK), then listen to the held loop's seam with the crossfade up. The copy is a little longer than before (lead-in).
+6. Listen for anything shrill, any whine, click or jump. DSP: `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt` with four layers looping.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-2b3zst`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+
 ## 0.10.3a5: choose which loop to edit (not tested on the mini)
 
 Latch on, make two or three loops in different rows. Hold Shift and press Clear: the log says which layer is now edited and that loop's pads brighten while the others dim. Shift + arrows then edit that one. Press Shift + Clear again for the next.

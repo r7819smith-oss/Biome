@@ -357,6 +357,7 @@ class AudioEngine:
         "speed": (0.25, 2.0), "grain": (0.02, 1.0), "scatter": (0.0, 1.0),
         "density": (2.0, 40.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
         "attack": (0.005, 5.0), "release": (0.05, 8.0),
+        "xfade": (0.0, 0.5),
         **{k: (0.0, 1.0) for k in ("erode", "tone", "width", "move", "drift", "sat", "diffuse")}}
     # ORBITAL's hum (OR-A): one per moving object.
     INSTRUMENT_SYNTHS["biome_orb_hum"] = {

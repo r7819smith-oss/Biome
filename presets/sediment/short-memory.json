@@ -49,6 +49,7 @@
     "fx.delay": 0.2,
     "fx.reverb_size": 0.7,
     "fx.delay_time": 0.3,
-    "fx.delay_feedback": 0.35
+    "fx.delay_feedback": 0.35,
+    "sediment.crossfade": 0.2
   }
 }

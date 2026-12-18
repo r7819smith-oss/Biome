@@ -68,7 +68,7 @@ QUIET_DB, LOUD_DB = -54.0, -6.0  # the pad brightness scale
 EARTH = (60, 34, 16)           # 0-255: dark, low sound
 OCHRE = (236, 170, 64)         # 0-255: bright sound
 MIN_LIT = 0.12                 # any sound above QUIET_DB lights at least this much
-LOOP_BEATS = (0, 1, 2, 4)      # Loop length: free (the pad's own stretch), or beats
+LOOP_BEATS = (0, 1, 2, 4, 8, 0.5, 0.25)   # Loop length: free (the pad's own stretch), or beats (SD-L2)
 FOSSIL_VELOCITY = 0.8          # a fossil button has no velocity
 MAX_FOSSIL_S = 30.0            # a fossil (for example a long loop) keeps at most this much
 SOURCES = ("Input", "Other instrument", "Both")   # BG-B: Memory source
@@ -135,6 +135,7 @@ class Layer:
     hold_at: float = 0.0       # when to switch the layer over to that copy
     held: bool = False         # the layer now reads the copy, not the memory
     kept: int | None = None    # a fossil Shift kept from this layer, if its loop is unchanged
+    hold_lead: float = 0.0     # seconds of the sound before the loop's start kept in the copy (crossfade)
 
 
 class Sediment(Instrument):
@@ -150,7 +151,7 @@ class Sediment(Instrument):
                "fx.delay_time": 0.5, "fx.delay_feedback": 0.35}
 
     #: BG-B: where the memory listens is a setup choice, so a preset leaves it as it is
-    not_in_presets = ("sediment.source",)
+    not_in_presets = ("sediment.source", "sediment.snap")
 
     def __init__(self, host):
         super().__init__(host)
@@ -212,6 +213,10 @@ class Sediment(Instrument):
             Parameter("sediment.release", "Release", 0.05, 8.0, 1.5, curve="exp", unit="s"),
             Parameter("sediment.fossil_level", "Fossil level", 0.0, 1.0, 0.8),
             Parameter("sediment.tempo", "Tempo", 40.0, 200.0, 90.0, unit="bpm", step=1.0),
+            # SD-L2: the seam of a loop blends into the sound just before its start; Snap puts
+            # handle steps and Half/Double on quarter beats of the Tempo
+            Parameter("sediment.crossfade", "Loop crossfade", 0.0, 0.5, 0.2),
+            Parameter("sediment.snap", "Snap to tempo", 0.0, 1.0, 0.0, step=1.0, labels=("Off", "On")),
             Parameter("sediment.erosion", "Erosion", 0.0, 1.0, 0.0),
             Parameter("sediment.resample", "Resample", 0.0, 0.7, 0.0),
             Parameter("sediment.movement", "Movement", 0.0, 1.0, 0.0),
@@ -229,7 +234,8 @@ class Sediment(Instrument):
     def control_groups(self) -> tuple:
         groups = [("Memory", None, ("sediment.memory_in", "sediment.source", "sediment.length",
                                     "sediment.release",
-                                    "sediment.fossil_level", "sediment.tempo"))]
+                                    "sediment.fossil_level", "sediment.tempo",
+                                    "sediment.crossfade", "sediment.snap"))]
         groups.append(("Shaping", None, SHAPING))
         for n in range(1, LAYERS + 1):
             groups.append((f"Layer {n}", LAYER_COLOURS[n - 1],
@@ -408,7 +414,7 @@ class Sediment(Instrument):
                 self.engine.synth_set(layer.node, self._layer_args(layer))
         elif pid == "sediment.resample" and self.node is not None and self.engine is not None:
             self.engine.memory_set(self.node, {"resample": self.params.value(pid)})
-        elif pid in SHAPING:
+        elif pid in SHAPING or pid == "sediment.crossfade":
             for layer in self.layers.values():
                 self.engine.synth_set(layer.node, self._layer_args(layer))
         elif pid == "sediment.fossil_level":
@@ -468,7 +474,8 @@ class Sediment(Instrument):
                 "dir": -d if layer.reverse else d, "tone": v(f"sediment.tone_{n}"),
                 "width": v(f"sediment.width_{n}"), "erode": self._erode(layer),
                 "move": v("sediment.movement"), "drift": v("sediment.drift"),
-                "sat": v("sediment.saturation"), "diffuse": v("sediment.diffusion")}
+                "sat": v("sediment.saturation"), "diffuse": v("sediment.diffusion"),
+                "xfade": v("sediment.crossfade")}
 
     def _erode(self, layer: Layer) -> float:
         """How worn a layer's moment is: Erosion times its age over Memory length.
@@ -706,11 +713,18 @@ class Sediment(Instrument):
             self.reverse = not self.reverse
             self.log("Reverse: the next presses play backwards." if self.reverse
                      else "Reverse off: the next presses play forwards.")
+        elif action in ("loop_length", "hold_still") and self.modifier:
+            self._mod_used = True                  # Shift + Loop length: Half; Shift + Hold still: Double
+            layer = self._target()
+            if layer is None:
+                self.log("Nothing is playing: no loop to halve or double.")
+            else:
+                self._resize(layer, 0.5 if action == "loop_length" else 2.0)
         elif action == "loop_length":
             self.loop_beats = LOOP_BEATS[(LOOP_BEATS.index(self.loop_beats) + 1) % len(LOOP_BEATS)]
             tempo = self.params.value("sediment.tempo")
             self.log("Loop length: free (each pad's own stretch)." if not self.loop_beats else
-                     f"Loop length: {self.loop_beats} beat{'s' if self.loop_beats > 1 else ''}"
+                     f"Loop length: {self.loop_beats:g} beat{'s' if self.loop_beats > 1 else ''}"
                      f" at {tempo:.0f} bpm.")
         elif action in ("tempo_down", "tempo_up"):
             # Launch Control track ◄ ► (layout 2): Tempo off the knobs; Shift held = 10 bpm
@@ -793,56 +807,82 @@ class Sediment(Instrument):
         fossil = self.fossils.get(slot) if slot is not None else None
         return fossil.seconds if fossil is not None else None
 
+    def _window(self, layer: Layer, now: float) -> tuple:
+        """(newer, older, newest allowed, oldest allowed, buffer seconds or None): a loop's
+        edges as ages in seconds. In the memory an age is how long ago; in a fossil or held
+        copy it is the distance from the copy's end."""
+        total = self._buffer_seconds(layer)
+        if total is None:
+            newer = layer.ago + (now - layer.at)
+            return (newer, newer + layer.span_s, NEWEST_S,
+                    min(MEMORY_S - EDGE_GAP_S, len(self.reports) / REPORTS_PER_S), None)
+        start, span = (layer.goal or (layer.cur_start, layer.cur_span))
+        return (total - (start + span) * total, total - start * total, 0.0, total, total)
+
+    def _snap_s(self) -> float:
+        """Snap to tempo: a quarter of a beat, in seconds, or 0 when Snap is off."""
+        return 60.0 / self.params.value("sediment.tempo") / 4 if self.params.value("sediment.snap") else 0.0
+
+    def _commit(self, layer: Layer, newer: float, older: float, total: float | None, now: float) -> bool:
+        """Glide a loop to new edges (ages, see _window). False if it would be too short."""
+        if older - newer < min(MIN_LOOP_S, total or MIN_LOOP_S):
+            self.log(f"Layer {layer.index + 1}: the loop cannot be shorter than {MIN_LOOP_S:g} s "
+                     "(or reach the edge of what it plays).")
+            return False
+        if total is None:
+            sr, frames = self._sr(), self._memory_frames()
+            goal = (((self._now_frame() - older * sr) / frames) % 1.0, (older - newer) * sr / frames)
+            layer.ago, layer.at = newer, now
+            # glide along the shortest way round the memory, never through its wrap point
+            d = ((goal[0] - layer.cur_start + 0.5) % 1.0) - 0.5
+            layer.goal = (layer.cur_start + d, goal[1])
+        else:
+            layer.goal = ((total - older) / total, (older - newer) / total)
+        layer.span_s = older - newer
+        layer.kept = None
+        self._glide_at = now
+        return True
+
     def _nudge(self, layer: Layer, edge: str, way: int) -> None:
         """Move a loop's start or end earlier (+1) or later (-1) by a small part of the
-        loop; the change glides in (GLIDE_TAU_S), so it never clicks. In the memory the
-        start is the older edge and the end the newer one; in a fossil or held copy they
-        are positions in it."""
+        loop (a quarter beat with Snap on); the change glides in (GLIDE_TAU_S), so it never
+        clicks. In the memory the start is the older edge and the end the newer one; in a
+        fossil or held copy they are positions in it."""
         if layer.hold_slot is not None and not layer.held:
             self.log("Hold is still copying the loop: try again in a moment.")
             return
         now = self.clock()
-        total = self._buffer_seconds(layer)
-        fine = self.shift
-        if total is None:
-            newer = layer.ago + (now - layer.at)
-            older = newer + layer.span_s
-            step = max(MIN_NUDGE_S, layer.span_s * (NUDGE_FINE if fine else NUDGE)) * way
-            if edge == "start":
-                older += step
-            else:
-                newer += step
-            newer = max(NEWEST_S, newer)
-            older = min(MEMORY_S - EDGE_GAP_S, older, len(self.reports) / REPORTS_PER_S)
-            if older - newer < MIN_LOOP_S:
-                self.log(f"Layer {layer.index + 1}: the loop cannot be shorter than {MIN_LOOP_S:g} s "
-                         "(or reach the edge of the memory).")
-                return
-            sr, frames = self._sr(), self._memory_frames()
-            goal = (((self._now_frame() - older * sr) / frames) % 1.0, (older - newer) * sr / frames)
-            layer.ago, layer.at, layer.span_s = newer, now, older - newer
+        newer, older, lo_age, hi_age, total = self._window(layer, now)
+        snap = self._snap_s()
+        step = (snap or max(MIN_NUDGE_S, (older - newer) * (NUDGE_FINE if self.shift else NUDGE))) * way
+        if edge == "start":
+            older = min(hi_age, older + step)
         else:
-            lo, hi = layer.cur_start * total, (layer.cur_start + layer.cur_span) * total
-            if layer.goal is not None:
-                lo, hi = layer.goal[0] * total, (layer.goal[0] + layer.goal[1]) * total
-            step = max(MIN_NUDGE_S, (hi - lo) * (NUDGE_FINE if fine else NUDGE)) * way
-            if edge == "start":
-                lo -= step
-            else:
-                hi -= step
-            lo, hi = max(0.0, lo), min(total, hi)
-            if hi - lo < min(MIN_LOOP_S, total):
-                self.log(f"Layer {layer.index + 1}: the loop cannot be shorter than {MIN_LOOP_S:g} s.")
-                return
-            goal = (lo / total, (hi - lo) / total)
-            layer.span_s = hi - lo
-        # glide along the shortest way round the memory, never through its wrap point
-        d = ((goal[0] - layer.cur_start + 0.5) % 1.0) - 0.5 if total is None else goal[0] - layer.cur_start
-        layer.goal = (layer.cur_start + d, goal[1])
-        layer.kept = None
-        self._glide_at = now
-        self.log(f"Layer {layer.index + 1} loop {'start' if edge == 'start' else 'end'} moved "
-                 f"{'earlier' if way > 0 else 'later'}: {layer.span_s:.2f} s long.")
+            newer = max(lo_age, newer + step)
+        if snap:
+            older = newer + max(snap, round((older - newer) / snap) * snap)
+        if self._commit(layer, newer, older, total, now):
+            self.log(f"Layer {layer.index + 1} loop {'start' if edge == 'start' else 'end'} moved "
+                     f"{'earlier' if way > 0 else 'later'}: {layer.span_s:.2f} s long.")
+
+    def _resize(self, layer: Layer, factor: float) -> None:
+        """Half or Double: the loop's length times `factor`, its start (older edge) staying put.
+        With Snap on the new length lands on a quarter beat."""
+        if layer.hold_slot is not None and not layer.held:
+            self.log("Hold is still copying the loop: try again in a moment.")
+            return
+        now = self.clock()
+        newer, older, lo_age, hi_age, total = self._window(layer, now)
+        length = (older - newer) * factor
+        snap = self._snap_s()
+        if snap:
+            length = max(snap, round(length / snap) * snap)
+        newer = max(lo_age, older - length)
+        if factor > 1 and older - newer < length - 1e-6:       # no room at the end: move the start
+            older = min(hi_age, newer + length)
+        if self._commit(layer, newer, older, total, now):
+            self.log(f"Layer {layer.index + 1} loop {'doubled' if factor > 1 else 'halved'}: "
+                     f"{layer.span_s:.2f} s long.")
 
     def _glide_and_hold(self, now: float) -> None:
         """Bring handle edits in smoothly, and move a held loop onto its copy."""
@@ -853,10 +893,12 @@ class Sediment(Instrument):
                     layer.hold_slot = None
                     continue
                 layer.held, layer.goal = True, None
-                layer.cur_start, layer.cur_span = 0.0, 1.0
-                layer.span_s = fossil.seconds
+                total = max(fossil.seconds, 0.01)
+                lead = min(layer.hold_lead, total)
+                layer.cur_start, layer.cur_span = lead / total, min(1.0 - lead / total, layer.span_s / total)
+                layer.span_s = layer.cur_span * total
                 self.engine.synth_set(layer.node, {"bufl": fossil.bufs[0], "bufr": fossil.bufs[1],
-                                                   "start": 0.0, "span": 1.0})
+                                                   "start": layer.cur_start, "span": layer.cur_span})
                 self.log(f"Layer {layer.index + 1} now plays its own copy (fossil "
                          f"{layer.hold_slot + 1}): it stays after the memory has moved on.")
         last = self._glide_at
@@ -896,8 +938,16 @@ class Sediment(Instrument):
                      f"most {MAX_FOSSIL_S:.0f} s. Shorten it first.")
             return
         slot = layer.kept if layer.kept in self.fossils else None
+        layer.hold_lead = 0.0
         if slot is None:
-            slot = self._keep_moment(newer, layer.span_s, f"layer {layer.index + 1}", allow_silent=True)
+            # keep a little of the sound before the loop's start too, up to half the loop: the
+            # copy has nothing before the start otherwise, and the seam crossfade needs it
+            older = newer + layer.span_s
+            lead = max(0.0, min(layer.span_s * 0.5, MAX_FOSSIL_S - layer.span_s,
+                                MEMORY_S - EDGE_GAP_S - older, len(self.reports) / REPORTS_PER_S - older))
+            slot = self._keep_moment(newer, layer.span_s + lead, f"layer {layer.index + 1}",
+                                     allow_silent=True)
+            layer.hold_lead = lead if slot is not None else 0.0
         if slot is None:
             return
         layer.hold_slot, layer.hold_at, layer.latched = slot, now + HOLD_SWITCH_S, True
@@ -989,7 +1039,7 @@ class Sediment(Instrument):
                   "hold_still": self.still is not None}[action]
             return colour if on else dim(colour)
         if action == "loop_length":
-            return dim(colour, (0.22, 0.5, 0.75, 1.0)[LOOP_BEATS.index(self.loop_beats)])
+            return dim(colour, (0.22, 0.4, 0.55, 0.7, 0.85, 1.0, 0.95)[LOOP_BEATS.index(self.loop_beats)])
         if action.startswith("fossil_"):
             slot = int(action.rsplit("_", 1)[1]) - 1
             if self._flash.get(slot, 0) > self.clock():

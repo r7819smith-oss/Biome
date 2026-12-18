@@ -22,14 +22,22 @@
 //     a semitone. sat: soft saturation (tanh). diffuse: allpass smear.
 //   fb_bus: SEDIMENT's resample bus (the engine always sets it): the layer's output is
 //     also written there for biome_sed_memory to feed back into the memory.
+// SD-L2 loop crossfade:
+//   xfade: 0-0.5, the part of the loop at its seam that is blended. Grains that start in
+//     the last xfade of the loop (the first xfade when playing backwards) are shared
+//     between two readers by chance, in equal power: one reads the loop as it is and fades
+//     out, the other reads the sound just before the loop's start (just after its end,
+//     backwards) and fades in, so at the seam the loop is already reading the sound that
+//     leads into its start. The total number of grains stays the same, so the level does
+//     too. 0 gives the old hard seam.
 // At most 48 grains at once per channel. Writes to the private mix bus only; every
 // value clamped and smoothed, like the other BIOME synths.
 SynthDef(\biome_sed_layer, { |out = 0, fb_bus = 1000, gate = 1, bufl = 0, bufr = 0, start = 0,
 		span = 0.01, speed = 1, dir = 1, grain = 0.15, scatter = 0.2, density = 10, amp = 0.05,
 		pan = 0, attack = 0.03, release = 1.5, erode = 0, tone = 0.5, width = 1, move = 0,
-		drift = 0, sat = 0, diffuse = 0|
+		drift = 0, sat = 0, diffuse = 0, xfade = 0|
 	var sp, dr, dur, dens, sc, trig, travel, pos, frames, gpan, l, r, m, s, sig, env, overlap,
-		er, tn, wd, mv, df, st, g, ap, rate;
+		er, tn, wd, mv, df, st, g, ap, rate, xf, sd, rel, fwd, dist, zone, xx, pa, pb, pos2, trig2, u;
 	er = Lag.kr(erode.clip(0, 1), 0.5);
 	tn = Lag.kr(tone.clip(0, 1), 0.1);
 	wd = Lag.kr(width.clip(0, 1), 0.1);
@@ -50,8 +58,22 @@ SynthDef(\biome_sed_layer, { |out = 0, fb_bus = 1000, gate = 1, bufl = 0, bufr =
 	pos = (start + (travel * span.clip(0.0001, 1))
 		+ (TRand.kr(-1, 1, trig) * sc.squared * span.clip(0.0001, 1) * 2)).wrap(0, 1);
 	gpan = TRand.kr(sc.neg * 0.7, sc * 0.7, trig);
-	l = GrainBuf.ar(1, trig, dur, bufl, rate, pos, 2, 0, -1, 48);
-	r = GrainBuf.ar(1, trig, dur, bufr, rate, pos, 2, 0, -1, 48);
+	xf = Lag.kr(xfade.clip(0, 0.5), 0.5);
+	sd = span.clip(0.0001, 1);
+	rel = (pos - start).wrap(0, 1) / sd;
+	fwd = dr >= 0;
+	dist = Select.kr(fwd, [rel, 1 - rel]);
+	zone = (rel < 1) * (dist < xf) * (xf > 0.001);
+	xx = (dist / xf.max(0.001)).clip(0, 1);
+	pa = 1 - (zone * (1 - (xx * 0.5pi).sin.squared));
+	pos2 = (pos + (Select.kr(fwd, [sd, sd.neg]))).wrap(0, 1);
+	u = TRand.kr(0, 1, trig);
+	trig2 = trig * (u >= pa) * (zone > 0);
+	trig = trig * (u < pa);
+	l = GrainBuf.ar(1, trig, dur, bufl, rate, pos, 2, 0, -1, 48)
+		+ GrainBuf.ar(1, trig2, dur, bufl, rate, pos2, 2, 0, -1, 48);
+	r = GrainBuf.ar(1, trig, dur, bufr, rate, pos, 2, 0, -1, 48)
+		+ GrainBuf.ar(1, trig2, dur, bufr, rate, pos2, 2, 0, -1, 48);
 	m = (l + r) * 0.5;
 	s = (l - r) * 0.5 * wd;
 	sig = Balance2.ar(m + s, m - s,
