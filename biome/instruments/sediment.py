@@ -1311,7 +1311,10 @@ class Sediment(Instrument):
                 if n.isdigit() and 1 <= int(n) <= FOSSILS and 0 <= a < 1 and 0 < b <= 1:
                     loops[int(n) - 1] = (a, b)
         if not wanted:
+            if choices and any(str(k).startswith("fossil_") for k in choices):
+                self.log("Scene or preset fossils could not be read (bad entries ignored).")
             return
+        self.log("Loading fossils " + ", ".join(str(s + 1) for s in sorted(wanted)) + " from the sample library.")
         for slot in list(self.fossils):
             # a slot that is about to be loaded again is not freed: the free is sent for a quarter
             # second later and would free the new sound too (0.10.3a10: a scene's fossil was silent)
@@ -1325,10 +1328,11 @@ class Sediment(Instrument):
     def save_state(self) -> dict:
         """Layers reading a fossil or a held copy: their fossil, loop points, how they move.
         Loops over the live memory are not saved: the memory they read is gone by then."""
-        out = []
+        out, live = [], []
         for layer in self.layers.values():
             slot = layer.fossil if layer.fossil is not None else (layer.hold_slot if layer.held else None)
             if slot is None:
+                live.append(layer.index + 1)
                 continue
             start, span = layer.goal or (layer.cur_start, layer.cur_span)
             fossil = self.fossils.get(slot)
@@ -1337,6 +1341,12 @@ class Sediment(Instrument):
                          "cannot remember it yet: save the scene again in a few seconds.")
             out.append({"layer": layer.index, "slot": slot, "start": round(start, 5),
                         "span": round(span, 5), "mode": layer.mode, "reverse": layer.reverse})
+        saved = ", ".join(f"layer {x['layer'] + 1} on fossil {x['slot'] + 1}" for x in out)
+        self.log("Scene saves SEDIMENT: " + (saved or "no layer playing a fossil or a held loop") + "."
+                 + (f" Layer{'s' if len(live) > 1 else ''} {', '.join(map(str, live))} "
+                    "play the live memory, which a scene cannot keep: hold them first (Shift + OK)."
+                    if live else "")
+                 + f" Fossils in the scene: {', '.join(str(s + 1) for s, f in sorted(self.fossils.items()) if f.rel) or 'none'}.")
         return {"layers": out}
 
     def restore_state(self, state: dict) -> None:
@@ -1344,6 +1354,10 @@ class Sediment(Instrument):
         self.release_all()
         self._restore = [dict(x) for x in (state or {}).get("layers", []) if isinstance(x, dict)]
         self._restore_until = self.clock() + RESTORE_WAIT_S
+        self.log(f"Scene recall: {len(self._restore)} SEDIMENT layer(s) to bring back"
+                 + (f" (fossils {', '.join(str(int(x.get('slot', -1)) + 1) for x in self._restore)})"
+                    if self._restore else " (the scene holds none: it was saved with no layer playing a fossil or a held loop)")
+                 + f"; fossils now loaded: {', '.join(str(s + 1) for s in sorted(self.fossils)) or 'none'}.")
 
     def _restore_layers(self, now: float) -> None:
         pending, self._restore = self._restore, []
@@ -1357,6 +1371,9 @@ class Sediment(Instrument):
             if fossil is None:
                 if now < self._restore_until:
                     self._restore.append(item)       # its file may still be loading
+                else:
+                    self.log(f"Scene recall: fossil {slot + 1} never loaded, so layer {index + 1} "
+                             "was not brought back.")
                 continue
             if not (0 <= index < LAYERS and 0 <= slot < FOSSILS) or index in self.layers \
                     or not (0 <= start < 1 and 0 < span <= 1):
@@ -1364,6 +1381,8 @@ class Sediment(Instrument):
             layer = Layer(index, None, ("fossil", slot), 0.0, now, fossil.seconds * span,
                           FOSSIL_VELOCITY, fossil=slot, reverse=bool(item.get("reverse")), latched=True)
             self._start(layer, *fossil.bufs, start, span)
+            self.log(f"Scene recall: layer {index + 1} plays fossil {slot + 1} again "
+                     f"(loop {span * fossil.seconds:.2f} s).")
             layer.mode = int(item.get("mode", 0)) % len(LOOP_MODES)
             self.engine.synth_set(layer.node, {"mode": layer.mode})
         self.edit_layer = None
