@@ -14,6 +14,24 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.6a1: sparse Launch Control layout (not tested on the mini)
+Cheat sheets to print: /mnt/project-files/lcxl/lcxl-cheat-sheets.md. Cloud tests check the mapping files and the PRISM pair faders only; whether the knobs, faders, lights and soft takeover feel right on your unit is not tested.
+1. Every instrument: faders 6 and 7 are delay and reverb sends, fader 8 is master. Bottom knobs of strips 6 and 7 are Delay time and Reverb size. Pass: [ ]  Notes: ____
+2. Every instrument: the bottom knobs of strips 1-5 are dark and do nothing; pressing Shift on the Launch Control changes nothing about what the knobs do. Pass: [ ]
+3. MYCELIUM: strips 1-5 top and middle knobs move the voice; strip 8 is Growth, Warmth, Movement; upper buttons 1-5 fade a species; track left/right change scale. Pass: [ ]
+4. SEDIMENT: strips 1-4 Speed and Scatter, strip 5 Erosion (fader 5 fossil level), strip 8 Memory length, Saturation, Drift; upper 1-4 mute layers. Loop edits are on the Launchpad Pro only (Shift + arrows). Pass: [ ]
+5. ORBITAL: strips 1-4 Mass and Energy, strip 5 Gravity and Attraction (fader 5 collision level), strip 8 Sim speed, Activity, Friction. Pass: [ ]
+6. RESONANCE: top row Tension, Damping, Brightness, Excitation, Coupling; middle row Movement, Ring, Energy transfer, Modulation, Harmonicity; strip 8 Energy, Random variation, Development. Pass: [ ]
+7. PRISM: top knobs 1-8 band intensity; faders 1-4 turn band pairs down (80% is full, above that no louder), fader 5 Source level; middle knobs 6 and 7 Delay time and Reverb size. Pass: [ ]
+8. Mute on lower 8 still mutes and lights; page up/down still change presets. Pass: [ ]
+9. Tell me what you reach for and cannot find, and which knob feels unused.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a1. Rollback: deploy origin/main (0.10.5a2).
+
 ## 0.10.4a2: MYCELIUM Warmth, with the silent-MYCELIUM fix (not tested on the mini)
 0.10.4a1 made MYCELIUM silent (fixed here). First check: MYCELIUM makes sound and the diagnostics report shows no KeyError 'warm'. Then the Warmth test below.
 Warmth is on the MYCELIUM Controls page, Sound tab. It starts at 0, which should sound exactly like before.

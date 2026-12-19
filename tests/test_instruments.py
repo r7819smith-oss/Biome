@@ -146,7 +146,7 @@ class ContractTests(unittest.TestCase):
     def test_shared_buttons_stay_in_the_framework(self):
         self.s.handle(ControlEvent(LCX, "press", "button_lower", 1, 7))   # mute
         self.assertTrue(self.s.engine.muted)
-        self.s.handle(ControlEvent(LCX, "press", "button_lower", 1, 6))   # all off
+        self.s.handle(ControlEvent(LPP, "press", "right_7", 1))           # all off (Launchpad only since 0.10.6a1)
         self.assertIn("release_all", self.inst.names())
 
     def test_touch_disconnect_engine_and_shutdown(self):

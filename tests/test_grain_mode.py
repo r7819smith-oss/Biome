@@ -17,7 +17,8 @@ from biome.config import load_config
 from biome.core.parameters import build_parameters
 from biome.core.sample_bank import SampleBank
 from biome.core.samples import MemoryBudget
-from biome.core.session import PlaySession, load_mapping
+from biome.core.session import PlaySession
+from legacy_lcxl import legacy_mapping as load_mapping
 from biome.hal.controllers import load_profiles
 from biome.hal.events import ControlEvent
 from biome.hal.midi import MidiManager

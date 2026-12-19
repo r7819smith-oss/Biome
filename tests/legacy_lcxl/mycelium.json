@@ -1,0 +1,661 @@
+{
+  "_note": "MYCELIUM mapping (Stage 2, performance layout from 2G, chosen by Roy 2026-12-02). Edit this file, not code, to move a control. Shared controls (mute, all off, master volume, instrument selector) are in global.json. Strips and rows count from 1 (strip 1 = leftmost, row 1 = top). Launch Control: one strip per species (1-5) and three ecosystem strips (6-8); see the notes in each section. Pro MK3 (layout v2, Roy 2026-12-04): Shift is the freeze modifier; the row under the grid chooses the species; the left column below the arrows is Clear, Duplicate, Quantise (scale), Fixed Length (thin out), Play (pause), and Record (shared, global.json).",
+  "pads": {
+    "devices": [
+      "Launchpad Pro MK3",
+      "Launchpad X"
+    ],
+    "_play": "Press an empty pad to plant, press an organism to select it, hold it to remove it, pressure feeds it."
+  },
+  "encoders": {
+    "_note": "SG-C strip slots: strips 1-5 play the species set for each strip (parameters mycelium.strip_1 to _5, saved in presets; Drone, Mist, Pluck, Pulse, Bloom by default), so 'mycelium.strip_N.top/tone/octave/level' stand for that species' controls and the lights take its colour (the colours here are the defaults). 2G (Roy): strips 1-5 are the species, left to right Drone, Mist, Pluck, Pulse, Bloom, lit in their colours: top = motion (Drone, Mist, Bloom; 2G follow-up), activity (Pluck) or chaos (Pulse), middle = tone, bottom = octave. Strips 6-8 are the ecosystem, lit earth-brown: top growth, spread, lifespan; middle population, mutation, harmonic attraction; bottom resources, Pulse tempo (rose), movement (SG-A, in place of key). Key, scale, reverb size, delay time and feedback are on the screen and in presets.",
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 1,
+        "parameter": "mycelium.strip_1.top",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 1,
+        "parameter": "mycelium.strip_1.tone",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 1,
+        "parameter": "mycelium.strip_1.octave",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 2,
+        "parameter": "mycelium.strip_2.top",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 2,
+        "parameter": "mycelium.strip_2.tone",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 2,
+        "parameter": "mycelium.strip_2.octave",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 3,
+        "parameter": "mycelium.strip_3.top",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 3,
+        "parameter": "mycelium.strip_3.tone",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 3,
+        "parameter": "mycelium.strip_3.octave",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 4,
+        "parameter": "mycelium.strip_4.top",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 4,
+        "parameter": "mycelium.strip_4.tone",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 4,
+        "parameter": "mycelium.strip_4.octave",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 5,
+        "parameter": "mycelium.strip_5.top",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 5,
+        "parameter": "mycelium.strip_5.tone",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 5,
+        "parameter": "mycelium.strip_5.octave",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 6,
+        "parameter": "mycelium.growth",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 7,
+        "parameter": "mycelium.spread",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 1,
+        "strip": 8,
+        "parameter": "mycelium.lifespan",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "mycelium.population",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 7,
+        "parameter": "mycelium.mutation",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 8,
+        "parameter": "mycelium.harmony",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 6,
+        "parameter": "mycelium.resources",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 7,
+        "parameter": "mycelium.tempo",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 8,
+        "parameter": "mycelium.movement",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      }
+    ]
+  },
+  "faders": {
+    "_note": "Faders 1-5: species levels (same order as the strips). 6: delay send, 7: reverb send. Fader 8 is master (global.json).",
+    "assign": [
+      {
+        "device": "Launch Control XL 3",
+        "strip": 1,
+        "parameter": "mycelium.strip_1.level"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 2,
+        "parameter": "mycelium.strip_2.level"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 3,
+        "parameter": "mycelium.strip_3.level"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 4,
+        "parameter": "mycelium.strip_4.level"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 5,
+        "parameter": "mycelium.strip_5.level"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 6,
+        "parameter": "fx.delay"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "strip": 7,
+        "parameter": "fx.reverb"
+      }
+    ]
+  },
+  "buttons": {
+    "_note": "SG-C: species_N, fade_N and seed_N act on the species on strip N. Hold a species button (Launchpad row under the grid) and press a strip's seed button (Launchpad bottom row or Launch Control lower row) to put that species on that strip; the two strips swap. On the Launch Control, Shift + page up/down steps the species on the strip touched last. modifier: hold it and press an organism to freeze or unfreeze it (Launchpad Pro Shift, the top-left corner button, since NAV-A). species_*: choose what an empty pad plants. Launchpad Pro MK3 (layout v2, Roy 2026-12-04, 0.3.11): track_select_1-5 (the row under the grid) choose Drone, Mist, Pluck, Pulse, Bloom, and track_select_6 fades the whole field; the species fades stay on the Launch Control's upper buttons. Left column (top to bottom, printed labels): left_1-2 up/down (shared), left_3 Clear: hold and press an organism to remove it; left_4 Duplicate: hold and press an organism to plant a copy on a free square beside it; left_5 Quantise steps the scale (with Shift held, the key); left_6 Fixed Length thins out the weakest; left_7 Play pauses or resumes the field; left_8 Record (shared). The Launchpad X has no free buttons for these yet: choose species on the screen. Launch Control buttons under strips 1-5 (2G, Roy): upper fades that species out over 4 s, press again to fade it back in (bright while sounding, dim when faded); lower prompts a seed of that species (flashes when it seeds). Lower 7-8 stay all off and mute (global.json). Spare buttons (2G, Roy): Launch Control Play pauses or resumes the ecosystem (sound goes on); track left/right step the scale, and with Shift held step the key (SG-A; Shift is channel 7 CC 63 in DAW mode, Launch Control XL 3 programmer's reference; whether the device still sends track left/right while Shift is held is to be confirmed on Roy's unit); upper 6 fades the whole field out and back in; lower 6 thins out the weakest organism. Page up/down step through presets and Record records line in (global.json). Launchpad Pro: the bottom row seeds each species, as the Launch Control's lower buttons. Left dark on purpose: Launch Control upper 7-8, solo/arm, mute/select, DAW; Launchpad Pro right 1-6 and the Sequencer button (top row, shared navigation otherwise).",
+    "assign": [
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "corner_top_left",
+        "action": "modifier",
+        "colour": [
+          110,
+          110,
+          127
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 1,
+        "action": "fade_1",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 2,
+        "action": "fade_2",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 3,
+        "action": "fade_3",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 4,
+        "action": "fade_4",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 5,
+        "action": "fade_5",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 1,
+        "action": "seed_1",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 2,
+        "action": "seed_2",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 3,
+        "action": "seed_3",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 4,
+        "action": "seed_4",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 5,
+        "action": "seed_5",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "play",
+        "action": "pause",
+        "colour": [
+          20,
+          110,
+          30
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "track_left",
+        "action": "scale_previous",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "track_right",
+        "action": "scale_next",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "shift",
+        "action": "shift"
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 6,
+        "action": "fade_all",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_lower",
+        "strip": 6,
+        "action": "thin_out",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_1",
+        "action": "seed_1",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_2",
+        "action": "seed_2",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_3",
+        "action": "seed_3",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_4",
+        "action": "seed_4",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "bottom_5",
+        "action": "seed_5",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_1",
+        "action": "species_1",
+        "colour": [
+          60,
+          110,
+          20
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_2",
+        "action": "species_2",
+        "colour": [
+          40,
+          70,
+          120
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_3",
+        "action": "species_3",
+        "colour": [
+          127,
+          60,
+          8
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_4",
+        "action": "species_4",
+        "colour": [
+          120,
+          15,
+          60
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_5",
+        "action": "species_5",
+        "colour": [
+          70,
+          120,
+          110
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "track_select_6",
+        "action": "fade_all",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_3",
+        "action": "clear",
+        "colour": [
+          110,
+          40,
+          20
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_4",
+        "action": "duplicate",
+        "colour": [
+          60,
+          110,
+          60
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_5",
+        "action": "scale_next",
+        "colour": [
+          80,
+          80,
+          80
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_6",
+        "action": "thin_out",
+        "colour": [
+          70,
+          55,
+          30
+        ]
+      },
+      {
+        "device": "Launchpad Pro MK3",
+        "control": "left_7",
+        "action": "pause",
+        "colour": [
+          20,
+          110,
+          30
+        ]
+      }
+    ]
+  }
+}
