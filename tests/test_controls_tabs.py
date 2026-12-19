@@ -30,7 +30,7 @@ class GroupTests(unittest.TestCase):
     def test_every_control_has_one_tab_and_grain_controls_follow_the_switch(self):
         groups = self.m.control_groups()
         labels = [g[0] for g in groups]
-        self.assertEqual(labels, ["Field", "Moves", "Sound", "Strips", "Drone", "Mist", "Pluck",
+        self.assertEqual(labels, ["Field", "Moves", "Sound", "Layers", "Strips", "Drone", "Mist", "Pluck",
                                   "Pulse", "Bloom", "Spore", "Wanderer", "Resonator"])
         shown = [pid for g in groups for pid in g[2]]
         self.assertEqual(len(shown), len(set(shown)), "no control on two tabs")

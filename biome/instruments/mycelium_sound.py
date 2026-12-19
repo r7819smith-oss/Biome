@@ -97,6 +97,8 @@ CHARACTER = {
     "wanderer": (("smear", "smear", 0.5), ("reach", "reach", 0.0), ("reverse", "reverse", 0.0)),
     "resonator": (("ring", "ring", 0.5), ("metal", "metal", 0.25), ("damping", "damping", 0.5)),
 }
+HUM_MAX = 6                 # 0.10.5 MY-T2 layer budget: most organisms that carry a Hum layer
+LAYER_DSP_LIMIT = 50.0      # new organisms get no new layers while the computer is above this (%)
 CLOCK = "biome_myc_clock"
 
 MAX_RELEASING = MAX_ORGANISMS
@@ -150,6 +152,8 @@ class SpeciesVoices:
         self.clock: int | None = None                # the shared pulse clock (2D)
         self.rng = random.Random()                   # its own, so the ecosystem's stays repeatable
         self.near: dict[int, tuple] = {}             # organism id -> (neighbour ids, position shift)
+        self.hum_on: set[int] = set()                # organisms that carry a Hum layer (the budget, 0.10.5)
+        self.body_ok: set[int] = set()               # Mist organisms allowed a second band (0.10.5)
 
     @property
     def engine(self):
@@ -198,8 +202,13 @@ class SpeciesVoices:
             return values
         if name in ("drone", "mist", "bloom", "wanderer"):   # Motion (2G); Wanderer drift (SG-E)
             values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
-        if name in ("drone", "mist", "bloom"):           # Warmth (0.10.4 MY-T1)
+        if name in ("drone", "mist", "bloom"):           # Warmth (0.10.4 MY-T1), Hum (0.10.5 MY-T2)
             values["warm"] = round(self._opt("mycelium.warmth", 0.0), 3)
+            values["hum"] = round(self._opt("mycelium.hum", 0.0) if o.id in self.hum_on else 0.0, 3)
+        if name == "mist":                               # Mist body, Haze, Grit (0.10.5 MY-T2)
+            values["mbody"] = round(self._opt("mycelium.mist_body", 0.0) if o.id in self.body_ok else 0.0, 3)
+            values["haze"] = round(self._opt("mycelium.haze", 0.0), 3)
+            values["grit"] = round(self._opt("mycelium.grit", 0.0), 3)
         for key, _, _ in CHARACTER.get(name, ()):        # each voice's own controls (0.4.2)
             values[SYNTH_ARG.get(key, key)] = round(p(f"mycelium.{key}_{name}"), 3)
         if name == "wanderer":                           # its pitch scatter, as in grains
@@ -271,6 +280,7 @@ class SpeciesVoices:
             self._release_clock(RESIDUE_S, now)
         elif self.clock is not None and force:
             self.engine.synth_set(self.clock, {"tempo": self.inst.params.value("mycelium.tempo")})
+        self._plan_layers(organisms)
         for oid, o in organisms.items():
             kind = self._kind(o)
             grains = kind[1]
@@ -304,6 +314,23 @@ class SpeciesVoices:
             if changes:
                 self.engine.synth_set(self.nodes[oid], changes)
                 self.sent[oid] = (now, dict(last, **changes))
+
+    def _plan_layers(self, organisms) -> None:
+        """The layer budget (0.10.5 MY-T2): at most HUM_MAX organisms carry a Hum layer (the
+        loudest keep it, with a lead for those that already have one so it does not flicker),
+        and an organism that starts while the computer is above LAYER_DSP_LIMIT gets no new
+        layers (those already sounding keep theirs). A dropped layer fades over 2 s in the synth."""
+        busy = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0) > LAYER_DSP_LIMIT
+        self.body_ok &= set(organisms)
+        for oid, o in organisms.items():
+            if oid not in self.nodes and not busy and SPECIES[o.species] == "mist":
+                self.body_ok.add(oid)
+        candidates = [(o.energy + (0.1 if oid in self.hum_on else 0.0), oid)
+                      for oid, o in organisms.items()
+                      if SPECIES[o.species] in ("drone", "bloom", "mist") and not self._grains(o)
+                      and (oid in self.hum_on or oid in self.nodes or not busy)]
+        candidates.sort(key=lambda c: (-c[0], c[1]))
+        self.hum_on = {oid for _, oid in candidates[:HUM_MAX]}
 
     def _release(self, oid: int, release: float, now: float) -> None:
         node = self.nodes.pop(oid)

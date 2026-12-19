@@ -510,6 +510,8 @@ class SoundTests(unittest.TestCase):
         from biome.engine.engine import AudioEngine
         from biome.instruments.mycelium import SPECIES
         self.s.set_from_screen("mycelium.warmth", 0.5)
+        for pid in ("hum", "mist_body", "haze", "grit"):             # 0.10.5 MY-T2
+            self.s.set_from_screen(f"mycelium.{pid}", 0.6)
         for grains in (0, 1):
             for i, name in enumerate(SPECIES):
                 if name != "spore":
@@ -524,6 +526,40 @@ class SoundTests(unittest.TestCase):
             for key in c[3]:
                 self.assertIn(key, ranges, f"{c[2]} is sent '{key}' but the engine has no range for it")
             AudioEngine._synth_args(AudioEngine, c[2], c[3])      # the real check, as the engine does it
+
+    def test_layers_default_to_zero_and_the_hum_budget_holds(self):
+        """0.10.5 MY-T2: Hum, Mist body, Haze and Grit start at 0; at most HUM_MAX organisms
+        carry a Hum layer; a Mist that starts while the computer is busy gets no second band."""
+        from biome.instruments.mycelium import SPECIES
+        from biome.instruments.mycelium_sound import HUM_MAX
+        for pid in ("hum", "mist_body", "haze", "grit"):
+            self.assertEqual(self.s.params.value(f"mycelium.{pid}"), 0.0)
+        self.assertEqual(self.m.LAYER_CONTROLS, ("mycelium.hum", "mycelium.mist_body",
+                                                 "mycelium.haze", "mycelium.grit"))
+        self.s.set_from_screen("mycelium.hum", 0.5)
+        self.s.set_from_screen("mycelium.mist_body", 0.5)
+        self.s.set_from_screen("mycelium.species", SPECIES.index("drone"))
+        for i in range(9):
+            self.tap(i % 8, 2 + i // 8 * 3)
+        self.advance(1.0)
+        voices = self.m.voices
+        self.assertEqual(len(voices.hum_on), HUM_MAX)
+        sent = [v["hum"] for _, v in voices.sent.values()]
+        self.assertEqual(sum(1 for h in sent if h > 0), HUM_MAX)
+        self.assertEqual(sum(1 for h in sent if h == 0), len(sent) - HUM_MAX)
+        # busy computer: a new Mist gets no second band, the old one keeps it
+        self.engine.dsp_avg = 70.0
+        self.s.set_from_screen("mycelium.species", SPECIES.index("mist"))
+        self.tap(7, 7)
+        self.advance(1.0)
+        mists = [oid for oid, o in self.m.eco.organisms.items() if SPECIES[o.species] == "mist"]
+        self.assertTrue(mists)
+        self.assertFalse(any(oid in voices.body_ok for oid in mists))
+        self.engine.dsp_avg = 0.0
+        self.s.set_from_screen("mycelium.species", SPECIES.index("mist"))
+        self.tap(6, 6)
+        self.advance(1.0)
+        self.assertEqual(len(voices.body_ok), 1)
 
     def test_each_organism_gets_a_synth_of_its_species(self):
         self.tap(0, 7)

@@ -344,7 +344,10 @@ class AudioEngine:
                                                     buf=(100, 899))
     # MYCELIUM Warmth (0.10.4): only on the three voices it softens (0.10.4a1 forgot this entry)
     for _name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
-        INSTRUMENT_SYNTHS[_name] = dict(INSTRUMENT_SYNTHS[_name], warm=(0.0, 1.0))
+        INSTRUMENT_SYNTHS[_name] = dict(INSTRUMENT_SYNTHS[_name], warm=(0.0, 1.0), hum=(0.0, 1.0))
+    # MYCELIUM Mist body, Haze and Grit (0.10.5 MY-T2): only on Mist
+    INSTRUMENT_SYNTHS["biome_myc_mist"] = dict(INSTRUMENT_SYNTHS["biome_myc_mist"],
+                                               mbody=(0.0, 1.0), haze=(0.0, 1.0), grit=(0.0, 1.0))
     # Each voice's own sound controls (0.4.2, Roy's choice): all 0-1.
     for _name, _keys in {"drone": ("shimmer", "sub", "wander"), "mist": ("air", "focus"),
                          "pluck": ("ring", "body", "echo"), "pulse": ("gate_len", "swing", "accent"),

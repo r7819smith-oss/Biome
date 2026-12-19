@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.10.5a1
+- **MYCELIUM stage 2 (MY-T2; Roy approved 2026-12-19): Hum layers and Mist body.** Four new settings on a new **Layers** tab of the MYCELIUM Controls page (all default 0 = exactly the 0.10.4a2 sound, in all seven factory presets):
+  - **Hum:** a very quiet low undertone (an octave below, folded under about 300 Hz, with a soft fifth above it) under Drone, Bloom and Mist organisms, breathing on a slow 10 to 40 s cycle.
+  - **Mist body:** a second, wider Mist band that drifts slowly a little below or above the first.
+  - **Haze:** softens Mist's top (blends in a 2.5 kHz low-pass). **Grit:** a little soft dust in Mist, kept under about 3.5 kHz.
+- **Layer budget** (so a busy field cannot crackle): at most 6 organisms carry a Hum layer (the loudest keep it, with a lead so it does not flicker); a new organism that starts while the DSP average is above 50% gets no new layers (those already sounding keep theirs); dropped layers fade over 2 s.
+- New synth settings are also listed in the engine (`INSTRUMENT_SYNTHS`), which 0.10.4a1 missed; the range test now covers Hum, Mist body, Haze and Grit.
+- Offline check (my own, not how it sounds): with the new settings at 0 the level and spectrum match 0.10.4a2 within about 0.5 dB; Hum adds a little low energy (for example Mist at 1.76 kHz: 0% to 15% below 300 Hz); at full Haze Mist at 1.76 kHz is about 5 dB quieter with far less above 2 kHz.
+- Tests: test_mycelium (settings start at 0, Hum budget holds at 6 of 9, a busy computer blocks new Mist bands, range test), tab lists in test_web and test_controls_tabs now include Layers.
+
 ## 0.10.4a2
 - **Fix: 0.10.4a1 left MYCELIUM silent on the mini** (Roy; diagnostics showed 411 x KeyError 'warm'). Cause: I added the `warm` synth setting to the three voices and the sound code but not to the engine's list of settings each synth accepts (`INSTRUMENT_SYNTHS`), so every Drone, Mist and Bloom failed to start. My tests used a fake engine that does not check names, and the real-server tests do not run in the cloud, so it slipped through. Fixed: `warm` added for those three synths only.
 - New test: every setting MYCELIUM sends to any synth (all species, synth and grain mode, Warmth on) must be in the real engine's list and pass its real argument check; confirmed it fails without the fix.
