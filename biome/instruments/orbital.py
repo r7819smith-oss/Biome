@@ -99,7 +99,7 @@ COLLIDE_R = 0.45               # two objects this close (pads) collide
 COLLIDE_AGAIN_S = 1.0          # the same two cannot sound a collision again sooner
 OBJECT_GAP_S = 0.12
 MAX_NOTE_VOICES = 16
-KIND_GAIN = {"pass": 1.0, "orbit": 0.55, "collision": 1.4, "absorb": 0.7}
+KIND_GAIN = {"pass": 1.0, "orbit": 0.55, "collision": 1.4, "absorb": 0.7, "chain": 0.8}
 # 0.6.0a6 (Roy): objects that settle at the sun are absorbed after a while, freeing their slot
 ABSORB_R = 1.0                 # pads from the sun's centre: "at the sun" (the four sun pads)
 # OR-C: forces
@@ -130,6 +130,16 @@ CALM_S = 10.0                  # Calm lasts this long, fading in and out
 CALM_RATE = 0.35               # per second: how fast speeds ease towards a quiet circle
 COLLIDE_BRIGHT = 0.6           # collision notes keep this much of their brightness: a soft touch
 COLLIDE_GAIN = 1.15            # was 1.4
+# OR-I2 (0.10.10a2): touch behaviours and chains
+TOUCH_NAMES = ("Bounce", "Stick", "Split")
+SPLIT_COOLDOWN_S = 6.0         # Split makes at most one new object this often
+SPLIT_SPEED = 1.2              # pads/s: the new object leaves gently
+MAX_CHAIN = 4                  # links after the first note
+MAX_CHAINS = 3                 # ripples travelling at once
+CHAIN_MIN_S = 1.0              # a link sounds at least this long after the one before
+CHAIN_COOLDOWN_S = 3.0         # the same object starts a ripple at most this often
+CHAIN_SPREAD = 0.12            # each link's time wanders by up to this fraction, slowly
+CHAIN_BRIGHT = 0.6             # chain notes are soft, like collisions
 SAMPLE_SLOTS = ("bell", "pluck", "glass", "low")
 SAMPLE_DEFAULTS = ("Pulse.wav", "Pluck rain.wav", "Pluck rain.wav", "Pulse.wav")   # sounds that start at once
 SAMPLE_MAX_S = 60.0            # a family's sound is loaded whole: at most a minute
@@ -276,6 +286,10 @@ class Orbital(Instrument):
         self.sounds = [GrainSound(self, f"{FAMILY_NAMES[f]} sample", SAMPLE_DEFAULTS[f], SAMPLE_MAX_S)
                        for f in range(FAMILIES)]
         self.sun_flash = -1e9
+        self._chains: list = []                       # OR-I2: ripples: dicts with due, slot, left, gain, seen
+        self._chain_gain = 1.0                        # the level of the chain note being played
+        self._chain_from: dict = {}                   # slot -> time it last started a ripple
+        self._split_at = -1e9
         self._pull_s = 0.0                            # OR-I1: the Pull setting, smoothed
         self._calm_until = -1e9                       # OR-I1: Calm lasts until then
         self._calm = 0.0                              # 0-1, smoothed
@@ -320,6 +334,11 @@ class Orbital(Instrument):
             Parameter("orbital.range", "Pitch range", 0.0, 1.0, 0.5),
             # OR-I1: objects pull on each other, slowly (0 = off, exactly as before)
             Parameter("orbital.pull", "Pull between objects", 0.0, 1.0, 0.0),
+            # OR-I2: what a collision does, and ripples passed on to neighbours (0 = off)
+            Parameter("orbital.touch", "Touch", 0, 2, 0, step=1, labels=TOUCH_NAMES),
+            Parameter("orbital.chain_len", "Chain length", 0, MAX_CHAIN, 0, step=1),
+            Parameter("orbital.chain_delay", "Chain delay", 1.0, 4.0, 1.0, unit="beats"),
+            Parameter("orbital.chain_fade", "Chain fade", 0.0, 1.0, 0.5),
         ]
 
     @classmethod
@@ -337,7 +356,8 @@ class Orbital(Instrument):
                                    "orbital.release", "orbital.absorb", "orbital.space", "fx.reverb", "fx.reverb_size",
                                    "fx.delay", "fx.delay_time", "fx.delay_feedback",
                                    "master.volume")),
-                  ("Interaction", None, ("orbital.pull",)),
+                  ("Interaction", None, ("orbital.pull", "orbital.touch", "orbital.chain_len",
+                                         "orbital.chain_delay", "orbital.chain_fade")),
                   ("Notes", None, ("orbital.key", "orbital.scale", "orbital.activity",
                                    "orbital.collision", "orbital.hum", "orbital.quantise",
                                    "orbital.tempo", "orbital.diffusion", "orbital.range"))]
@@ -367,6 +387,7 @@ class Orbital(Instrument):
         self._shift_down = None
 
     def release_all(self) -> None:
+        self._chains.clear()
         for slot in list(self.bodies):
             self._remove(slot)
 
@@ -596,6 +617,10 @@ class Orbital(Instrument):
                 closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
                 if closing <= 0:                       # already moving apart
                     continue
+                if (closing >= COLLIDE_SOFT and not a.locked and not b.locked
+                        and int(self.params.value("orbital.touch")) == 1):
+                    self._merge(a, b)                  # OR-I2 Stick
+                    return
                 # equal masses: swap the speed along the line between them, losing a little.
                 # OR-C: a locked object holds its circle, and the other bounces off it.
                 if a.locked and b.locked:
@@ -616,6 +641,85 @@ class Orbital(Instrument):
                     self._collided[key] = now
                     self._events.append((a.slot, "collision"))
                     self._events.append((b.slot, "collision"))
+                    if int(self.params.value("orbital.touch")) == 2:
+                        self._split(a, b, closing)     # OR-I2 Split
+
+    @staticmethod
+    def _heft(b: Body, mass: float) -> float:
+        return FAMILY_WEIGHT[b.family] * (0.5 + mass)
+
+    def _merge(self, a: Body, b: Body) -> None:
+        """OR-I2 Stick: the lighter object joins the heavier one, which keeps the
+        momentum of both and sounds a soft low note. The lighter one's slot is free."""
+        v = self.params.value
+        ha = self._heft(a, v(f"orbital.mass_{a.family + 1}"))
+        hb_ = self._heft(b, v(f"orbital.mass_{b.family + 1}"))
+        keep, gone = (a, b) if (ha, -a.slot) >= (hb_, -b.slot) else (b, a)
+        wk, wg = (ha, hb_) if keep is a else (hb_, ha)
+        vx = (keep.vx * wk + gone.vx * wg) / (wk + wg)
+        vy = (keep.vy * wk + gone.vy * wg) / (wk + wg)
+        speed = math.hypot(vx, vy)
+        if speed > MAX_SPEED:
+            vx, vy = vx * MAX_SPEED / speed, vy * MAX_SPEED / speed
+        keep.vx, keep.vy = vx, vy
+        self._events.append((keep.slot, "absorb"))
+        self._remove(gone.slot)
+        self.log(f"Object {gone.slot + 1} joined object {keep.slot + 1}.")
+
+    def _split(self, a: Body, b: Body, closing: float) -> None:
+        """OR-I2 Split: a gentle new object leaves the touch, if a slot is free and the
+        last split was a while ago."""
+        now = self.clock()
+        if now - self._split_at < SPLIT_COOLDOWN_S:
+            return
+        light = a if self._heft(a, 0.5) <= self._heft(b, 0.5) else b
+        free = [s for s in tuple(light.family * 2 + k for k in (0, 1)) + tuple(range(MAX_OBJECTS))
+                if s not in self.bodies]
+        mx, my = (a.x + b.x) / 2, (a.y + b.y) / 2
+        if not free or math.hypot(mx - SUN[0], my - SUN[1]) < SUN_RADIUS + 0.5:
+            return
+        dx, dy = b.x - a.x, b.y - a.y
+        d = math.hypot(dx, dy) or 1.0
+        mid = ((a.vx + b.vx) / 2 * 0.6 - dy / d * SPLIT_SPEED, (a.vy + b.vy) / 2 * 0.6 + dx / d * SPLIT_SPEED)
+        speed = math.hypot(*mid)
+        if speed > MAX_SPEED / 2:
+            mid = (mid[0] * MAX_SPEED / 2 / speed, mid[1] * MAX_SPEED / 2 / speed)
+        low, high = EDGE
+        self.bodies[free[0]] = Body(free[0], min(high, max(low, mx)), min(high, max(low, my)),
+                                    mid[0], mid[1], now)
+        self._split_at = now
+        self.log(f"A new object, {free[0] + 1}, leaves the touch.")
+
+    def _chain_start(self, body: Body, now: float) -> None:
+        """OR-I2: a collision or close pass passes a soft glow to the nearest neighbour."""
+        length = int(self.params.value("orbital.chain_len"))
+        if (length <= 0 or len(self._chains) >= MAX_CHAINS
+                or now - self._chain_from.get(body.slot, -1e9) < CHAIN_COOLDOWN_S):
+            return
+        self._chain_from[body.slot] = now
+        item = {"due": now, "from": body.slot, "left": length, "gain": 1.0, "seen": {body.slot}}
+        self._chain_next(item, now)
+
+    def _chain_next(self, item: dict, now: float) -> None:
+        src = self.bodies.get(item["from"])
+        others = [o for o in self.bodies.values() if o.slot not in item["seen"]]
+        if src is None or not others or item["left"] <= 0:
+            return
+        target = min(others, key=lambda o: math.hypot(o.x - src.x, o.y - src.y))
+        v = self.params.value
+        beat = 60.0 / v("orbital.tempo") * v("orbital.chain_delay")
+        wander = 1.0 + CHAIN_SPREAD * math.sin(now * 0.7 + len(item["seen"]))      # slow, bounded
+        item["due"] = now + max(CHAIN_MIN_S, beat) * wander
+        item["slot"] = target.slot
+        item["gain"] *= max(0.2, 1.0 - 0.7 * v("orbital.chain_fade"))
+        item["left"] -= 1
+        item["seen"].add(target.slot)
+        self._chains.append(item)
+
+    def _chain_due(self, now: float) -> list:
+        due = [c for c in self._chains if c["due"] <= now]
+        self._chains = [c for c in self._chains if c["due"] > now]
+        return due
 
     def _notes(self, now: float) -> None:
         """Play the events as notes, within the density limit."""
@@ -637,6 +741,22 @@ class Orbital(Instrument):
             self._tokens -= 1.0
             body.last_note = now
             self._play(body, kind, now)
+            if kind in ("collision", "pass"):
+                self._chain_start(body, now)
+        for item in self._chain_due(now):              # OR-I2: ripples arrive, within the same budget
+            body = self.bodies.get(item["slot"])
+            if body is None:
+                continue
+            if (now - body.last_note < OBJECT_GAP_S or self._tokens < 1.0
+                    or len(self._ringing) >= MAX_NOTE_VOICES):
+                self.notes_dropped += 1
+                continue
+            self._tokens -= 1.0
+            body.last_note = now
+            self._chain_gain = item["gain"]
+            self._play(body, "chain", now)
+            item["from"] = body.slot
+            self._chain_next(item, now)
 
     def note_args(self, body: Body, kind: str) -> dict:
         n = body.family + 1
@@ -647,12 +767,14 @@ class Orbital(Instrument):
             degree, octave = 0, octave - 1
         elif kind == "orbit":
             degree = 0                                       # the orbit's "downbeat"
-        else:                                                # closer to the sun: higher
+        else:                                                # closer to the sun: higher (pass, collision, chain)
             span = 1 + 12 * v("orbital.range")             # OR-D: Pitch range (7 at the start)
             degree = round(max(0.0, min(1.0, (5.0 - body.distance()) / 4.4)) * span)
         freq = scale_hz(body.family, degree, int(v("orbital.key")), int(v("orbital.scale")), octave)
         speed = min(1.0, body.speed() / 3.0)
         gain = KIND_GAIN[kind] * (v("orbital.collision") if kind == "collision" else 1.0)
+        if kind == "chain":
+            gain *= self._chain_gain
         if kind == "collision":                              # OR-I1: a soft touch, not a strike
             gain *= COLLIDE_GAIN / KIND_GAIN["collision"]
         return {"freq": freq,
@@ -660,7 +782,7 @@ class Orbital(Instrument):
                 "pan": ((body.x / SIZE) * 2 - 1) * v("orbital.space"),
                 "bright": (0.15 if kind == "absorb" else
                            min(1.0, 0.7 * v(f"orbital.bright_{n}") + 0.3 * speed)
-                           * (COLLIDE_BRIGHT if kind == "collision" else 1.0)),
+                           * (COLLIDE_BRIGHT if kind == "collision" else CHAIN_BRIGHT if kind == "chain" else 1.0)),
                 "decay": (FAMILY_DECAY[body.family] * (0.5 + mass) * (2.0 if kind == "absorb" else 1.0)
                           * 3.0 ** ((v(f"orbital.env_{n}") - 0.5) * 2))}   # OR-D: Envelope
 
@@ -984,6 +1106,9 @@ class Orbital(Instrument):
             self.frozen = not self.frozen
             self.log("Frozen: the space stands still (Play again to go on)." if self.frozen
                      else "The space moves again.")
+        elif action == "duplicate" and pressed and self.modifier:   # OR-I2: Shift + Duplicate steps Touch
+            self.host.set_from_screen("orbital.touch", (int(self.params.value("orbital.touch")) + 1) % len(TOUCH_NAMES))
+            self.log(f"Touch: {TOUCH_NAMES[int(self.params.value('orbital.touch'))]}.")
         elif action == "duplicate" and pressed:
             if self.duplicating:
                 self.duplicating = False
@@ -1220,6 +1345,8 @@ class Orbital(Instrument):
             self.handle_button(name, True)
         elif name == "calm":
             self._calm_now()
+        elif name == "touch":                          # OR-I2: the chip steps Touch
+            self.host.set_from_screen("orbital.touch", (int(self.params.value("orbital.touch")) + 1) % len(TOUCH_NAMES))
         elif name == "lock":
             self.handle_button("orbit_lock", True)
 
@@ -1297,6 +1424,10 @@ class Orbital(Instrument):
             lines.append("Frozen")
         if self.clock() < self._calm_until:
             lines.append("Calm")
+        if int(self.params.value("orbital.touch")):
+            lines.append(f"Touch: {TOUCH_NAMES[int(self.params.value('orbital.touch'))]}")
+        if int(self.params.value("orbital.chain_len")):
+            lines.append(f"Chains up to {int(self.params.value('orbital.chain_len'))} links")
         if int(self.params.value("orbital.quantise")):
             lines.append(f"Quantise on, {self.params.value('orbital.tempo'):.0f} bpm")
         body = self.bodies.get(self.selected) if self.selected is not None else None
@@ -1335,6 +1466,8 @@ class Orbital(Instrument):
                             for b in self.bodies.values()
                             if b.pass_at is not None and now - b.pass_at[2] < PASS_MARK_S),
             "armed": self.force_armed,
+            "touch": int(self.params.value("orbital.touch")),
+            "chains": len(self._chains),
             "calm": self._calm > 0.02 or self.clock() < self._calm_until,
             "duplicating": self.duplicating,
             "info": self._info(),
