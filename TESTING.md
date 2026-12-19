@@ -1,5 +1,17 @@
 # TESTING
 
+## 0.10.11a1: Shift + Fixed Length on the Instruments page (not tested on the mini)
+1. PRISM at the front, Line in off (headphones). Open the Instruments page, hold Shift (Launchpad Pro, top left) and press Fixed Length (left_6): Line in switches on. Again: off. The Instrument source does not change. Pass: [ ]
+2. Same with the page closed. Pass: [ ]
+3. RESONANCE in Rhythm mode: Shift + Fixed Length still steps the Evolve shape. Pass: [ ]
+4. On the Instruments page, Shift + an instrument pad still keeps the current one in the background. Pass: [ ]
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.11a1.
+
 ## Morning list, 0.10.1a10 to a16 (overnight 2026-12-14)
 
 Deploy the last build, a16 (it contains all of them), then test in this order. Each line says what to listen for or look at; the sections below have details.
@@ -14,7 +26,7 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
-## 0.10.10a3: ORBITAL links, scenes, restore, OR-I3 (not tested on the mini; includes 0.10.10a2, approved)
+## 0.10.12a1: ORBITAL links, scenes, restore, OR-I3 (not tested on the mini; includes 0.10.10a2, approved)
 Cloud: 1247 tests run, the same 5 libEGL errors as before plus the Qt picture test that also needs libEGL; nothing new fails. The screen picture (eight chips, link line) could not be drawn here, so look at it first.
 Roy to check: Shift + one object, then another on the Launchpad Pro: do they link, with a line on the screen? Shift + both again unlinks. Do linked objects drift together softly, never jerk or race? Link chip on the screen and iPad. Save a scene with links and recall it: do the links come back? Chains prefer a linked neighbour. With no links, Pull 0, Touch Bounce, Chain 0 it must sound as before. DSP in a five-instrument scene.
 
