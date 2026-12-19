@@ -38,7 +38,7 @@ class SedimentSceneTests(unittest.TestCase):
         sed.layers[0].latched = True                     # (Latch, so it keeps playing)
         for x in (2, 6):
             self.s.handle(ControlEvent("Launchpad Pro MK3", "release", "pad", 0, x, 1))
-        self.s.handle(ControlEvent(LC, "press", "button_upper", 127, 6))
+        sed._edit_newest("hold_loop")                    # (the Pro MK3 does this with Shift + OK; the Launch Control no longer has a button)
         self.settle(1.5)
         sed.fossils[0].rel = "Fossils/held.wav"                # the library file now exists
         self.assertTrue(sed.layers[0].held)

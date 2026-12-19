@@ -75,6 +75,7 @@ SOURCES = ("Input", "Other instrument", "Both")   # BG-B: Memory source
 MAX_FADING = 8                 # released layers fading out at once; more cuts the oldest short
 FLASH_S = 0.8                  # a newly kept fossil's button flashes white this long
 SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
+KNOB_LAYER = False            # 0.10.6a1: no Shift knob layer on the Launch Control (sparse layout); True brings it back
 ERODE_EVERY_S = 1.0            # how often a playing layer's wear is brought up to date
 MIN_DIRECTION = 0.25           # Direction never quite stops (a frozen grain would hum)
 #: Launch Control Shift layer (SD-D): each knob's second meaning.
@@ -1049,7 +1050,7 @@ class Sediment(Instrument):
         elif self._shift_down is not None:
             tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
             self._shift_down = None
-            if tap:
+            if tap and KNOB_LAYER:
                 self.layer2 = not self.layer2
                 self.log("Knob layer 2: layers' direction, tone and width. "
                          "Tap Shift to go back." if self.layer2 else "Knob layer 1")
@@ -1065,7 +1066,7 @@ class Sediment(Instrument):
     def resolve(self, pid: str, touched: bool = False) -> str:
         if touched:
             self._used_with_shift()
-        if not self.second_layer or not pid.startswith("sediment."):
+        if not KNOB_LAYER or not self.second_layer or not pid.startswith("sediment."):
             return pid
         name = pid[len("sediment."):]
         base, _, n = name.rpartition("_") if name[-1:].isdigit() else (name, "", "")

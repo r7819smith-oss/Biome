@@ -1505,9 +1505,10 @@ class ControlThread:
         return choices[session.nav.cursor].id if 0 <= session.nav.cursor < len(choices) else ""
 
     def _param_views(self) -> tuple:
-        return tuple(ParamView(p.id, p.name, p.value, p.normalized(), _value_text(p),
+        # (an instrument's own Tempo, Key and Scale are the global Parameter: shown under the id asked for)
+        return tuple(ParamView(pid, p.name, p.value, p.normalized(), _value_text(p),
                      tuple(p.labels) if getattr(p, "labels", None) else ())
-                     for p in (self.params[pid] for pid in self.params.ids()))
+                     for pid, p in ((pid, self.params[pid]) for pid in self.params.ids()))
 
     def _publish(self, session, midi, engine) -> None:
         presets, preset, preset_kind, modified = self._preset_state(session)

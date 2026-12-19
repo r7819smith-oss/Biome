@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## 0.10.6a4
+**Global Tempo, Key and Scale** (Roy chose "always follow, scenes store them" on the proposal lcxl/global-music-proposal.md).
+- One Tempo, Key and Scale for the whole of BIOME (`music.tempo`, `music.key`, `music.scale`; defaults Tempo 90, Key A, Minor pentatonic). Every instrument that has them uses the same value: Tempo in MYCELIUM (Pulse), SEDIMENT, ORBITAL, RESONANCE and PRISM (Pulse); Key and Scale in MYCELIUM, ORBITAL and RESONANCE. An instrument's own Tempo, Key and Scale controls (Controls page, track buttons, knobs) now set the global one: they are the same parameter object, so nothing can disagree. They are also on the System page next to Input gain.
+- MYCELIUM's Pulse tempo now runs to 200 (was 160).
+- **Presets** save nothing for them and ignore what older presets hold (loading a preset never changes your global key or tempo). The factory preset files still contain the old values; they are not used.
+- **Scenes** store the global Tempo, Key and Scale and bring them back at the start of a recall (they jump, they do not glide). A scene saved before this build has none and leaves them alone.
+- Instruments are told when they change (MYCELIUM's Pulse clock, for example), including ones playing in the background.
+- The Instruments page knobs (strip 2: Tempo, Key, Scale) now turn the global values directly; Key and Scale stop at the ends of their lists instead of wrapping.
+- Tests: tests/test_global_music.py (7); older tests adjusted (RESONANCE tempo default 90, shared parameter lists).
+
+## 0.10.6a3
+- **Tempo, Key and Scale knobs on the Instruments page** (Roy): strip 2 top Tempo, middle Key, bottom Scale. They set the value in every playing instrument that has it (front, background and extras), all landing on the same value (the front instrument's value is the starting point). Tempo moves 1 bpm a tick; Key and Scale one step every 6 ticks, wrapping round. Tempo is in MYCELIUM (Pulse), SEDIMENT, ORBITAL, RESONANCE and PRISM (Pulse); Key and Scale in MYCELIUM, ORBITAL and RESONANCE. An instrument that is not playing keeps its own values. The true global setting (instruments always following one value) is a proposal waiting for Roy: /mnt/project-files/lcxl/global-music-proposal.md.
+- Tests: tempo, key and scale knobs (tests/test_lcxl_sparse.py).
+
+## 0.10.6a2
+Roy's notes from the 0.10.6a1 mini test (it passed):
+- **PRISM Delay feedback is back** on strip 6 middle, with Delay time on strip 6 bottom and Reverb size on strip 7 bottom: the same places as in every other instrument.
+- **Instruments (mixer) page: the Launch Control knobs are now global settings** instead of the last instrument's. Strip 1 top Input gain, middle Dry monitoring; strip 6 middle Delay feedback, bottom Delay time; strip 7 bottom Reverb size; strip 8 top Master volume, middle Background level, bottom Swap fade. Every other knob does nothing there and goes dark; the page's faders are still the instrument levels. Closing the page gives the knobs back to the instrument. (My choice of settings; say if you want others. Master volume on a knob is the one to watch for a sudden change: it glides like every knob.)
+- **PRISM, Launchpad Pro: Shift + Fixed Length switches Line in** on and off; Fixed Length alone switches only the Instrument source. The button's light shows Line in while Shift is held.
+- Tests: 4 new in tests/test_lcxl_sparse.py.
+
+## 0.10.6a1
+- **Sparse Launch Control XL 3 layout** (Roy approved the proposal lcxl/lcxl-sparse-proposal.md on 2026-12-19, PRISM option A). One pattern in all five instruments: faders 1-5 voice levels, 6 delay, 7 reverb, 8 master; Delay time and Reverb size on the bottom knobs of strips 6 and 7 (Delay feedback strip 6 middle); strips 1-5 get a top and a middle knob (the voice's two main controls); strip 8 has three slow macros, Life / Feel / Drift (MYCELIUM Growth, Warmth, Movement; SEDIMENT Memory length, Saturation, Pitch drift; ORBITAL Simulation speed, Activity, Friction; RESONANCE Global energy, Random variation, Development). About 22 live controls per instrument instead of about 50.
+- **No Shift knob layer.** `KNOB_LAYER = False` in each instrument; a Shift tap no longer latches anything and Shift held does not change what a knob does. Shift still steps Tempo by 10 and still works with the upper buttons where the instrument uses it (Sound choice). Every setting that was only on a removed knob is still on the Controls page and the iPad, and in presets and scenes.
+- **Buttons.** No lower row except lower 8, Mute (the one panic button). Upper 1-4 (5 in MYCELIUM) mute a voice, or fade a species in MYCELIUM; none in RESONANCE (the Launchpad mutes materials) and PRISM. Track left/right stay (Tempo; Scale in MYCELIUM), Page up/down stay (previous/next preset). Removed: All off and Record (Launchpad has them), Play (Freeze, Hold still, Pause), seed, latch, lock, loop start/end/hold, Rhythm, loop record and clear, PRISM Sound, Line in, Keep, Lens, Replace.
+- **PRISM:** top knobs stay each band's intensity. New live faders `prism.zone_1` to `zone_4` turn band pairs (1-2, 3-4, 5-6, 7-8) down (never above unity), fader 5 is Source level; per-band levels stay on the Controls page. Delay time and Reverb size sit on the middle knobs of strips 6 and 7. Zone faders are not stored in presets.
+- Tests: new tests/test_lcxl_sparse.py (10). The older tests that exercise behaviour the old layout put on the Launch Control (loop handles, locks, knob layers, rhythm buttons) now load the old mapping files from tests/legacy_lcxl/ (tests/legacy_lcxl.py). Old layout is also in git history for rollback.
+
 ## 0.10.5a2
 - **Lighter MYCELIUM synths (Roy's diagnostics for 0.10.5a1: 3 DSP peaks over 100%, worst 106%, five instruments).** I found that the new Warmth and Layers filters and oscillators ran even when the settings were 0, so the layer budget saved no DSP. Drone, Mist and Bloom now have **three voices** and each organism uses the cheapest one that fits: **plain** (`_lite`, exactly the pre-Warmth voice) while Warmth and all four Layers are 0; **warm** (`_warm`, the 0.10.4a2 voice) while Warmth is up and the Layers are 0; **full** while any of Hum, Mist body, Haze or Grit is up. Turning a setting up or down fades the old voice out and the new one in over about a second (the same crossfade as the Sound switch). The sound at each setting is unchanged.
 - Offline timing (my own check: 24 voices rendered on a real scsynth, seconds; mini numbers will differ): Mist plain 0.81, warm 1.05, full 2.05; Drone 0.70, 1.05, 1.27; Bloom 0.68, 1.4, 1.6. The plain voices match the original pre-Warmth cost.

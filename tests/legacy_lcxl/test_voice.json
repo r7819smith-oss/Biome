@@ -1,0 +1,37 @@
+{
+  "_note": "Test voice mapping (the Stage 0 test instrument): which physical control plays or changes what. Edit this file, not code, to move a control. Shared controls (mute, all off, master volume) are in global.json. Devices are named as in config/controllers/*.json. Strips, rows and pad positions count from 1 here (strip 1 = leftmost, row 1 = top).",
+  "pads": {
+    "devices": ["Launchpad Pro MK3", "Launchpad X"],
+    "_layout": "Bottom-left pad plays base_note; each pad to the right is column_step semitones higher, each row up is row_step semitones higher (rows in fourths).",
+    "base_note": 36,
+    "column_step": 1,
+    "row_step": 5,
+    "max_voices": 8,
+    "max_sounding": 24,
+    "_max_sounding": "Held notes plus notes still fading out. Beyond this the oldest fading note is ended quickly (0.25 s fade).",
+    "velocity_floor": 0.3,
+    "colours": {
+      "_note": "RGB, 0-127 each.",
+      "idle": [0, 0, 14],
+      "root": [0, 30, 60],
+      "held": [127, 127, 110]
+    }
+  },
+  "encoders": {
+    "assign": [
+      {"device": "Launch Control XL 3", "row": 1, "strip": 1, "parameter": "voice.cutoff", "colour": [0, 60, 127]},
+      {"device": "Launch Control XL 3", "row": 1, "strip": 2, "parameter": "voice.rq", "colour": [0, 60, 127]},
+      {"device": "Launch Control XL 3", "row": 1, "strip": 3, "parameter": "voice.mod_rate", "colour": [60, 0, 127]},
+      {"device": "Launch Control XL 3", "row": 1, "strip": 4, "parameter": "voice.mod_depth", "colour": [60, 0, 127]},
+      {"device": "Launch Control XL 3", "row": 1, "strip": 5, "parameter": "voice.attack", "colour": [0, 127, 30]},
+      {"device": "Launch Control XL 3", "row": 1, "strip": 6, "parameter": "voice.release", "colour": [0, 127, 30]},
+      {"device": "Launch Control XL 3", "row": 1, "strip": 7, "parameter": "voice.pressure_depth", "colour": [127, 60, 0]},
+      {"device": "Launch Control XL 3", "row": 1, "strip": 8, "parameter": "voice.transpose", "colour": [127, 127, 127]}
+    ]
+  },
+  "faders": {
+    "assign": [
+      {"device": "Launch Control XL 3", "strip": 1, "parameter": "voice.level"}
+    ]
+  }
+}

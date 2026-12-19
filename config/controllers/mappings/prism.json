@@ -1,5 +1,5 @@
 {
-  "_note": "PRISM mapping (Stage 6; PR-A 0.9.0a1, PR-B 0.9.0a3; plan approved by Roy 2026-12-12). Pads: rows are bands (the top row is the highest, the bottom the lowest); columns are operations: 1 Original, 2 Freeze, 3 Stretch, 4 Pitch 5 Smear, 6 Pulse, 7 Scatter, 8 Regenerate (PR-C, 0.9.0a4). A pad's velocity sets the intensity, pressure changes it while held, the operation stays on until Original is pressed in that row. Pitch: the middle intensity is no shift; pressure shifts up, Shift (Pro MK3 top left corner) held shifts down. The row under the grid (track_select_1-8) mutes bands 1-8. Solo (Pro MK3 left_4) held + a row pad latches a solo on that band. Clear (Pro MK3 left_3, Launch Control lower 3) brings every band back. Launch Control: faders 1-8 are the levels of bands 1-8 (fader 8 takes over from the master volume fader in global.json; 'override': true; with Shift held fader 8 is master volume and fader 7 the output level); top knobs of strips 1-8 are the bands' operation intensity; bottom knobs of strips 1-8 are the bands' stereo positions; the middle knobs are each band's Movement (Pulse rate, Scatter pitch stray, Regenerate delay time). Shift (held, or a quick tap latches) gives the top knobs a second layer: strips 1-4 Source level, Output level, Band shift, Sound speed; strip 5 Tempo; (band 8 now has its own fader). Upper buttons 1-8 mute bands 1-8; lower 1 Sound (the looped library sound) on/off, lower 2 Line in on/off (off at every start; headphones advised), lower 3 Clear. Shared controls are in global.json. Keep amount (Pro MK3 left_5, Launch Control lower 4): on, a pad keeps the hardest press you gave it; off, the amount follows the pressure. Holding the first (Original) pad of a row solos that band; a tap sets Original. Instrument source (PR-D, 0.9.0a6; Pro MK3 left_6 / Launch Control lower 5): PRISM splits the other instrument playing (the background one, or the front one if PRISM is the background). Replace (left_7 / lower 6): that instrument is heard only through the bands; Blend (default): as well.",
+  "_note": "PRISM mapping (Stage 6; PR-A 0.9.0a1, PR-B 0.9.0a3; plan approved by Roy 2026-12-12). Pads: rows are bands (the top row is the highest, the bottom the lowest); columns are operations: 1 Original, 2 Freeze, 3 Stretch, 4 Pitch 5 Smear, 6 Pulse, 7 Scatter, 8 Regenerate (PR-C, 0.9.0a4). A pad's velocity sets the intensity, pressure changes it while held, the operation stays on until Original is pressed in that row. Pitch: the middle intensity is no shift; pressure shifts up, Shift (Pro MK3 top left corner) held shifts down. The row under the grid (track_select_1-8) mutes bands 1-8. Solo (Pro MK3 left_4) held + a row pad latches a solo on that band. Clear (Pro MK3 left_3, Launch Control lower 3) brings every band back. Launch Control: faders 1-8 are the levels of bands 1-8 (fader 8 takes over from the master volume fader in global.json; 'override': true; with Shift held fader 8 is master volume and fader 7 the output level); top knobs of strips 1-8 are the bands' operation intensity; bottom knobs of strips 1-8 are the bands' stereo positions; the middle knobs are each band's Movement (Pulse rate, Scatter pitch stray, Regenerate delay time). Shift (held, or a quick tap latches) gives the top knobs a second layer: strips 1-4 Source level, Output level, Band shift, Sound speed; strip 5 Tempo; (band 8 now has its own fader). Upper buttons 1-8 mute bands 1-8; lower 1 Sound (the looped library sound) on/off, lower 2 Line in on/off (off at every start; headphones advised), lower 3 Clear. Shared controls are in global.json. Keep amount (Pro MK3 left_5, Launch Control lower 4): on, a pad keeps the hardest press you gave it; off, the amount follows the pressure. Holding the first (Original) pad of a row solos that band; a tap sets Original. Instrument source (PR-D, 0.9.0a6; Pro MK3 left_6 / Launch Control lower 5): PRISM splits the other instrument playing (the background one, or the front one if PRISM is the background). Replace (left_7 / lower 6): that instrument is heard only through the bands; Blend (default): as well. 0.10.6a1 (Roy approved the sparse layout, 2026-12-19; /mnt/project-files/lcxl/lcxl-sparse-proposal.md): Launch Control XL 3: faders 1-5 levels, 6 delay, 7 reverb, 8 master; bottom knobs of strips 6 and 7 Delay time and Reverb size (strip 6 middle Delay feedback); top and middle knobs of strips 1-5 the voice's two main controls; strip 8 three slow macros (Life, Feel, Drift); no Shift knob layer (KNOB_LAYER in the instrument), no lower buttons; upper buttons only where the Launchpad has no equivalent. PRISM: top knobs are the eight bands' intensity, so Delay time and Reverb size sit on the middle row of strips 6 and 7; faders 1-4 move band pairs (1-2, 3-4, 5-6, 7-8), fader 5 is Source level. 0.10.6a2 (Roy): Delay time, Delay feedback and Reverb size are where they are in every other instrument (strip 6 bottom and middle, strip 7 bottom). 0.10.6a2 (Roy): Pro MK3 Shift + Fixed Length (left_6) switches Line in on and off; Fixed Length alone switches the Instrument source.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -76,9 +76,31 @@
       },
       {
         "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 6,
+        "parameter": "fx.delay_time",
+        "colour": [
+          240,
+          195,
+          60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
         "row": 1,
         "strip": 7,
         "parameter": "prism.it_7",
+        "colour": [
+          240,
+          125,
+          70
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 3,
+        "strip": 7,
+        "parameter": "fx.reverb_size",
         "colour": [
           240,
           125,
@@ -98,178 +120,13 @@
       },
       {
         "device": "Launch Control XL 3",
-        "row": 3,
-        "strip": 1,
-        "parameter": "prism.pos_1",
-        "colour": [
-          150,
-          70,
-          215
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 3,
-        "strip": 2,
-        "parameter": "prism.pos_2",
-        "colour": [
-          85,
-          100,
-          235
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 3,
-        "strip": 3,
-        "parameter": "prism.pos_3",
-        "colour": [
-          60,
-          170,
-          235
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 3,
-        "strip": 4,
-        "parameter": "prism.pos_4",
-        "colour": [
-          55,
-          210,
-          170
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 3,
-        "strip": 5,
-        "parameter": "prism.pos_5",
-        "colour": [
-          160,
-          220,
-          70
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 3,
+        "row": 2,
         "strip": 6,
-        "parameter": "prism.pos_6",
+        "parameter": "fx.delay_feedback",
         "colour": [
           240,
           195,
           60
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 3,
-        "strip": 7,
-        "parameter": "prism.pos_7",
-        "colour": [
-          240,
-          125,
-          70
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 3,
-        "strip": 8,
-        "parameter": "prism.pos_8",
-        "colour": [
-          245,
-          150,
-          195
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 2,
-        "strip": 1,
-        "parameter": "prism.mv_1",
-        "colour": [
-          150,
-          70,
-          215
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 2,
-        "strip": 2,
-        "parameter": "prism.mv_2",
-        "colour": [
-          85,
-          100,
-          235
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 2,
-        "strip": 3,
-        "parameter": "prism.mv_3",
-        "colour": [
-          60,
-          170,
-          235
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 2,
-        "strip": 4,
-        "parameter": "prism.mv_4",
-        "colour": [
-          55,
-          210,
-          170
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 2,
-        "strip": 5,
-        "parameter": "prism.mv_5",
-        "colour": [
-          160,
-          220,
-          70
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 2,
-        "strip": 6,
-        "parameter": "prism.mv_6",
-        "colour": [
-          240,
-          195,
-          60
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 2,
-        "strip": 7,
-        "parameter": "prism.mv_7",
-        "colour": [
-          240,
-          125,
-          70
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "row": 2,
-        "strip": 8,
-        "parameter": "prism.mv_8",
-        "colour": [
-          245,
-          150,
-          195
         ]
       }
     ]
@@ -279,59 +136,42 @@
       {
         "device": "Launch Control XL 3",
         "strip": 1,
-        "parameter": "prism.band_1"
+        "parameter": "prism.zone_1"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 2,
-        "parameter": "prism.band_2"
+        "parameter": "prism.zone_2"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 3,
-        "parameter": "prism.band_3"
+        "parameter": "prism.zone_3"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 4,
-        "parameter": "prism.band_4"
+        "parameter": "prism.zone_4"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 5,
-        "parameter": "prism.band_5"
+        "parameter": "prism.in_level"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 6,
-        "parameter": "prism.band_6"
+        "parameter": "fx.delay"
       },
       {
         "device": "Launch Control XL 3",
         "strip": 7,
-        "parameter": "prism.band_7"
-      },
-      {
-        "device": "Launch Control XL 3",
-        "strip": 8,
-        "parameter": "prism.band_8",
-        "override": true
+        "parameter": "fx.reverb"
       }
     ]
   },
   "buttons": {
     "assign": [
-      {
-        "device": "Launch Control XL 3",
-        "control": "button_upper",
-        "strip": 1,
-        "action": "mute_1",
-        "colour": [
-          150,
-          70,
-          215
-        ]
-      },
       {
         "device": "Launchpad Pro MK3",
         "control": "track_select_1",
@@ -343,34 +183,12 @@
         ]
       },
       {
-        "device": "Launch Control XL 3",
-        "control": "button_upper",
-        "strip": 2,
-        "action": "mute_2",
-        "colour": [
-          85,
-          100,
-          235
-        ]
-      },
-      {
         "device": "Launchpad Pro MK3",
         "control": "track_select_2",
         "action": "under_2",
         "colour": [
           85,
           100,
-          235
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "button_upper",
-        "strip": 3,
-        "action": "mute_3",
-        "colour": [
-          60,
-          170,
           235
         ]
       },
@@ -385,17 +203,6 @@
         ]
       },
       {
-        "device": "Launch Control XL 3",
-        "control": "button_upper",
-        "strip": 4,
-        "action": "mute_4",
-        "colour": [
-          55,
-          210,
-          170
-        ]
-      },
-      {
         "device": "Launchpad Pro MK3",
         "control": "track_select_4",
         "action": "under_4",
@@ -403,17 +210,6 @@
           55,
           210,
           170
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "button_upper",
-        "strip": 5,
-        "action": "mute_5",
-        "colour": [
-          160,
-          220,
-          70
         ]
       },
       {
@@ -427,17 +223,6 @@
         ]
       },
       {
-        "device": "Launch Control XL 3",
-        "control": "button_upper",
-        "strip": 6,
-        "action": "mute_6",
-        "colour": [
-          240,
-          195,
-          60
-        ]
-      },
-      {
         "device": "Launchpad Pro MK3",
         "control": "track_select_6",
         "action": "under_6",
@@ -445,17 +230,6 @@
           240,
           195,
           60
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "button_upper",
-        "strip": 7,
-        "action": "mute_7",
-        "colour": [
-          240,
-          125,
-          70
         ]
       },
       {
@@ -469,17 +243,6 @@
         ]
       },
       {
-        "device": "Launch Control XL 3",
-        "control": "button_upper",
-        "strip": 8,
-        "action": "mute_8",
-        "colour": [
-          245,
-          150,
-          195
-        ]
-      },
-      {
         "device": "Launchpad Pro MK3",
         "control": "track_select_8",
         "action": "under_8",
@@ -490,39 +253,6 @@
         ]
       },
       {
-        "device": "Launch Control XL 3",
-        "control": "button_lower",
-        "strip": 1,
-        "action": "sample",
-        "colour": [
-          200,
-          200,
-          120
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "button_lower",
-        "strip": 2,
-        "action": "live",
-        "colour": [
-          205,
-          120,
-          90
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "button_lower",
-        "strip": 3,
-        "action": "clear",
-        "colour": [
-          110,
-          40,
-          20
-        ]
-      },
-      {
         "device": "Launchpad Pro MK3",
         "control": "left_3",
         "action": "clear",
@@ -530,16 +260,6 @@
           110,
           40,
           20
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "shift",
-        "action": "shift",
-        "colour": [
-          90,
-          90,
-          90
         ]
       },
       {
@@ -563,17 +283,6 @@
         ]
       },
       {
-        "device": "Launch Control XL 3",
-        "control": "button_lower",
-        "strip": 4,
-        "action": "keep",
-        "colour": [
-          200,
-          160,
-          40
-        ]
-      },
-      {
         "device": "Launchpad Pro MK3",
         "control": "left_5",
         "action": "keep",
@@ -581,28 +290,6 @@
           200,
           160,
           40
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "button_lower",
-        "strip": 5,
-        "action": "lens",
-        "colour": [
-          60,
-          170,
-          235
-        ]
-      },
-      {
-        "device": "Launch Control XL 3",
-        "control": "button_lower",
-        "strip": 6,
-        "action": "replace",
-        "colour": [
-          240,
-          125,
-          70
         ]
       },
       {

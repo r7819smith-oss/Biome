@@ -74,9 +74,8 @@ NEAR_SHIFT = 0.2            # grain position offset per neighbour, at most NEAR_
 NEAR_SHIFT_MAX = 0.45
 DETUNE_CENTS = 100.0        # Detune at full: each organism up to a semitone off, either way
 MODE_FADE_S = 1.5           # Synth <-> Grains: the old voice fades out, the new one in
-SCALE_NAMES = ("Minor pentatonic", "Major pentatonic", "Dorian", "Harmonic series")
+from ..core.parameters import KEY_NAMES, SCALE_NAMES          # one list for the whole of BIOME (0.10.6a4)
 SCALES = ((0, 3, 5, 7, 10), (0, 2, 4, 7, 9), (0, 2, 3, 5, 7, 9, 10), None)
-KEY_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 LOWEST_NOTE = 36            # C2: the bottom-left pad plays the key's note from here up
 ROW_DEGREES = 2             # each row up is this many scale notes higher
 

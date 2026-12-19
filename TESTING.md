@@ -14,6 +14,61 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.6a4: global Tempo, Key and Scale (not tested on the mini)
+1. System page: Tempo, Key and Scale sliders sit with the input settings. Set Tempo 100, Key D. Pass: [ ]
+2. Open MYCELIUM, ORBITAL and RESONANCE in turn (and with two playing together): each Controls page shows the same Tempo, Key and Scale, and the notes are in that key. Change the key on one: the others change too, including one playing in the background. Pass: [ ]
+3. MYCELIUM with a Pulse organism: changing Tempo changes the pulse speed. SEDIMENT and ORBITAL Quantise follow it. Pass: [ ]
+4. Instruments page knobs, strip 2: Tempo, Key, Scale turn the same global values. Track left/right Tempo buttons (SEDIMENT, ORBITAL, RESONANCE) still step it. Pass: [ ]
+5. Presets: load a preset on each instrument. Tempo, Key and Scale do not change. Pass: [ ]
+6. Scenes: save a scene at one tempo and key, change them, recall the scene. They come back (they jump). A scene saved earlier leaves them alone. Pass: [ ]
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a4. Rollback: deploy origin/main (0.10.5a2) or the a3 commit.
+
+## 0.10.6a3: Tempo, Key and Scale on the Instruments page (not tested on the mini)
+1. Play two instruments that have a key (for example MYCELIUM front, ORBITAL in the background). Open the Instruments page. Strip 2 top knob: Tempo, middle: Key, bottom: Scale. Turn each; the log says what changed and in which instruments, and both instruments follow. Pass: [ ]
+2. SEDIMENT or PRISM playing with MYCELIUM: the Tempo knob moves both; Key and Scale move only MYCELIUM. Pass: [ ]
+3. An instrument that is not playing keeps its own values. Pass: [ ]
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a3.
+
+## 0.10.6a2: three fixes after the sparse layout (not tested on the mini)
+1. PRISM: strip 6 middle knob is Delay feedback, bottom Delay time; strip 7 bottom Reverb size. Pass: [ ]
+2. Open the Instruments (mixer) page on the Launchpad. Faders 1-8 still set each instrument's level. Turn: strip 1 top (Input gain), strip 1 middle (Dry monitoring), strip 8 top (Master volume), middle (Background level), bottom (Swap fade), strip 6 and 7 effect knobs. They change the global setting, nothing in the last instrument moves, and the other knobs are dark and do nothing. Close the page: the knobs are the instrument's again. Pass: [ ]  Notes: ____
+3. PRISM, Launchpad Pro: Fixed Length alone switches the Instrument source only; Shift + Fixed Length switches Line in only (headphones). Pass: [ ]
+4. Say which other settings you would like on the mixer page knobs.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a2.
+
+## 0.10.6a1: sparse Launch Control layout (not tested on the mini)
+Cheat sheets to print: /mnt/project-files/lcxl/lcxl-cheat-sheets.md. Cloud tests check the mapping files and the PRISM pair faders only; whether the knobs, faders, lights and soft takeover feel right on your unit is not tested.
+1. Every instrument: faders 6 and 7 are delay and reverb sends, fader 8 is master. Bottom knobs of strips 6 and 7 are Delay time and Reverb size. Pass: [ ]  Notes: ____
+2. Every instrument: the bottom knobs of strips 1-5 are dark and do nothing; pressing Shift on the Launch Control changes nothing about what the knobs do. Pass: [ ]
+3. MYCELIUM: strips 1-5 top and middle knobs move the voice; strip 8 is Growth, Warmth, Movement; upper buttons 1-5 fade a species; track left/right change scale. Pass: [ ]
+4. SEDIMENT: strips 1-4 Speed and Scatter, strip 5 Erosion (fader 5 fossil level), strip 8 Memory length, Saturation, Drift; upper 1-4 mute layers. Loop edits are on the Launchpad Pro only (Shift + arrows). Pass: [ ]
+5. ORBITAL: strips 1-4 Mass and Energy, strip 5 Gravity and Attraction (fader 5 collision level), strip 8 Sim speed, Activity, Friction. Pass: [ ]
+6. RESONANCE: top row Tension, Damping, Brightness, Excitation, Coupling; middle row Movement, Ring, Energy transfer, Modulation, Harmonicity; strip 8 Energy, Random variation, Development. Pass: [ ]
+7. PRISM: top knobs 1-8 band intensity; faders 1-4 turn band pairs down (80% is full, above that no louder), fader 5 Source level; middle knobs 6 and 7 Delay time and Reverb size. Pass: [ ]
+8. Mute on lower 8 still mutes and lights; page up/down still change presets. Pass: [ ]
+9. Tell me what you reach for and cannot find, and which knob feels unused.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a1. Rollback: deploy origin/main (0.10.5a2).
+
 ## 0.10.5a2: lighter MYCELIUM synths (not tested on the mini)
 Same sounds as 0.10.5a1, less DSP. Drone, Mist and Bloom use a plain voice while Warmth and the Layers are all 0, a warm voice while only Warmth is up, and the full voice while any Layer is up.
 1. With Warmth 0 and the Layers 0, MYCELIUM should sound like 0.10.4a2 before Warmth. Turn Warmth up and then Hum up slowly: each step should swap smoothly (about a second of crossfade) with no click or gap. Listen for any dip in sound at the swap.
