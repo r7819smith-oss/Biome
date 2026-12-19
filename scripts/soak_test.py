@@ -912,8 +912,17 @@ def main() -> int:
         control.engine.client.send("/n_set", tone, "gate", 0)
         time.sleep(3.5)
     if args.scenes:
-        print(f"Scene recalls: {scene_count}. In the end: {control.snapshot().instrument}"
-              f" + {control.snapshot().bed or 'nothing'}.")
+        snap = control.snapshot()
+        print(f"Scene recalls: {scene_count}. In the end: {snap.instrument}"
+              f" + {snap.bed or 'nothing'}.")
+        # 0.10.16a1: a scene can leave a third, fourth or fifth instrument playing behind (extras).
+        # They are real, playing instruments, not leaks: stop every one that is not in front before
+        # the leftover-synth count (before, only the background one was stopped, so a run could end
+        # with a whole PRISM or ORBITAL still sounding and report SOAK TEST FAILED).
+        for m in snap.mix:
+            if m.role != "front":
+                control.command("mix", m.id, "stop")
+        print("Playing behind at the end:", [(m.id, m.role) for m in snap.mix if m.role != "front"])
         control.command("stop_bed")
     if args.bed:
         bed_seen = control.snapshot().bed

@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**0.10.15a1 gig watch + stuck-stop fix (0.10.13a1 never started on the mini: a stuck old BIOME blocked it) (Roy chose "Both" on the gig readiness card, 2026-12-19; WAITING FOR ROY'S MINI TEST, TESTING.md "0.10.13a1").** Branch claude/project-thread-ydppgx, off main 0.10.12a1. Adds `biomectl.sh watch` / `macmini.sh watch` (keeps BIOME running, restarts it if it ends; Ctrl-C or `stop` ends it). Scripts only. Review and checklist: /mnt/project-files/gig/gig-readiness.md. Merge only after his test.
+**0.10.16a1 (soak test fix only) on top of 0.10.15a1 gig watch + stuck-stop fix (0.10.13a1 never started on the mini: a stuck old BIOME blocked it) (Roy chose "Both" on the gig readiness card, 2026-12-19; WAITING FOR ROY'S MINI TEST, TESTING.md "0.10.13a1").** Branch claude/project-thread-ydppgx, off main 0.10.12a1. Adds `biomectl.sh watch` / `macmini.sh watch` (keeps BIOME running, restarts it if it ends; Ctrl-C or `stop` ends it). Scripts only. Review and checklist: /mnt/project-files/gig/gig-readiness.md. Merge only after his test.
 
 **0.10.12a1 ORBITAL OR-I3 (with the Line in fix 0.10.11a1) (links, scenes, restore, player guide; Roy: "do last stage" 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.10a3").** Branch claude/project-thread-3d4l1x, off main (OR-I2 merged as PR #25 after Roy's test, plus the Line in fix). Python only, no extra DSP. This finishes the ORBITAL interaction plan.
 

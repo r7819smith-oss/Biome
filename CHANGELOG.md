@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.16a1
+- **Soak test `--scenes` no longer fails falsely (Roy's 2 hour soak on 0.10.15a1: 1530 recalls, worst peak 76.1%, no internal or server errors, but "SOAK TEST FAILED: synths left 25, expected 13").** A scene can leave a third, fourth or fifth instrument playing behind the front one; the soak stopped only the background one before counting, so an instrument still playing (ORBITAL there, PRISM in my cloud repro) was counted as left over. The soak now stops every instrument that is not in front first, and prints "Playing behind at the end". Cloud proof: a 22 minute `--scenes` soak (seed 5, 274 recalls) failed with 30 synths before the change and passed with 13 after. BIOME itself is unchanged (version number only). The soak's report is printed in the Terminal and saved in `~/BIOME/logs/task-latest.log` on the mini; `diagnostics.txt` is the live app's own flight recorder.
+
 ## 0.10.15a1
 - **`start` ends an audio server left behind by a BIOME that is gone (Roy, 2026-12-19: after deploying 0.10.14a1, status showed "BIOME: not running" with an orphan scsynth at 37% CPU).** `biomectl.sh start` (so also `restart` and `watch`) now ends a scsynth on BIOME's own port (57510) before launching, since it holds the port and can stop the new BIOME sounding. Other apps' audio servers are never touched. Cause of that BIOME not running is not yet known (needs the log). Scripts only. Tested with a stand-in (cloud).
 
