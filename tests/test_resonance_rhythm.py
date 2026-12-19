@@ -251,11 +251,11 @@ class RhythmTests(Base):
 
     def test_tempo_buttons(self):
         self.s.handle(ev(LCX, "press", "track_right", 127))
-        self.assertEqual(self.s.params.value("resonance.tempo"), 101)
+        self.assertEqual(self.s.params.value("resonance.tempo"), 91)
         self.s.handle(ev(LPP, "press", "corner_top_left", 127))
         self.s.handle(ev(LCX, "press", "track_left", 127))
         self.s.handle(ev(LPP, "release", "corner_top_left", 0))
-        self.assertEqual(self.s.params.value("resonance.tempo"), 91)
+        self.assertEqual(self.s.params.value("resonance.tempo"), 81)
 
     def test_the_loop_is_in_the_scene_state_and_the_picture(self):
         self.play_a_loop()

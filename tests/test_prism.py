@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 
 from biome.core.parameters import build_parameters
-from biome.core.session import PlaySession, load_mapping
+from biome.core.session import PlaySession
+from legacy_lcxl import legacy_mapping as load_mapping
 from biome.hal.controllers import load_profiles
 from biome.hal.midi import ControlEvent, MidiManager
 from biome.instruments import INSTRUMENTS

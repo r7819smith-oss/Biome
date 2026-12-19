@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
-from biome.core.session import PlaySession, load_mapping
+from biome.core.session import PlaySession
+from legacy_lcxl import legacy_mapping as load_mapping
 from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
 from biome.instruments import INSTRUMENTS

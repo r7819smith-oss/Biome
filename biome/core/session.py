@@ -36,7 +36,7 @@ from pathlib import Path
 
 from ..hal.events import ControlEvent
 from .navigation import Navigation
-from .parameters import EFFECT_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
+from .parameters import EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
 
@@ -85,6 +85,8 @@ class Seat:
             for inst in (session.bed, *session.extras):
                 if inst is not None and inst.host is self:
                     inst.parameter_changed(pid)
+            if pid in FOLLOWED_IDS or pid in MUSIC_IDS:
+                session.music_changed(pid.rsplit(".", 1)[1])
 
 
 def _read(name: str) -> dict:
@@ -101,7 +103,8 @@ def load_mapping(instrument: str = "test_voice") -> dict:
     shared, own = _read("global"), _read(instrument)
     merged = {"pads": own.get("pads", {"devices": []}),
               "selector": shared.get("selector", {"devices": [], "row": 1}),
-              "sample_page": shared.get("sample_page", {"assign": []})}
+              "sample_page": shared.get("sample_page", {"assign": []}),
+              "mixer_page": shared.get("mixer_page", {})}
     for section in ("encoders", "faders", "buttons"):
         combined = dict(shared.get(section, {}))
         combined.update({k: v for k, v in own.get(section, {}).items() if k != "assign"})
@@ -189,7 +192,7 @@ class PlaySession:
         self.switch_fade_s = float(switch_fade_s)
         self._mapping_loader = mapping_loader or load_mapping
         self._registries: dict[str, ParameterRegistry] = {instrument.id: params}
-        self._shared = [params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS]
+        self._shared = list({params[pid].id: params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS}.values())
         self.nav = Navigation()
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
@@ -259,6 +262,9 @@ class PlaySession:
         self.encoder_map = {(a["device"], a["row"] - 1, a["strip"] - 1): a
                             for a in mapping["encoders"]["assign"]}
         self.fader_map = {(a["device"], a["strip"] - 1): a for a in mapping["faders"]["assign"]}
+        # 0.10.6a2: the knobs on the Instruments page (global settings; the faders are the mixer)
+        self.mixer_encoders = {(a["device"], a["row"] - 1, a["strip"] - 1): a
+                               for a in mapping.get("mixer_page", {}).get("encoders", {}).get("assign", [])}
         self.button_map = {(a["device"], a["control"], a.get("strip", 0) - 1 if "strip" in a else None): a
                            for a in mapping["buttons"]["assign"]}
         # SP-C: buttons with their own meaning on the Samples page (global.json)
@@ -1361,6 +1367,11 @@ class PlaySession:
             return self.select(type(nxt).id, keep=False, close=False)
         return self.stop_player(cls)
 
+    def _mixer_knobs(self, device: str) -> bool:
+        """0.10.6a2: with the Instruments page open, a controller's knobs are the global settings."""
+        return bool(self.selector_open and not self.switching and
+                    any(k[0] == device for k in self.mixer_encoders))
+
     def _mixer_event(self, e: ControlEvent) -> bool:
         """0.10.0: on the Instruments page, Launch Control strip n belongs to the instrument in
         column n: its fader sets the level, the upper button mutes, the lower one solos."""
@@ -1471,8 +1482,12 @@ class PlaySession:
                 and self._mixer_event(e):
             return
         if e.control == "encoder":
-            a = self.encoder_map.get((e.device, e.y, e.x))
-            pid = self.instrument.resolve(a["parameter"], touched=True) if a else None
+            if self._mixer_knobs(e.device):                # the Instruments page: global settings only
+                a = self.mixer_encoders.get((e.device, e.y, e.x))
+                pid = a["parameter"] if a else None
+            else:
+                a = self.encoder_map.get((e.device, e.y, e.x))
+                pid = self.instrument.resolve(a["parameter"], touched=True) if a else None
             if a:
                 self._adjusting = (pid, self.clock())
             if a and e.kind == "turn":
@@ -1719,8 +1734,19 @@ class PlaySession:
             self._apply_lanes()
         elif pid in EFFECT_IDS:
             self.apply_effects()
+        elif pid in FOLLOWED_IDS or pid in MUSIC_IDS:
+            self.music_changed(pid.rsplit(".", 1)[1])
         else:
             self.instrument.parameter_changed(pid)
+
+    def music_changed(self, kind: str | None = None) -> None:
+        """0.10.6a4: the global Tempo, Key or Scale changed (kind "tempo", "key", "scale"; None: all):
+        every playing instrument that has it hears about it under its own name."""
+        for inst in self.players():
+            for k in ((kind,) if kind else ("tempo", "key", "scale")):
+                pid = f"{type(inst).id}.{k}"
+                if pid in inst.host.params and pid in FOLLOWED_IDS:
+                    inst.parameter_changed(pid)
 
     # Engine and controllers -----------------------------------------------------
 
@@ -1845,12 +1871,20 @@ class PlaySession:
             leds.update(self._preset_leds(driver))
         elif device in self.pad_devices:
             leds.update(self.instrument.led_state(device, driver))
-        for (dev, row, strip), a in self.encoder_map.items():
+        mixer_knobs = self._mixer_knobs(device)
+        for (dev, row, strip), a in (self.mixer_encoders if mixer_knobs else self.encoder_map).items():
             if dev == device:
                 index = driver.led_index("encoder", strip, row)
                 if index is not None:
                     colour = tuple(a.get("colour", OFF))
-                    leds[index] = tuple(self.instrument.control_colour(a["parameter"], colour))
+                    leds[index] = colour if mixer_knobs else tuple(
+                        self.instrument.control_colour(a["parameter"], colour))
+        if mixer_knobs:                                    # the instrument's own knobs go dark
+            for (dev, row, strip) in self.encoder_map:
+                if dev == device and (dev, row, strip) not in self.mixer_encoders:
+                    index = driver.led_index("encoder", strip, row)
+                    if index is not None:
+                        leds[index] = OFF
         for (dev, control, strip), a in self.button_map.items():
             if dev == device:
                 index = driver.led_index(control, strip, None)

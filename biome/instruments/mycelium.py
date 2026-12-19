@@ -139,6 +139,7 @@ SEED_FLASH_S = 0.4
 
 
 SHIFT_TAP_S = 0.5           # a Shift press this short, alone, latches the knob layer
+KNOB_LAYER = False            # 0.10.6a1: no Shift knob layer on the Launch Control (sparse layout); True brings it back
 
 
 def _pale(colour):
@@ -442,7 +443,7 @@ class Mycelium(Instrument):
             elif self._shift_down is not None:
                 tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
                 self._shift_down = None
-                if tap:                                  # a quick tap: latch the layer
+                if tap and KNOB_LAYER:                                  # a quick tap: latch the layer
                     self.layer = not self.layer
                     self.log("Knob layer 2 (synth: width, fade, detune; grains: spray, "
                              "position, pitch scatter); upper buttons switch Synth/Grains. "
@@ -673,7 +674,7 @@ class Mycelium(Instrument):
                 self._used_with_shift()
                 self._last_strip = k
                 self.sample_focus_species = species
-            return strip_parameters(species, self.grains(species), self.second_layer)[role]
+            return strip_parameters(species, self.grains(species), self.second_layer and KNOB_LAYER)[role]
         if touched:
             s = self.control_species(pid)
             if s is not None and s in self.strips:
@@ -693,7 +694,7 @@ class Mycelium(Instrument):
         if pid.startswith("mycelium.strip_") and pid.count(".") == 2:
             species = self.strips[int(pid.split(".")[1][len("strip_"):]) - 1]
             colour = SPECIES_LED[species]
-            if self.second_layer and not pid.endswith(".level"):
+            if self.second_layer and KNOB_LAYER and not pid.endswith(".level"):
                 # the second layer (SG-D2): paler, so the other knob meanings show
                 colour = _pale(colour)
             return colour

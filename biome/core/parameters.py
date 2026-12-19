@@ -91,6 +91,9 @@ class ParameterRegistry:
         self._params: dict[str, Parameter] = {}
         for p in parameters:
             self.add(p)
+        for own, shared in FOLLOWED_IDS.items():        # 0.10.6a4: the instrument's own is the global one
+            if own in self._params and shared in self._params:
+                self._params[own] = self._params[shared]
 
     def add(self, parameter: Parameter) -> None:
         if parameter.id in self._params:
@@ -110,7 +113,20 @@ class ParameterRegistry:
         return self._params[pid].value
 
 
-SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade")
+KEY_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+SCALE_NAMES = ("Minor pentatonic", "Major pentatonic", "Dorian", "Harmonic series")
+
+#: 0.10.6a4 (Roy): one Tempo, Key and Scale for the whole of BIOME. An instrument's own tempo, key and
+#: scale are the very same Parameter object as the global one (the registry aliases them), so every
+#: instrument that has them follows it, in presets nothing is saved for them and a scene stores them once.
+MUSIC_IDS = ("music.tempo", "music.key", "music.scale")
+FOLLOWED_IDS = {f"{inst}.{kind}": f"music.{kind}"
+                for inst, kinds in (("mycelium", ("tempo", "key", "scale")), ("orbital", ("tempo", "key", "scale")),
+                                    ("resonance", ("tempo", "key", "scale")), ("sediment", ("tempo",)),
+                                    ("prism", ("tempo",)))
+                for kind in kinds}
+SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade") + MUSIC_IDS \
+    + tuple(FOLLOWED_IDS)
 
 
 def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
@@ -124,7 +140,10 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
                       off_at_minimum=True),
             # 0.6.0a4 (Roy): how long levels and effects take to change when the front
             # and background instruments change places
-            Parameter("bed.fade", "Swap fade", 0.5, 20.0, 8.0, "lin", "s")]
+            Parameter("bed.fade", "Swap fade", 0.5, 20.0, 8.0, "lin", "s"),
+            Parameter("music.tempo", "Tempo", 40.0, 200.0, 90.0, unit="bpm", step=1),
+            Parameter("music.key", "Key", 0, 11, 9, step=1, labels=KEY_NAMES),
+            Parameter("music.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1, labels=SCALE_NAMES)]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets

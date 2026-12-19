@@ -6,7 +6,8 @@ import unittest
 import mido
 
 from biome.core.parameters import Parameter, build_parameters
-from biome.core.session import SHARED_ACTIONS, PlaySession, SoftTakeover, load_mapping
+from biome.core.session import SHARED_ACTIONS, PlaySession, SoftTakeover
+from legacy_lcxl import legacy_mapping as load_mapping
 from biome.instruments.test_voice import TestVoice, note_to_hz
 from biome.hal.controllers import load_profiles, make_driver
 from biome.hal.events import ControlEvent

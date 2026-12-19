@@ -57,7 +57,7 @@ class StoreTests(unittest.TestCase):
         from biome.core.parameters import build_parameters
         from biome.instruments.orbital import Orbital
         reg = build_parameters(Orbital)
-        own = [pid for pid in reg.ids() if not pid.startswith(("master.", "bed."))]
+        own = [pid for pid in reg.ids() if not pid.startswith(("master.", "bed.", "music."))]
         factory = [p for p in self.store.list("orbital") if p.kind == "factory"]
         self.assertEqual(len(factory), 7)
         for info in factory:
@@ -77,10 +77,10 @@ class StoreTests(unittest.TestCase):
 
     def test_mycelium_factory_presets(self):
         """2E (five) and SG-F (two) MYCELIUM presets, each naming every parameter, all in range."""
-        from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
+        from biome.core.parameters import FOLLOWED_IDS, SHARED_PARAMETER_IDS, build_parameters
         from biome.instruments.mycelium import Mycelium
         reg = build_parameters(Mycelium)
-        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS]
+        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS or pid in FOLLOWED_IDS]
         factory = [p for p in self.store.list("mycelium") if p.kind == "factory"]
         self.assertEqual(len(factory), 7)       # 2E five, SG-F two
         for info in factory:
@@ -92,10 +92,10 @@ class StoreTests(unittest.TestCase):
 
     def test_sediment_factory_presets(self):
         """SD-F: seven SEDIMENT presets, each naming every parameter, all in range."""
-        from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
+        from biome.core.parameters import FOLLOWED_IDS, SHARED_PARAMETER_IDS, build_parameters
         from biome.instruments.sediment import Sediment
         reg = build_parameters(Sediment)
-        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS
+        own = [pid for pid in reg.ids() if (pid not in SHARED_PARAMETER_IDS or pid in FOLLOWED_IDS)
                and pid not in Sediment.not_in_presets]          # BG-B: Memory source
         factory = [p for p in self.store.list("sediment") if p.kind == "factory"]
         self.assertEqual(len(factory), 7)
@@ -108,10 +108,10 @@ class StoreTests(unittest.TestCase):
 
     def test_prism_factory_presets(self):
         """PR-F: ten PRISM presets, each naming every parameter, all in range; none turns on a source."""
-        from biome.core.parameters import SHARED_PARAMETER_IDS, build_parameters
+        from biome.core.parameters import FOLLOWED_IDS, SHARED_PARAMETER_IDS, build_parameters
         from biome.instruments.prism import Prism
         reg = build_parameters(Prism)
-        own = [pid for pid in reg.ids() if pid not in SHARED_PARAMETER_IDS and pid not in Prism.not_in_presets]
+        own = [pid for pid in reg.ids() if (pid not in SHARED_PARAMETER_IDS or pid in FOLLOWED_IDS) and pid not in Prism.not_in_presets]
         factory = [p for p in self.store.list("prism") if p.kind == "factory"]
         self.assertEqual(len(factory), 10)
         for info in factory:
