@@ -64,6 +64,15 @@ cmd_start() {
   [[ -L "$B/current" ]] || die "Nothing deployed yet. Run: macmini.sh deploy"
   who | grep -q console || die "Nobody is logged in on the mini's screen, so BIOME cannot use audio or show its window. Log in (Screen Sharing) and try again."
   printf '%s\n' "$*" > "$B/run/start-args"
+  # 0.10.15a1: an audio server left behind by a BIOME that is gone holds BIOME's port and
+  # would stop the new one from sounding. It is BIOME's own (its port only), so end it first.
+  if [[ -n "$(scsynth_pids)" ]]; then
+    echo "An audio server was left behind (PID $(scsynth_pids | tr '\n' ' ')): ending it."
+    kill -TERM $(scsynth_pids) 2>/dev/null || true
+    for _ in 1 2 3 4; do [[ -z "$(scsynth_pids)" ]] && break; sleep 1; done
+    [[ -z "$(scsynth_pids)" ]] || kill -KILL $(scsynth_pids) 2>/dev/null || true
+    sleep 1
+  fi
   rm -f "$STOPF"
   open "$HERE/start.command"
   for _ in $(seq 1 20); do

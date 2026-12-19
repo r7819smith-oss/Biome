@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.15a1
+- **`start` ends an audio server left behind by a BIOME that is gone (Roy, 2026-12-19: after deploying 0.10.14a1, status showed "BIOME: not running" with an orphan scsynth at 37% CPU).** `biomectl.sh start` (so also `restart` and `watch`) now ends a scsynth on BIOME's own port (57510) before launching, since it holds the port and can stop the new BIOME sounding. Other apps' audio servers are never touched. Cause of that BIOME not running is not yet known (needs the log). Scripts only. Tested with a stand-in (cloud).
+
 ## 0.10.14a1 (0.10.13a1 plus the stuck-stop fix)
 - **A BIOME that would not quit no longer blocks deploy and start (Roy, 2026-12-19: deploy of 0.10.13a1 stopped with "BIOME is still running after 15 s", `stop --force` missed it, two restarts said "did not start within 20 seconds").** The new build never got to run: the old BIOME was stuck while quitting and its single-instance guard refused the new one. Changes in `biomectl.sh` only: `stop` ends a BIOME that has not quit after 15 s (it used to give up and abort the deploy); `stop --force` also ends the PID-file process and its children and waits until they are gone; BIOME's Python is now found case-insensitively (macOS shows `Python.app`); a start that fails prints the last 15 log lines. Tested with a stand-in that ignores the quit signal (cloud). The 0.10.13a1 notes below still apply.
 
