@@ -80,6 +80,40 @@ class GrainModeTests(unittest.TestCase):
     def on(self, synthdef):
         return [c for c in self.engine.calls if c[0] == "synth_on" and c[2] == synthdef]
 
+    def test_grain_shape_hold_drift_pair_use_the_full_grain_voice_only_when_on(self):
+        """0.10.6a1 MY-T3a: all four default off and the plain grain voice is used, without the
+        settings; any one on swaps to the full grain voice, which carries them; at most PAIR_MAX
+        organisms carry a Pair."""
+        from biome.instruments.mycelium import SPECIES
+        from biome.instruments.mycelium_sound import PAIR_MAX
+        spore = SPECIES.index("spore")
+        for pid in ("shape", "hold", "drift", "pair"):
+            self.assertEqual(self.s.params.value(f"mycelium.grain_{pid}"), 0.0)
+        for i in range(6):
+            self.m.eco.plant((i, 2), spore, 0.8, 60.0)
+        self.advance(0.2)
+        self.ready()
+        self.advance(0.5)
+        plain = self.on("biome_myc_spore")
+        self.assertEqual(len(plain), 6)
+        for c in plain:
+            for key in ("shape", "hold", "gdrift", "pair"):
+                self.assertNotIn(key, c[3])
+        self.engine.calls.clear()
+        self.s.set_from_screen("mycelium.grain_shape", 0.5)
+        self.s.set_from_screen("mycelium.grain_pair", 1)
+        self.advance(1.0)
+        full = self.on("biome_myc_spore_full")
+        self.assertEqual(len(full), 6)
+        self.assertTrue(all(c[3]["shape"] == 0.5 for c in full))
+        sent = [v["pair"] for _, v in self.m.voices.sent.values()]
+        self.assertEqual(sum(1 for p in sent if p > 0), PAIR_MAX)
+        self.engine.calls.clear()
+        self.s.set_from_screen("mycelium.grain_shape", 0.0)
+        self.s.set_from_screen("mycelium.grain_pair", 0)
+        self.advance(1.0)
+        self.assertEqual(len(self.on("biome_myc_spore")), 6)
+
     def test_sound_switch_crossfades_between_synth_and_grains(self):
         o = self.m.eco.plant((2, 2), MIST, 0.8, 60.0)
         self.advance(0.2)

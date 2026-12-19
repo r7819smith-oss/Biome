@@ -363,6 +363,10 @@ class AudioEngine:
             k: v for k, v in _full.items() if k not in ("hum", "mbody", "haze", "grit")}
         INSTRUMENT_SYNTHS[f"biome_myc_{_name}_lite"] = {
             k: v for k, v in _full.items() if k not in ("warm", "hum", "mbody", "haze", "grit")}
+    # 0.10.6a1 MY-T3a: the full grain voice (Grain shape, Hold, Grain drift, Pair)
+    INSTRUMENT_SYNTHS["biome_myc_spore_full"] = dict(
+        INSTRUMENT_SYNTHS["biome_myc_spore"], shape=(0.0, 1.0), hold=(0.0, 1.0),
+        gdrift=(0.0, 1.0), pair=(0.0, 1.0))
     # SEDIMENT's playing layers (SD-B): grains of the memory buffers (97 right, 98 left)
     # or of a fossil's pair (SD-C, 80-95). `dir` -1 plays backwards (Reverse).
     INSTRUMENT_SYNTHS["biome_sed_layer"] = {

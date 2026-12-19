@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.10.7a2
+- **MYCELIUM: step a strip's voice type from the Launchpad (Roy).** Hold a species button (the row under the grid, buttons 1 to 5) and press the Launchpad's **up** or **down** arrow (left column, the top two buttons, `nav_up` and `nav_down`; the Launchpad X's up and down arrows work the same way): that strip steps to the next or previous of the eight species, and the strip that had that species takes the old one, so none is ever doubled (the same swap as hold-and-seed). **Up = next species in the list, down = previous**; it wraps round. Keep holding the button to keep stepping. The pads then plant that species. Strips are saved in presets already. Without a species button held the arrows do what they did before.
+- Hints updated: the Launchpad controls text on the MYCELIUM screen, the mapping note, and the manual source (Strip slots section; the PDF is rebuilt later).
+- Tests: test_strip_slots (stepping up and down, swap, wrap, pads plant it, arrows free when not held).
+
+## 0.10.7a1
+- **MYCELIUM stage 3a (MY-T3a; Roy approved 2026-12-19): grain shape, Hold, Drift, Pair.** Four new settings on the Layers tab of the MYCELIUM Controls page, all off by default (the earlier grain sound). They act on every voice that plays grains (Spore cloud and any species set to Grains); this is global rather than per voice because per-voice controls would overfill the species tabs (small decision, easy to change):
+  - **Grain shape** (0 to 1): longer, softer grains, up to 2.5 times as long; the level stays even.
+  - **Grain hold** (Off/On): freezes the wander of the play spot where it is (the spray still blurs it a little); releasing eases back over about 3 s.
+  - **Grain drift** (0 to 1): the play spot drifts slowly and smoothly (cycles of 20 to 60 s, bounded) instead of jumping.
+  - **Grain pair** (Off/On): a second layer of the **same** sound, an octave lower, read from another spot, slowly swelling and fading. This is not a true second sample (that needs a sample picker; proposed later if wanted). At most 4 organisms carry a Pair at once, and none start one above 50% DSP.
+- **Two grain voices (the lesson from 0.10.5a2):** the plain `biome_myc_spore` is used while all four are off; the full `biome_myc_spore_full` is used when any is on, swapped with the usual crossfade.
+- Offline check on a real scsynth (my own, 12 grain voices, 30 s; mini numbers will differ): run time plain 0.30, full voice with everything off 0.37, Shape and Drift on 0.44, Hold 0.37, Pair on all 12 0.41 (4 at most in play). Level within 0.1 dB of plain for Shape, Hold and the full voice at zero; Pair adds about 1.4 dB at 12 pairs; no added energy above 2 kHz.
+- Tests: grain voice choice, defaults, swaps and the Pair cap (test_grain_mode); range test covers the new settings; presets carry the four settings at 0.
+
 ## 0.10.6a4
 **Global Tempo, Key and Scale** (Roy chose "always follow, scenes store them" on the proposal lcxl/global-music-proposal.md).
 - One Tempo, Key and Scale for the whole of BIOME (`music.tempo`, `music.key`, `music.scale`; defaults Tempo 90, Key A, Minor pentatonic). Every instrument that has them uses the same value: Tempo in MYCELIUM (Pulse), SEDIMENT, ORBITAL, RESONANCE and PRISM (Pulse); Key and Scale in MYCELIUM, ORBITAL and RESONANCE. An instrument's own Tempo, Key and Scale controls (Controls page, track buttons, knobs) now set the global one: they are the same parameter object, so nothing can disagree. They are also on the System page next to Input gain.

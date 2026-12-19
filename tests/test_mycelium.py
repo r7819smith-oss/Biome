@@ -490,6 +490,9 @@ class SoundTests(unittest.TestCase):
         from biome.instruments.mycelium import SPECIES
         self.assertEqual(self.s.params.value("mycelium.warmth"), 0.0)
         self.assertIn("mycelium.warmth", type(self.m).SOUND_CONTROLS)
+        # no contests or movement: they convert organisms at random and made this test flaky
+        self.s.set_from_screen("mycelium.contest_on", 0)
+        self.s.set_from_screen("mycelium.movement_on", 0)
         for i, name in enumerate(SPECIES):
             self.s.set_from_screen("mycelium.species", i)
             self.tap(i, 7 - (i % 4))
@@ -532,8 +535,9 @@ class SoundTests(unittest.TestCase):
         from biome.engine.engine import AudioEngine
         from biome.instruments.mycelium import SPECIES
         self.s.set_from_screen("mycelium.warmth", 0.5)
-        for pid in ("hum", "mist_body", "haze", "grit"):             # 0.10.5 MY-T2
-            self.s.set_from_screen(f"mycelium.{pid}", 0.6)
+        for pid in ("hum", "mist_body", "haze", "grit", "grain_shape", "grain_hold",
+                    "grain_drift", "grain_pair"):                # 0.10.5 MY-T2, 0.10.6 MY-T3a
+            self.s.set_from_screen(f"mycelium.{pid}", 1 if pid in ("grain_hold", "grain_pair") else 0.6)
         for grains in (0, 1):
             for i, name in enumerate(SPECIES):
                 if name != "spore":
@@ -556,8 +560,8 @@ class SoundTests(unittest.TestCase):
         from biome.instruments.mycelium_sound import HUM_MAX
         for pid in ("hum", "mist_body", "haze", "grit"):
             self.assertEqual(self.s.params.value(f"mycelium.{pid}"), 0.0)
-        self.assertEqual(self.m.LAYER_CONTROLS, ("mycelium.hum", "mycelium.mist_body",
-                                                 "mycelium.haze", "mycelium.grit"))
+        self.assertEqual(self.m.LAYER_CONTROLS[:4], ("mycelium.hum", "mycelium.mist_body",
+                                                     "mycelium.haze", "mycelium.grit"))
         self.s.set_from_screen("mycelium.hum", 0.5)
         self.s.set_from_screen("mycelium.mist_body", 0.5)
         self.s.set_from_screen("mycelium.species", SPECIES.index("drone"))

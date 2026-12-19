@@ -14,6 +14,25 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.7a2: Launchpad strip voice stepping (not tested on the mini; includes 0.10.7a1 below)
+1. On MYCELIUM, hold a species button (row under the grid, button 2 for example) and press the **up** arrow (left column, top button). The strip should step to the next species and the strip that had it takes the old one; the log reads "Strip 2: Pluck, strip 3: Mist". Keep holding and press again to keep stepping; **down** steps back; it wraps round.
+2. Let go: the arrows should do what they did before (move the cursor). Species are never doubled; save a preset and reload it to check the strips come back.
+Same deploy lines as below; the release name should say 0.10.7a2.
+
+## 0.10.7a1: MYCELIUM grain shape, Hold, Drift, Pair (not tested on the mini)
+New controls at the end of the **Layers** tab on the MYCELIUM Controls page. All start off, which should sound exactly like before. They act on every voice that plays grains.
+1. Set a Spore cloud (or any species to Grains). Raise **Grain shape** slowly: grains should get longer and softer, the cloud melting into a pad, with no change in loudness.
+2. **Grain drift** up: the spot in the sound should wander slowly and smoothly. **Grain hold** On: the texture should stay put and still feel alive; Off should ease back.
+3. **Grain pair** On: a second, lower layer swelling slowly underneath, on up to 4 organisms.
+4. Listen for any shrill moment, any whine, anything that jumps, and any dip when a setting swaps the voice (about a second of crossfade).
+5. DSP: your five-instrument scene with these off and then on.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/mycelium-grains-3a-0001`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.7a2.
+
 ## 0.10.6a4: global Tempo, Key and Scale (not tested on the mini)
 1. System page: Tempo, Key and Scale sliders sit with the input settings. Set Tempo 100, Key D. Pass: [ ]
 2. Open MYCELIUM, ORBITAL and RESONANCE in turn (and with two playing together): each Controls page shows the same Tempo, Key and Scale, and the notes are in that key. Change the key on one: the others change too, including one playing in the background. Pass: [ ]

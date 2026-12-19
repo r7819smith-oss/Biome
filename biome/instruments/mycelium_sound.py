@@ -67,6 +67,9 @@ TIER_SUFFIX = ("_lite", "_warm", "")
 TIER_ARGS = ((), ("warm",), ("warm", "hum", "mbody", "haze", "grit"))
 LAYER_ARGS = TIER_ARGS[2]
 GRAINS = "biome_myc_spore"   # the grain SynthDef any species can play (SG-D2)
+GRAINS_FULL = "biome_myc_spore_full"   # 0.10.6a1: with Grain shape, Hold, Grain drift and Pair (used while any is on)
+GRAIN_ARGS = ("shape", "hold", "gdrift", "pair")
+PAIR_MAX = 4                # at most this many organisms carry a Pair layer at once
 GRAIN_LEVEL = 0.2           # loudest grain level (Spore cloud's, which Roy found right)
 GRAIN_ATTACK = 2.0
 GRAIN_RATE = (4.0, 24.0)    # grains a second at no and full energy, before Density
@@ -115,6 +118,14 @@ SWITCH_RELEASE_S = 1.0      # fade when switching away (matches the switch fade)
 CROSSFADE_S = 8.0           # a converted organism's old voice fades out and its new one in (SG-B)
 
 
+EXTRA_ARGS = LAYER_ARGS + GRAIN_ARGS
+
+
+def _known(kind) -> tuple:
+    """The extra settings the voice of this kind (species, grains, tier) understands."""
+    return GRAIN_ARGS if kind[1] and kind[2] else () if kind[1] else TIER_ARGS[kind[2]]
+
+
 def note_to_hz(note: float) -> float:
     return 440.0 * 2 ** ((note - 69) / 12)
 
@@ -161,6 +172,7 @@ class SpeciesVoices:
         self.rng = random.Random()                   # its own, so the ecosystem's stays repeatable
         self.near: dict[int, tuple] = {}             # organism id -> (neighbour ids, position shift)
         self.hum_on: set[int] = set()                # organisms that carry a Hum layer (the budget, 0.10.5)
+        self.pair_on: set[int] = set()               # grain organisms allowed a Pair layer (the budget, 0.10.6a1)
         self.body_ok: set[int] = set()               # Mist organisms allowed a second band (0.10.5)
 
     @property
@@ -207,6 +219,11 @@ class SpeciesVoices:
             values["spray"] = round(min(1.0, p(f"mycelium.spray_{name}") + motion_near), 3)
             values["position"] = round((p(f"mycelium.position_{name}") + self._near_shift(o)) % 1.0, 3)
             values["scatter"] = round(p(f"mycelium.scatter_{name}"), 3)
+            values["shape"] = round(self._opt("mycelium.grain_shape", 0.0), 3)
+            values["hold"] = round(self._opt("mycelium.grain_hold", 0.0), 3)
+            values["gdrift"] = round(self._opt("mycelium.grain_drift", 0.0), 3)
+            values["pair"] = round(self._opt("mycelium.grain_pair", 0.0)
+                                   if o.id in self.pair_on else 0.0, 3)
             return values
         if name in ("drone", "mist", "bloom", "wanderer"):   # Motion (2G); Wanderer drift (SG-E)
             values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
@@ -271,7 +288,10 @@ class SpeciesVoices:
     def _layered(self, o) -> int:
         """The voice tier: 2 (full) if a Layer is above 0, else 1 (warm) if Warmth is, else 0."""
         name = SPECIES[o.species]
-        if name not in LITE_SPECIES or self._grains(o):
+        if self._grains(o):             # grain voices: 1 = the full grain voice (any of its four on)
+            return int(any(self._opt(f"mycelium.grain_{k}", 0.0) > 0.0
+                           for k in ("shape", "hold", "drift", "pair")))
+        if name not in LITE_SPECIES:
             return 0
         layers = ("mycelium.hum", "mycelium.mist_body", "mycelium.haze", "mycelium.grit") \
             if name == "mist" else ("mycelium.hum",)
@@ -330,9 +350,9 @@ class SpeciesVoices:
             last_time, last = self.sent[oid]
             if not force and now - last_time < SET_INTERVAL_S:
                 continue
-            known = TIER_ARGS[self.kind[oid][2]]         # a plainer voice does not know the layer settings
+            known = _known(self.kind[oid])               # a plainer voice does not know the layer settings
             changes = {k: v for k, v in values.items()
-                       if (k not in LAYER_ARGS or k in known) and _differs(k, v, last[k])}
+                       if (k not in EXTRA_ARGS or k in known) and _differs(k, v, last[k])}
             if changes:
                 self.engine.synth_set(self.nodes[oid], changes)
                 self.sent[oid] = (now, dict(last, **changes))
@@ -340,14 +360,14 @@ class SpeciesVoices:
     @staticmethod
     def _synthdef(o, kind) -> str:
         if kind[1]:
-            return GRAINS
+            return GRAINS_FULL if kind[2] else GRAINS
         name = SYNTHDEFS[o.species]
         return name + TIER_SUFFIX[kind[2]] if SPECIES[o.species] in LITE_SPECIES else name
 
     @staticmethod
     def _args(values: dict, kind, attack: float) -> dict:
         """Start values; the plain voice does not know the Warmth and Layers settings."""
-        values = {k: v for k, v in values.items() if k not in LAYER_ARGS or k in TIER_ARGS[kind[2]]}
+        values = {k: v for k, v in values.items() if k not in EXTRA_ARGS or k in _known(kind)}
         return dict(values, attack=attack)
 
     def _plan_layers(self, organisms) -> None:
@@ -366,6 +386,12 @@ class SpeciesVoices:
                       and (oid in self.hum_on or oid in self.nodes or not busy)]
         candidates.sort(key=lambda c: (-c[0], c[1]))
         self.hum_on = {oid for _, oid in candidates[:HUM_MAX]}
+        grain = [(o.energy + (0.1 if oid in self.pair_on else 0.0), oid)
+                 for oid, o in organisms.items()
+                 if self._grains(o) and self._opt("mycelium.grain_pair", 0.0) > 0.0
+                 and (oid in self.pair_on or oid in self.nodes or not busy)]
+        grain.sort(key=lambda c: (-c[0], c[1]))
+        self.pair_on = {oid for _, oid in grain[:PAIR_MAX]}
 
     def _release(self, oid: int, release: float, now: float) -> None:
         node = self.nodes.pop(oid)
