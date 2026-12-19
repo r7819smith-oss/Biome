@@ -240,6 +240,16 @@ class PrismButtonTests(unittest.TestCase):
         self.assertEqual(v("prism.live"), live)
         self.s.handle(ControlEvent("Launchpad Pro MK3", "release", "corner_top_left", 0))
 
+    def test_shift_fixed_length_is_line_in_on_the_instruments_page_too(self):
+        v = self.p.params.value
+        self.s.open_selector(True)
+        lens, live = v("prism.lens"), v("prism.live")
+        self.s.handle(ControlEvent("Launchpad Pro MK3", "press", "corner_top_left", 127))
+        self.tap("left_6")
+        self.s.handle(ControlEvent("Launchpad Pro MK3", "release", "corner_top_left", 0))
+        self.assertEqual((v("prism.lens"), v("prism.live")), (lens, 1 - live))
+        self.assertFalse(self.p.modifier, "Shift let go")
+
     def test_delay_feedback_is_back_on_prism(self):
         m = load_mapping("prism")
         got = {(a["row"], a["strip"]): a["parameter"] for a in m["encoders"]["assign"] if a["device"] == LCX}

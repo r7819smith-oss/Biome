@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.10a2
+- **Fix: Shift + Fixed Length (PRISM Line in on and off) did nothing useful with the Instruments page open** (Roy). Cause: with that page open, Launchpad Shift belongs to the page (keep an instrument in the background), and the press was swallowed there, so the instrument never knew Shift was held and Fixed Length switched the Instrument source instead. The instrument now hears Shift's press on that page too. With the page closed it already worked. RESONANCE's Shift + Fixed Length (Evolve shape, Rhythm mode only) is a different instrument and does not clash.
+- Test: Shift + Fixed Length on the Instruments page switches Line in (tests/test_lcxl_sparse.py).
+
 ## 0.10.10a1
 - **ORBITAL OR-I1: slow pull between objects, Calm, softer collision touch (Roy approved 2026-12-19; proposal depth/orbital-interaction-v3.md).** Python only: no new synth, no extra voices, no extra DSP.
   - **Pull between objects** (0 to 1, default 0 = exactly as before). Each object is pulled towards the others, heavier families harder (Low 4, Glass 2, Bell 1, Pluck 0.5, scaled by the Mass knob). Softened at close range, capped at 1 pad/s^2, low-pass smoothed (0.6 s per object, 2 s for the knob itself), with a soft speed ceiling at 4 pads/s so orbits lean and wobble but settle. Locked orbits are not pulled.
