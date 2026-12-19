@@ -67,7 +67,7 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "prism", "bands", "ops", "edges", "sources", "keep", "hear")
 TOUCH_NAMES = ("pad", "freeze", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
                "rhythm", "loop_record", "loop_clear", "loop_quantise", "loop_length",
-               "loop_duplicate", "develop_reset", "keep", "lens", "replace", "sample", "live", "silence_all")
+               "loop_duplicate", "pattern_next", "pattern_variation", "pattern_copy", "develop_reset", "keep", "lens", "replace", "sample", "live", "silence_all")
 SCENE_NAME_MAX = 30
 PRESET_ACTIONS = ("preset_recall", "preset_defaults", "preset_save", "preset_save_new")
 

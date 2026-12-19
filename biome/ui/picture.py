@@ -503,6 +503,10 @@ class InstrumentPicture(QWidget):
                           ("Double loop", "loop_duplicate", False)]
                 if len(rhythm) > 7:
                     chips.append((f"Develop {rhythm[7]:.0%} (reset)", "develop_reset", rhythm[7] > 0))
+                if len(rhythm) > 9:                       # 0.10.9a3 RS-K2: patterns A to D
+                    chips += [(f"Pattern {rhythm[8]}" + (f" > {rhythm[9]}" if rhythm[9] else ""), "pattern_next", bool(rhythm[9])),
+                              ("Variation", "pattern_variation", False),
+                              ("Copy to next", "pattern_copy", False)]
             gap = 6 * self.scale
             height = min(cell * 0.78, 40 * self.scale, (cell * 8 - gap * (len(chips) - 1)) / len(chips))
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))

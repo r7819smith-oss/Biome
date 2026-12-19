@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 0.10.9a3
+- **RESONANCE RS-K2: patterns (Roy approved 2026-12-19; proposal depth/resonance-rhythm-v2.md).** In Rhythm mode there are now four patterns, A to D, each its own loop with its own length. Python only, no DSP and no new synth.
+  - Choosing a pattern **waits for the bar line** (the switch happens inside the clock step, on the beat, so it never drifts). Choosing the playing one again cancels the wait. An empty pattern is silent and the clock keeps running; with nothing playing a choice is immediate. Record, Clear, Quantise and the rest act on the pattern playing; **Clear clears only that pattern**.
+  - **Copy to next** copies the playing pattern over the next one (D wraps to A). **Variation** makes a gentle copy in the next slot and queues it: each hit may sit one sixteenth either side of where the *root* pattern had it (so a chain of Variations never wanders further than that), about 1 in 12 hits drops (never below three real hits), velocities stay within about 12% of the root's, and up to three quiet ghost hits (velocity 0.18 to 0.3) are added; last time's ghosts mostly fade. It replaces what was in that slot.
+  - Patterns are in scenes (old scenes load as pattern A). A pattern holds at most **128** hits (it was 256 for the one loop; the proposal said 128).
+  - Controls: Launchpad Pro MK3, Shift + the row under the grid: pads 1 to 4 = patterns A to D, pad 7 = Variation, pad 8 = Copy to next (the pads show playing, waiting and filled). Launch Control upper buttons 5 to 8 = patterns A to D (lit the same way). Screen and iPad chips: Pattern (steps to the next), Variation, Copy to next; the info panel shows "Patterns: [A] B . ., next B". The Launchpad X has no RESONANCE buttons, so it uses the screen.
+- Tests: bar-line landing, cancel, empty pattern, Clear, Copy, a 40-step Variation chain stays within a sixteenth of the root, save and restore (and old scenes), the hit cap, Launchpad, Launch Control, chips and the web page.
+
+## 0.10.9a2
+- **RESONANCE kits louder (Roy: "all kits seem a little quiet even at max").** The synth's `amp` stops at 0.25 and Classic hits already reach it, so there was no room in Python. New `gain` input on the three biome_res_modal SynthDefs (0 to 4, default 1 = the earlier sound; rebuilt with sclang, the engine lists it), used only in Rhythm mode: Classic 1.7 (+4.6 dB), Wood, Soft glass and Skins 2.0 (+6 dB), Sub 2.2 (+6.8 dB). Outside Rhythm mode nothing changed.
+- Checked in an offline render of every kit row at full velocity (my cloud check, the mini will differ): RMS over the first half second was Classic -44 to -38 dB, new kits -45 to -36 before; now Classic -42 to -34, Wood -41 to -33, Soft glass -35 to -31, Skins -36 to -31, Sub about -30. Worst peak 0.22 (-13 dBFS), so no clipping from one hit; the safety synth still sits after it. Sub at 2.5 was 3 dB hotter than the rest, so it is 2.2. Classic is Roy's old sound brought up by 4.6 dB, not left as it was, because its top rows were the quietest.
+- Tests: gain per kit, none outside Rhythm mode, the engine accepts it.
+
+## 0.10.9a1
+- **RESONANCE RS-K1: kits, row levels and mutes, Kit tone (Roy approved 2026-12-19; proposal depth/resonance-rhythm-v2.md).** In Rhythm mode the four rows of the sculpture now take their sound from a **kit**:
+  - **Classic** (default; exactly the earlier sound), **Wood**, **Soft glass**, **Skins**, **Sub**. All five reuse the existing modal synth, so there is no new SynthDef and no new DSP; the new kits use no metal, hardness at most 0.5, and the Sub kit never goes below 35 Hz.
+  - **Kit row 1 to 4 level** and **mute** (screen, iPad, presets and scenes carry them; a mute only counts in Rhythm mode).
+  - **Kit tone** (Soft to Normal, default Normal = the kit as written): Soft makes the strike duller, takes away the noise tick and limits the upper modes. It only ever takes top end away.
+  - Controls: Launchpad Pro MK3, Shift + the row under the grid pad 5 or 6 steps the kit back or forward, and Shift + Duplicate steps it forward. Launch Control XL: strip 7 top knob = Kit tone; upper buttons 1 to 4 mute the four kit rows (Rhythm mode). **A change from the proposal:** it put Kit tone on strip 5 bottom, but the sparse layout keeps that row dark, so it is on strip 7 top (free). The Launchpad X has no RESONANCE buttons, so kits there are chosen on the screen or iPad.
+- Tests: Classic equals the old table, every kit is valid and soft, a new kit changes the voicing, Sub floor, row level and mute, Soft tone only takes away, Launchpad Shift pads, and the shipped Launch Control mapping.
+- The kit numbers are first guesses; how they sound is Roy's to judge. Not tested on the mini.
+
 ## 0.10.8a1
 - **MYCELIUM stage 3b (MY-T3b; Roy approved 2026-12-19): Shared bloom and Texture.** Two new settings at the end of the Layers tab, both 0 by default (the earlier sound):
   - **Shared bloom** (0 to 1): a faint common wash under each cluster of **3 or more touching organisms** (the same neighbouring cells the ecosystem uses): a low hum (the cluster's average pitch, folded under 220 Hz, with a soft fifth and octave) and a soft wide band of mist above it, swelling on its own 20 to 40 s cycles, drifting slowly across the stereo field. Level follows the setting and the cluster's average energy. **At most 2 washes**, none start while the DSP average is above 50%, a wash follows its cluster as it grows or shrinks, and it fades in and out over 8 s. At 0 there is no wash voice at all.

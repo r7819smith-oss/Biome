@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.9a3 (RS-K2 patterns; WAITING FOR ROY'S TEST, TESTING.md "0.10.9a3"). 0.10.9a2 (kits louder; waiting for his test). 0.10.9a1 RESONANCE RS-K1 (kits, row levels and mutes, Kit tone; Roy approved all three stages one at a time on 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.9a1").** Branch claude/project-thread-0myr99, off main 0.10.8a1 (60dd8e4). Classic kit is the default and unchanged. No new DSP. Not tested: how the kits sound, on the mini. RS-K2 (patterns) and RS-K3 (Evolve) wait for Roy's OK after this test. Proposal: /mnt/project-files/depth/resonance-rhythm-v2.md.
+
 **0.10.8a1 MYCELIUM stage 3b (MY-T3b: Shared bloom, Texture; Roy approved 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.8a1").** Branch claude/mycelium-bloom-3b-0001, off main 0.10.7a2 (19e9859). Both settings default 0; a wash voice exists only while Shared bloom is above 0. Not tested: how it sounds and the DSP, on the mini. After this MYCELIUM is finished (player guide and manual notes remain; the PDF rebuild waits). Proposal: /mnt/project-files/depth/mycelium-stage3b.md.
 
 **0.10.7a2 (Launchpad: hold a species button and press up or down to step that strip's species; WAITING FOR ROY'S TEST). 0.10.7a1 MYCELIUM stage 3a (MY-T3a: Grain shape, Hold, Drift, Pair; Roy approved 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.7a1").** Branch claude/mycelium-grains-3a-0001, off main 0.10.5a2 (e4b6dfb). All four settings default off; a separate full grain voice is used only when one is on. Not tested: how it sounds and the DSP, on the mini. Stage 3b (shared bloom, Texture knob) waits for Roy's OK. Proposal: /mnt/project-files/depth/mycelium-stage3.md.

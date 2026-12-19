@@ -47,7 +47,7 @@ from types import SimpleNamespace
 from ..core.parameters import Parameter
 from .base import Instrument
 from .mycelium_grains import GrainSound
-from .resonance_rhythm import BEATS_PER_BAR, Loop
+from .resonance_rhythm import BEATS_PER_BAR, PATTERN_NAMES, PATTERNS, Loop
 from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SCALES
 
 BLOCKS = 4                       # objects per side
@@ -98,6 +98,35 @@ KIT = ((2, 2.0, 0.18, 0.6, 1.0, 0.5),
        (3, 0.5, 0.6, 0.4, 0.6, 0.1))
 KIT_GAIN = 1.6                 # short hits sound quieter at the same peak: lift them
 KIT_NAMES = ("Ticks", "Snaps", "Blocks", "Kicks")
+# RS-K1 kits (proposal depth/resonance-rhythm-v2.md). Each: (name, row names, rows), rows as in KIT.
+# Classic is the sound as it was before kits and stays the default. The others are built from
+# the same modal synth (no new synthdef) and lean warm: lower hardness and noise, long-ish
+# damping, no metal. Materials: 0 wood, 1 glass, 2 metal, 3 membrane, 4 string, 5 stone.
+# These are first guesses for Roy's ears: the numbers are the thing to tune after listening.
+KITS = (
+    ("Classic", KIT_NAMES, KIT),
+    ("Wood", ("Taps", "Knocks", "Blocks", "Logs"),
+     ((0, 1.5, 0.25, 0.5, 0.45, 0.10), (0, 1.0, 0.30, 0.5, 0.40, 0.08),
+      (0, 0.75, 0.40, 0.45, 0.40, 0.05), (0, 0.5, 0.50, 0.4, 0.35, 0.05))),
+    ("Soft glass", ("Chimes", "Drops", "Bells", "Stones"),
+     ((1, 1.0, 0.20, 0.75, 0.30, 0.05), (1, 0.75, 0.25, 0.7, 0.30, 0.05),
+      (1, 0.5, 0.30, 0.7, 0.25, 0.03), (5, 0.5, 0.40, 0.6, 0.25, 0.03))),
+    ("Skins", ("Slaps", "Hands", "Toms", "Drums"),
+     ((3, 1.0, 0.25, 0.5, 0.40, 0.08), (3, 0.75, 0.35, 0.5, 0.40, 0.06),
+      (3, 0.5, 0.45, 0.45, 0.35, 0.05), (3, 0.35, 0.60, 0.4, 0.30, 0.05))),
+    ("Sub", ("Pulse", "Thump", "Boom", "Deep"),
+     ((3, 0.5, 0.40, 0.5, 0.30, 0.05), (3, 0.35, 0.50, 0.45, 0.30, 0.04),
+      (3, 0.25, 0.60, 0.4, 0.25, 0.03), (3, 0.18, 0.80, 0.35, 0.25, 0.02))),
+)
+# Output gain by kit (0.10.9a2, Roy: the kits were quiet even at max). The synth's `amp` stops at
+# 0.25, which Classic's hits already reach, so the lift is a new synth `gain` multiplier. Measured in an
+# offline render of every row at full velocity (my cloud check): Classic -44 to -38 dB RMS over the first
+# half second, the new kits -45 to -36. With these gains: Classic -42 to -34, Wood -41 to -33, Soft glass -35 to -31, Skins -36 to -31, Sub about -30 (Sub 2.5 was too hot at -29), worst peak 0.22 (-13 dBFS), no clipping.
+KIT_GAIN_OUT = (1.7, 2.0, 2.0, 2.0, 2.2)
+KIT_MIN_HZ = 35.0              # the new kits never go below this (a rounded thump, not a rumble)
+# Tone (resonance.kit_tone) 1 = the kit as written ("Normal"); 0 = "Soft": a duller strike, less
+# noise tick and fewer upper modes. Soft only ever takes away top end.
+TONE_HARD_CUT, TONE_NOISE_CUT, TONE_BRIGHT_CUT = 0.45, 0.8, 0.5
 LOOP_BARS = (1, 2, 4)
 SECOND = {"tension": "ratchet", "damping": "dropout", "stiffness": "displacement",
           "excitation": "glitch", "movement": "crawl", "coupling": "sample_length",
@@ -233,6 +262,14 @@ class Resonance(Instrument):
             Parameter("resonance.rhythm", "Rhythm mode (the sculpture as a kit)", 0, 1, 1, step=1,
                       labels=("Off", "On")),
             Parameter("resonance.tempo", "Tempo", 40.0, 200.0, 100.0, unit="bpm", step=1),
+            # RS-K1: kits (Classic = the sound before kits)
+            Parameter("resonance.kit", "Kit (the sounds of the four rows in Rhythm mode)", 0, len(KITS) - 1, 0,
+                      step=1, labels=tuple(k[0] for k in KITS)),
+            Parameter("resonance.kit_tone", "Kit tone (Soft: duller and quieter top end; Normal: as written)",
+                      0.0, 1.0, 1.0),
+            *[Parameter(f"resonance.voice_{i}", f"Kit row {i} level", 0.0, 1.0, 1.0) for i in range(1, 5)],
+            *[Parameter(f"resonance.voice_mute_{i}", f"Kit row {i} mute", 0, 1, 0, step=1,
+                        labels=("Sounds", "Muted")) for i in range(1, 5)],
             Parameter("resonance.loop_bars", "Loop length", 0, 2, 1, step=1,
                       labels=("1 bar", "2 bars", "4 bars")),
             Parameter("resonance.loop_quantise", "Quantise (how recorded hits snap)", 0, 4, 1, step=1,
@@ -285,7 +322,9 @@ class Resonance(Instrument):
                                   "resonance.energy", "resonance.random", "resonance.modulation",
                                   "resonance.key", "resonance.scale")),
                 ("Coupling", None, ("resonance.coupling", "resonance.transfer", "resonance.movement")),
-                ("Rhythm", None, ("resonance.rhythm", "resonance.tempo", "resonance.loop_bars",
+                ("Rhythm", None, ("resonance.rhythm", "resonance.kit", "resonance.kit_tone",
+                                  "resonance.voice_1", "resonance.voice_2", "resonance.voice_3",
+                                  "resonance.voice_4", "resonance.tempo", "resonance.loop_bars",
                                   "resonance.loop_quantise", "resonance.loop_level", "resonance.development",
                                   "resonance.ratchet", "resonance.dropout", "resonance.displacement",
                                   "resonance.glitch", "resonance.crawl", "resonance.rain", "resonance.density")),
@@ -372,8 +411,29 @@ class Resonance(Instrument):
     def rhythm(self) -> bool:
         return bool(int(self.params.value("resonance.rhythm")))
 
+    def kit_index(self) -> int:
+        return max(0, min(len(KITS) - 1, int(self.params.value("resonance.kit"))))
+
+    def kit_names(self) -> tuple:
+        return KITS[self.kit_index()][1]
+
     def kit(self, obj: int) -> tuple:
-        return KIT[obj // BLOCKS]
+        return KITS[self.kit_index()][2][obj // BLOCKS]
+
+    def voice_muted(self, obj: int) -> bool:
+        """RS-K1: this object's kit row is muted (Rhythm mode only)."""
+        return self.rhythm and bool(int(self.params.value(f"resonance.voice_mute_{obj // BLOCKS + 1}")))
+
+    def step_kit(self, direction: int) -> None:
+        n = (self.kit_index() + direction) % len(KITS)
+        self.host.set_from_screen("resonance.kit", n)
+        self.log(f"Kit: {KITS[n][0]} ({', '.join(KITS[n][1])}, top to bottom).")
+
+    def toggle_voice_mute(self, n: int) -> None:
+        pid = f"resonance.voice_mute_{n}"
+        on = 1 - int(self.params.value(pid))
+        self.host.set_from_screen(pid, on)
+        self.log(f"Kit row {n} ({self.kit_names()[n - 1]}) {'muted' if on else 'sounds again'}.")
 
     def material_of(self, obj: int) -> int:
         """What the object is made of now: its own material, or its kit material in Rhythm mode."""
@@ -390,6 +450,9 @@ class Resonance(Instrument):
         self._beat += beats
         for hit in self.loop.advance(beats):
             self._develop(hit)
+        if self.loop.bars in LOOP_BARS and LOOP_BARS[int(self.params.value("resonance.loop_bars"))] != self.loop.bars \
+                and not self.loop.recording:             # RS-K2: a pattern of another length took over
+            self.host.set_from_screen("resonance.loop_bars", LOOP_BARS.index(self.loop.bars))
         due = [p for p in self._pending if p[0] <= self._beat]
         if due:
             self._pending = [p for p in self._pending if p[0] > self._beat]
@@ -597,7 +660,49 @@ class Resonance(Instrument):
 
     def clear_loop(self) -> None:
         self.loop.clear()
-        self.log("Loop cleared.")
+        self.log(f"Pattern {PATTERN_NAMES[self.loop.active]} cleared." if self.loop.active or
+                 any(self.loop.filled()) else "Loop cleared.")
+
+    # Patterns (RS-K2) -------------------------------------------------------------------
+
+    def choose_pattern(self, n: int) -> None:
+        if not self.rhythm:
+            self.log("Patterns are for Rhythm mode: switch it on first (Shift + Record).")
+            return
+        name = PATTERN_NAMES[n]
+        if n == self.loop.active and self.loop.pending is None:
+            self.log(f"Pattern {name} is playing.")
+            return
+        self.loop.request(n)
+        if self.loop.pending is None:
+            self.log(f"Pattern {name}." if n == self.loop.active else "Stayed on the playing pattern.")
+        else:
+            self.log(f"Pattern {name} starts at the next bar line.")
+        if n == self.loop.active and self.loop.bars in LOOP_BARS:
+            self.host.set_from_screen("resonance.loop_bars", LOOP_BARS.index(self.loop.bars))
+
+    def step_pattern(self) -> None:
+        self.choose_pattern(((self.loop.pending if self.loop.pending is not None else self.loop.active) + 1) % PATTERNS)
+
+    def copy_pattern(self) -> None:
+        if not self.rhythm:
+            self.log("Patterns are for Rhythm mode: switch it on first (Shift + Record).")
+            return
+        target = self.loop.copy_to_next()
+        self.log(f"Pattern {PATTERN_NAMES[self.loop.active]} copied to {PATTERN_NAMES[target]}." if target is not None
+                 else "Nothing to copy: record something first.")
+
+    def vary_pattern(self) -> None:
+        if not self.rhythm:
+            self.log("Patterns are for Rhythm mode: switch it on first (Shift + Record).")
+            return
+        target = self.loop.vary(self._rng)
+        if target is None:
+            self.log("Nothing to vary: record something first.")
+            return
+        self.loop.request(target)
+        self.log(f"Variation of {PATTERN_NAMES[self.loop.active]} made in {PATTERN_NAMES[target]} (it "
+                 "replaced what was there); it starts at the next bar line.")
 
     # Sound ----------------------------------------------------------------------
 
@@ -644,6 +749,15 @@ class Resonance(Instrument):
             args["hard"] = max(args["hard"], kit[4] * (0.7 + 0.3 * velocity))
             args["noise"] = max(args["noise"], kit[5])
             args["amp"] = min(0.25, args["amp"] * KIT_GAIN)
+            args["amp"] *= v(f"resonance.voice_{obj // BLOCKS + 1}")      # RS-K1 row level
+            args["gain"] = KIT_GAIN_OUT[self.kit_index()]
+            if self.kit_index() > 0:
+                args["freq"] = max(KIT_MIN_HZ, args["freq"])
+            soft = 1.0 - v("resonance.kit_tone")                         # RS-K1 Tone
+            if soft > 0:
+                args["hard"] *= 1.0 - TONE_HARD_CUT * soft
+                args["noise"] *= 1.0 - TONE_NOISE_CUT * soft
+                args["bright"] = min(args["bright"], 1.0 - TONE_BRIGHT_CUT * soft)
         return args
 
     def input_amount(self) -> float:
@@ -678,7 +792,7 @@ class Resonance(Instrument):
         material = self.material_of(obj)
         if hops == 0 and not replay:
             self.selected = obj
-        if material in self.muted:
+        if material in self.muted or self.voice_muted(obj):
             return False
         times = self._strikes if hops == 0 else self._coupled_times
         limit = MAX_STRIKES_PER_S if hops == 0 else MAX_COUPLED_PER_S
@@ -806,7 +920,7 @@ class Resonance(Instrument):
                 self._set_bow(obj, level)
 
     def muted_objects(self) -> set:
-        return {o for o in range(OBJECTS) if self.material_of(o) in self.muted}
+        return {o for o in range(OBJECTS) if self.material_of(o) in self.muted or self.voice_muted(o)}
 
     def _screen_bow(self, now: float) -> None:
         """A pad held on the screen (no pressure there) bows after a moment."""
@@ -844,7 +958,7 @@ class Resonance(Instrument):
     def cycle_material(self, obj: int) -> None:
         if self.rhythm:
             self.selected = obj
-            self.log("In Rhythm mode the objects are a kit (ticks, snaps, blocks, kicks). Switch "
+            self.log(f"In Rhythm mode the objects are a kit ({', '.join(n.lower() for n in self.kit_names())}). Switch "
                      "Rhythm off to change their materials.")
             return
         self.materials[obj] = (self.materials[obj] + 1) % len(MATERIALS)
@@ -863,8 +977,8 @@ class Resonance(Instrument):
                     self._coupling_saved = c
                     self.host.set_from_screen("resonance.coupling", 0.0)
                 self.loop.resume()
-                self.log("Rhythm mode: the sculpture is a kit (top to bottom: ticks, snaps, blocks, "
-                         "kicks). Press Record (the Launchpad's Record button), "
+                self.log(f"Rhythm mode: the sculpture is a kit, {KITS[self.kit_index()][0]} (top to bottom: "
+                         f"{', '.join(n.lower() for n in self.kit_names())}). Press Record (the Launchpad's Record button), "
                          "then play pads; Record again to stop and let it loop. The master recording "
                          "is the screen's REC button now.")
             else:
@@ -952,7 +1066,16 @@ class Resonance(Instrument):
                 self.log("Everything silenced.")
         elif action.startswith("under_") and pressed:       # the row under the Launchpad grid
             n = int(action.rsplit("_", 1)[1])
-            if self.rhythm:
+            if self.rhythm and self.modifier:                # Shift + the row: patterns and kits
+                if n <= PATTERNS:                            # RS-K2: pads 1-4 = patterns A-D
+                    self.choose_pattern(n - 1)
+                elif n in (5, 6):                            # RS-K1: pads 5 / 6 step the kit
+                    self.step_kit(-1 if n == 5 else 1)
+                elif n == 7:
+                    self.vary_pattern()
+                else:
+                    self.copy_pattern()
+            elif self.rhythm:
                 level = DEVELOPMENT_STEPS[n - 1]
                 self.host.set_from_screen("resonance.development", level)
                 self.log(f"Development {level:.0%}." + (" The loop plays as recorded." if level == 0 else ""))
@@ -990,7 +1113,17 @@ class Resonance(Instrument):
         elif action == "loop_duplicate" and pressed:
             self.duplicate_loop()
         elif action == "coupling" and pressed:
-            self.toggle_coupling()
+            if self.rhythm and self.modifier:       # RS-K1: Shift + Duplicate steps the kit
+                self.step_kit(1)
+            else:
+                self.toggle_coupling()
+        elif action.startswith("pattern_") and pressed:         # RS-K2: Launch Control upper buttons 5-8
+            self.choose_pattern(int(action.rsplit("_", 1)[1]) - 1)
+        elif action.startswith("voice_mute_") and pressed:
+            if self.rhythm:                         # RS-K1: Launch Control upper buttons 1-4
+                self.toggle_voice_mute(int(action.rsplit("_", 1)[1]))
+            else:
+                self.log("The kit row mutes work in Rhythm mode.")
         elif action in ("tempo_down", "tempo_up") and pressed:
             p = self.params["resonance.tempo"]
             step = (TEMPO_STEP_SHIFT if self.modifier else TEMPO_STEP) * (1 if action == "tempo_up" else -1)
@@ -1027,8 +1160,14 @@ class Resonance(Instrument):
             return colour if self.modifier else dim
         if action == "shift":
             return colour if self.second_layer else dim
+        if action.startswith("pattern_"):
+            return self._pattern_colour(int(action.rsplit("_", 1)[1]) - 1, colour)
         if action.startswith("under_"):
             n = int(action.rsplit("_", 1)[1])
+            if self.rhythm and self.modifier:                # Shift held: the row shows patterns and kit
+                if n <= PATTERNS:
+                    return self._pattern_colour(n - 1, colour)
+                return colour if n in (5, 6, 7, 8) else dim
             if self.rhythm:
                 level = DEVELOPMENT_STEPS[n - 1]
                 return colour if abs(self.params.value("resonance.development") - level) < 0.08 \
@@ -1055,11 +1194,27 @@ class Resonance(Instrument):
             return colour if int(self.params.value("resonance.input_strike")) else dim
         if action == "exciter":
             return colour if int(self.params.value("resonance.exciter")) else dim
+        if action.startswith("voice_mute_"):
+            n = int(action.rsplit("_", 1)[1])
+            if not self.rhythm:
+                return tuple(c // 8 for c in colour)
+            return dim if int(self.params.value(f"resonance.voice_mute_{n}")) else colour
         if action.startswith("mute_"):
             m = int(action.rsplit("_", 1)[1]) - 1
             if 0 <= m < len(MATERIALS):
                 return dim if m in self.muted else tuple(c // 2 for c in MATERIAL_COLOURS[m])
         return colour
+
+    def _pattern_colour(self, n: int, colour: tuple) -> tuple:
+        """Pattern button n: bright = playing, blinking = waiting for the bar line, half = holds a loop."""
+        if not self.rhythm:
+            return tuple(c // 8 for c in colour)
+        loop = self.loop
+        if n == loop.pending:
+            return colour if (self.clock() * 4) % 1 < 0.5 else tuple(c // 4 for c in colour)
+        if n == loop.active:
+            return colour
+        return tuple(c // 3 for c in colour) if loop.filled()[n] else tuple(c // 10 for c in colour)
 
     def handle_touch(self, name: str, value) -> None:
         """From the screen picture: ("pad", (x, y, pressed)) like a pad at medium velocity;
@@ -1092,6 +1247,12 @@ class Resonance(Instrument):
             self.step_length()
         elif name == "loop_duplicate":
             self.duplicate_loop()
+        elif name == "pattern_next":
+            self.step_pattern()
+        elif name == "pattern_variation":
+            self.vary_pattern()
+        elif name == "pattern_copy":
+            self.copy_pattern()
 
     def device_disconnected(self, device: str) -> None:
         self.modifier = self.shift = self.layer2 = False
@@ -1138,6 +1299,14 @@ class Resonance(Instrument):
                 cells[pad] = tuple(int(a + (127 - a) * k) for a in cells[pad])
         return {driver.led_index("pad", x, y): rgb for (x, y), rgb in cells.items()}
 
+    def pattern_line(self) -> str:
+        """e.g. "Patterns: [A] B . D, next B": [ ] is playing, . is empty."""
+        loop = self.loop
+        filled = loop.filled()
+        cells = [f"[{PATTERN_NAMES[i]}]" if i == loop.active else (PATTERN_NAMES[i] if filled[i] else ".")
+                 for i in range(PATTERNS)]
+        return "Patterns: " + " ".join(cells) + (f", next {PATTERN_NAMES[loop.pending]}" if loop.pending is not None else "")
+
     def _info(self) -> tuple:
         lines = [f"{self.sounding} of {OBJECTS} objects ringing"]
         exciter = int(self.params.value("resonance.exciter"))
@@ -1151,6 +1320,7 @@ class Resonance(Instrument):
                      "loop ready" if len(loop) else "no loop yet")
             lines.append(f"Rhythm: {state}, {len(loop)} hits, {self.params.value('resonance.tempo'):.0f} bpm")
             lines.append(f"Length {loop.bars} bar{'s' if loop.bars > 1 else ''}, Quantise {self.quantise_name()}")
+            lines.append(self.pattern_line())
             if self.params.value("resonance.rain") > 0:
                 lines.append(f"Rain {self.params.value('resonance.rain'):.0%}, density "
                              f"{self.params.value('resonance.density'):.0%}")
@@ -1169,7 +1339,7 @@ class Resonance(Instrument):
             lines.append("Muted: " + ", ".join(MATERIALS[m] for m in sorted(self.muted)))
         if self.selected is not None:
             o = self.selected
-            kit = f" ({KIT_NAMES[o // BLOCKS]})" if self.rhythm else ""
+            kit = f" ({self.kit_names()[o // BLOCKS]})" if self.rhythm else ""
             lines += ["", f"Object {o + 1}: {MATERIALS[self.material_of(o)]}{kit}",
                       f"Pitch {self.hz(o):.0f} Hz"]
         return tuple(lines)
@@ -1186,7 +1356,9 @@ class Resonance(Instrument):
             "frozen": self.frozen,
             "rhythm": (bool(self.rhythm), self.loop.recording, self.loop.running,
                        round(self.loop.progress(), 3), len(self.loop), self.loop.bars, self.quantise_name(),
-                       round(self.params.value("resonance.development"), 2)),
+                       round(self.params.value("resonance.development"), 2),
+                       PATTERN_NAMES[self.loop.active],
+                       PATTERN_NAMES[self.loop.pending] if self.loop.pending is not None else ""),
             "pulses": tuple((a, b, round(min(1.0, (now - t) / PULSE_S), 3)) for a, b, t in self.pulses),
             "material": self.material_armed or self.modifier,
             "info": self._info(),

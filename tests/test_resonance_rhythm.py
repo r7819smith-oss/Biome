@@ -494,3 +494,312 @@ class FactoryPresetTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KitTests(Base):
+    """RS-K1: kits, row levels and mutes, Tone. Fake engine; how they sound is judged by ear."""
+
+    def setUp(self):
+        super().setUp()
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+        self.run_for(0.1)
+
+    def strike_row(self, y):
+        self.press(0, y)
+        self.run_for(0.1)
+        return self.strikes()[-1][3]
+
+    def test_classic_is_the_default_and_matches_the_old_table(self):
+        from biome.instruments.resonance import KITS
+        self.assertEqual(KITS[0][2], KIT)
+        self.assertEqual(int(self.s.params.value("resonance.kit")), 0)
+        self.assertEqual(self.r.kit(0), KIT[0])
+
+    def test_every_kit_is_four_rows_of_valid_voices(self):
+        from biome.instruments.resonance import KITS
+        for name, names, rows in KITS:
+            self.assertEqual((len(names), len(rows)), (4, 4), name)
+            for material, pitch, ring, damping, hard, noise in rows:
+                self.assertIn(material, range(6))
+                self.assertTrue(0.1 <= pitch <= 2.0 and 0 < ring <= 1 and 0 <= damping <= 1, name)
+                self.assertTrue(0 <= hard <= 1 and 0 <= noise <= 1, name)
+                if name != "Classic":
+                    self.assertLessEqual(hard, 0.5, "the new kits stay soft")
+                    self.assertNotEqual(material, 2, "and use no metal")
+
+    def test_a_new_kit_changes_the_voicing(self):
+        classic = self.strike_row(7)
+        self.s.params["resonance.kit"].set(1)
+        wood = self.strike_row(7)
+        self.assertEqual(wood["material"], 0)
+        self.assertNotEqual(classic["material"], wood["material"])
+        self.assertLess(wood["hard"], classic["hard"])
+
+    def test_sub_never_goes_below_its_floor(self):
+        self.s.params["resonance.kit"].set(4)
+        self.assertGreaterEqual(self.strike_row(7)["freq"], 35.0)
+
+    def test_row_level_scales_and_zero_is_silent(self):
+        full = self.strike_row(7)["amp"]
+        self.s.params["resonance.voice_4"].set(0.5)
+        self.assertAlmostEqual(self.strike_row(7)["amp"], full * 0.5, places=6)
+        self.s.params["resonance.voice_4"].set(0.0)
+        n = len(self.strikes())
+        self.press(0, 7)
+        self.assertEqual(len(self.strikes()), n)
+
+    def test_row_mute_silences_only_that_row_and_only_in_rhythm_mode(self):
+        self.s.params["resonance.voice_mute_4"].set(1)
+        n = len(self.strikes())
+        self.press(0, 7)
+        self.assertEqual(len(self.strikes()), n, "bottom row muted")
+        self.press(0, 0)
+        self.assertEqual(len(self.strikes()), n + 1, "top row still sounds")
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.press(0, 7)
+        self.assertEqual(len(self.strikes()), n + 2, "outside Rhythm mode the mute is ignored")
+
+    def test_soft_tone_only_takes_away_top_end(self):
+        self.s.params["resonance.kit"].set(1)
+        normal = self.strike_row(0)
+        self.s.params["resonance.kit_tone"].set(0.0)
+        soft = self.strike_row(0)
+        self.assertLess(soft["hard"], normal["hard"])
+        self.assertLess(soft["noise"], normal["noise"])
+        self.assertLessEqual(soft["bright"], 0.5)
+        self.assertEqual(soft["freq"], normal["freq"])
+
+    def test_launchpad_shift_pads_step_the_kit(self):
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LPP, "press", "track_select_6", 127))
+        self.s.handle(ev(LPP, "release", "track_select_6", 0))
+        self.assertEqual(int(self.s.params.value("resonance.kit")), 1)
+        self.s.handle(ev(LPP, "press", "track_select_5", 127))
+        self.s.handle(ev(LPP, "release", "track_select_5", 0))
+        self.s.handle(ev(LPP, "press", "track_select_5", 127))
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(int(self.s.params.value("resonance.kit")), 4, "wraps round backwards")
+        self.assertEqual(self.s.params.value("resonance.development"), 0.0, "Shift pads do not change Development")
+
+    def test_launch_control_upper_buttons_mute_kit_rows(self):
+        """The shipped (sparse) mapping, not the legacy one the other tests use."""
+        from biome.core.session import load_mapping
+        from biome.core.parameters import build_parameters
+        from biome.core.session import PlaySession
+        s = PlaySession(self.engine, self.midi, build_parameters(Resonance, -18.0),
+                        load_mapping("resonance"), Resonance, clock=lambda: self.now, log=self.logged.append)
+        s.params["resonance.rhythm"].set(1)
+        s.tick()
+        s.handle(ev(LCX, "press", "button_upper", 127, 1))
+        self.assertEqual(int(s.params.value("resonance.voice_mute_2")), 1)
+        s.handle(ev(LCX, "press", "button_upper", 127, 1))
+        self.assertEqual(int(s.params.value("resonance.voice_mute_2")), 0)
+        enc = {(a["row"], a["strip"]): a["parameter"] for a in s.mapping["encoders"]["assign"]
+               if a["device"] == LCX}
+        self.assertEqual(enc[(1, 7)], "resonance.kit_tone")
+
+    def test_kits_are_lifted_by_a_synth_gain_and_the_sculpture_is_not(self):
+        from biome.instruments.resonance import KIT_GAIN_OUT, KITS
+        self.assertEqual(len(KIT_GAIN_OUT), len(KITS))
+        self.assertTrue(all(1.0 <= g <= 3.0 for g in KIT_GAIN_OUT), "bounded lift, nowhere near the synth's 4")
+        for k, g in enumerate(KIT_GAIN_OUT):
+            self.s.params["resonance.kit"].set(k)
+            self.assertEqual(self.strike_row(7)["gain"], g)
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.press(0, 7)
+        self.assertNotIn("gain", self.strikes()[-1][3], "outside Rhythm mode the sound is as before")
+
+    def test_the_engine_accepts_gain(self):
+        from biome.engine.engine import AudioEngine
+        for name in ("biome_res_modal", "biome_res_modal_s", "biome_res_modal_i"):
+            self.assertIn("gain", AudioEngine.INSTRUMENT_SYNTHS[name])
+
+
+def _loop_with(bars=1, hits=((0.0, 0), (1.0, 1), (2.0, 2), (3.0, 3))):
+    loop = Loop()
+    loop.start_recording(bars)
+    for pos, obj in hits:
+        loop.phase = pos
+        loop.record(obj, 0.8, 0.5, None)
+    loop.stop_recording()
+    loop.phase, loop.passes = 0.0, 1          # as if one pass is done: recorded hits can play
+    return loop
+
+
+class PatternTests(unittest.TestCase):
+    """RS-K2: four patterns, switching at the bar line, Copy and Variation."""
+
+    def test_a_switch_waits_for_the_bar_line_and_lands_on_it(self):
+        loop = _loop_with(2, ((0.5, 0), (4.5, 1)))
+        loop.copy_to_next()
+        loop.bank[1]["hits"][0].obj = 5
+        loop.bank[1]["hits"][1].obj = 6
+        loop.phase = 1.0
+        loop.request(1)
+        self.assertEqual(loop.active, 0, "not yet")
+        got = loop.advance(2.0)                         # to beat 3: still bar 1
+        self.assertEqual((loop.active, loop.pending), (0, 1))
+        got = loop.advance(2.0)                         # crosses the bar line at 4.0, then 1.0 beat on
+        self.assertEqual((loop.active, loop.pending), (1, None))
+        self.assertAlmostEqual(loop.phase, 5.0)
+        got = loop.advance(8.0)
+        self.assertIn(6, [h.obj for h in got], "the new pattern plays")
+
+    def test_the_new_pattern_plays_from_its_first_hit_after_the_bar_line(self):
+        loop = _loop_with(1, ((0.0, 0), (2.0, 1)))
+        loop.copy_to_next()
+        loop.bank[1]["hits"][0].obj, loop.bank[1]["hits"][1].obj = 7, 8
+        loop.phase = 3.0
+        loop.request(1)
+        got = loop.advance(3.0)           # bar line at 4.0 = the loop end, then 2.0 beats of pattern B
+        self.assertEqual(loop.active, 1)
+        self.assertEqual([h.obj for h in got], [7], "old hits stop at the line, B's hit at 0.0 plays")
+
+    def test_asking_for_the_playing_pattern_cancels_a_wait(self):
+        loop = _loop_with()
+        loop.request(2)
+        self.assertEqual(loop.pending, 2)
+        loop.request(0)
+        self.assertIsNone(loop.pending)
+
+    def test_an_empty_pattern_is_silent_but_the_clock_runs(self):
+        loop = _loop_with()
+        loop.request(3)
+        loop.advance(4.0)
+        self.assertEqual((loop.active, len(loop)), (3, 0))
+        self.assertTrue(loop.running)
+        self.assertEqual(loop.advance(4.0), [])
+        loop.request(0)
+        loop.advance(4.0)
+        self.assertEqual(len(loop), 4, "pattern A is still there")
+
+    def test_switching_when_nothing_plays_is_immediate(self):
+        loop = Loop()
+        loop.request(2)
+        self.assertEqual(loop.active, 2)
+
+    def test_clear_clears_only_the_playing_pattern(self):
+        loop = _loop_with()
+        loop.copy_to_next()
+        loop.request(1)
+        loop.advance(4.0)
+        loop.clear()
+        self.assertEqual(loop.filled(), [True, False, False, False])
+
+    def test_copy_goes_to_the_next_slot_and_wraps(self):
+        loop = _loop_with()
+        self.assertEqual(loop.copy_to_next(), 1)
+        loop.active = 3
+        loop.sync()
+        self.assertEqual(loop.copy_to_next(), 0)
+        self.assertIsNone(Loop().copy_to_next())
+
+    def test_variation_stays_close_to_its_root_however_often_it_is_made(self):
+        import random
+        rng = random.Random(7)
+        root = [(i * 0.25, i % 4) for i in range(0, 16, 2)]
+        loop = _loop_with(2, root)
+        root_pos = {(h.obj, round(h.pos, 3)) for h in loop.hits}
+        for _ in range(40):                                  # a long chain of Variations
+            target = loop.vary(rng)
+            self.assertEqual(target, (loop.active + 1) % 4)
+            loop.request(target)
+            loop.advance(8.0)
+            self.assertEqual(loop.active, target)
+            reals = [h for h in loop.hits if not h.ghost]
+            ghosts = [h for h in loop.hits if h.ghost]
+            self.assertLessEqual(len(ghosts), 3)
+            self.assertLessEqual(len(loop), MAX_EVENTS)
+            self.assertGreaterEqual(len(reals), 3, "never thinned out to nothing")
+            for h in reals:
+                near = [r for r in root_pos if r[0] == h.obj and min(abs(r[1] - h.pos), loop.length - abs(r[1] - h.pos)) <= 0.25 + 1e-6]
+                self.assertTrue(near, f"{h.pos} strayed from the root")
+                self.assertTrue(0.05 <= h.velocity <= 1.0)
+            for h in ghosts:
+                self.assertLessEqual(h.velocity, 0.3)
+
+    def test_variation_does_nothing_to_an_empty_loop(self):
+        import random
+        self.assertIsNone(Loop().vary(random.Random(1)))
+
+    def test_patterns_are_saved_and_restored_with_the_active_one(self):
+        loop = _loop_with(2, ((0.5, 1), (5.0, 2)))
+        loop.copy_to_next()
+        loop.request(1)
+        loop.advance(4.0)
+        state = loop.save()
+        other = Loop()
+        other.restore(state, OBJECTS)
+        self.assertEqual((other.active, other.filled()), (1, [True, True, False, False]))
+        self.assertEqual(other.bars, 2)
+
+    def test_a_scene_from_before_patterns_is_pattern_a(self):
+        loop = Loop()
+        loop.restore({"bars": 1, "hits": [[0.5, 1, 0.8, 0.5]]}, OBJECTS)
+        self.assertEqual((loop.active, loop.filled()), (0, [True, False, False, False]))
+
+    def test_a_pattern_holds_at_most_the_cap(self):
+        loop = Loop()
+        loop.restore({"bars": 4, "hits": [[0.0, 1, 0.8, 0.5]] * 400,
+                      "patterns": [{"bars": 4, "hits": [[0.0, 1, 0.8, 0.5]] * 400}] * 4, "active": 0}, OBJECTS)
+        self.assertTrue(all(len(p["hits"]) <= MAX_EVENTS for p in loop.bank))
+
+
+class PatternControlTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+        self.run_for(0.1)
+        self.r.loop.start_recording(1)
+        self.r.loop.record(2, 0.8, 0.5, None)
+        self.r.loop.stop_recording()
+
+    def shift_under(self, n):
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LPP, "press", f"track_select_{n}", 127))
+        self.s.handle(ev(LPP, "release", f"track_select_{n}", 0))
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+
+    def test_shift_pads_choose_patterns_and_wait_for_the_bar(self):
+        self.shift_under(3)
+        self.assertEqual((self.r.loop.active, self.r.loop.pending), (0, 2))
+        self.run_for(3.0, step=0.1)                         # 100 bpm: a bar is 2.4 s
+        self.assertEqual(self.r.loop.active, 2)
+        self.assertEqual(self.s.params.value("resonance.development"), 0.0, "Shift pads do not set Development")
+
+    def test_variation_and_copy_fill_the_next_slot(self):
+        self.shift_under(8)
+        self.assertEqual(self.r.loop.filled()[:2], [True, True])
+        self.shift_under(7)
+        self.assertEqual(self.r.loop.pending, 1)
+        self.assertIn("Variation", "".join(self.logged[-2:]))
+
+    def test_chips_and_status_line(self):
+        self.r.handle_touch("pattern_copy", None)
+        self.r.handle_touch("pattern_next", None)
+        self.assertEqual(self.r.loop.pending, 1)
+        rh = self.r.visual_state()["rhythm"]
+        self.assertEqual((rh[8], rh[9]), ("A", "B"))
+        self.assertIn("Patterns: [A] B . ., next B", self.r._info())
+
+    def test_the_web_page_may_send_the_new_chips(self):
+        from biome.web.server import TOUCH_NAMES
+        for n in ("pattern_next", "pattern_variation", "pattern_copy"):
+            self.assertIn(n, TOUCH_NAMES)
+
+    def test_launch_control_upper_buttons_5_to_8_are_patterns(self):
+        from biome.core.session import load_mapping
+        from biome.core.parameters import build_parameters
+        from biome.core.session import PlaySession
+        s = PlaySession(self.engine, self.midi, build_parameters(Resonance, -18.0),
+                        load_mapping("resonance"), Resonance, clock=lambda: self.now, log=self.logged.append)
+        s.params["resonance.rhythm"].set(1)
+        s.tick()
+        s.instrument.loop.start_recording(1)
+        s.instrument.loop.record(1, 0.8, 0.5, None)
+        s.handle(ev(LCX, "press", "button_upper", 127, 5))
+        self.assertEqual(s.instrument.loop.pending, 1)

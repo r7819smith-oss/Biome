@@ -14,6 +14,33 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.9a3: RESONANCE patterns, RS-K2 (not tested on the mini; includes 0.10.9a2 and 0.10.9a1 below)
+Rhythm mode. Record a loop (pattern A), then:
+1. **Copy to next** (Launchpad Pro: Shift + row pad 8; or the Copy chip). Record or change B (Shift + pad 2, wait for the bar line, then Record to overdub, or Clear to start it empty). Switch A and B with Shift + pads 1 and 2 (or Launch Control upper 5 to 8). Does it always change **exactly on the bar line**, never off the beat? Do the pads blink while waiting?
+2. **Variation** (Shift + pad 7): it should arrive in the next slot at the bar line and sound like a relative of the loop, a little loosened. Press it several times in a row, moving through B, C, D: does it stay recognisably the same loop, never erratic?
+3. Switch while Development, Ratchet and Rain are up. Switch to an empty pattern: silence, clock still on, then back.
+4. Save a scene with two patterns filled, change them, recall: both patterns should come back.
+5. DSP should be unchanged (Python only).
+Deploy lines are under 0.10.9a1 below; the release name should say 0.10.9a3.
+
+## 0.10.9a2: RESONANCE kits louder (not tested on the mini; includes 0.10.9a1 below)
+Kits were quiet at max. Rhythm mode kits now have an output gain (Classic +4.6 dB, Wood, Soft glass, Skins +6 dB, Sub +6.8 dB). Is each kit loud enough at the same fader and master as the other instruments, and does Classic now feel balanced with the rest? Listen for clipping or a harsh peak when a busy loop plays with Ratchet and Development up, and watch the diagnostics report for DSP peaks (it should be unchanged: gain adds no DSP). Deploy lines are under 0.10.9a1 below; the release name should say 0.10.9a2.
+
+## 0.10.9a1: RESONANCE kits, RS-K1 (not tested on the mini)
+Rhythm mode, with the Controls page's Rhythm tab (or the Launchpad Pro: Shift + row-under-grid pads 5 and 6). Classic should sound exactly like 0.10.8a1.
+1. Step through **Wood, Soft glass, Skins, Sub** and play each row of pads, then record a short loop and listen to it in each kit. Are they warm, soft and distinct? Is **Classic** unchanged?
+2. Listen for any shrill moment, any click that is too sharp, any whine, and any rumble in Sub that is more felt than heard.
+3. **Kit tone** (Launch Control strip 7 top knob, or the screen): Soft should be duller and quieter at the top. Normal is the kit as written.
+4. **Kit row levels** and **mutes** (Launch Control upper buttons 1 to 4 in Rhythm mode; the levels on the screen). A muted row should be silent both live and in the loop.
+5. Save a scene or preset with a kit, change the kit, and recall: the kit should come back.
+6. DSP: should be what RESONANCE costs now (about 4%); check your five-instrument scene.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-0myr99`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.9a1.
+
 ## 0.10.8a1: MYCELIUM Shared bloom and Texture (not tested on the mini)
 Both are at the end of the **Layers** tab on the MYCELIUM Controls page and start at 0, which should sound exactly like 0.10.7a2.
 1. Plant 8 or more organisms with some touching. Raise **Shared bloom** to about 0.4 to 0.7: a faint warm wash should fade in under each cluster over several seconds (at most two). Is it one soft place, or too much wash? Break a cluster up (remove a pad) and it should fade away; set to 0 and it all fades out.
