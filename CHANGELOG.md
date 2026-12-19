@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.11a1
+- (Numbered 0.10.11a1 so it cannot clash with the ORBITAL builds, which are also named 0.10.10aN; the deploy skips a build whose name the mini already has.)
+- **Fix: Shift + Fixed Length (PRISM Line in on and off) did nothing useful with the Instruments page open** (Roy). Cause: with that page open, Launchpad Shift belongs to the page (keep an instrument in the background), and the press was swallowed there, so the instrument never knew Shift was held and Fixed Length switched the Instrument source instead. The instrument now hears Shift's press on that page too. With the page closed it already worked. RESONANCE's Shift + Fixed Length (Evolve shape, Rhythm mode only) is a different instrument and does not clash.
+- Test: Shift + Fixed Length on the Instruments page switches Line in (tests/test_lcxl_sparse.py).
+
 ## 0.10.10a2
 - **ORBITAL OR-I2: Touch behaviours and chains (Roy approved 2026-12-19; proposal depth/orbital-interaction-v3.md).** Python only: no new synth and no extra DSP. Everything defaults to today's behaviour.
   - **Touch** (Bounce default, Stick, Split). *Stick*: a sounding collision (not locked objects) joins the lighter object into the heavier one, which keeps the momentum of both (capped at 6 pads/s) and plays the soft low absorb note; the lighter slot is free again. *Split*: a gentle new object (at most 3 pads/s) leaves the touch if a slot is free, at most once every 6 s, never next to the sun.

@@ -1531,6 +1531,10 @@ class PlaySession:
                         self._chooser_clear = not self._chooser_clear   # BG-A
                         self.nav.changed()
                     if e.kind == "press":
+                        if a["action"] == "modifier":
+                            # 0.10.6a5 (Roy): the instrument still knows Shift is held (the release always reached it),
+                            # so Shift + a button works on this page too, for example PRISM's Shift + Fixed Length = Line in
+                            self.instrument.handle_button("modifier", True)
                         return                   # on the Instruments page they are its own
                 if self.nav.page == "samples" and e.kind == "press":
                     self._grid_diagnose(e, a["action"])
