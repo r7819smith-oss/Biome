@@ -395,7 +395,8 @@ class InstrumentPicture(QWidget):
                      ("Clear", "clear", v.get("clearing"), True),
                      ("Unfreeze" if v.get("frozen") else "Freeze", "freeze", v.get("frozen"), True),
                      ("Unlock orbit" if locked else "Lock orbit", "lock", locked, body),
-                     ("Duplicate", "duplicate", v.get("duplicating"), body))
+                     ("Duplicate", "duplicate", v.get("duplicating"), body),
+                     ("Calm", "calm", v.get("calm"), True))
             height = min(cell * 1.1, 52 * self.scale)
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
             for i, (label, name, on, enabled) in enumerate(chips):

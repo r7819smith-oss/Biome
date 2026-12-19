@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.10.10a1
+- **ORBITAL OR-I1: slow pull between objects, Calm, softer collision touch (Roy approved 2026-12-19; proposal depth/orbital-interaction-v3.md).** Python only: no new synth, no extra voices, no extra DSP.
+  - **Pull between objects** (0 to 1, default 0 = exactly as before). Each object is pulled towards the others, heavier families harder (Low 4, Glass 2, Bell 1, Pluck 0.5, scaled by the Mass knob). Softened at close range, capped at 1 pad/s^2, low-pass smoothed (0.6 s per object, 2 s for the knob itself), with a soft speed ceiling at 4 pads/s so orbits lean and wobble but settle. Locked orbits are not pulled.
+  - **Calm:** for 10 s, fading in and out, speeds ease towards the quiet circular orbit at each object's distance (same direction of travel) and the pull loosens. Nothing is removed. Launchpad Pro MK3: Shift + Play (left_7). The proposal said a free left button, but left_1, left_2 and left_8 are shared (arrows, Record). Screen and iPad: a Calm chip.
+  - **Softer collisions:** collision notes keep 60% of their brightness and a level of 1.15 (was 1.4). The attack itself is unchanged (it needs a SynthDef change; offered for a later stage if wanted).
+  - Controls: Launch Control strip 5 bottom knob = Pull (the one bottom-row knob on strips 1 to 5; the sparse-layout test allows it for ORBITAL); an Interaction group on the Controls page and iPad; ORBITAL factory presets name Pull 0.
+- Tests: Pull 0 changes nothing, pull direction and weight, cap and bounds over 20 s of close contact, knob glide, Calm fades in and out, Shift + Play, soft touch, mapping, controls group. Offline soak (cloud, 120 s, 8 circular starts, 3 seeds): max speed 4.4 pads/s at full Pull, energy not growing.
+
 ## 0.10.9a4
 - **RESONANCE RS-K3: Evolve and Follow (Roy approved 2026-12-19).** Python only, no DSP, no new synth. Rhythm mode.
   - **Evolve** (0 is off, default off) adds a slow arc to the loop's development on top of the Development knob. **Shape** (Hold, Build, Break, Return) and **Evolve length** (4, 8 or 16 bars) pick the arc. The arc is read from the beat clock, so it stays on tempo, and every shape is continuous and joins its own start, so a cycle never steps (a test scans every shape for steps). *Hold*: nothing. *Build*: more ratchets and glitches rising for three quarters of the cycle, then easing back to the loop as played. *Break*: more dropouts, the loop thins and fills back in. *Return*: starts developed, settles to the loop as played in the middle, swells again. **A change from the proposal:** it listed the Return shape as "comes back"; every shape comes back, so Return is the one that starts developed.

@@ -627,7 +627,8 @@ function orbitalChips(v, box) {
   const list = [["Attractor", "force", v.armed, true], ["Clear", "clear", v.clearing, true],
     [v.frozen ? "Unfreeze" : "Freeze", "freeze", v.frozen, true],
     [locked ? "Unlock orbit" : "Lock orbit", "lock", locked, sel.length > 0],
-    ["Duplicate", "duplicate", v.duplicating, sel.length > 0]];
+    ["Duplicate", "duplicate", v.duplicating, sel.length > 0],
+    ["Calm", "calm", v.calm, true]];
   const key = "orbital|" + list.map(([l, , on, en]) => `${l}${on ? 1 : 0}${en ? 1 : 0}`).join("|");
   box.classList.remove("hidden"); $("info").classList.remove("hidden");
   if (box.dataset.key === key) return;

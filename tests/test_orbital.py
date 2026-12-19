@@ -12,7 +12,7 @@ from biome.hal.controllers import load_profiles
 from biome.hal.midi import ControlEvent, MidiManager
 from biome.instruments import INSTRUMENTS
 from biome.instruments.mycelium_sound import SCALES
-from biome.instruments.orbital import (EDGE, FAMILY_VOICE, MAX_FORCES, MAX_SPEED, MAX_NOTE_VOICES, MAX_OBJECTS, SIZE,
+from biome.instruments.orbital import (CALM_S, EDGE, FAMILY_VOICE, MAX_FORCES, MAX_SPEED, MAX_NOTE_VOICES, MAX_OBJECTS, SIZE,
                                        SPACE_COLOUR, SUN, SUN_PADS, Body, Orbital, scale_hz)
 from biome.instruments.placeholders import PLACEHOLDERS
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
@@ -801,6 +801,88 @@ class OrbitalPresetTests(OrbitalTests):
         self.assertEqual(self.o.sample_choices(),
                          {"bell": "Pulse.wav", "pluck": "Pluck rain.wav", "glass": "Pluck rain.wav",
                           "low": "Pulse.wav"})
+
+
+class InteractionTests(OrbitalForceTests):
+    """OR-I1 (0.10.10a1): slow pull between objects, Calm, softer collision touch."""
+
+    def pair(self):
+        now = self.now
+        self.o.bodies[6] = Body(6, 1.0, 1.0, 0.0, 0.0, now)       # Low: the heaviest family
+        self.o.bodies[0] = Body(0, 1.0, 3.0, 0.0, 0.0, now)       # Bell
+        self.s.set_from_screen("orbital.gravity", 0.25)
+        self.s.set_from_screen("orbital.attraction", 0.0)
+
+    def test_pull_zero_is_exactly_the_old_physics(self):
+        self.pair()
+        a, b = self.o.bodies[6], self.o.bodies[0]
+        self.run_for(1.0)
+        self.assertEqual((a.pax, a.pay, b.pax, b.pay), (0.0, 0.0, 0.0, 0.0))
+
+    def test_pull_draws_objects_together_and_heavy_pulls_harder(self):
+        self.pair()
+        self.s.set_from_screen("orbital.pull", 1.0)
+        a, b = self.o.bodies[6], self.o.bodies[0]
+        self.run_for(4.0)
+        self.assertGreater(a.pay, 0.0, "the heavy one is pulled up a little")
+        self.assertLess(b.pay, 0.0, "the light one is pulled down")
+        self.assertGreater(abs(b.pay), abs(a.pay) * 2, "the light one moves more")
+
+    def test_pull_is_capped_and_speed_stays_bounded(self):
+        self.pair()
+        self.o.bodies[6].x, self.o.bodies[6].y = 1.0, 2.9           # nearly touching
+        self.s.set_from_screen("orbital.pull", 1.0)
+        for _ in range(100):
+            self.run_for(0.2)
+            for b in self.o.bodies.values():
+                self.assertLessEqual(math.hypot(b.pax, b.pay), 1.0 + 1e-6)
+                self.assertLess(b.speed(), 12.0)
+                self.assertTrue(0 <= b.x <= SIZE and 0 <= b.y <= SIZE)
+
+    def test_the_pull_setting_glides(self):
+        self.pair()
+        self.s.set_from_screen("orbital.pull", 1.0)
+        self.run_for(0.1)
+        self.assertLess(self.o._pull_s, 0.2, "no step")
+        self.run_for(8.0)
+        self.assertGreater(self.o._pull_s, 0.95)
+
+    def test_strip_5_bottom_knob_is_pull(self):
+        from biome.core.session import load_mapping as real_mapping
+        found = [e["parameter"] for e in real_mapping("orbital")["encoders"]["assign"]
+                 if e["device"] == LCX and e["strip"] == 5 and e["row"] == 3]
+        self.assertEqual(found, ["orbital.pull"])
+
+    def test_calm_eases_a_wild_object_towards_a_circle_and_ends(self):
+        now = self.now
+        self.o.bodies[0] = Body(0, 6.0, 4.0, 0.0, 3.5, now)        # far too fast for a circle
+        self.s.set_from_screen("orbital.attraction", 0.0)
+        self.o._calm_now()
+        self.run_for(1.0)
+        self.assertGreater(self.o._calm, 0.1)
+        self.run_for(CALM_S + 8)
+        self.assertLess(self.o._calm, 0.05, "calm fades out by itself")
+        self.assertIn("calm", self.o.visual_state())
+
+    def test_shift_and_play_is_calm_not_freeze(self):
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.button("left_7")
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertFalse(self.o.frozen)
+        self.assertGreater(self.o._calm_until, self.now)
+        self.o.handle_touch("calm", True)
+
+    def test_collisions_are_a_soft_touch(self):
+        self.pair()
+        args = self.o.note_args(self.o.bodies[0], "collision")
+        self.o.bodies[0].vx = 1.0
+        base = self.o.note_args(self.o.bodies[0], "pass")
+        self.assertLess(args["bright"], base["bright"])
+
+    def test_pull_is_a_control_on_the_screen(self):
+        groups = {g[0]: g[2] for g in self.o.control_groups()}
+        self.assertIn("orbital.pull", groups["Interaction"])
+
 
 
 if __name__ == "__main__":

@@ -54,6 +54,7 @@
     "orbital.space": 1.0,
     "orbital.diffusion": 0.6,
     "orbital.range": 0.5,
+    "orbital.pull": 0.0,
     "fx.reverb": 0.25,
     "fx.delay": 0.25,
     "fx.reverb_size": 0.8,
