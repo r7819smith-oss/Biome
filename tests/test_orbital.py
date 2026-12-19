@@ -1014,6 +1014,115 @@ class ChainTests(OrbitalForceTests):
         self.assertEqual(self.o._chains, [])
 
 
+class LinkTests(OrbitalForceTests):
+    """OR-I3 (0.10.10a3): links between two objects, scenes and restore."""
+
+    def two(self, gap=3.0):
+        self.s.set_from_screen("orbital.attraction", 0.0)
+        self.s.set_from_screen("orbital.gravity", 0.25)
+        now = self.now
+        self.o.bodies[0] = Body(0, 1.0, 1.0, 0.0, 0.0, now)
+        self.o.bodies[2] = Body(2, 1.0 + gap, 1.0, 0.0, 0.0, now)
+
+    def shift_object(self, slot):
+        b = self.o.bodies[slot]
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.press(int(b.x), int(b.y))
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+
+    def test_shift_and_two_objects_link_and_again_unlink(self):
+        self.two()
+        self.shift_object(0)
+        self.assertEqual(self.o.link_from, 0)
+        self.shift_object(2)
+        self.assertEqual(list(self.o.links), [(0, 2)])
+        self.shift_object(0)
+        self.shift_object(2)
+        self.assertEqual(self.o.links, {})
+
+    def test_the_same_object_twice_cancels(self):
+        self.two()
+        self.shift_object(0)
+        self.shift_object(0)
+        self.assertEqual((self.o.links, self.o.link_from), ({}, None))
+
+    def test_there_is_a_limit(self):
+        now = self.now
+        for slot in range(8):
+            self.o.bodies[slot] = Body(slot, 1.0 + slot * 0.8, 6.5, 0.0, 0.0, now)
+        for a, b in ((0, 1), (1, 2), (2, 3), (3, 4)):
+            self.o.link_from = a
+            self.o._link_pick(self.o.bodies[b])
+        self.o.link_from = 5
+        self.o._link_pick(self.o.bodies[6])
+        self.assertEqual(len(self.o.links), 4)
+
+    def test_a_link_pulls_stretched_objects_together_and_keeps_them_bounded(self):
+        self.two(gap=3.0)
+        self.o.links[(0, 2)] = 1.5
+        self.s.set_from_screen("orbital.absorb", 30)
+        d0 = math.hypot(self.o.bodies[2].x - self.o.bodies[0].x, self.o.bodies[2].y - self.o.bodies[0].y)
+        for _ in range(50):
+            self.run_for(0.2)
+            for b in self.o.bodies.values():
+                self.assertLess(b.speed(), 6.5)
+                self.assertTrue(0 <= b.x <= SIZE and 0 <= b.y <= SIZE)
+            if _ == 9:
+                d1 = math.hypot(self.o.bodies[2].x - self.o.bodies[0].x, self.o.bodies[2].y - self.o.bodies[0].y)
+        self.assertLess(d1, d0)
+
+    def test_the_lighter_object_moves_more(self):
+        self.two(gap=3.0)
+        del self.o.bodies[2]
+        self.o.bodies[6] = Body(6, 4.0, 1.0, 0.0, 0.0, self.now)       # Low is heavy
+        self.s.set_from_screen("orbital.gravity", 0.25)
+        self.o.links[(0, 6)] = 1.5
+        self.run_for(1.0)
+        self.assertGreater(abs(self.o.bodies[0].vx), abs(self.o.bodies[6].vx))
+
+    def test_removing_an_object_drops_its_links(self):
+        self.two()
+        self.o.links[(0, 2)] = 2.0
+        self.o._remove(0)
+        self.assertEqual(self.o.links, {})
+
+    def test_links_are_saved_and_restored_and_old_states_load(self):
+        self.two()
+        self.o.links[(0, 2)] = 2.0
+        state = self.o.save_state()
+        self.assertEqual(state["links"], [[0, 2, 2.0]])
+        self.o.restore_state(state)
+        self.assertEqual(self.o.links, {(0, 2): 2.0})
+        old = dict(state)
+        del old["links"]
+        self.o.restore_state(old)
+        self.assertEqual(self.o.links, {})
+        bad = dict(state, links=[[0, 9, 1.0], "x", [0, 0, 1.0], [0, 2, "q"]])
+        self.o.restore_state(bad)
+        self.assertEqual(self.o.links, {})
+
+    def test_the_picture_state_draws_links_and_the_chip_arms_linking(self):
+        self.two()
+        self.o.links[(0, 2)] = 2.0
+        self.assertEqual(len(self.o.visual_state()["links"]), 1)
+        self.o.handle_touch("link", True)
+        self.assertTrue(self.o.visual_state()["link_armed"])
+        self.o.handle_touch("pad", (1, 1, True))
+        self.o.handle_touch("pad", (4, 1, True))
+        self.assertEqual(self.o.links, {})              # they were linked already: unlinked
+        self.assertFalse(self.o.link_armed)
+
+    def test_a_ripple_goes_to_a_linked_object_first(self):
+        self.s.set_from_screen("orbital.chain_len", 2)
+        now = self.now
+        self.o.bodies[0] = Body(0, 1.0, 6.0, 0.0, 0.0, now)
+        self.o.bodies[2] = Body(2, 2.0, 6.0, 0.0, 0.0, now)       # nearest
+        self.o.bodies[4] = Body(4, 6.0, 6.0, 0.0, 0.0, now)       # linked, further
+        self.o.links[(0, 4)] = 3.5
+        self.o._chain_start(self.o.bodies[0], now)
+        self.assertEqual(self.o._chains[0]["slot"], 4)
+
+
 
 if __name__ == "__main__":
     unittest.main()

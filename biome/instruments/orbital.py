@@ -140,6 +140,12 @@ CHAIN_MIN_S = 1.0              # a link sounds at least this long after the one 
 CHAIN_COOLDOWN_S = 3.0         # the same object starts a ripple at most this often
 CHAIN_SPREAD = 0.12            # each link's time wanders by up to this fraction, slowly
 CHAIN_BRIGHT = 0.6             # chain notes are soft, like collisions
+# OR-I3 (0.10.10a3): links (springs) between two objects
+MAX_LINKS = 4
+LINK_K = 0.6                   # spring strength (1/s^2): a slow, soft tug
+LINK_DAMP = 0.5                # eases the two objects' speed along the link (1/s)
+LINK_MAX_ACC = 1.0             # pads/s^2: the most a link ever pulls
+LINK_REST = (1.0, 3.5)         # pads: the resting length is how far apart they were, kept in this range
 SAMPLE_SLOTS = ("bell", "pluck", "glass", "low")
 SAMPLE_DEFAULTS = ("Pulse.wav", "Pluck rain.wav", "Pluck rain.wav", "Pulse.wav")   # sounds that start at once
 SAMPLE_MAX_S = 60.0            # a family's sound is loaded whole: at most a minute
@@ -286,6 +292,9 @@ class Orbital(Instrument):
         self.sounds = [GrainSound(self, f"{FAMILY_NAMES[f]} sample", SAMPLE_DEFAULTS[f], SAMPLE_MAX_S)
                        for f in range(FAMILIES)]
         self.sun_flash = -1e9
+        self.links: dict = {}                         # OR-I3: (slot, slot) -> resting length in pads
+        self.link_from: int | None = None             # Shift + an object: waiting for the second one
+        self.link_armed = False                       # screen Link chip: the next two object taps link
         self._chains: list = []                       # OR-I2: ripples: dicts with due, slot, left, gain, seen
         self._chain_gain = 1.0                        # the level of the chain note being played
         self._chain_from: dict = {}                   # slot -> time it last started a ripple
@@ -380,6 +389,7 @@ class Orbital(Instrument):
         self.release_all()
         self.forces.clear()
         self.clearing = self.modifier = self.frozen = self.duplicating = self.force_armed = False
+        self.link_armed, self.link_from = False, None
         self.next_slot = None
         self._held.clear()
         self._events.clear()
@@ -440,6 +450,8 @@ class Orbital(Instrument):
         pull = self._pull_step(h)
         calm = self._calm
         pulls = self._pulls(h, pull) if pull > 1e-4 else None
+        if self.links:
+            self._link_forces(h)
         fgm = FORCE_GM * self.params.value("orbital.attraction")
         for body in self.bodies.values():
             hb = h * self.params.value(f"orbital.energy_{body.family + 1}")
@@ -529,6 +541,58 @@ class Orbital(Instrument):
             b.pax += (ax - b.pax) * k
             b.pay += (ay - b.pay) * k
         return True
+
+    def _link_forces(self, h: float) -> None:
+        """OR-I3: each link is a soft spring with a little damping, so two linked objects
+        drift together at their resting distance. The lighter one moves more; locked ones
+        stay on their circle. The pull is capped and the speed eased above the ceiling."""
+        v = self.params.value
+        for (i, j), rest in self.links.items():
+            a, b = self.bodies.get(i), self.bodies.get(j)
+            if a is None or b is None:
+                continue
+            dx, dy = b.x - a.x, b.y - a.y
+            d = math.hypot(dx, dy)
+            if d < 1e-6:
+                continue
+            nx, ny = dx / d, dy / d
+            closing = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny
+            acc = max(-LINK_MAX_ACC, min(LINK_MAX_ACC, LINK_K * (d - rest) + LINK_DAMP * closing))
+            ha = self._heft(a, v(f"orbital.mass_{a.family + 1}"))
+            hb_ = self._heft(b, v(f"orbital.mass_{b.family + 1}"))
+            wa, wb = 2 * hb_ / (ha + hb_), 2 * ha / (ha + hb_)
+            for body, w, sign in ((a, wa, 1.0), (b, wb, -1.0)):
+                if body.locked:
+                    continue
+                body.vx += sign * nx * acc * w * h
+                body.vy += sign * ny * acc * w * h
+                speed = body.speed()
+                if speed > PULL_SPEED:
+                    k = max(0.0, 1.0 - 0.8 * h * (speed - PULL_SPEED) / speed)
+                    body.vx *= k
+                    body.vy *= k
+
+    def _link_pick(self, body: Body) -> None:
+        """OR-I3: the first object, then the second one: a link between them, or none if
+        they were linked already."""
+        if self.link_from is None or self.link_from not in self.bodies:
+            self.link_from = body.slot
+            self.log(f"Link: now press the object to link object {body.slot + 1} to.")
+            return
+        first, self.link_from = self.link_from, None
+        if first == body.slot:
+            self.log("Link cancelled.")
+            return
+        key = (min(first, body.slot), max(first, body.slot))
+        if key in self.links:
+            del self.links[key]
+            self.log(f"Objects {key[0] + 1} and {key[1] + 1} are free of each other.")
+        elif len(self.links) >= MAX_LINKS:
+            self.log(f"There are already {MAX_LINKS} links: unlink one first.")
+        else:
+            a, b = self.bodies[key[0]], self.bodies[key[1]]
+            self.links[key] = max(LINK_REST[0], min(LINK_REST[1], math.hypot(a.x - b.x, a.y - b.y)))
+            self.log(f"Objects {key[0] + 1} and {key[1] + 1} are linked: they drift together.")
 
     def _calm_body(self, body: Body, gm: float, calm: float, hb: float) -> None:
         """OR-I1: ease the velocity towards the circular orbit at its distance, in the
@@ -705,7 +769,8 @@ class Orbital(Instrument):
         others = [o for o in self.bodies.values() if o.slot not in item["seen"]]
         if src is None or not others or item["left"] <= 0:
             return
-        target = min(others, key=lambda o: math.hypot(o.x - src.x, o.y - src.y))
+        linked = [o for o in others if (min(src.slot, o.slot), max(src.slot, o.slot)) in self.links]
+        target = min(linked or others, key=lambda o: math.hypot(o.x - src.x, o.y - src.y))   # OR-I3: links first
         v = self.params.value
         beat = 60.0 / v("orbital.tempo") * v("orbital.chain_delay")
         wander = 1.0 + CHAIN_SPREAD * math.sin(now * 0.7 + len(item["seen"]))      # slow, bounded
@@ -937,6 +1002,11 @@ class Orbital(Instrument):
             self.log("Repulsor: it pushes objects away." if force.repel else
                      "Attractor: it pulls objects in.")
             return
+        if body is not None and (self.modifier or self.link_armed):   # OR-I3: link two objects
+            self._link_pick(body)
+            if self.link_from is None:
+                self.link_armed = False
+            return
         if body is not None:
             self.selected = body.slot
             self._held[key] = body.slot
@@ -1033,6 +1103,10 @@ class Orbital(Instrument):
             self.engine.synth_release(body.node, self.params.value("orbital.release"))
         if self.selected == slot:
             self.selected = None
+        for key in [k for k in self.links if slot in k]:
+            del self.links[key]
+        if self.link_from == slot:
+            self.link_from = None
         for key in [k for k, s in self._held.items() if s == slot]:
             del self._held[key]
 
@@ -1046,7 +1120,8 @@ class Orbital(Instrument):
                             "lock_r": round(b.lock_r, 4), "lock_dir": b.lock_dir,
                             "drift_a": round(b.drift_a, 4)} for b in self.bodies.values()],
                 "forces": [{"x": f.x, "y": f.y, "repel": f.repel} for f in self.forces],
-                "frozen": bool(self.frozen), "muted": sorted(self.muted)}
+                "frozen": bool(self.frozen), "muted": sorted(self.muted),
+                "links": [[a, b, round(r, 3)] for (a, b), r in sorted(self.links.items())]}
 
     def restore_state(self, state: dict) -> None:
         """Replace the objects and forces with a saved set (the old objects fade out
@@ -1082,6 +1157,15 @@ class Orbital(Instrument):
                                          bool(item.get("repel", False))))
             except (KeyError, TypeError, ValueError):
                 continue
+        self.links = {}
+        for item in list((state or {}).get("links", []))[:MAX_LINKS]:      # OR-I3: old scenes have none
+            try:
+                a, b, r = int(item[0]), int(item[1]), float(item[2])
+            except (IndexError, KeyError, TypeError, ValueError):
+                continue
+            if a != b and a in self.bodies and b in self.bodies:
+                self.links[(min(a, b), max(a, b))] = max(LINK_REST[0], min(LINK_REST[1], r))
+        self.link_from, self.link_armed = None, False
         self.frozen = bool((state or {}).get("frozen", False))
         self.muted = {int(f) for f in (state or {}).get("muted", []) if isinstance(f, int)
                       and 0 <= f < FAMILIES}
@@ -1345,6 +1429,11 @@ class Orbital(Instrument):
             self.handle_button(name, True)
         elif name == "calm":
             self._calm_now()
+        elif name == "link":                           # OR-I3: the chip arms linking
+            self.link_armed = not self.link_armed
+            self.link_from = None
+            if self.link_armed:
+                self.log("Tap two objects to link them (or unlink them if they are linked).")
         elif name == "touch":                          # OR-I2: the chip steps Touch
             self.host.set_from_screen("orbital.touch", (int(self.params.value("orbital.touch")) + 1) % len(TOUCH_NAMES))
         elif name == "lock":
@@ -1424,6 +1513,8 @@ class Orbital(Instrument):
             lines.append("Frozen")
         if self.clock() < self._calm_until:
             lines.append("Calm")
+        if self.links:
+            lines.append(f"{len(self.links)} link(s)")
         if int(self.params.value("orbital.touch")):
             lines.append(f"Touch: {TOUCH_NAMES[int(self.params.value('orbital.touch'))]}")
         if int(self.params.value("orbital.chain_len")):
@@ -1466,6 +1557,10 @@ class Orbital(Instrument):
                             for b in self.bodies.values()
                             if b.pass_at is not None and now - b.pass_at[2] < PASS_MARK_S),
             "armed": self.force_armed,
+            "links": tuple(((round(self.bodies[a].x, 3), round(self.bodies[a].y, 3)),
+                            (round(self.bodies[b].x, 3), round(self.bodies[b].y, 3)))
+                           for (a, b) in self.links if a in self.bodies and b in self.bodies),
+            "link_armed": self.link_armed or self.link_from is not None,
             "touch": int(self.params.value("orbital.touch")),
             "chains": len(self._chains),
             "calm": self._calm > 0.02 or self.clock() < self._calm_until,
