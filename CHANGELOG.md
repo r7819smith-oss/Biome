@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.6a2
+Roy's notes from the 0.10.6a1 mini test (it passed):
+- **PRISM Delay feedback is back** on strip 6 middle, with Delay time on strip 6 bottom and Reverb size on strip 7 bottom: the same places as in every other instrument.
+- **Instruments (mixer) page: the Launch Control knobs are now global settings** instead of the last instrument's. Strip 1 top Input gain, middle Dry monitoring; strip 6 middle Delay feedback, bottom Delay time; strip 7 bottom Reverb size; strip 8 top Master volume, middle Background level, bottom Swap fade. Every other knob does nothing there and goes dark; the page's faders are still the instrument levels. Closing the page gives the knobs back to the instrument. (My choice of settings; say if you want others. Master volume on a knob is the one to watch for a sudden change: it glides like every knob.)
+- **PRISM, Launchpad Pro: Shift + Fixed Length switches Line in** on and off; Fixed Length alone switches only the Instrument source. The button's light shows Line in while Shift is held.
+- Tests: 4 new in tests/test_lcxl_sparse.py.
+
 ## 0.10.6a1
 - **Sparse Launch Control XL 3 layout** (Roy approved the proposal lcxl/lcxl-sparse-proposal.md on 2026-12-19, PRISM option A). One pattern in all five instruments: faders 1-5 voice levels, 6 delay, 7 reverb, 8 master; Delay time and Reverb size on the bottom knobs of strips 6 and 7 (Delay feedback strip 6 middle); strips 1-5 get a top and a middle knob (the voice's two main controls); strip 8 has three slow macros, Life / Feel / Drift (MYCELIUM Growth, Warmth, Movement; SEDIMENT Memory length, Saturation, Pitch drift; ORBITAL Simulation speed, Activity, Friction; RESONANCE Global energy, Random variation, Development). About 22 live controls per instrument instead of about 50.
 - **No Shift knob layer.** `KNOB_LAYER = False` in each instrument; a Shift tap no longer latches anything and Shift held does not change what a knob does. Shift still steps Tempo by 10 and still works with the upper buttons where the instrument uses it (Sound choice). Every setting that was only on a removed knob is still on the Controls page and the iPad, and in presets and scenes.

@@ -361,5 +361,100 @@
         "action": "trim"
       }
     ]
+  },
+  "mixer_page": {
+    "_note": "0.10.6a2 (Roy): on the Instruments (mixer) page the Launch Control faders are the instrument levels, so its knobs control BIOME's global settings instead of the last instrument. Strip 1 top Input gain, middle Dry monitoring; strips 6 and 7 the effects as in every instrument (strip 6 middle Delay feedback, bottom Delay time; strip 7 bottom Reverb size); strip 8 top Master volume, middle Background level, bottom Swap fade. All other knobs do nothing on that page.",
+    "encoders": {
+      "assign": [
+        {
+          "device": "Launch Control XL 3",
+          "row": 1,
+          "strip": 1,
+          "parameter": "input.gain",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 2,
+          "strip": 1,
+          "parameter": "input.dry",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 2,
+          "strip": 6,
+          "parameter": "fx.delay_feedback",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 3,
+          "strip": 6,
+          "parameter": "fx.delay_time",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 3,
+          "strip": 7,
+          "parameter": "fx.reverb_size",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 1,
+          "strip": 8,
+          "parameter": "master.volume",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 2,
+          "strip": 8,
+          "parameter": "bed.level",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 3,
+          "strip": 8,
+          "parameter": "bed.fade",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        }
+      ]
+    }
   }
 }

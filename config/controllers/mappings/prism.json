@@ -1,5 +1,5 @@
 {
-  "_note": "PRISM mapping (Stage 6; PR-A 0.9.0a1, PR-B 0.9.0a3; plan approved by Roy 2026-12-12). Pads: rows are bands (the top row is the highest, the bottom the lowest); columns are operations: 1 Original, 2 Freeze, 3 Stretch, 4 Pitch 5 Smear, 6 Pulse, 7 Scatter, 8 Regenerate (PR-C, 0.9.0a4). A pad's velocity sets the intensity, pressure changes it while held, the operation stays on until Original is pressed in that row. Pitch: the middle intensity is no shift; pressure shifts up, Shift (Pro MK3 top left corner) held shifts down. The row under the grid (track_select_1-8) mutes bands 1-8. Solo (Pro MK3 left_4) held + a row pad latches a solo on that band. Clear (Pro MK3 left_3, Launch Control lower 3) brings every band back. Launch Control: faders 1-8 are the levels of bands 1-8 (fader 8 takes over from the master volume fader in global.json; 'override': true; with Shift held fader 8 is master volume and fader 7 the output level); top knobs of strips 1-8 are the bands' operation intensity; bottom knobs of strips 1-8 are the bands' stereo positions; the middle knobs are each band's Movement (Pulse rate, Scatter pitch stray, Regenerate delay time). Shift (held, or a quick tap latches) gives the top knobs a second layer: strips 1-4 Source level, Output level, Band shift, Sound speed; strip 5 Tempo; (band 8 now has its own fader). Upper buttons 1-8 mute bands 1-8; lower 1 Sound (the looped library sound) on/off, lower 2 Line in on/off (off at every start; headphones advised), lower 3 Clear. Shared controls are in global.json. Keep amount (Pro MK3 left_5, Launch Control lower 4): on, a pad keeps the hardest press you gave it; off, the amount follows the pressure. Holding the first (Original) pad of a row solos that band; a tap sets Original. Instrument source (PR-D, 0.9.0a6; Pro MK3 left_6 / Launch Control lower 5): PRISM splits the other instrument playing (the background one, or the front one if PRISM is the background). Replace (left_7 / lower 6): that instrument is heard only through the bands; Blend (default): as well. 0.10.6a1 (Roy approved the sparse layout, 2026-12-19; /mnt/project-files/lcxl/lcxl-sparse-proposal.md): Launch Control XL 3: faders 1-5 levels, 6 delay, 7 reverb, 8 master; bottom knobs of strips 6 and 7 Delay time and Reverb size (strip 6 middle Delay feedback); top and middle knobs of strips 1-5 the voice's two main controls; strip 8 three slow macros (Life, Feel, Drift); no Shift knob layer (KNOB_LAYER in the instrument), no lower buttons; upper buttons only where the Launchpad has no equivalent. PRISM: top knobs are the eight bands' intensity, so Delay time and Reverb size sit on the middle row of strips 6 and 7; faders 1-4 move band pairs (1-2, 3-4, 5-6, 7-8), fader 5 is Source level.",
+  "_note": "PRISM mapping (Stage 6; PR-A 0.9.0a1, PR-B 0.9.0a3; plan approved by Roy 2026-12-12). Pads: rows are bands (the top row is the highest, the bottom the lowest); columns are operations: 1 Original, 2 Freeze, 3 Stretch, 4 Pitch 5 Smear, 6 Pulse, 7 Scatter, 8 Regenerate (PR-C, 0.9.0a4). A pad's velocity sets the intensity, pressure changes it while held, the operation stays on until Original is pressed in that row. Pitch: the middle intensity is no shift; pressure shifts up, Shift (Pro MK3 top left corner) held shifts down. The row under the grid (track_select_1-8) mutes bands 1-8. Solo (Pro MK3 left_4) held + a row pad latches a solo on that band. Clear (Pro MK3 left_3, Launch Control lower 3) brings every band back. Launch Control: faders 1-8 are the levels of bands 1-8 (fader 8 takes over from the master volume fader in global.json; 'override': true; with Shift held fader 8 is master volume and fader 7 the output level); top knobs of strips 1-8 are the bands' operation intensity; bottom knobs of strips 1-8 are the bands' stereo positions; the middle knobs are each band's Movement (Pulse rate, Scatter pitch stray, Regenerate delay time). Shift (held, or a quick tap latches) gives the top knobs a second layer: strips 1-4 Source level, Output level, Band shift, Sound speed; strip 5 Tempo; (band 8 now has its own fader). Upper buttons 1-8 mute bands 1-8; lower 1 Sound (the looped library sound) on/off, lower 2 Line in on/off (off at every start; headphones advised), lower 3 Clear. Shared controls are in global.json. Keep amount (Pro MK3 left_5, Launch Control lower 4): on, a pad keeps the hardest press you gave it; off, the amount follows the pressure. Holding the first (Original) pad of a row solos that band; a tap sets Original. Instrument source (PR-D, 0.9.0a6; Pro MK3 left_6 / Launch Control lower 5): PRISM splits the other instrument playing (the background one, or the front one if PRISM is the background). Replace (left_7 / lower 6): that instrument is heard only through the bands; Blend (default): as well. 0.10.6a1 (Roy approved the sparse layout, 2026-12-19; /mnt/project-files/lcxl/lcxl-sparse-proposal.md): Launch Control XL 3: faders 1-5 levels, 6 delay, 7 reverb, 8 master; bottom knobs of strips 6 and 7 Delay time and Reverb size (strip 6 middle Delay feedback); top and middle knobs of strips 1-5 the voice's two main controls; strip 8 three slow macros (Life, Feel, Drift); no Shift knob layer (KNOB_LAYER in the instrument), no lower buttons; upper buttons only where the Launchpad has no equivalent. PRISM: top knobs are the eight bands' intensity, so Delay time and Reverb size sit on the middle row of strips 6 and 7; faders 1-4 move band pairs (1-2, 3-4, 5-6, 7-8), fader 5 is Source level. 0.10.6a2 (Roy): Delay time, Delay feedback and Reverb size are where they are in every other instrument (strip 6 bottom and middle, strip 7 bottom). 0.10.6a2 (Roy): Pro MK3 Shift + Fixed Length (left_6) switches Line in on and off; Fixed Length alone switches the Instrument source.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -76,7 +76,7 @@
       },
       {
         "device": "Launch Control XL 3",
-        "row": 2,
+        "row": 3,
         "strip": 6,
         "parameter": "fx.delay_time",
         "colour": [
@@ -98,7 +98,7 @@
       },
       {
         "device": "Launch Control XL 3",
-        "row": 2,
+        "row": 3,
         "strip": 7,
         "parameter": "fx.reverb_size",
         "colour": [
@@ -116,6 +116,17 @@
           245,
           150,
           195
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "row": 2,
+        "strip": 6,
+        "parameter": "fx.delay_feedback",
+        "colour": [
+          240,
+          195,
+          60
         ]
       }
     ]

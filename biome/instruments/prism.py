@@ -37,7 +37,8 @@ on that band, again to release. Clear (left_3) brings every band back (Original,
 solo, centred).
 Launch Control XL 3 (0.10.6a1, sparse layout): faders 1-4 turn the band pairs (1-2, 3-4, 5-6, 7-8)
 down, fader 5 Source level, 6 delay, 7 reverb, 8 master; the top knobs of strips 1-8 are each band's
-operation intensity; middle knobs of strips 6 and 7 Delay time and Reverb size. Output level, Band
+operation intensity; strip 6 middle Delay feedback, bottom Delay time; strip 7 bottom Reverb size.
+Pro MK3: Fixed Length (left_6) switches the Instrument source on and off, Shift + Fixed Length switches Line in. Output level, Band
 shift, Sound speed, Tempo, Movement and stereo positions are on the Controls page; the buttons
 (mute, Sound, Line in, Clear, Keep ...) are on the Launchpad and the screen.
 """
@@ -850,6 +851,8 @@ class Prism(Instrument):
             self.clear_bands()
         elif action == "sample":
             self.host.set_from_screen("prism.sample", 1 - int(self.sample_on))
+        elif action == "lens" and self.modifier:       # 0.10.6a2 (Roy): Shift + Fixed Length is Line in
+            self.handle_button("live", True)
         elif action == "lens":
             self.host.set_from_screen("prism.lens", 1 - int(self.lens_on))
         elif action == "replace":
@@ -871,7 +874,7 @@ class Prism(Instrument):
         if action == "live":
             return colour if self.live_on else dim
         if action == "lens":
-            return colour if self.lens_on else dim
+            return colour if (self.live_on if self.modifier else self.lens_on) else dim   # Shift: it is Line in
         if action == "replace":
             return colour if self.replace_on else dim
         if action == "clear":

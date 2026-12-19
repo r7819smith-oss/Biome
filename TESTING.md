@@ -14,6 +14,18 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.6a2: three fixes after the sparse layout (not tested on the mini)
+1. PRISM: strip 6 middle knob is Delay feedback, bottom Delay time; strip 7 bottom Reverb size. Pass: [ ]
+2. Open the Instruments (mixer) page on the Launchpad. Faders 1-8 still set each instrument's level. Turn: strip 1 top (Input gain), strip 1 middle (Dry monitoring), strip 8 top (Master volume), middle (Background level), bottom (Swap fade), strip 6 and 7 effect knobs. They change the global setting, nothing in the last instrument moves, and the other knobs are dark and do nothing. Close the page: the knobs are the instrument's again. Pass: [ ]  Notes: ____
+3. PRISM, Launchpad Pro: Fixed Length alone switches the Instrument source only; Shift + Fixed Length switches Line in only (headphones). Pass: [ ]
+4. Say which other settings you would like on the mixer page knobs.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a2.
+
 ## 0.10.6a1: sparse Launch Control layout (not tested on the mini)
 Cheat sheets to print: /mnt/project-files/lcxl/lcxl-cheat-sheets.md. Cloud tests check the mapping files and the PRISM pair faders only; whether the knobs, faders, lights and soft takeover feel right on your unit is not tested.
 1. Every instrument: faders 6 and 7 are delay and reverb sends, fader 8 is master. Bottom knobs of strips 6 and 7 are Delay time and Reverb size. Pass: [ ]  Notes: ____

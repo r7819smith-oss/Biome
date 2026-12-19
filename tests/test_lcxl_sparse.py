@@ -45,9 +45,6 @@ class SparseLayoutTests(unittest.TestCase):
     def test_effect_knobs_sit_in_the_same_place(self):
         for name in CLASSES:
             e, _, _ = self.mapping(name)
-            if name == "prism":                 # the top row is the eight bands
-                self.assertEqual((e[(2, 6)], e[(2, 7)]), ("fx.delay_time", "fx.reverb_size"))
-                continue
             self.assertEqual((e[(3, 6)], e[(3, 7)], e[(2, 6)]),
                              ("fx.delay_time", "fx.reverb_size", "fx.delay_feedback"), name)
 
@@ -146,6 +143,86 @@ class PrismZoneTests(unittest.TestCase):
 
     def test_pair_faders_are_not_in_presets(self):
         self.assertTrue(all(f"prism.zone_{z}" in Prism.not_in_presets for z in range(1, 5)))
+
+
+class MixerPageKnobTests(unittest.TestCase):
+    """0.10.6a2 (Roy): on the Instruments page the Launch Control knobs are global settings."""
+
+    def setUp(self):
+        set_knob_layers(False)
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        self.now = 100.0
+        self.s = PlaySession(FakeEngine(), midi, build_parameters(Orbital, -18.0), load_mapping("orbital"),
+                             Orbital, clock=lambda: self.now)
+        self.p = self.s.instrument
+        self.now = 100.0
+
+    def turn(self, row, strip, ticks=8):
+        self.s.handle(ControlEvent(LCX, "turn", "encoder", ticks, strip - 1, row - 1))
+        for _ in range(10):                               # knobs glide to the new value
+            self.now += 0.05
+            self.s.tick()
+
+    def test_knobs_set_global_settings_only_while_the_page_is_open(self):
+        reg = self.s.params
+        mass, gain, master = reg.value("orbital.mass_1"), reg.value("input.gain"), reg.value("master.volume")
+        self.turn(1, 1)                                   # playing: strip 1 top is the family's Mass
+        self.assertNotEqual(reg.value("orbital.mass_1"), mass)
+        self.assertEqual(reg.value("input.gain"), gain)
+        self.s.open_selector(True)
+        mass = reg.value("orbital.mass_1")
+        for _ in range(6):
+            self.turn(1, 1)
+            self.turn(1, 8)
+            self.turn(1, 2)                               # strip 2 top has no global job
+        self.assertEqual(reg.value("orbital.mass_1"), mass, "the instrument's knob is quiet")
+        self.assertNotEqual(reg.value("input.gain"), gain)
+        self.assertNotEqual(reg.value("master.volume"), master)
+        self.s.open_selector(False)
+        mass = reg.value("orbital.mass_1")
+        self.turn(1, 1)
+        self.assertNotEqual(reg.value("orbital.mass_1"), mass, "back to the instrument")
+
+    def test_the_global_knob_set(self):
+        m = load_mapping("orbital")["mixer_page"]["encoders"]["assign"]
+        got = {(a["row"], a["strip"]): a["parameter"] for a in m}
+        self.assertEqual(got, {(1, 1): "input.gain", (2, 1): "input.dry", (2, 6): "fx.delay_feedback",
+                               (3, 6): "fx.delay_time", (3, 7): "fx.reverb_size", (1, 8): "master.volume",
+                               (2, 8): "bed.level", (3, 8): "bed.fade"})
+        for pid in got.values():
+            self.assertIn(pid, self.s.params.ids())
+
+
+class PrismButtonTests(unittest.TestCase):
+    def setUp(self):
+        set_knob_layers(False)
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        self.s = PlaySession(FakeEngine(), midi, build_parameters(Prism, -18.0), load_mapping("prism"), Prism,
+                             clock=lambda: 100.0)
+        self.p = self.s.instrument
+
+    def tap(self, control):
+        self.s.handle(ControlEvent("Launchpad Pro MK3", "press", control, 127))
+        self.s.handle(ControlEvent("Launchpad Pro MK3", "release", control, 0))
+
+    def test_fixed_length_is_the_instrument_and_shift_fixed_length_is_line_in(self):
+        v = self.p.params.value
+        lens, live = v("prism.lens"), v("prism.live")
+        self.tap("left_6")
+        self.assertEqual((v("prism.lens"), v("prism.live")), (1 - lens, live), "no Shift: Instrument only")
+        self.s.handle(ControlEvent("Launchpad Pro MK3", "press", "corner_top_left", 127))
+        self.tap("left_6")
+        self.assertEqual((v("prism.lens"), v("prism.live")), (1 - lens, 1 - live), "Shift: Line in only")
+        self.tap("left_6")
+        self.assertEqual(v("prism.live"), live)
+        self.s.handle(ControlEvent("Launchpad Pro MK3", "release", "corner_top_left", 0))
+
+    def test_delay_feedback_is_back_on_prism(self):
+        m = load_mapping("prism")
+        got = {(a["row"], a["strip"]): a["parameter"] for a in m["encoders"]["assign"] if a["device"] == LCX}
+        self.assertEqual(got[(2, 6)], "fx.delay_feedback")
 
 
 if __name__ == "__main__":
