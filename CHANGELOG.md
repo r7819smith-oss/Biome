@@ -28,6 +28,21 @@ Roy's notes from the 0.10.6a1 mini test (it passed):
 - **PRISM:** top knobs stay each band's intensity. New live faders `prism.zone_1` to `zone_4` turn band pairs (1-2, 3-4, 5-6, 7-8) down (never above unity), fader 5 is Source level; per-band levels stay on the Controls page. Delay time and Reverb size sit on the middle knobs of strips 6 and 7. Zone faders are not stored in presets.
 - Tests: new tests/test_lcxl_sparse.py (10). The older tests that exercise behaviour the old layout put on the Launch Control (loop handles, locks, knob layers, rhythm buttons) now load the old mapping files from tests/legacy_lcxl/ (tests/legacy_lcxl.py). Old layout is also in git history for rollback.
 
+## 0.10.5a2
+- **Lighter MYCELIUM synths (Roy's diagnostics for 0.10.5a1: 3 DSP peaks over 100%, worst 106%, five instruments).** I found that the new Warmth and Layers filters and oscillators ran even when the settings were 0, so the layer budget saved no DSP. Drone, Mist and Bloom now have **three voices** and each organism uses the cheapest one that fits: **plain** (`_lite`, exactly the pre-Warmth voice) while Warmth and all four Layers are 0; **warm** (`_warm`, the 0.10.4a2 voice) while Warmth is up and the Layers are 0; **full** while any of Hum, Mist body, Haze or Grit is up. Turning a setting up or down fades the old voice out and the new one in over about a second (the same crossfade as the Sound switch). The sound at each setting is unchanged.
+- Offline timing (my own check: 24 voices rendered on a real scsynth, seconds; mini numbers will differ): Mist plain 0.81, warm 1.05, full 2.05; Drone 0.70, 1.05, 1.27; Bloom 0.68, 1.4, 1.6. The plain voices match the original pre-Warmth cost.
+- Tests: the voice-name tests use the plain voices; the Warmth test now covers plain, warm and full, the swaps and the return to plain.
+
+## 0.10.5a1
+- **MYCELIUM stage 2 (MY-T2; Roy approved 2026-12-19): Hum layers and Mist body.** Four new settings on a new **Layers** tab of the MYCELIUM Controls page (all default 0 = exactly the 0.10.4a2 sound, in all seven factory presets):
+  - **Hum:** a very quiet low undertone (an octave below, folded under about 300 Hz, with a soft fifth above it) under Drone, Bloom and Mist organisms, breathing on a slow 10 to 40 s cycle.
+  - **Mist body:** a second, wider Mist band that drifts slowly a little below or above the first.
+  - **Haze:** softens Mist's top (blends in a 2.5 kHz low-pass). **Grit:** a little soft dust in Mist, kept under about 3.5 kHz.
+- **Layer budget** (so a busy field cannot crackle): at most 6 organisms carry a Hum layer (the loudest keep it, with a lead so it does not flicker); a new organism that starts while the DSP average is above 50% gets no new layers (those already sounding keep theirs); dropped layers fade over 2 s.
+- New synth settings are also listed in the engine (`INSTRUMENT_SYNTHS`), which 0.10.4a1 missed; the range test now covers Hum, Mist body, Haze and Grit.
+- Offline check (my own, not how it sounds): with the new settings at 0 the level and spectrum match 0.10.4a2 within about 0.5 dB; Hum adds a little low energy (for example Mist at 1.76 kHz: 0% to 15% below 300 Hz); at full Haze Mist at 1.76 kHz is about 5 dB quieter with far less above 2 kHz.
+- Tests: test_mycelium (settings start at 0, Hum budget holds at 6 of 9, a busy computer blocks new Mist bands, range test), tab lists in test_web and test_controls_tabs now include Layers.
+
 ## 0.10.4a2
 - **Fix: 0.10.4a1 left MYCELIUM silent on the mini** (Roy; diagnostics showed 411 x KeyError 'warm'). Cause: I added the `warm` synth setting to the three voices and the sound code but not to the engine's list of settings each synth accepts (`INSTRUMENT_SYNTHS`), so every Drone, Mist and Bloom failed to start. My tests used a fake engine that does not check names, and the real-server tests do not run in the cloud, so it slipped through. Fixed: `warm` added for those three synths only.
 - New test: every setting MYCELIUM sends to any synth (all species, synth and grain mode, Warmth on) must be in the real engine's list and pass its real argument check; confirmed it fails without the fix.

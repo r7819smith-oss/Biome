@@ -154,7 +154,7 @@ class SoundAndSwitchTests(unittest.TestCase):
         a.was, a.species = 0, 1                      # as if it lost to a Mist
         self.tick(0.2)
         ons = self.engine.of("synth_on")[on_before:]
-        self.assertEqual([c[2] for c in ons], ["biome_myc_mist"])
+        self.assertEqual([c[2] for c in ons], ["biome_myc_mist_lite"])
         self.assertEqual(ons[0][3].get("attack"), 8.0)
         self.assertTrue(any(r[2] == 8.0 for r in self.engine.of("synth_release")))
         v = self.m.visual_state()

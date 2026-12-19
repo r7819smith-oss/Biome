@@ -83,7 +83,7 @@ class GrainModeTests(unittest.TestCase):
     def test_sound_switch_crossfades_between_synth_and_grains(self):
         o = self.m.eco.plant((2, 2), MIST, 0.8, 60.0)
         self.advance(0.2)
-        synth = self.on("biome_myc_mist")[0][1]
+        synth = self.on("biome_myc_mist_lite")[0][1]
         self.s.set_from_screen("mycelium.grains_mist", 1)
         self.assertTrue(any("Mist: grains of Mist.wav" in t for t in self.logged))
         self.advance(0.1)
@@ -99,7 +99,7 @@ class GrainModeTests(unittest.TestCase):
         self.s.set_from_screen("mycelium.grains_mist", 0)
         self.advance(0.2)
         self.assertIn(("synth_release", grains[0][1], MODE_FADE_S), self.engine.calls)
-        self.assertEqual(len(self.on("biome_myc_mist")), 2, "the synth comes back")
+        self.assertEqual(len(self.on("biome_myc_mist_lite")), 2, "the synth comes back")
         self.advance(FREE_AFTER_S)
         self.assertTrue(any(c[0] == "free" and c[1] == buf for c in self.buffers.calls),
                         "its sample is freed once the grains have faded")
@@ -218,7 +218,7 @@ class GrainModeTests(unittest.TestCase):
         self.assertEqual(v._values(mist)["freq"], v._values(mist)["freq"], "a fixed offset")
         self.s.set_from_screen("mycelium.fade_drone", 2.0)
         self.advance(0.2)
-        on = [c for c in self.on("biome_myc_drone")]
+        on = [c for c in self.on("biome_myc_drone_lite")]
         self.assertEqual(on[0][3]["attack"], 6.0, "Drone's 3 s fade-in, doubled")
         self.m.eco.remove(o.id)
         self.advance(0.2)

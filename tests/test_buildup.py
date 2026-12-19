@@ -23,11 +23,11 @@ class BuildUpTests(unittest.TestCase):
     def test_slow_growth_fades_new_organisms_in_slowly(self):
         self.m.eco.plant((1, 1), DRONE, 0.5, 60.0)
         self.advance(0.2)
-        normal = self.on("biome_myc_drone")[0][3]["attack"]
+        normal = self.on("biome_myc_drone_lite")[0][3]["attack"]
         self.s.set_from_screen("mycelium.growth", 0.05)
         self.m.eco.plant((5, 5), DRONE, 0.5, 60.0)
         self.advance(0.2)
-        slow = self.on("biome_myc_drone")[1][3]["attack"]
+        slow = self.on("biome_myc_drone_lite")[1][3]["attack"]
         self.assertEqual(normal, 3.0)
         self.assertGreater(slow, 12.0)
         self.assertLessEqual(slow, 30.0)
