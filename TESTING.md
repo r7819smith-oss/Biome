@@ -14,6 +14,19 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.8a1: MYCELIUM Shared bloom and Texture (not tested on the mini)
+Both are at the end of the **Layers** tab on the MYCELIUM Controls page and start at 0, which should sound exactly like 0.10.7a2.
+1. Plant 8 or more organisms with some touching. Raise **Shared bloom** to about 0.4 to 0.7: a faint warm wash should fade in under each cluster over several seconds (at most two). Is it one soft place, or too much wash? Break a cluster up (remove a pad) and it should fade away; set to 0 and it all fades out.
+2. **Texture** from 0 to 1 on each voice type: it should glide, getting richer, softer and fuller and staying warm. The other knobs do not move.
+3. Listen for any shrill moment, any whine, anything that jumps, and any dip when Texture swaps the voices (about a second of crossfade).
+4. DSP in your five-instrument scene with these off and then on. Above 50% no new wash should start.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/mycelium-bloom-3b-0001`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.8a1.
+
 ## 0.10.7a2: Launchpad strip voice stepping (not tested on the mini; includes 0.10.7a1 below)
 1. On MYCELIUM, hold a species button (row under the grid, button 2 for example) and press the **up** arrow (left column, top button). The strip should step to the next species and the strip that had it takes the old one; the log reads "Strip 2: Pluck, strip 3: Mist". Keep holding and press again to keep stepping; **down** steps back; it wraps round.
 2. Let go: the arrows should do what they did before (move the cursor). Species are never doubled; save a preset and reload it to check the strips come back.

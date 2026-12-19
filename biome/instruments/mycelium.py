@@ -230,6 +230,9 @@ class Mycelium(Instrument):
             Parameter("mycelium.grit", "Grit", 0.0, 1.0, 0.0),
             # Grain voices (0.10.6a1 MY-T3a): all off = the earlier grain sound; they act on every
             # voice that plays grains (a small choice: per voice would overfill the species tabs).
+            # 0.10.8a1 MY-T3b: both 0 = the earlier sound
+            Parameter("mycelium.shared_bloom", "Shared bloom", 0.0, 1.0, 0.0),
+            Parameter("mycelium.texture", "Texture", 0.0, 1.0, 0.0),
             Parameter("mycelium.grain_shape", "Grain shape", 0.0, 1.0, 0.0),
             Parameter("mycelium.grain_hold", "Grain hold", 0, 1, 0, step=1, labels=ON_OFF),
             Parameter("mycelium.grain_drift", "Grain drift", 0.0, 1.0, 0.0),
@@ -560,7 +563,7 @@ class Mycelium(Instrument):
                       "mycelium.harmony", "mycelium.buildup")
     LAYER_CONTROLS = ("mycelium.hum", "mycelium.mist_body", "mycelium.haze", "mycelium.grit",
                       "mycelium.grain_shape", "mycelium.grain_hold", "mycelium.grain_drift",
-                      "mycelium.grain_pair")
+                      "mycelium.grain_pair", "mycelium.shared_bloom", "mycelium.texture")
     MOVES_CONTROLS = ("mycelium.movement", "mycelium.movement_on", "mycelium.contest",
                       "mycelium.contest_on")
     SOUND_CONTROLS = ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.tempo", "fx.delay",
@@ -757,7 +760,8 @@ class Mycelium(Instrument):
                 self.sounds[species].let_go()
             self.log(f"{SPECIES_NAMES[species]}: {'grains of ' + self.sounds[species].rel if on else 'synth'}")
         if pid in ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.hum", "mycelium.mist_body",
-                   "mycelium.haze", "mycelium.grit", "mycelium.grain_shape", "mycelium.grain_hold",
+                   "mycelium.haze", "mycelium.grit", "mycelium.shared_bloom", "mycelium.texture",
+                   "mycelium.grain_shape", "mycelium.grain_hold",
                    "mycelium.grain_drift", "mycelium.grain_pair", "mycelium.pluck_density",
                    "mycelium.tempo", "mycelium.pulse_chaos") or \
                 pid.startswith(self.PER_SPECIES):
