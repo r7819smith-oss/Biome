@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.4a2
+- **Fix: 0.10.4a1 left MYCELIUM silent on the mini** (Roy; diagnostics showed 411 x KeyError 'warm'). Cause: I added the `warm` synth setting to the three voices and the sound code but not to the engine's list of settings each synth accepts (`INSTRUMENT_SYNTHS`), so every Drone, Mist and Bloom failed to start. My tests used a fake engine that does not check names, and the real-server tests do not run in the cloud, so it slipped through. Fixed: `warm` added for those three synths only.
+- New test: every setting MYCELIUM sends to any synth (all species, synth and grain mode, Warmth on) must be in the real engine's list and pass its real argument check; confirmed it fails without the fix.
+
 ## 0.10.4a1
 - **MYCELIUM warmth, stage 1 (MY-T1; Roy approved the proposal depth/mycelium-warmth-stage1.md).** New **Warmth** setting (0 to 1, MYCELIUM Controls, Sound tab; saved in MYCELIUM presets, 0 in all seven factory presets). **At 0 the sound is the same as before** (offline check: Mist identical, Bloom and Drone within about 0.5 dB on average). At 1:
   - **Bloom:** partials fade out above about 5 kHz (the top ones weigh less), the three close notes of the dense cluster beat at no more than about 0.35, 0.7 and 1 Hz whatever the note, a quiet sub-octave and soft fifth below sit under it, then a soft low-pass (5 kHz) and 35 Hz high-pass.

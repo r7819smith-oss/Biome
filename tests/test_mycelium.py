@@ -503,6 +503,28 @@ class SoundTests(unittest.TestCase):
             if synth not in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
                 self.assertNotIn("warm", args, synth)
 
+    def test_every_param_sent_to_a_synth_is_in_the_engine_ranges(self):
+        """0.10.4a2: the real engine raised KeyError 'warm' because the fake engine does not
+        check names. Every parameter MYCELIUM sends, for every voice and in grain mode, must
+        be one the engine knows (and the other way round for Warmth)."""
+        from biome.engine.engine import AudioEngine
+        from biome.instruments.mycelium import SPECIES
+        self.s.set_from_screen("mycelium.warmth", 0.5)
+        for grains in (0, 1):
+            for i, name in enumerate(SPECIES):
+                if name != "spore":
+                    self.s.set_from_screen(f"mycelium.grains_{name}", grains)
+                self.s.set_from_screen("mycelium.species", i)
+                self.tap(i, 6 - (i % 3))
+            self.advance(1.0)
+        calls = self.engine.of("synth_on")
+        self.assertGreaterEqual(len({c[2] for c in calls}), 6)
+        for c in calls:
+            ranges = AudioEngine.INSTRUMENT_SYNTHS[c[2]]
+            for key in c[3]:
+                self.assertIn(key, ranges, f"{c[2]} is sent '{key}' but the engine has no range for it")
+            AudioEngine._synth_args(AudioEngine, c[2], c[3])      # the real check, as the engine does it
+
     def test_each_organism_gets_a_synth_of_its_species(self):
         self.tap(0, 7)
         self.s.set_from_screen("mycelium.species", 2)

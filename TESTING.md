@@ -14,7 +14,8 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
-## 0.10.4a1: MYCELIUM Warmth (not tested on the mini)
+## 0.10.4a2: MYCELIUM Warmth, with the silent-MYCELIUM fix (not tested on the mini)
+0.10.4a1 made MYCELIUM silent (fixed here). First check: MYCELIUM makes sound and the diagnostics report shows no KeyError 'warm'. Then the Warmth test below.
 Warmth is on the MYCELIUM Controls page, Sound tab. It starts at 0, which should sound exactly like before.
 1. Plant a Bloom (dense Chord up), a Drone (Shimmer up) and a Mist (Focus and Air up) on a few high pads. Slowly turn Warmth from 0 to 1 over about 5 seconds. Listen for: any shrill moment, any whine, anything that jumps. It should glide, getting rounder and darker, not duller and dead.
 2. Try 0.5 as well, and tell me which amount you like.
@@ -26,7 +27,7 @@ Deploy, stop, restart:
 `.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-pxexdn`
 `.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
 `.worktrees/macmini/deploy/macmini/macmini.sh restart`
-Check the release name says 0.10.4a1.
+Check the release name says 0.10.4a2.
 
 ## 0.10.3a12: Latch starts on (not tested on the mini)
 Start SEDIMENT: pads keep playing after release. Press Duplicate (Latch): it turns off and pads stop on release.
