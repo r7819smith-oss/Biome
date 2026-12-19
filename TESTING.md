@@ -14,6 +14,10 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.10a1: ORBITAL pull, Calm and soft touch, OR-I1 (not tested on the mini)
+Cloud: 1172 tests run, the same 5 errors as before this build (this container lacks libEGL for the Qt picture tests), nothing new. Offline soak of the physics only, no audio: at full Pull, 8 objects on circular orbits for 120 s, max speed 4.4 pads/s, energy steady. Nothing about how it sounds is tested.
+Roy to listen for (tone rule: warm, slow, never erratic): turn Pull (Launch Control strip 5 bottom, or Interaction on the Controls page) from 0 up slowly with 4 to 8 objects. Do orbits lean and wobble gently and settle? Anything that jumps, races, or builds into a roar? Press Shift + Play on the Launchpad Pro (or Calm on the screen/iPad): do things settle within about ten seconds? Are collisions softer but still clear? Pull 0 must sound as before. DSP in a five-instrument scene.
+
 ## 0.10.9a4: RESONANCE Evolve and Follow, RS-K3 (not tested on the mini; includes 0.10.9a3 below, already approved)
 Rhythm mode with a recorded loop (two patterns for Follow). Ratchet, Dropout and Glitch on the Controls page set how much each effect can do.
 1. Turn **Evolve** up (Launch Control strip 6 top knob) to about 0.6 with shape **Build** and length 8 bars. Over the 8 bars the loop should slowly get busier and then settle back to what you played. Is it gentle, with no sudden burst, no shrill moment, nothing that jumps?

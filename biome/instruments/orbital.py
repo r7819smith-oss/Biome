@@ -118,6 +118,18 @@ KNOB_LAYER = False            # 0.10.6a1: no Shift knob layer on the Launch Cont
 DRIFT_ACCEL = 0.8              # pads/s per second at full Drift: a slow wander
 DIFFUSE_SPREAD_S = 0.12        # at full Diffusion a note's copies spread over this long
 DIFFUSE_CENTS = 9.0            # and are this far out of tune, either way
+# OR-I1 (0.10.10a1): slow pull between objects, Calm, softer collision touch
+FAMILY_WEIGHT = (1.0, 0.5, 2.0, 4.0)   # how hard each family pulls on the others: Low heaviest, Pluck lightest
+PULL_G = 0.6                   # pull of a weight-1 object at full Pull, before softening, in pads^3/s^2
+PULL_SOFT = 0.8                # keeps the pull finite when two objects are close
+PULL_SPEED = 4.0               # pads/s: above this the pull's extra speed is gently eased away
+PULL_MAX_ACC = 1.0             # pads/s^2: the most any object is pulled by the others
+PULL_SMOOTH_S = 0.6            # each object's pull is low-pass smoothed over about this long
+PULL_PARAM_S = 2.0             # and so is the Pull setting itself, so turning the knob glides
+CALM_S = 10.0                  # Calm lasts this long, fading in and out
+CALM_RATE = 0.35               # per second: how fast speeds ease towards a quiet circle
+COLLIDE_BRIGHT = 0.6           # collision notes keep this much of their brightness: a soft touch
+COLLIDE_GAIN = 1.15            # was 1.4
 SAMPLE_SLOTS = ("bell", "pluck", "glass", "low")
 SAMPLE_DEFAULTS = ("Pulse.wav", "Pluck rain.wav", "Pluck rain.wav", "Pulse.wav")   # sounds that start at once
 SAMPLE_MAX_S = 60.0            # a family's sound is loaded whole: at most a minute
@@ -163,6 +175,8 @@ class Body:
     push: float = 0.0          # 0-1: pressure on its pad pushes it on
     drift_a: float = 0.0       # OR-D: the direction it is wandering (radians)
     pass_at: tuple | None = None   # OR-E: (x, y, time) of its last closest pass
+    pax: float = 0.0           # OR-I1: smoothed pull from the other objects (pads/s^2)
+    pay: float = 0.0
 
     @property
     def family(self) -> int:
@@ -262,6 +276,9 @@ class Orbital(Instrument):
         self.sounds = [GrainSound(self, f"{FAMILY_NAMES[f]} sample", SAMPLE_DEFAULTS[f], SAMPLE_MAX_S)
                        for f in range(FAMILIES)]
         self.sun_flash = -1e9
+        self._pull_s = 0.0                            # OR-I1: the Pull setting, smoothed
+        self._calm_until = -1e9                       # OR-I1: Calm lasts until then
+        self._calm = 0.0                              # 0-1, smoothed
 
     # Description --------------------------------------------------------------
 
@@ -301,6 +318,8 @@ class Orbital(Instrument):
             Parameter("orbital.space", "Spatial movement", 0.0, 1.0, 1.0),
             Parameter("orbital.diffusion", "Diffusion", 0.0, 1.0, 0.0),
             Parameter("orbital.range", "Pitch range", 0.0, 1.0, 0.5),
+            # OR-I1: objects pull on each other, slowly (0 = off, exactly as before)
+            Parameter("orbital.pull", "Pull between objects", 0.0, 1.0, 0.0),
         ]
 
     @classmethod
@@ -318,6 +337,7 @@ class Orbital(Instrument):
                                    "orbital.release", "orbital.absorb", "orbital.space", "fx.reverb", "fx.reverb_size",
                                    "fx.delay", "fx.delay_time", "fx.delay_feedback",
                                    "master.volume")),
+                  ("Interaction", None, ("orbital.pull",)),
                   ("Notes", None, ("orbital.key", "orbital.scale", "orbital.activity",
                                    "orbital.collision", "orbital.hum", "orbital.quantise",
                                    "orbital.tempo", "orbital.diffusion", "orbital.range"))]
@@ -396,6 +416,9 @@ class Orbital(Instrument):
     def _step(self, h: float) -> None:
         gm = GM * self.params.value("orbital.gravity")
         friction = self.params.value("orbital.friction")
+        pull = self._pull_step(h)
+        calm = self._calm
+        pulls = self._pulls(h, pull) if pull > 1e-4 else None
         fgm = FORCE_GM * self.params.value("orbital.attraction")
         for body in self.bodies.values():
             hb = h * self.params.value(f"orbital.energy_{body.family + 1}")
@@ -425,6 +448,16 @@ class Orbital(Instrument):
             a = gm / (r2 * math.sqrt(r2))
             body.vx += dx * a * hb
             body.vy += dy * a * hb
+            if pulls is not None:                          # OR-I1: the others pull on it
+                body.vx += body.pax * hb
+                body.vy += body.pay * hb
+                speed = body.speed()
+                if speed > PULL_SPEED:                     # a soft ceiling: it settles, never races
+                    k = max(0.0, 1.0 - 0.8 * hb * (speed - PULL_SPEED) / speed)
+                    body.vx *= k
+                    body.vy *= k
+            if calm > 1e-3:                                # OR-I1: ease towards a quiet circle
+                self._calm_body(body, gm, calm, hb)
             if friction:
                 k = max(0.0, 1.0 - friction * 0.5 * hb)
                 body.vx *= k
@@ -441,6 +474,54 @@ class Orbital(Instrument):
         limit = self.params.value("orbital.absorb")
         for body in [b for b in self.bodies.values() if b.near >= limit]:
             self._absorb(body)
+
+    def _pull_step(self, h: float) -> float:
+        """The Pull setting, smoothed so turning the knob glides rather than steps."""
+        target = self.params.value("orbital.pull")
+        self._pull_s += (target - self._pull_s) * min(1.0, h / PULL_PARAM_S)
+        now = self.clock()
+        goal = 1.0 if now < self._calm_until else 0.0
+        self._calm += (goal - self._calm) * min(1.0, h / 1.5)      # Calm fades in and out over seconds
+        return self._pull_s * (1.0 - 0.8 * self._calm)            # Calm also loosens the pull
+
+    def _pulls(self, h: float, pull: float) -> bool:
+        """OR-I1: each object is pulled towards the others, heavier ones pulling harder.
+        The pull is softened at close range, capped, and low-pass smoothed so orbits lean
+        and wobble slowly instead of jumping."""
+        bodies = list(self.bodies.values())
+        k = min(1.0, h / PULL_SMOOTH_S)
+        for b in bodies:
+            ax = ay = 0.0
+            if not b.locked:
+                for o in bodies:
+                    if o is b:
+                        continue
+                    dx, dy = o.x - b.x, o.y - b.y
+                    q2 = dx * dx + dy * dy + PULL_SOFT * PULL_SOFT
+                    w = FAMILY_WEIGHT[o.family] * (0.5 + self.params.value(f"orbital.mass_{o.family + 1}"))
+                    f = PULL_G * pull * w / (q2 * math.sqrt(q2))
+                    ax += dx * f
+                    ay += dy * f
+                m = math.hypot(ax, ay)
+                if m > PULL_MAX_ACC:
+                    ax, ay = ax * PULL_MAX_ACC / m, ay * PULL_MAX_ACC / m
+            b.pax += (ax - b.pax) * k
+            b.pay += (ay - b.pay) * k
+        return True
+
+    def _calm_body(self, body: Body, gm: float, calm: float, hb: float) -> None:
+        """OR-I1: ease the velocity towards the circular orbit at its distance, in the
+        direction it already goes round the sun."""
+        dx, dy = body.x - SUN[0], body.y - SUN[1]
+        r = math.hypot(dx, dy)
+        if r < SUN_RADIUS + 0.2:
+            return
+        sense = 1.0 if dx * body.vy - dy * body.vx >= 0 else -1.0
+        v = self.circular_speed(gm, r)
+        tx, ty = -dy / r * sense * v, dx / r * sense * v
+        k = min(1.0, CALM_RATE * calm * hb)
+        body.vx += (tx - body.vx) * k
+        body.vy += (ty - body.vy) * k
 
     @staticmethod
     def circular_speed(gm: float, r: float) -> float:
@@ -572,11 +653,14 @@ class Orbital(Instrument):
         freq = scale_hz(body.family, degree, int(v("orbital.key")), int(v("orbital.scale")), octave)
         speed = min(1.0, body.speed() / 3.0)
         gain = KIND_GAIN[kind] * (v("orbital.collision") if kind == "collision" else 1.0)
+        if kind == "collision":                              # OR-I1: a soft touch, not a strike
+            gain *= COLLIDE_GAIN / KIND_GAIN["collision"]
         return {"freq": freq,
                 "amp": min(0.25, NOTE_AMP[body.family] * v(f"orbital.level_{n}") * gain),
                 "pan": ((body.x / SIZE) * 2 - 1) * v("orbital.space"),
                 "bright": (0.15 if kind == "absorb" else
-                           min(1.0, 0.7 * v(f"orbital.bright_{n}") + 0.3 * speed)),
+                           min(1.0, 0.7 * v(f"orbital.bright_{n}") + 0.3 * speed)
+                           * (COLLIDE_BRIGHT if kind == "collision" else 1.0)),
                 "decay": (FAMILY_DECAY[body.family] * (0.5 + mass) * (2.0 if kind == "absorb" else 1.0)
                           * 3.0 ** ((v(f"orbital.env_{n}") - 0.5) * 2))}   # OR-D: Envelope
 
@@ -894,6 +978,8 @@ class Orbital(Instrument):
             self.modifier = pressed
         elif action == "clear" and pressed:
             self.clearing = not self.clearing          # press again to cancel
+        elif action == "freeze" and pressed and self.modifier:      # OR-I1: Shift + Play = Calm
+            self._calm_now()
         elif action == "freeze" and pressed:
             self.frozen = not self.frozen
             self.log("Frozen: the space stands still (Play again to go on)." if self.frozen
@@ -936,6 +1022,12 @@ class Orbital(Instrument):
             value = max(p.minimum, min(p.maximum, p.value + step))
             self.host.set_from_screen("orbital.tempo", value)
             self.log(f"Tempo {value:.0f} bpm.")
+
+    def _calm_now(self) -> None:
+        """OR-I1: Calm. For ten seconds the objects ease towards quiet circles and the pull
+        between them loosens, fading in and out. Nothing is removed."""
+        self._calm_until = self.clock() + CALM_S
+        self.log("Calm: the objects settle towards quiet orbits for a few seconds.")
 
     # Launch Control (OR-D) --------------------------------------------------------
 
@@ -1126,6 +1218,8 @@ class Orbital(Instrument):
                 self.log("Tap empty space for an attractor, or an attractor to turn it into a repulsor.")
         elif name in ("clear", "freeze", "duplicate"):
             self.handle_button(name, True)
+        elif name == "calm":
+            self._calm_now()
         elif name == "lock":
             self.handle_button("orbit_lock", True)
 
@@ -1201,6 +1295,8 @@ class Orbital(Instrument):
             lines.append(f"{len(self.forces) - n} attractor(s), {n} repulsor(s)")
         if self.frozen:
             lines.append("Frozen")
+        if self.clock() < self._calm_until:
+            lines.append("Calm")
         if int(self.params.value("orbital.quantise")):
             lines.append(f"Quantise on, {self.params.value('orbital.tempo'):.0f} bpm")
         body = self.bodies.get(self.selected) if self.selected is not None else None
@@ -1239,6 +1335,7 @@ class Orbital(Instrument):
                             for b in self.bodies.values()
                             if b.pass_at is not None and now - b.pass_at[2] < PASS_MARK_S),
             "armed": self.force_armed,
+            "calm": self._calm > 0.02 or self.clock() < self._calm_until,
             "duplicating": self.duplicating,
             "info": self._info(),
             "flashes": tuple((x, y, round(now - t, 2)) for (x, y), t in self.flashes.items()

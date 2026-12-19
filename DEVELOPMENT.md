@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.10a1 ORBITAL OR-I1 (slow Pull between objects, Calm, softer collision touch; Roy approved OR-I1 and OR-I2 on 2026-12-19, one stage at a time; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.10a1").** Branch claude/project-thread-3d4l1x, off main (0.10.9a4). Python only, no extra DSP. Next after his OK: OR-I2 (Touch behaviours Stick/Split and chains). OR-I3 needs a separate OK. Note for OR-I2: the Launchpad Pro left_1, left_2 and left_8 are shared buttons, so Touch goes on a Shift combination, not left_2 as the proposal said.
+
 **0.10.9a4 RESONANCE RS-K3 (Evolve and Follow; Roy approved all three stages 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.9a4").** Branch claude/project-thread-0myr99, off main 5480f07 (kits and patterns 0.10.9a1 to a3 merged as PR #22 after Roy's mini test). Python only. This is the last stage of the Rhythm depth proposal (/mnt/project-files/depth/resonance-rhythm-v2.md); manual PDF rebuild waits. Not tested: how it sounds on the mini.
 
 **0.10.9a3 (RS-K2 patterns; WAITING FOR ROY'S TEST, TESTING.md "0.10.9a3"). 0.10.9a2 (kits louder; waiting for his test). 0.10.9a1 RESONANCE RS-K1 (kits, row levels and mutes, Kit tone; Roy approved all three stages one at a time on 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.9a1").** Branch claude/project-thread-0myr99, off main 0.10.8a1 (60dd8e4). Classic kit is the default and unchanged. No new DSP. Not tested: how the kits sound, on the mini. RS-K2 (patterns) and RS-K3 (Evolve) wait for Roy's OK after this test. Proposal: /mnt/project-files/depth/resonance-rhythm-v2.md.

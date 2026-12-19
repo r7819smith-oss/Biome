@@ -51,7 +51,9 @@ class SparseLayoutTests(unittest.TestCase):
     def test_bottom_row_of_strips_1_to_5_is_dark_and_strip_8_has_three_macros(self):
         for name in CLASSES:
             e, _, _ = self.mapping(name)
-            self.assertFalse([k for k in e if k[0] == 3 and k[1] <= 5], name)
+            # 0.10.10a1: ORBITAL's Pull between objects is the one bottom knob (Roy approved, OR-I1)
+            allowed = {(3, 5)} if name == "orbital" else set()
+            self.assertFalse([k for k in e if k[0] == 3 and k[1] <= 5 and k not in allowed], name)
             if name != "prism":
                 self.assertEqual(sorted(k for k in e if k[1] == 8), [(1, 8), (2, 8), (3, 8)], name)
 
