@@ -1,19 +1,20 @@
 # TESTING
 
-## 0.10.13a1: visualiser experiment (not tested on the mini)
+## 0.10.17a1: visualiser experiment (not tested on the mini)
 Read only; BIOME itself is unchanged. Do step 1 first and note the DSP figure.
 1. Start BIOME as usual, five instruments if you like, play for 5 minutes. Note the DSP average and peak on the System page. Pass: [ ]
-2. System page: the phone page must be on. Then on the MacBook: `.worktrees/macmini/deploy/macmini/macmini.sh visuals`. A Terminal and a window open on the mini. Pass: orbs appear within 2 s and drift slowly. [ ]
-3. Same with a screen: `.worktrees/macmini/deploy/macmini/macmini.sh visuals --fullscreen` (the last screen; `--screen 0` picks the first). [ ]
+2. System page: the phone page must be on. Then on the MacBook: `~/Biome-vis/deploy/macmini/macmini.sh visuals`. A Terminal and a window open on the mini. Pass: orbs appear within 2 s and drift slowly. [ ]
+3. Same with a screen: `~/Biome-vis/deploy/macmini/macmini.sh visuals --fullscreen` (the last screen; `--screen 0` picks the first). [ ]
 4. Play 10 minutes, recalling scenes every minute. Compare DSP average and peak with step 1, and `macmini.sh perf` for the visualiser's own CPU. Pass: no new peaks over 100%, no new late messages in diagnostics, fan not louder. [ ]
-5. Kill switches: press Esc in the picture. Start it again, then `.worktrees/macmini/deploy/macmini/macmini.sh visuals-stop`. Pass: it closes both times. [ ]
+5. Kill switches: press Esc in the picture. Start it again, then `~/Biome-vis/deploy/macmini/macmini.sh visuals-stop`. Pass: it closes both times. [ ]
 6. Stop BIOME while it runs. Pass: the picture closes within about 5 s. [ ]
 Deploy, stop, restart:
-`cd ~/Biome`
-`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-bw11qa`
-`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
-`.worktrees/macmini/deploy/macmini/macmini.sh restart`
-Check the release name says 0.10.13a1.
+`git -C ~/Biome fetch origin claude/project-thread-bw11qa`
+`git -C ~/Biome worktree add ~/Biome-vis origin/claude/project-thread-bw11qa`
+`~/Biome-vis/deploy/macmini/macmini.sh deploy HEAD`
+`~/Biome-vis/deploy/macmini/macmini.sh stop --force`
+`~/Biome-vis/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.17a1. (Use ~/Biome-vis for every command here, including `visuals`: only this branch's script has it.)
 
 ## 0.10.11a1: Shift + Fixed Length on the Instruments page (not tested on the mini)
 1. PRISM at the front, Line in off (headphones). Open the Instruments page, hold Shift (Launchpad Pro, top left) and press Fixed Length (left_6): Line in switches on. Again: off. The Instrument source does not change. Pass: [ ]

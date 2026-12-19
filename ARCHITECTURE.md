@@ -655,7 +655,7 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
-### AD-55 The visualiser is a separate read-only program. Adopted 2026-12-19 (VIS-A, 0.10.13a1).
+### AD-55 The visualiser is a separate read-only program. Adopted 2026-12-19 (VIS-A, 0.10.17a1).
 `biome/visualiser/` is started by hand (`python -m biome.visualiser`), never by BIOME. It signs in to
 the phone page (AD-42) and polls `/state`; it sends no commands and has no access to the audio server,
 MIDI or the control thread. A crash or a stop of it cannot touch the sound, and BIOME runs the same
