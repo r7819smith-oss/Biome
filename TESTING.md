@@ -14,6 +14,10 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.10a2: ORBITAL Touch and chains, OR-I2 (not tested on the mini; includes 0.10.10a1, approved)
+Cloud: 1211 tests run, the same 5 libEGL errors as before, nothing new. Physics and note-count soak only, no audio.
+Roy to listen for: with Chain length 0 and Touch Bounce it must sound exactly as 0.10.10a1. Then Chain length 2 to 4 (Launch Control strip 6 top) with 4 to 8 objects: do collisions and close passes pass on soft, slower, quieter echoes to neighbours, like ripples? Any roar, pile-up or anything that jumps? Chain delay (strip 7 middle) and Chain fade (Controls page). Touch Stick (strip 7 top, or Shift + Duplicate): do objects join into the heavier one with a soft low note, and does the space thin out too fast? Touch Split: does a gentle new object appear, never too many? DSP in a five-instrument scene.
+
 ## 0.10.10a1: ORBITAL pull, Calm and soft touch, OR-I1 (not tested on the mini)
 Cloud: 1172 tests run, the same 5 errors as before this build (this container lacks libEGL for the Qt picture tests), nothing new. Offline soak of the physics only, no audio: at full Pull, 8 objects on circular orbits for 120 s, max speed 4.4 pads/s, energy steady. Nothing about how it sounds is tested.
 Roy to listen for (tone rule: warm, slow, never erratic): turn Pull (Launch Control strip 5 bottom, or Interaction on the Controls page) from 0 up slowly with 4 to 8 objects. Do orbits lean and wobble gently and settle? Anything that jumps, races, or builds into a roar? Press Shift + Play on the Launchpad Pro (or Calm on the screen/iPad): do things settle within about ten seconds? Are collisions softer but still clear? Pull 0 must sound as before. DSP in a five-instrument scene.

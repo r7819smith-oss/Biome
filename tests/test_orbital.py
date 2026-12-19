@@ -884,6 +884,136 @@ class InteractionTests(OrbitalForceTests):
         self.assertIn("orbital.pull", groups["Interaction"])
 
 
+class ChainTests(OrbitalForceTests):
+    """OR-I2 (0.10.10a2): Touch (Bounce, Stick, Split) and chains."""
+
+    def hit(self, a=(0, 2.0), b=(2, 3.0)):
+        self.s.set_from_screen("orbital.attraction", 0.0)
+        self.s.set_from_screen("orbital.gravity", 0.25)
+        self.s.set_from_screen("orbital.activity", 16)
+        now = self.now
+        self.o.bodies[a[0]] = Body(a[0], a[1], 1.0, 1.0, 0.0, now)
+        self.o.bodies[b[0]] = Body(b[0], b[1], 1.0, -1.0, 0.0, now)
+
+    def kinds(self):
+        return [c[2] for c in self.engine.of("synth_on") if c[2].startswith("biome_orb_") and c[2] != "biome_orb_hum"]
+
+    def test_defaults_change_nothing(self):
+        self.assertEqual(self.s.params.value("orbital.touch"), 0)
+        self.assertEqual(self.s.params.value("orbital.chain_len"), 0)
+        self.hit()
+        self.run_for(5.0)
+        self.assertEqual(len(self.o.bodies), 2)
+        self.assertEqual(self.o._chains, [])
+
+    def test_stick_merges_into_the_heavier_and_frees_the_slot(self):
+        self.s.set_from_screen("orbital.touch", 1)
+        self.hit(a=(0, 2.0), b=(6, 3.0))             # Bell and Low
+        self.run_for(0.6)
+        self.assertEqual(sorted(self.o.bodies), [6], "the Low one stays")
+        self.assertLessEqual(self.o.bodies[6].speed(), MAX_SPEED)
+
+    def test_stick_leaves_locked_objects_alone(self):
+        self.s.set_from_screen("orbital.touch", 1)
+        self.hit()
+        self.o._lock(self.o.bodies[0], True)
+        self.run_for(0.6)
+        self.assertEqual(len(self.o.bodies), 2)
+
+    def test_split_makes_a_gentle_new_object_and_is_rate_limited(self):
+        self.s.set_from_screen("orbital.touch", 2)
+        self.hit()
+        self.run_for(0.6)
+        self.assertEqual(len(self.o.bodies), 3)
+        new = [b for b in self.o.bodies.values() if b.slot not in (0, 2)][0]
+        self.assertLessEqual(new.speed(), MAX_SPEED / 2 + 1e-9)
+        self.o._collided.clear()
+        self.o.bodies[0].x, self.o.bodies[0].vx, self.o.bodies[2].x, self.o.bodies[2].vx = 2.0, 1.0, 3.0, -1.0
+        self.o.bodies[0].y = self.o.bodies[2].y = 1.0
+        self.run_for(0.6)
+        self.assertLessEqual(len(self.o.bodies), 3, "not again within six seconds")
+
+    def test_split_needs_a_free_slot(self):
+        self.s.set_from_screen("orbital.touch", 2)
+        now = self.now
+        for slot in range(8):
+            self.o.bodies[slot] = Body(slot, 1.0 + slot * 0.1, 6.0 + (slot % 2) * 0.3, 0.0, 0.0, now)
+        self.o._split(self.o.bodies[0], self.o.bodies[1], 1.0)
+        self.assertEqual(len(self.o.bodies), 8)
+
+    def test_a_collision_starts_a_slow_quieter_ripple(self):
+        self.s.set_from_screen("orbital.chain_len", 3)
+        self.o.bodies[4] = Body(4, 2.0, 6.0, 0.0, 0.0, self.now)
+        self.o.bodies[7] = Body(7, 5.5, 6.5, 0.0, 0.0, self.now)
+        self.hit()
+        self.run_for(0.5)
+        t0 = self.now
+        self.assertTrue(self.o._chains, "a ripple is on its way")
+        self.assertGreaterEqual(self.o._chains[0]["due"] - t0, 0.4)
+        kinds = []
+        real = self.o._play
+        self.o._play = lambda body, kind, now: (kinds.append(kind), real(body, kind, now))
+        self.run_for(8.0)
+        self.assertGreaterEqual(kinds.count("chain"), 2, "the ripple reaches its neighbours")
+        starts = kinds.count("collision") + kinds.count("pass") + 2
+        self.assertLessEqual(kinds.count("chain"), 3 * starts, "at most three links for each note that starts one")
+
+    def test_chain_notes_are_quieter_each_link_and_softer(self):
+        self.s.set_from_screen("orbital.chain_len", 3)
+        body = self.o.bodies[0] = Body(0, 2.0, 1.0, 1.0, 0.0, self.now)
+        self.o._chain_gain = 1.0
+        loud = self.o.note_args(body, "pass")["amp"]
+        self.o._chain_gain = 0.5
+        soft = self.o.note_args(body, "chain")["amp"]
+        self.assertLess(soft, loud * 0.6)
+
+    def test_ripples_are_bounded_and_within_the_note_budget(self):
+        self.s.set_from_screen("orbital.chain_len", 4)
+        self.s.set_from_screen("orbital.activity", 1)
+        now = self.now
+        for slot in range(8):
+            self.o.bodies[slot] = Body(slot, 1.0 + slot * 0.7, 6.5, 0.0, 0.0, now)
+        for slot in range(8):
+            self.o._chain_start(self.o.bodies[slot], now)
+        self.assertLessEqual(len(self.o._chains), 3)
+        for _ in range(60):
+            self.run_for(0.5)
+            self.assertLessEqual(len(self.o._chains), 3)
+            self.assertLessEqual(len(self.o._ringing), MAX_NOTE_VOICES)
+
+    def test_a_chain_never_visits_an_object_twice_and_ends(self):
+        self.s.set_from_screen("orbital.chain_len", 4)
+        now = self.now
+        for slot in (0, 2, 4):
+            self.o.bodies[slot] = Body(slot, 1.0 + slot, 6.5, 0.0, 0.0, now)
+        self.o._chain_start(self.o.bodies[0], now)
+        self.run_for(20.0)
+        self.assertEqual(self.o._chains, [])
+
+    def test_shift_duplicate_steps_touch(self):
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.button("left_4")
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(self.s.params.value("orbital.touch"), 1)
+        self.assertFalse(self.o.duplicating)
+
+    def test_touch_chip_and_mapping(self):
+        self.o.handle_touch("touch", True)
+        self.assertEqual(self.s.params.value("orbital.touch"), 1)
+        self.assertIn("touch", self.o.visual_state())
+        from biome.core.session import load_mapping as real_mapping
+        got = {(e["strip"], e["row"]): e["parameter"] for e in real_mapping("orbital")["encoders"]["assign"]
+               if e["device"] == LCX}
+        self.assertEqual(got[(6, 1)], "orbital.chain_len")
+        self.assertEqual(got[(7, 1)], "orbital.touch")
+        self.assertEqual(got[(7, 2)], "orbital.chain_delay")
+
+    def test_restore_clears_ripples(self):
+        self.o._chains.append({"due": 1e9, "slot": 0, "from": 0, "left": 1, "gain": 1.0, "seen": {0}})
+        self.o.release_all()
+        self.assertEqual(self.o._chains, [])
+
+
 
 if __name__ == "__main__":
     unittest.main()

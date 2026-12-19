@@ -60,12 +60,12 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "cursor",
                # ORBITAL (GIG-D): the second player draws the space and its objects too
                "sun", "bodies", "trails", "family_colours", "clearing", "forces", "locked",
-               "frozen", "passes", "armed", "duplicating", "flashes", "calm",
+               "frozen", "passes", "armed", "duplicating", "flashes", "calm", "touch",
                # RESONANCE (RS-C): the sculpture of sixteen objects
                "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm",
                # PRISM (PR-E): eight bands by eight operations
                "prism", "bands", "ops", "edges", "sources", "keep", "hear")
-TOUCH_NAMES = ("pad", "freeze", "calm", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
+TOUCH_NAMES = ("pad", "freeze", "calm", "touch", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
                "rhythm", "loop_record", "loop_clear", "loop_quantise", "loop_length",
                "loop_duplicate", "pattern_next", "pattern_variation", "pattern_copy", "develop_reset", "keep", "lens", "replace", "sample", "live", "silence_all")
 SCENE_NAME_MAX = 30
