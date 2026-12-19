@@ -482,6 +482,49 @@ class SoundTests(unittest.TestCase):
                 for scale in range(4):
                     self.assertLessEqual(pitch_hz(x, y, 11, scale), 2000.0)
 
+    def test_warmth_reaches_drone_mist_and_bloom_only(self):
+        """0.10.4 MY-T1: Warmth defaults to 0 (the old sound), goes to the three softened voices
+        and to no other, and a change reaches playing organisms."""
+        from biome.instruments.mycelium import SPECIES
+        self.assertEqual(self.s.params.value("mycelium.warmth"), 0.0)
+        self.assertIn("mycelium.warmth", type(self.m).SOUND_CONTROLS)
+        for i, name in enumerate(SPECIES):
+            self.s.set_from_screen("mycelium.species", i)
+            self.tap(i, 7 - (i % 4))
+        self.advance(0.5)
+        started = {c[2]: c[3] for c in self.engine.of("synth_on")}
+        for synth in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
+            self.assertEqual(started[synth]["warm"], 0.0, synth)
+        self.s.set_from_screen("mycelium.warmth", 0.8)
+        self.advance(1.0)
+        updates = [c for c in self.engine.calls if "warm" in str(c[-1])]
+        self.assertTrue(updates, "a Warmth change reaches the playing synths")
+        for synth, args in started.items():
+            if synth not in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
+                self.assertNotIn("warm", args, synth)
+
+    def test_every_param_sent_to_a_synth_is_in_the_engine_ranges(self):
+        """0.10.4a2: the real engine raised KeyError 'warm' because the fake engine does not
+        check names. Every parameter MYCELIUM sends, for every voice and in grain mode, must
+        be one the engine knows (and the other way round for Warmth)."""
+        from biome.engine.engine import AudioEngine
+        from biome.instruments.mycelium import SPECIES
+        self.s.set_from_screen("mycelium.warmth", 0.5)
+        for grains in (0, 1):
+            for i, name in enumerate(SPECIES):
+                if name != "spore":
+                    self.s.set_from_screen(f"mycelium.grains_{name}", grains)
+                self.s.set_from_screen("mycelium.species", i)
+                self.tap(i, 6 - (i % 3))
+            self.advance(1.0)
+        calls = self.engine.of("synth_on")
+        self.assertGreaterEqual(len({c[2] for c in calls}), 6)
+        for c in calls:
+            ranges = AudioEngine.INSTRUMENT_SYNTHS[c[2]]
+            for key in c[3]:
+                self.assertIn(key, ranges, f"{c[2]} is sent '{key}' but the engine has no range for it")
+            AudioEngine._synth_args(AudioEngine, c[2], c[3])      # the real check, as the engine does it
+
     def test_each_organism_gets_a_synth_of_its_species(self):
         self.tap(0, 7)
         self.s.set_from_screen("mycelium.species", 2)
