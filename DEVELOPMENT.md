@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.13a1 Visualiser experiment (VIS-A; Roy chose "Yes, simple shapes experiment" on 2026-12-19; WAITING FOR ROY'S TEST ON THE MAC MINI, TESTING.md "0.10.13a1").** Branch claude/project-thread-bw11qa, off main 0.10.12a1. A separate optional program, `python -m biome.visualiser`; BIOME's own audio and control code is not changed (only the version). Review: /mnt/project-files/visualiser/visualiser-feasibility.md. Not tested: CPU, heat and DSP effect on the mini, how it looks on the HDMI screen. Stop after the test: photo/video "Framed" and any wider use wait for Roy's OK.
+
 **0.10.12a1 ORBITAL OR-I3 (with the Line in fix 0.10.11a1) (links, scenes, restore, player guide; Roy: "do last stage" 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.10a3").** Branch claude/project-thread-3d4l1x, off main (OR-I2 merged as PR #25 after Roy's test, plus the Line in fix). Python only, no extra DSP. This finishes the ORBITAL interaction plan.
 
 **0.10.11a1 (fix: Shift + Fixed Length = PRISM Line in did not work with the Instruments page open; WAITING FOR ROY'S TEST, TESTING.md "0.10.11a1").**

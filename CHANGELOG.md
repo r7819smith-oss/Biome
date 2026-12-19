@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.10.13a1: visualiser experiment, VIS-A (not tested on the mini)
+- **An optional audience picture (DESIGN_SPEC R14, Roy's OK 2026-12-19).** A separate program, `python -m biome.visualiser`, in `biome/visualiser/`. BIOME never starts it, and BIOME's audio, control and web code are unchanged.
+  - **Read only:** it signs in to the phone page like the iPad (POST /login) and polls GET /state 4 times a second. It never posts to /command (a test checks this). With BIOME on the same computer it reads the access code from BIOME's own settings file; otherwise give `--code`.
+  - **Picture:** one soft glowing orb per playing instrument (instrument colour, size from its mixer level, slow fixed orbit, swells at most 12% with the master output level), a slow ring when the scene changes. Warm, no flashes. Drawn at 960x540 and scaled, so a big screen costs no more. 30 fps cap, 10 fps for 2 s around a scene change.
+  - **Gives way to the sound:** runs at nice 19; quits if BIOME's average DSP stays above 60% for 5 s, or BIOME stops answering for 5 s, or the page is off or the code is wrong. Kill switches: Esc or Q, Ctrl-C, SIGTERM, `python -m biome.visualiser --stop`, `macmini.sh visuals-stop`.
+  - **Mini:** `macmini.sh visuals [--fullscreen] [--screen N]` opens it on the mini's screen; the BIOME window still shows on the same display unless moved.
+  - New dependencies: none (PySide6 and the standard library).
+- Tests: guard rules (DSP above limit for 5 s, spikes forgiven, feed lost, scene calm), model (slow, settles, fades, bad rows), the real phone page feed (login, wrong code, nobody home, only GET /state and POST /login). Cloud smoke run offscreen: nice 19, about 9% of one core, 62 MB, quits on --stop and within 5 s of BIOME ending. Not tested: the mini's CPU, heat and DSP effect, the picture on HDMI.
+
 ## 0.10.12a1 (was 0.10.10a3 before the merge with the Line in fix 0.10.11a1)
 - **ORBITAL OR-I3: links, scenes, restore, player guide (Roy: "do last stage", 2026-12-19).** Python only, no extra DSP. Version bumped past the Line in fix that is also labelled 0.10.10a2 on main.
   - **Links:** a soft spring between two objects (resting length = their distance when linked, 1 to 3.5 pads; strength 0.6, light damping, pull capped at 1 pad/s^2, speed eased above 4 pads/s; the lighter object moves more; locked objects stay on their circle). At most 4. Launchpad Pro: Shift + one object, then another (again to unlink; the same one twice cancels). Screen and iPad: a Link chip, then two objects. A line is drawn between linked objects. A link goes when either object goes. A ripple goes to a linked object before the nearest one.

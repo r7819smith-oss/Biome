@@ -655,6 +655,16 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-55 The visualiser is a separate read-only program. Adopted 2026-12-19 (VIS-A, 0.10.13a1).
+`biome/visualiser/` is started by hand (`python -m biome.visualiser`), never by BIOME. It signs in to
+the phone page (AD-42) and polls `/state`; it sends no commands and has no access to the audio server,
+MIDI or the control thread. A crash or a stop of it cannot touch the sound, and BIOME runs the same
+without it. It gives way to the sound: nice 19, a frame cap, a lower rate around scene changes, and it
+quits when BIOME's average DSP stays above 60% for 5 s or the feed stops (`guard.py`). No new dependency.
+*Why:* DESIGN_SPEC R14 and Roy's OK for a first experiment; the feasibility review is
+/mnt/project-files/visualiser/visualiser-feasibility.md. The contract is today's `/state` JSON; a
+versioned events feed would be added only if Roy wants more than this.
+
 ### AD-54 Scenes. Adopted 2026-12-10 (GIG-B).
 A scene is settings, not state: the two instruments' parameter values, sounds and the
 background level (`biome/core/scenes.py`; master volume, Mute and `not_in_presets` are
