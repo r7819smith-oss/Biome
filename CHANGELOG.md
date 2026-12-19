@@ -1,7 +1,7 @@
 # CHANGELOG
 
-## 0.10.10a3
-- (Numbered a3 because the ORBITAL OR-I2 build on main is also 0.10.10a2, and the deploy skips a build whose name the mini already has.)
+## 0.10.11a1
+- (Numbered 0.10.11a1 so it cannot clash with the ORBITAL builds, which are also named 0.10.10aN; the deploy skips a build whose name the mini already has.)
 - **Fix: Shift + Fixed Length (PRISM Line in on and off) did nothing useful with the Instruments page open** (Roy). Cause: with that page open, Launchpad Shift belongs to the page (keep an instrument in the background), and the press was swallowed there, so the instrument never knew Shift was held and Fixed Length switched the Instrument source instead. The instrument now hears Shift's press on that page too. With the page closed it already worked. RESONANCE's Shift + Fixed Length (Evolve shape, Rhythm mode only) is a different instrument and does not clash.
 - Test: Shift + Fixed Length on the Instruments page switches Line in (tests/test_lcxl_sparse.py).
 

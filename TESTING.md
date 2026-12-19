@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.10.10a3: Shift + Fixed Length on the Instruments page (not tested on the mini)
+## 0.10.11a1: Shift + Fixed Length on the Instruments page (not tested on the mini)
 1. PRISM at the front, Line in off (headphones). Open the Instruments page, hold Shift (Launchpad Pro, top left) and press Fixed Length (left_6): Line in switches on. Again: off. The Instrument source does not change. Pass: [ ]
 2. Same with the page closed. Pass: [ ]
 3. RESONANCE in Rhythm mode: Shift + Fixed Length still steps the Evolve shape. Pass: [ ]
@@ -10,7 +10,7 @@ Deploy, stop, restart:
 `.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
 `.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
 `.worktrees/macmini/deploy/macmini/macmini.sh restart`
-Check the release name says 0.10.10a3.
+Check the release name says 0.10.11a1.
 
 ## Morning list, 0.10.1a10 to a16 (overnight 2026-12-14)
 

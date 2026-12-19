@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**0.10.10a3 (fix: Shift + Fixed Length = PRISM Line in did not work with the Instruments page open; WAITING FOR ROY'S TEST, TESTING.md "0.10.10a3").**
+**0.10.11a1 (fix: Shift + Fixed Length = PRISM Line in did not work with the Instruments page open; WAITING FOR ROY'S TEST, TESTING.md "0.10.11a1").**
 
 **0.10.10a2 ORBITAL OR-I2 (Touch Stick/Split and chains; Roy approved 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.10a2").** Branch claude/project-thread-3d4l1x, off main 25e851f (OR-I1 0.10.10a1 merged as PR #24 after Roy's mini test, "all good"). Python only, no extra DSP. OR-I3 (links, scenes, manual) needs a separate OK.
 
