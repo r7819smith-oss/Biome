@@ -2627,3 +2627,15 @@ Musical readiness is judged by Roy through playing, not by automated tests.
 ## Raspberry Pi deployment tests
 
 To be written at Stage 8.
+
+## 0.10.16a1: start at login (not tested on the mini; nothing is on until you turn it on)
+
+Each command on its own line, from the MacBook, in the BIOME folder.
+1. Deploy, then check the System page says 0.10.16a1.
+2. `deploy/macmini/macmini.sh autostart status` says "not installed".
+3. `deploy/macmini/macmini.sh autostart on`, then `deploy/macmini/macmini.sh autostart status` says installed and loaded, and BIOME is running (it starts the watch now).
+4. `deploy/macmini/macmini.sh stop`: BIOME stays stopped (the watch ends; launchd does not restart it).
+5. On the mini: restart it from the Apple menu. After login (automatic login is on), BIOME starts by itself in about a minute. Look at `~/BIOME/logs/autostart.log`.
+6. `touch ~/BIOME/run/no-autostart` over SSH, restart the mini: BIOME does not start. Remove the file again.
+7. `deploy/macmini/macmini.sh autostart off`, restart the mini: BIOME does not start.
+8. Only if 1 to 7 are good: power-cycle test with the screen unplugged, then the hotspot test (gig/auto-start-proposal.md).

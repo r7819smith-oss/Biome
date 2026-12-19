@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.16a1
+- **Optional start-at-login for gigs (Roy chose option A, 2026-12-19; proposal gig/auto-start-proposal.md).** New `deploy/macmini/mini/autostart.sh`, reached as `macmini.sh autostart on|off|status`. OFF unless you run `on`. `on` installs a per-user LaunchAgent (`com.biome.autostart`, desktop session only). At login it waits for the desktop session (up to 2 min) and the UMC22 (up to 1 min, then goes on anyway), then runs the gig watch, which starts BIOME through Terminal as `start` always has. A deliberate `stop` ends the watch and launchd does not restart it. Pause one boot: create `~/BIOME/run/no-autostart`. It does nothing if a process with "genvolve" in its command line is running (a guess at its name). `off` removes the agent and leaves BIOME playing. Log: `~/BIOME/logs/autostart.log`. Scripts only; no BIOME code changed (version bump only). Includes the 0.10.13a1 to 0.10.15a1 gig watch commits.
+- Tested in the cloud with stand-ins for launchctl, who and system_profiler: plist is valid, on/off/status, pause file, and `run` ends in the watch. NOT tried on the mini: login, power cycle, headless.
+
 ## 0.10.15a1
 - **`start` ends an audio server left behind by a BIOME that is gone (Roy, 2026-12-19: after deploying 0.10.14a1, status showed "BIOME: not running" with an orphan scsynth at 37% CPU).** `biomectl.sh start` (so also `restart` and `watch`) now ends a scsynth on BIOME's own port (57510) before launching, since it holds the port and can stop the new BIOME sounding. Other apps' audio servers are never touched. Cause of that BIOME not running is not yet known (needs the log). Scripts only. Tested with a stand-in (cloud).
 

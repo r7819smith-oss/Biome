@@ -279,6 +279,7 @@ usage() {
 biomectl.sh: start | stop [--force] | restart | status | list | logs [lines] | perf [seconds]
              diag | diagnostics | use <release|stable|previous> | rollback | mark-stable
              test [--scsynth] | soak [minutes] [soak options] | audio-device [NAME] | watch
+             autostart on|off|status   (login agent, off unless you turn it on; 0.10.16a1)
 EOF
 }
 
@@ -296,6 +297,7 @@ case "$c" in
   test)        cmd_test "$@" ;;
   soak)        cmd_soak "$@" ;;
   watch)       cmd_watch ;;
+  autostart)   exec "$HERE/autostart.sh" "$@" ;;
   use|activate)
                t="$(resolve_release "${1:?which release?}")"
                running=0; biome_pid >/dev/null && running=1

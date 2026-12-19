@@ -194,6 +194,10 @@ corrected in BIOME's own code later, not here.
 To set up a replacement mini: enable Remote Login and Screen Sharing, repeat 1-3.
 No password or private key is stored in this repository or in the scripts.
 
+## Start at login (optional, off by default; 0.10.16a1, not yet tried on the mini)
+
+`macmini.sh autostart on` installs a login agent that runs the gig watch (so BIOME starts and is kept running); `autostart off` removes it; `autostart status` shows it. Pause one boot with `touch ~/BIOME/run/no-autostart`. Still needed by hand: Energy Saver "Start up automatically after a power failure", Automatic login (Users & Groups), Wi-Fi order (home first, hotspot second). See /mnt/project-files/gig/auto-start-proposal.md.
+
 ## Not done yet (on purpose)
 
 No automatic start at login and no kiosk mode (a crash restart now exists only as the Terminal `macmini.sh watch`, 0.10.13a1, which you start and stop yourself): these wait until
