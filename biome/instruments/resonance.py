@@ -47,6 +47,7 @@ from types import SimpleNamespace
 from ..core.parameters import Parameter
 from .base import Instrument
 from .mycelium_grains import GrainSound
+from .resonance_evolve import CYCLE_BARS, FOLLOW_BARS, SHAPES, WANDER_DEPTH, Smooth, Wander, arc
 from .resonance_rhythm import BEATS_PER_BAR, PATTERN_NAMES, PATTERNS, Loop
 from .mycelium_sound import KEY_NAMES, SCALE_NAMES, SCALES
 
@@ -202,6 +203,10 @@ class Resonance(Instrument):
         self._pending: list = []                         # RS-E: (due beat, obj, velocity, place)
         self._beat = 0.0                                 # beats since Rhythm mode started
         self._gap_until = 0.0                            # glitch: silence until this beat
+        self._wander = Wander(random.Random(23))                 # RS-K3: Evolve's slow drift
+        self._smooth = Smooth()                          # ... and its glide
+        self._evolve = (0.0, 0.0)                        # (busy, sparse) now, as smoothed
+        self._follow_beat = 0.0                          # beats since Follow last rolled on
         self._coupling_saved = None                      # coupling before Rhythm mode / the Duplicate toggle
         self.clearing = False                            # Clear pressed: the next pad damps
         self.material_armed = False                      # screen Material: the next tap changes it
@@ -278,6 +283,15 @@ class Resonance(Instrument):
             # RS-E: the loop develops by itself (playback only: the loop you played is kept)
             Parameter("resonance.development", "Development (how far the loop strays from what you played)",
                       0.0, 1.0, 0.0),
+            # RS-K3: Evolve, a slow arc that moves Development up and back by itself (0 = off)
+            Parameter("resonance.evolve", "Evolve (how far the arc takes the loop; 0 is off)", 0.0, 1.0, 0.0),
+            Parameter("resonance.evolve_shape", "Evolve shape (Hold, Build, Break, Return)", 0, len(SHAPES) - 1, 1,
+                      step=1, labels=SHAPES),
+            Parameter("resonance.evolve_bars", "Evolve length", 0, len(CYCLE_BARS) - 1, 1, step=1,
+                      labels=tuple(f"{b} bars" for b in CYCLE_BARS)),
+            Parameter("resonance.follow", "Follow (roll on to the next pattern that has a loop)", 0,
+                      len(FOLLOW_BARS) - 1, 0, step=1,
+                      labels=("Off",) + tuple(f"every {b} bars" for b in FOLLOW_BARS[1:])),
             Parameter("resonance.ratchet", "Ratchet (hits split into fast repeats)", 0.0, 1.0, 0.5),
             Parameter("resonance.dropout", "Dropout (hits sometimes missing)", 0.0, 1.0, 0.5),
             Parameter("resonance.displacement", "Displacement (hits drift off and back on the beat)",
@@ -326,6 +340,7 @@ class Resonance(Instrument):
                                   "resonance.voice_1", "resonance.voice_2", "resonance.voice_3",
                                   "resonance.voice_4", "resonance.tempo", "resonance.loop_bars",
                                   "resonance.loop_quantise", "resonance.loop_level", "resonance.development",
+                                  "resonance.evolve", "resonance.evolve_shape", "resonance.evolve_bars", "resonance.follow",
                                   "resonance.ratchet", "resonance.dropout", "resonance.displacement",
                                   "resonance.glitch", "resonance.crawl", "resonance.rain", "resonance.density")),
                 ("Sources", None, ("resonance.exciter", "resonance.input_strike",
@@ -448,6 +463,8 @@ class Resonance(Instrument):
             return
         beats = dt * self.params.value("resonance.tempo") / 60.0
         self._beat += beats
+        self._update_evolve(beats)
+        self._follow(beats)
         for hit in self.loop.advance(beats):
             self._develop(hit)
         if self.loop.bars in LOOP_BARS and LOOP_BARS[int(self.params.value("resonance.loop_bars"))] != self.loop.bars \
@@ -487,21 +504,64 @@ class Resonance(Instrument):
         if len(self._pending) < DEV_MAX_PENDING and velocity > 0.04:
             self._pending.append((self._beat + beats, obj, min(1.0, velocity), place))
 
+    def evolve_position(self) -> float:
+        """Where Evolve is in its cycle, 0 to 1 (the cycle is 4, 8 or 16 bars of the beat clock)."""
+        bars = CYCLE_BARS[int(self.params.value("resonance.evolve_bars"))]
+        return (self._beat / (bars * BEATS_PER_BAR)) % 1.0
+
+    def _update_evolve(self, beats: float) -> None:
+        """RS-K3: the extra Development Evolve adds now, as (busy, sparse), glided and drifting a
+        little. Both are 0 when Evolve is off, so the loop plays as Development alone says."""
+        amount = self.params.value("resonance.evolve")
+        busy, sparse = 0.0, 0.0
+        if amount > 0:
+            b, sp = arc(int(self.params.value("resonance.evolve_shape")), self.evolve_position())
+            lean = 1 + WANDER_DEPTH * self._wander.step(beats)         # +-10%, slow
+            busy, sparse = min(1.0, amount * b * lean), min(1.0, amount * sp * lean)
+        self._evolve = self._smooth.step(busy, sparse, beats)
+
+    def _follow(self, beats: float) -> None:
+        """RS-K3 Follow: every 2, 4 or 8 bars, at the bar line, roll on to the next pattern that
+        holds a loop (never an empty one). Nothing happens with fewer than two filled patterns."""
+        every = FOLLOW_BARS[int(self.params.value("resonance.follow"))]
+        if not every:
+            self._follow_beat = 0.0
+            return
+        self._follow_beat += beats
+        if self._follow_beat < every * BEATS_PER_BAR or self.loop.recording or self.loop.pending is not None:
+            return
+        self._follow_beat = 0.0
+        filled = self.loop.filled()
+        for step in range(1, PATTERNS):
+            n = (self.loop.active + step) % PATTERNS
+            if filled[n]:
+                self.loop.request(n)
+                self.log(f"Follow: on to pattern {PATTERN_NAMES[n]} at the bar line.")
+                return
+
+    def step_evolve_shape(self) -> None:
+        i = (int(self.params.value("resonance.evolve_shape")) + 1) % len(SHAPES)
+        self.host.set_from_screen("resonance.evolve_shape", i)
+        self.log(f"Evolve shape: {SHAPES[i]}" + (" (the loop develops by itself over " if self.params.value("resonance.evolve") > 0
+                 else " (raise Evolve to hear it; it would run over ")
+                 + f"{CYCLE_BARS[int(self.params.value('resonance.evolve_bars'))]} bars).")
+
     def _develop(self, hit) -> None:
         """RS-E: what a loop hit does this pass. The loop itself is never changed, so
         Development back at 0 gives exactly what was played. Each effect is its own
         amount times Development."""
         v = self.params.value
         dev = v("resonance.development")
+        busy, sparse = self._evolve                                        # RS-K3: Evolve's extra
         rng = self._rng
-        if dev <= 0.0:
+        if dev <= 0.0 and busy <= 0.0 and sparse <= 0.0:
             self._play_loop_hit(hit.obj, hit.velocity, hit.place)
             return
         if self._beat < self._gap_until:                                   # glitch: a gap
             return
-        if rng.random() < dev * v("resonance.dropout") * 0.8:              # dropout
+        if rng.random() < min(1.0, dev + sparse) * v("resonance.dropout") * 0.8:   # dropout
             return
-        glitch = dev * v("resonance.glitch")
+        glitch = min(1.0, dev + busy) * v("resonance.glitch")
         if rng.random() < glitch * 0.25:                                   # glitch: gap or stutter
             if rng.random() < 0.4:
                 self._gap_until = self._beat + rng.choice((0.5, 1.0))
@@ -517,7 +577,7 @@ class Resonance(Instrument):
             self._later(delay, hit.obj, hit.velocity, hit.place)
         else:
             self._play_loop_hit(hit.obj, hit.velocity, hit.place)
-        if rng.random() < dev * v("resonance.ratchet") * 0.5:              # ratchet
+        if rng.random() < min(1.0, dev + busy) * v("resonance.ratchet") * 0.5:   # ratchet
             for i in range(1, rng.choice((2, 3, 4)) + 1):
                 self._later(delay + i * DEV_GAP * 2, hit.obj, hit.velocity * (1 - 0.15 * i), hit.place)
         if rng.random() < dev * v("resonance.crawl") * 0.6:                # crawl: a run across the grid
@@ -971,6 +1031,8 @@ class Resonance(Instrument):
         if pid == "resonance.rhythm":
             if self.rhythm:
                 self._beat, self._gap_until = 0.0, 0.0
+                self._evolve, self._follow_beat = (0.0, 0.0), 0.0
+                self._smooth.busy = self._smooth.sparse = 0.0
                 self._pending.clear()
                 c = self.params.value("resonance.coupling")
                 if c > 0:                              # Roy likes to start a rhythm with it off
@@ -1109,7 +1171,10 @@ class Resonance(Instrument):
             else:
                 self.step_quantise()
         elif action == "loop_length" and pressed:
-            self.step_length()
+            if self.rhythm and self.modifier:      # RS-K3: Shift + Fixed Length steps the Evolve shape
+                self.step_evolve_shape()
+            else:
+                self.step_length()
         elif action == "loop_duplicate" and pressed:
             self.duplicate_loop()
         elif action == "coupling" and pressed:
@@ -1326,6 +1391,13 @@ class Resonance(Instrument):
                              f"{self.params.value('resonance.density'):.0%}")
             dev = self.params.value("resonance.development")
             lines.append(f"Development {dev:.0%}" + ("" if dev > 0 else " (the loop plays as recorded)"))
+            if self.params.value("resonance.evolve") > 0:
+                lines.append(f"Evolve {SHAPES[int(self.params.value('resonance.evolve_shape'))]} "
+                             f"{self.params.value('resonance.evolve'):.0%}, {CYCLE_BARS[int(self.params.value('resonance.evolve_bars'))]} bars, "
+                             f"now at {self.evolve_position():.0%} of the way (busy {self._evolve[0]:.0%}, thin {self._evolve[1]:.0%})")
+            follow = int(self.params.value("resonance.follow"))
+            if follow:
+                lines.append(f"Follow: on to the next pattern every {FOLLOW_BARS[follow]} bars")
         if self.second_layer and KNOB_LAYER:
             lines.append("KNOB LAYER 2 (strips 1-4): Ratchet, Dropout, Displacement, Glitch / Crawl, "
                          "Slice length, Slice start, Tempo / Stone level, Key, Scale, Loop level; strip 8: Rain, Rain density")

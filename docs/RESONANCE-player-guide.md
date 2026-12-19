@@ -48,3 +48,6 @@ In Rhythm mode the four rows of the sculpture are a kit. **Classic** is the orig
 
 ## Patterns (0.10.9a3)
 Rhythm mode holds four loops, A to D. On the Launchpad Pro hold Shift and press the row under the grid: pads 1 to 4 choose A to D (the change waits for the bar line, and the pad blinks until then), pad 7 makes a **Variation** in the next slot, pad 8 **copies** the pattern to the next slot. Launch Control upper buttons 5 to 8 also choose A to D. A Variation moves a few hits one sixteenth, drops the odd one and adds a quiet ghost hit or two, but never strays far from the pattern it began from. Clear clears only the pattern playing. Patterns are saved in scenes.
+
+## Evolve and Follow (0.10.9a4)
+**Evolve** (Launch Control strip 6, top knob; 0 is off) lets the loop develop by itself over 4, 8 or 16 bars (strip 7, middle knob) and come back. **Shape** (Launchpad Pro: Shift + Fixed Length): *Build* gets busier then settles, *Break* thins out and fills back in, *Return* starts busy and settles, *Hold* stays as it is. It adds to the Development knob and uses the Ratchet, Dropout and Glitch settings for how much. **Follow** (Controls page) rolls on to the next filled pattern every 2, 4 or 8 bars, on the bar line.

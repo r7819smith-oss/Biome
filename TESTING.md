@@ -14,6 +14,16 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.9a4: RESONANCE Evolve and Follow, RS-K3 (not tested on the mini; includes 0.10.9a3 below, already approved)
+Rhythm mode with a recorded loop (two patterns for Follow). Ratchet, Dropout and Glitch on the Controls page set how much each effect can do.
+1. Turn **Evolve** up (Launch Control strip 6 top knob) to about 0.6 with shape **Build** and length 8 bars. Over the 8 bars the loop should slowly get busier and then settle back to what you played. Is it gentle, with no sudden burst, no shrill moment, nothing that jumps?
+2. Step the shape (Launchpad Pro: Shift + Fixed Length): **Break** should thin the loop out and fill it back in, **Return** should start busy and settle, **Hold** should do nothing. Try 4 and 16 bars (strip 7 middle knob).
+3. Move the Evolve knob while it runs: the change should glide, not step.
+4. **Follow** (Controls page, Rhythm tab): with patterns A and B filled, set every 2 or 4 bars: it should roll A to B and back exactly on the bar line, skipping empty patterns.
+5. Evolve at 0 should sound exactly like before.
+6. DSP should be unchanged (Python only), but extra ratchets add some hits at the busiest point: check the diagnostics report after a long run.
+Deploy lines are under 0.10.9a1 below; the release name should say 0.10.9a4.
+
 ## 0.10.9a3: RESONANCE patterns, RS-K2 (not tested on the mini; includes 0.10.9a2 and 0.10.9a1 below)
 Rhythm mode. Record a loop (pattern A), then:
 1. **Copy to next** (Launchpad Pro: Shift + row pad 8; or the Copy chip). Record or change B (Shift + pad 2, wait for the bar line, then Record to overdub, or Clear to start it empty). Switch A and B with Shift + pads 1 and 2 (or Launch Control upper 5 to 8). Does it always change **exactly on the bar line**, never off the beat? Do the pads blink while waiting?
