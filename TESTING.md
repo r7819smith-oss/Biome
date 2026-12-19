@@ -14,6 +14,20 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.6a4: global Tempo, Key and Scale (not tested on the mini)
+1. System page: Tempo, Key and Scale sliders sit with the input settings. Set Tempo 100, Key D. Pass: [ ]
+2. Open MYCELIUM, ORBITAL and RESONANCE in turn (and with two playing together): each Controls page shows the same Tempo, Key and Scale, and the notes are in that key. Change the key on one: the others change too, including one playing in the background. Pass: [ ]
+3. MYCELIUM with a Pulse organism: changing Tempo changes the pulse speed. SEDIMENT and ORBITAL Quantise follow it. Pass: [ ]
+4. Instruments page knobs, strip 2: Tempo, Key, Scale turn the same global values. Track left/right Tempo buttons (SEDIMENT, ORBITAL, RESONANCE) still step it. Pass: [ ]
+5. Presets: load a preset on each instrument. Tempo, Key and Scale do not change. Pass: [ ]
+6. Scenes: save a scene at one tempo and key, change them, recall the scene. They come back (they jump). A scene saved earlier leaves them alone. Pass: [ ]
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a4. Rollback: deploy origin/main (0.10.5a2) or the a3 commit.
+
 ## 0.10.6a3: Tempo, Key and Scale on the Instruments page (not tested on the mini)
 1. Play two instruments that have a key (for example MYCELIUM front, ORBITAL in the background). Open the Instruments page. Strip 2 top knob: Tempo, middle: Key, bottom: Scale. Turn each; the log says what changed and in which instruments, and both instruments follow. Pass: [ ]
 2. SEDIMENT or PRISM playing with MYCELIUM: the Tempo knob moves both; Key and Scale move only MYCELIUM. Pass: [ ]

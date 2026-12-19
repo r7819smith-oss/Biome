@@ -60,6 +60,7 @@ class Scene:
     # mixer state {id: {"db", "mute", "solo"}}. Settings only: an extra's living state is not kept.
     extras: list = field(default_factory=list)
     mix: dict = field(default_factory=dict)
+    music: dict = field(default_factory=dict)   # 0.10.6a4: the global Tempo, Key and Scale ({"tempo": 90, ...}); empty in old scenes
 
     def to_json(self) -> dict:
         return {"name": self.name, "front": self.front, "front_values": self.front_values,
@@ -67,7 +68,7 @@ class Scene:
                 "bed_values": self.bed_values, "bed_samples": self.bed_samples,
                 "bed_level": self.bed_level, "saved": self.saved,
                 "keep_alive": self.keep_alive, "front_state": self.front_state,
-                "bed_state": self.bed_state, "extras": self.extras, "mix": self.mix}
+                "bed_state": self.bed_state, "extras": self.extras, "mix": self.mix, "music": self.music}
 
     @staticmethod
     def from_json(data) -> "Scene | None":
@@ -97,7 +98,8 @@ class Scene:
                      keep_alive=data.get("keep_alive") is True,
                      front_state=data["front_state"] if isinstance(data.get("front_state"), dict) else {},
                      bed_state=data["bed_state"] if isinstance(data.get("bed_state"), dict) else {},
-                     extras=_clean_extras(data.get("extras")), mix=_clean_mix(data.get("mix")))
+                     extras=_clean_extras(data.get("extras")), mix=_clean_mix(data.get("mix")),
+                     music=numbers(data.get("music")))
 
 
 def _clean_extras(raw) -> list:
@@ -255,6 +257,8 @@ def capture(session, name: str) -> Scene:
                              "samples": dict(inst.sample_choices() or {}),
                              "state": _state(inst),        # MYCELIUM's organisms, ORBITAL's objects: without them an extra is silent
                              "db": float(session.mix_of(type(inst).id)["db"])})
+    scene.music = {k: float(session.params.value(f"music.{k}")) for k in ("tempo", "key", "scale")
+                   if f"music.{k}" in session.params}
     for inst in session.players():
         m = session.mix_of(type(inst).id)
         scene.mix[type(inst).id] = {"db": float(m["db"]), "mute": bool(m["mute"]), "solo": bool(m["solo"])}
@@ -437,6 +441,11 @@ class ScenePlayer:
             s.stop_extras(keep=[o for o, _ in self.kept_extras] + into_role)
         elif s.extras:                                # 0.10.0a11: the others sound on and fade out over the Swap fade
             s.crossfade_extras_out(keep=[o for o, _ in self.kept_extras] + into_role, fade=self.fade)
+        for kind, value in scene.music.items():               # 0.10.6a4: the scene's Tempo, Key and Scale
+            if f"music.{kind}" in s.params:
+                s.params[f"music.{kind}"].set(value)
+        if scene.music:
+            s.music_changed()
         s._scene_roles = True
         kept_ids = {type(o).id for o, _ in self.kept_extras}
         self.pending_extras = [x for x in scene.extras if x["id"] not in kept_ids]

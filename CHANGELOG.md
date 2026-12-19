@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.10.6a4
+**Global Tempo, Key and Scale** (Roy chose "always follow, scenes store them" on the proposal lcxl/global-music-proposal.md).
+- One Tempo, Key and Scale for the whole of BIOME (`music.tempo`, `music.key`, `music.scale`; defaults Tempo 90, Key A, Minor pentatonic). Every instrument that has them uses the same value: Tempo in MYCELIUM (Pulse), SEDIMENT, ORBITAL, RESONANCE and PRISM (Pulse); Key and Scale in MYCELIUM, ORBITAL and RESONANCE. An instrument's own Tempo, Key and Scale controls (Controls page, track buttons, knobs) now set the global one: they are the same parameter object, so nothing can disagree. They are also on the System page next to Input gain.
+- MYCELIUM's Pulse tempo now runs to 200 (was 160).
+- **Presets** save nothing for them and ignore what older presets hold (loading a preset never changes your global key or tempo). The factory preset files still contain the old values; they are not used.
+- **Scenes** store the global Tempo, Key and Scale and bring them back at the start of a recall (they jump, they do not glide). A scene saved before this build has none and leaves them alone.
+- Instruments are told when they change (MYCELIUM's Pulse clock, for example), including ones playing in the background.
+- The Instruments page knobs (strip 2: Tempo, Key, Scale) now turn the global values directly; Key and Scale stop at the ends of their lists instead of wrapping.
+- Tests: tests/test_global_music.py (7); older tests adjusted (RESONANCE tempo default 90, shared parameter lists).
+
 ## 0.10.6a3
 - **Tempo, Key and Scale knobs on the Instruments page** (Roy): strip 2 top Tempo, middle Key, bottom Scale. They set the value in every playing instrument that has it (front, background and extras), all landing on the same value (the front instrument's value is the starting point). Tempo moves 1 bpm a tick; Key and Scale one step every 6 ticks, wrapping round. Tempo is in MYCELIUM (Pulse), SEDIMENT, ORBITAL, RESONANCE and PRISM (Pulse); Key and Scale in MYCELIUM, ORBITAL and RESONANCE. An instrument that is not playing keeps its own values. The true global setting (instruments always following one value) is a proposal waiting for Roy: /mnt/project-files/lcxl/global-music-proposal.md.
 - Tests: tempo, key and scale knobs (tests/test_lcxl_sparse.py).

@@ -36,7 +36,7 @@ from pathlib import Path
 
 from ..hal.events import ControlEvent
 from .navigation import Navigation
-from .parameters import EFFECT_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
+from .parameters import EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
 
@@ -85,6 +85,8 @@ class Seat:
             for inst in (session.bed, *session.extras):
                 if inst is not None and inst.host is self:
                     inst.parameter_changed(pid)
+            if pid in FOLLOWED_IDS or pid in MUSIC_IDS:
+                session.music_changed(pid.rsplit(".", 1)[1])
 
 
 def _read(name: str) -> dict:
@@ -158,7 +160,6 @@ class SoftTakeover:
 #: Button actions handled by the framework; any other action in a mapping file belongs
 #: to the instrument (Instrument.handle_button).
 SCENE_ACTIONS = tuple(f"scene_{n}" for n in range(1, 7))     # GIG-B: Launchpad Pro right_1-6
-GLOBAL_MUSIC = {"global.tempo": "tempo", "global.key": "key", "global.scale": "scale"}
 SHARED_ACTIONS = SCENE_ACTIONS + ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
                   "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
                   "page_instruments", "page_samples", "page_presets", "page_controls")
@@ -191,7 +192,7 @@ class PlaySession:
         self.switch_fade_s = float(switch_fade_s)
         self._mapping_loader = mapping_loader or load_mapping
         self._registries: dict[str, ParameterRegistry] = {instrument.id: params}
-        self._shared = [params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS]
+        self._shared = list({params[pid].id: params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS}.values())
         self.nav = Navigation()
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
@@ -262,7 +263,6 @@ class PlaySession:
                             for a in mapping["encoders"]["assign"]}
         self.fader_map = {(a["device"], a["strip"] - 1): a for a in mapping["faders"]["assign"]}
         # 0.10.6a2: the knobs on the Instruments page (global settings; the faders are the mixer)
-        self._music_pos: dict = {}
         self.mixer_encoders = {(a["device"], a["row"] - 1, a["strip"] - 1): a
                                for a in mapping.get("mixer_page", {}).get("encoders", {}).get("assign", [])}
         self.button_map = {(a["device"], a["control"], a.get("strip", 0) - 1 if "strip" in a else None): a
@@ -1367,39 +1367,6 @@ class PlaySession:
             return self.select(type(nxt).id, keep=False, close=False)
         return self.stop_player(cls)
 
-    def _turn_music(self, kind: str, ticks: int) -> None:
-        """0.10.6a3 (Roy): Tempo, Key and Scale on the Instruments page move together in every playing
-        instrument that has them (Tempo 1 bpm a tick; Key and Scale a step every few ticks). The front
-        one (else the first) is the reference, so they all end on the same value."""
-        targets = []
-        for inst in self.players():
-            pid = f"{type(inst).id}.{kind}"
-            if pid in inst.host.params:
-                targets.append((inst, pid, inst.host.params[pid]))
-        if not targets:
-            self.log(f"No instrument playing has a {kind}.")
-            return
-        ticks = max(-self.max_ticks, min(self.max_ticks, int(ticks)))
-        ref = next((t for t in targets if t[0] is self.instrument), targets[0])[2]
-        if kind == "tempo":
-            new = ref.value + ticks
-        else:
-            pos = self._music_pos.get(kind, 0.0) + ticks / self.TICKS_PER_STEP
-            step = int(pos + 1e-9)                                   # whole steps only; the rest waits
-            self._music_pos[kind] = pos - step
-            if step == 0:
-                return
-            span = int(ref.maximum - ref.minimum) + 1
-            new = ref.minimum + (int(ref.value - ref.minimum) + step) % span
-        for inst, pid, p in targets:
-            lo, hi = p.minimum, p.maximum
-            value = min(hi, max(lo, new)) if kind == "tempo" else new
-            if value != p.value:
-                inst.host.set_from_screen(pid, value)
-        shown = ref.value_text() if kind != "tempo" else f"{new:.0f} bpm"
-        names = ", ".join(type(t[0]).name for t in targets)
-        self.log(f"{kind.capitalize()} {shown}: {names}.")
-
     def _mixer_knobs(self, device: str) -> bool:
         """0.10.6a2: with the Instruments page open, a controller's knobs are the global settings."""
         return bool(self.selector_open and not self.switching and
@@ -1518,10 +1485,6 @@ class PlaySession:
             if self._mixer_knobs(e.device):                # the Instruments page: global settings only
                 a = self.mixer_encoders.get((e.device, e.y, e.x))
                 pid = a["parameter"] if a else None
-                if pid in GLOBAL_MUSIC:                    # Tempo, Key, Scale: on every playing instrument
-                    if e.kind == "turn":
-                        self._turn_music(GLOBAL_MUSIC[pid], e.value)
-                    return
             else:
                 a = self.encoder_map.get((e.device, e.y, e.x))
                 pid = self.instrument.resolve(a["parameter"], touched=True) if a else None
@@ -1771,8 +1734,19 @@ class PlaySession:
             self._apply_lanes()
         elif pid in EFFECT_IDS:
             self.apply_effects()
+        elif pid in FOLLOWED_IDS or pid in MUSIC_IDS:
+            self.music_changed(pid.rsplit(".", 1)[1])
         else:
             self.instrument.parameter_changed(pid)
+
+    def music_changed(self, kind: str | None = None) -> None:
+        """0.10.6a4: the global Tempo, Key or Scale changed (kind "tempo", "key", "scale"; None: all):
+        every playing instrument that has it hears about it under its own name."""
+        for inst in self.players():
+            for k in ((kind,) if kind else ("tempo", "key", "scale")):
+                pid = f"{type(inst).id}.{k}"
+                if pid in inst.host.params and pid in FOLLOWED_IDS:
+                    inst.parameter_changed(pid)
 
     # Engine and controllers -----------------------------------------------------
 
