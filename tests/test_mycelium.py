@@ -489,6 +489,9 @@ class SoundTests(unittest.TestCase):
         from biome.instruments.mycelium import SPECIES
         self.assertEqual(self.s.params.value("mycelium.warmth"), 0.0)
         self.assertIn("mycelium.warmth", type(self.m).SOUND_CONTROLS)
+        # no contests or movement: they convert organisms at random and made this test flaky
+        self.s.set_from_screen("mycelium.contest_on", 0)
+        self.s.set_from_screen("mycelium.movement_on", 0)
         for i, name in enumerate(SPECIES):
             self.s.set_from_screen("mycelium.species", i)
             self.tap(i, 7 - (i % 4))
