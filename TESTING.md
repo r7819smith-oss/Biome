@@ -14,6 +14,10 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.10a3: ORBITAL links, scenes, restore, OR-I3 (not tested on the mini; includes 0.10.10a2, approved)
+Cloud: 1247 tests run, the same 5 libEGL errors as before plus the Qt picture test that also needs libEGL; nothing new fails. The screen picture (eight chips, link line) could not be drawn here, so look at it first.
+Roy to check: Shift + one object, then another on the Launchpad Pro: do they link, with a line on the screen? Shift + both again unlinks. Do linked objects drift together softly, never jerk or race? Link chip on the screen and iPad. Save a scene with links and recall it: do the links come back? Chains prefer a linked neighbour. With no links, Pull 0, Touch Bounce, Chain 0 it must sound as before. DSP in a five-instrument scene.
+
 ## 0.10.10a2: ORBITAL Touch and chains, OR-I2 (not tested on the mini; includes 0.10.10a1, approved)
 Cloud: 1211 tests run, the same 5 libEGL errors as before, nothing new. Physics and note-count soak only, no audio.
 Roy to listen for: with Chain length 0 and Touch Bounce it must sound exactly as 0.10.10a1. Then Chain length 2 to 4 (Launch Control strip 6 top) with 4 to 8 objects: do collisions and close passes pass on soft, slower, quieter echoes to neighbours, like ripples? Any roar, pile-up or anything that jumps? Chain delay (strip 7 middle) and Chain fade (Controls page). Touch Stick (strip 7 top, or Shift + Duplicate): do objects join into the heavier one with a soft low note, and does the space thin out too fast? Touch Split: does a gentle new object appear, never too many? DSP in a five-instrument scene.

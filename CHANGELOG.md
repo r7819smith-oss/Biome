@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.10.10a3
+- **ORBITAL OR-I3: links, scenes, restore, player guide (Roy: "do last stage", 2026-12-19).** Python only, no extra DSP. Version bumped past the Line in fix that is also labelled 0.10.10a2 on main.
+  - **Links:** a soft spring between two objects (resting length = their distance when linked, 1 to 3.5 pads; strength 0.6, light damping, pull capped at 1 pad/s^2, speed eased above 4 pads/s; the lighter object moves more; locked objects stay on their circle). At most 4. Launchpad Pro: Shift + one object, then another (again to unlink; the same one twice cancels). Screen and iPad: a Link chip, then two objects. A line is drawn between linked objects. A link goes when either object goes. A ripple goes to a linked object before the nearest one.
+  - **Scenes and living state** keep links (old scenes load with none; bad entries are skipped). Chains and Calm are transient and are not saved; Pull, Touch and chain settings are ordinary settings and are saved as before.
+  - The screen's side chips are now eight, sized to fit the grid's height.
+  - New player guide: docs/ORBITAL-interaction-guide.md. The manual PDF waits until 0.10.x testing ends.
+- Tests: link, unlink, cancel, limit, spring pulls and stays bounded, lighter moves more, removal drops links, save/restore (old and bad states), picture state and chip, ripple prefers a linked object. Offline soak: 8 objects, four links, full Pull, chain length 4, 240 s: max speed 4.0 pads/s. Not run here: the Qt picture test (this container has no libEGL), so the screen chips and link line are untested in the cloud.
+
 ## 0.10.10a2
 - **ORBITAL OR-I2: Touch behaviours and chains (Roy approved 2026-12-19; proposal depth/orbital-interaction-v3.md).** Python only: no new synth and no extra DSP. Everything defaults to today's behaviour.
   - **Touch** (Bounce default, Stick, Split). *Stick*: a sounding collision (not locked objects) joins the lighter object into the heavier one, which keeps the momentum of both (capped at 6 pads/s) and plays the soft low absorb note; the lighter slot is free again. *Split*: a gentle new object (at most 3 pads/s) leaves the touch if a slot is free, at most once every 6 s, never next to the sun.

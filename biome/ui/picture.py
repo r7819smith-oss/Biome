@@ -347,6 +347,9 @@ class InstrumentPicture(QWidget):
             colour.setAlpha(60)
             p.setPen(QPen(colour, max(1.0, self.scale)))
             p.drawEllipse(at(fx, fy), cell * 0.55, cell * 0.55)
+        for (ax, ay), (bx, by) in v.get("links", ()):     # OR-I3: a soft line between linked objects
+            p.setPen(QPen(QColor(220, 220, 235, 115), max(1.5, 2 * self.scale)))
+            p.drawLine(at(ax, ay), at(bx, by))
         p.setPen(Qt.NoPen)
         for family, points in v.get("trails", ()):
             c = colours[family] if family < len(colours) else (200, 200, 200)
@@ -397,11 +400,13 @@ class InstrumentPicture(QWidget):
                      ("Unlock orbit" if locked else "Lock orbit", "lock", locked, body),
                      ("Duplicate", "duplicate", v.get("duplicating"), body),
                      ("Calm", "calm", v.get("calm"), True),
-                     ("Touch: " + ("Bounce", "Stick", "Split")[int(v.get("touch", 0))], "touch", bool(v.get("touch")), True))
-            height = min(cell * 1.1, 52 * self.scale)
+                     ("Touch: " + ("Bounce", "Stick", "Split")[int(v.get("touch", 0))], "touch", bool(v.get("touch")), True),
+                     ("Link", "link", v.get("link_armed"), True))
+            gap = 6 * self.scale
+            height = min(cell * 1.1, 52 * self.scale, (cell * 8 - gap * (len(chips) - 1)) / len(chips))   # eight chips fit the grid's height
             p.setFont(_font(theme.BASE_FONT * 0.95 * self.scale))
             for i, (label, name, on, enabled) in enumerate(chips):
-                rect = QRectF(r.left() + 8 * self.scale, top + i * (height + 6 * self.scale), width, height)
+                rect = QRectF(r.left() + 8 * self.scale, top + i * (height + gap), width, height)
                 p.setPen(QPen(QColor(theme.TEXT if enabled else theme.BORDER), max(1.0, 2 * self.scale)))
                 p.setBrush(QColor(theme.ACCENT) if on else QColor(theme.TRACK))
                 p.drawRoundedRect(rect, 6 * self.scale, 6 * self.scale)
