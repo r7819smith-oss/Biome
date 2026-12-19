@@ -9,6 +9,8 @@
 #   deploy/macmini/macmini.sh start [ARGS]       start BIOME on the mini's screen (ARGS go to
 #                                                run_mac.sh, e.g. --fullscreen)
 #   deploy/macmini/macmini.sh stop | restart | status | list | logs [N] | perf [SECONDS] | diag | diagnostics
+#   deploy/macmini/macmini.sh visuals [ARGS]     (optional, experiment) open the visualiser on the mini's screen;
+#                                                visuals-stop ends it
 #   deploy/macmini/macmini.sh rollback           back to the release before the last switch
 #   deploy/macmini/macmini.sh use stable|NAME    switch to the stable or a named release
 #   deploy/macmini/macmini.sh mark-stable        remember the current release as known good
@@ -88,7 +90,7 @@ case "$c" in
            rsync -rtv --ignore-existing --exclude .DS_Store --exclude '._*' -e "ssh -o LogLevel=ERROR" \
              "$src" "$HOST:Music/BIOME\ Samples/"
            echo "Done. BIOME looks through the folder again when you open the Samples or System page." ;;
-  start|stop|restart|status|list|logs|perf|diag|diagnostics|use|rollback|mark-stable|test|soak|audio-device)
+  start|stop|restart|status|list|logs|perf|diag|diagnostics|visuals|visuals-stop|use|rollback|mark-stable|test|soak|audio-device)
            sync_tools; remote "$c" "$@" ;;
   -h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)       # not a command this (possibly older) script knows: let the mini's own, freshly synced
