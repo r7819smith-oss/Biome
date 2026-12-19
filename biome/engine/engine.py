@@ -367,6 +367,10 @@ class AudioEngine:
     INSTRUMENT_SYNTHS["biome_myc_spore_full"] = dict(
         INSTRUMENT_SYNTHS["biome_myc_spore"], shape=(0.0, 1.0), hold=(0.0, 1.0),
         gdrift=(0.0, 1.0), pair=(0.0, 1.0))
+    # 0.10.8a1 MY-T3b: the shared bloom wash under a cluster of organisms
+    INSTRUMENT_SYNTHS["biome_myc_wash"] = {
+        "freq": (30.0, 600.0), "amp": (0.0, 0.25), "pan": (-1.0, 1.0),
+        "attack": (0.05, 30.0), "release": (0.1, 10.0)}
     # SEDIMENT's playing layers (SD-B): grains of the memory buffers (97 right, 98 left)
     # or of a fossil's pair (SD-C, 80-95). `dir` -1 plays backwards (Reverse).
     INSTRUMENT_SYNTHS["biome_sed_layer"] = {

@@ -536,8 +536,10 @@ class SoundTests(unittest.TestCase):
         from biome.instruments.mycelium import SPECIES
         self.s.set_from_screen("mycelium.warmth", 0.5)
         for pid in ("hum", "mist_body", "haze", "grit", "grain_shape", "grain_hold",
-                    "grain_drift", "grain_pair"):                # 0.10.5 MY-T2, 0.10.6 MY-T3a
+                    "grain_drift", "grain_pair", "shared_bloom", "texture"):   # MY-T2, T3a, T3b
             self.s.set_from_screen(f"mycelium.{pid}", 1 if pid in ("grain_hold", "grain_pair") else 0.6)
+        for x, y in ((0, 0), (1, 0), (0, 1), (1, 1)):             # a cluster: a wash starts too
+            self.m.eco.plant((x, y), 0, 0.8, 60.0)
         for grains in (0, 1):
             for i, name in enumerate(SPECIES):
                 if name != "spore":
@@ -586,6 +588,48 @@ class SoundTests(unittest.TestCase):
         self.tap(6, 6)
         self.advance(1.0)
         self.assertEqual(len(voices.body_ok), 1)
+
+    def test_shared_bloom_washes_and_texture(self):
+        """0.10.8a1 MY-T3b: no wash while Shared bloom is 0; clusters of 3 or more neighbours get
+        one (at most 2, low and quiet), none below 3; a busy computer starts none; Texture lifts
+        the voices' settings without moving the knobs."""
+        from biome.instruments.mycelium_sound import WASH, WASH_MAX
+        self.s.set_from_screen("mycelium.contest_on", 0)
+        self.s.set_from_screen("mycelium.movement_on", 0)
+        for cell in ((0, 0), (1, 0), (0, 1), (5, 5), (6, 5), (5, 6), (6, 6), (3, 7), (7, 0), (7, 2)):
+            self.m.eco.plant(cell, 0, 0.8, 60.0)           # clusters of 3 and 4, and loners
+        self.advance(1.0)
+        self.assertEqual([c for c in self.engine.of("synth_on") if c[2] == WASH], [], "off by default")
+        self.s.set_from_screen("mycelium.shared_bloom", 0.7)
+        self.advance(1.0)
+        washes = [c for c in self.engine.of("synth_on") if c[2] == WASH]
+        self.assertEqual(len(washes), WASH_MAX, "the two clusters")
+        for c in washes:
+            self.assertLessEqual(c[3]["freq"], 220.0)
+            self.assertGreaterEqual(c[3]["freq"], 40.0)
+            self.assertGreater(c[3]["amp"], 0.0)
+            self.assertLessEqual(c[3]["amp"], 0.05)
+        self.engine.calls.clear()
+        self.s.set_from_screen("mycelium.shared_bloom", 0.0)
+        self.advance(1.0)
+        self.assertGreaterEqual(len(self.engine.of("synth_release")), WASH_MAX, "the washes fade out")
+        # a busy computer starts no new wash
+        self.engine.calls.clear()
+        self.engine.dsp_avg = 70.0
+        self.s.set_from_screen("mycelium.shared_bloom", 0.7)
+        self.advance(3.0)
+        self.assertEqual([c for c in self.engine.of("synth_on") if c[2] == WASH], [])
+        # Texture: the voices use their fuller versions, the knobs stay where they are
+        self.engine.dsp_avg = 0.0
+        self.engine.calls.clear()
+        self.s.set_from_screen("mycelium.texture", 1.0)
+        self.advance(3.0)
+        self.assertEqual(self.s.params.value("mycelium.warmth"), 0.0)
+        self.assertEqual(self.s.params.value("mycelium.hum"), 0.0)
+        drones = [c for c in self.engine.of("synth_on") if c[2] == "biome_myc_drone"]
+        self.assertTrue(drones)
+        self.assertEqual(drones[0][3]["warm"], 1.0)
+        self.assertTrue(any(c[3]["hum"] > 0 for c in drones), "Texture lifts Hum for the budgeted voices")
 
     def test_each_organism_gets_a_synth_of_its_species(self):
         self.tap(0, 7)

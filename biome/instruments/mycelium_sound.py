@@ -52,9 +52,10 @@ SET_INTERVAL_S apart per organism.
 
 from __future__ import annotations
 
+import math
 import random
 
-from .ecosystem import MAX_ORGANISMS, RESIDUE_S, SPECIES
+from .ecosystem import MAX_ORGANISMS, NEIGHBOURS, RESIDUE_S, SPECIES
 
 SYNTHDEFS = tuple(f"biome_myc_{s}" for s in SPECIES)
 #: 0.10.5a2: Drone, Mist and Bloom have a plain "lite" voice (about half the DSP) used while Warmth
@@ -69,6 +70,15 @@ LAYER_ARGS = TIER_ARGS[2]
 GRAINS = "biome_myc_spore"   # the grain SynthDef any species can play (SG-D2)
 GRAINS_FULL = "biome_myc_spore_full"   # 0.10.6a1: with Grain shape, Hold, Grain drift and Pair (used while any is on)
 GRAIN_ARGS = ("shape", "hold", "gdrift", "pair")
+#: Texture (0.10.8a1 MY-T3b): one macro that lifts the existing settings together (the larger of
+#: the setting and Texture times this factor is used; the knobs themselves do not move).
+TEXTURE = {"mycelium.warmth": 1.0, "mycelium.hum": 0.5, "mycelium.mist_body": 0.6,
+           "mycelium.haze": 0.3, "mycelium.grit": 0.15,
+           "mycelium.grain_shape": 0.7, "mycelium.grain_drift": 0.6}
+WASH = "biome_myc_wash"     # the shared bloom wash under a cluster (0.10.8a1)
+WASH_MIN = 3                # organisms in a cluster before it gets a wash
+WASH_MAX = 2                # washes at once
+WASH_FADE_S = 8.0
 PAIR_MAX = 4                # at most this many organisms carry a Pair layer at once
 GRAIN_LEVEL = 0.2           # loudest grain level (Spore cloud's, which Roy found right)
 GRAIN_ATTACK = 2.0
@@ -172,6 +182,7 @@ class SpeciesVoices:
         self.rng = random.Random()                   # its own, so the ecosystem's stays repeatable
         self.near: dict[int, tuple] = {}             # organism id -> (neighbour ids, position shift)
         self.hum_on: set[int] = set()                # organisms that carry a Hum layer (the budget, 0.10.5)
+        self.washes: dict[int, dict] = {}            # shared bloom: cluster key -> node, ids, last sent (0.10.8a1)
         self.pair_on: set[int] = set()               # grain organisms allowed a Pair layer (the budget, 0.10.6a1)
         self.body_ok: set[int] = set()               # Mist organisms allowed a second band (0.10.5)
 
@@ -219,21 +230,21 @@ class SpeciesVoices:
             values["spray"] = round(min(1.0, p(f"mycelium.spray_{name}") + motion_near), 3)
             values["position"] = round((p(f"mycelium.position_{name}") + self._near_shift(o)) % 1.0, 3)
             values["scatter"] = round(p(f"mycelium.scatter_{name}"), 3)
-            values["shape"] = round(self._opt("mycelium.grain_shape", 0.0), 3)
+            values["shape"] = round(self._eff("mycelium.grain_shape"), 3)
             values["hold"] = round(self._opt("mycelium.grain_hold", 0.0), 3)
-            values["gdrift"] = round(self._opt("mycelium.grain_drift", 0.0), 3)
+            values["gdrift"] = round(self._eff("mycelium.grain_drift"), 3)
             values["pair"] = round(self._opt("mycelium.grain_pair", 0.0)
                                    if o.id in self.pair_on else 0.0, 3)
             return values
         if name in ("drone", "mist", "bloom", "wanderer"):   # Motion (2G); Wanderer drift (SG-E)
             values["motion"] = round(min(1.0, p(f"mycelium.motion_{name}") + motion_near), 3)
         if name in ("drone", "mist", "bloom"):           # Warmth (0.10.4 MY-T1), Hum (0.10.5 MY-T2)
-            values["warm"] = round(self._opt("mycelium.warmth", 0.0), 3)
-            values["hum"] = round(self._opt("mycelium.hum", 0.0) if o.id in self.hum_on else 0.0, 3)
+            values["warm"] = round(self._eff("mycelium.warmth"), 3)
+            values["hum"] = round(self._eff("mycelium.hum") if o.id in self.hum_on else 0.0, 3)
         if name == "mist":                               # Mist body, Haze, Grit (0.10.5 MY-T2)
-            values["mbody"] = round(self._opt("mycelium.mist_body", 0.0) if o.id in self.body_ok else 0.0, 3)
-            values["haze"] = round(self._opt("mycelium.haze", 0.0), 3)
-            values["grit"] = round(self._opt("mycelium.grit", 0.0), 3)
+            values["mbody"] = round(self._eff("mycelium.mist_body") if o.id in self.body_ok else 0.0, 3)
+            values["haze"] = round(self._eff("mycelium.haze"), 3)
+            values["grit"] = round(self._eff("mycelium.grit"), 3)
         for key, _, _ in CHARACTER.get(name, ()):        # each voice's own controls (0.4.2)
             values[SYNTH_ARG.get(key, key)] = round(p(f"mycelium.{key}_{name}"), 3)
         if name == "wanderer":                           # its pitch scatter, as in grains
@@ -275,6 +286,15 @@ class SpeciesVoices:
         params = self.inst.params
         return params.value(pid) if pid in params.ids() else default
 
+    def _eff(self, pid: str) -> float:
+        """A setting's value as the voices use it: the larger of the setting and Texture times
+        its factor (0.10.8a1 MY-T3b), so Texture lifts several settings without moving them."""
+        value = self._opt(pid, 0.0)
+        factor = TEXTURE.get(pid)
+        if factor:
+            value = max(value, self._opt("mycelium.texture", 0.0) * factor)
+        return value
+
     def _near_shift(self, o) -> float:
         """A random grain position offset from o's neighbours, kept until they change."""
         ids = frozenset(n.id for n in self.inst.eco.neighbours(o) if not n.seedling)
@@ -289,15 +309,15 @@ class SpeciesVoices:
         """The voice tier: 2 (full) if a Layer is above 0, else 1 (warm) if Warmth is, else 0."""
         name = SPECIES[o.species]
         if self._grains(o):             # grain voices: 1 = the full grain voice (any of its four on)
-            return int(any(self._opt(f"mycelium.grain_{k}", 0.0) > 0.0
+            return int(any(self._eff(f"mycelium.grain_{k}") > 0.0
                            for k in ("shape", "hold", "drift", "pair")))
         if name not in LITE_SPECIES:
             return 0
         layers = ("mycelium.hum", "mycelium.mist_body", "mycelium.haze", "mycelium.grit") \
             if name == "mist" else ("mycelium.hum",)
-        if any(self._opt(pid, 0.0) > 0.0 for pid in layers):
+        if any(self._eff(pid) > 0.0 for pid in layers):
             return 2
-        return 1 if self._opt("mycelium.warmth", 0.0) > 0.0 else 0
+        return 1 if self._eff("mycelium.warmth") > 0.0 else 0
 
     def _kind(self, o) -> tuple:
         """What the organism's voice plays: its species, grains or synth, and (Drone, Mist,
@@ -356,6 +376,7 @@ class SpeciesVoices:
             if changes:
                 self.engine.synth_set(self.nodes[oid], changes)
                 self.sent[oid] = (now, dict(last, **changes))
+        self._plan_wash(organisms, now)
 
     @staticmethod
     def _synthdef(o, kind) -> str:
@@ -393,6 +414,82 @@ class SpeciesVoices:
         grain.sort(key=lambda c: (-c[0], c[1]))
         self.pair_on = {oid for _, oid in grain[:PAIR_MAX]}
 
+    def _clusters(self, organisms) -> list[list]:
+        """Groups of WASH_MIN or more touching grown organisms, the biggest first."""
+        cells = {o.cell: o for o in organisms.values() if not o.seedling}
+        seen: set[int] = set()
+        groups = []
+        for start in sorted(cells.values(), key=lambda o: o.id):
+            if start.id in seen:
+                continue
+            group, todo = [], [start]
+            seen.add(start.id)
+            while todo:
+                o = todo.pop()
+                group.append(o)
+                x, y = o.cell
+                for dx, dy in NEIGHBOURS:
+                    n = cells.get((x + dx, y + dy))
+                    if n is not None and n.id not in seen:
+                        seen.add(n.id)
+                        todo.append(n)
+            if len(group) >= WASH_MIN:
+                groups.append(group)
+        groups.sort(key=lambda g: (-len(g), min(o.id for o in g)))
+        return groups[:WASH_MAX]
+
+    def _wash_values(self, group, level: float) -> dict:
+        """The wash under a cluster: the average pitch folded low, the average pan, and a level
+        from the Shared bloom setting and the cluster's average energy."""
+        hz = [self._values(o)["freq"] for o in group]
+        pitch = 2 ** (sum(math.log2(max(30.0, f)) for f in hz) / len(hz))
+        while pitch > 220.0:
+            pitch /= 2
+        while pitch < 40.0:
+            pitch *= 2
+        energy = sum(o.energy for o in group) / len(group)
+        return {"freq": round(pitch, 3), "amp": round(0.05 * level * max(0.2, energy), 5),
+                "pan": round(sum(pan_for(o.x) for o in group) / len(group), 3)}
+
+    def _plan_wash(self, organisms, now: float) -> None:
+        """Shared bloom (0.10.8a1 MY-T3b): one faint common wash under each of the biggest clusters
+        (at most WASH_MAX); none while the setting is 0, and none start while the computer is busy."""
+        level = self._opt("mycelium.shared_bloom", 0.0)
+        groups = self._clusters(organisms) if level > 0 and organisms else []
+        busy = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0) > LAYER_DSP_LIMIT
+        free = dict(self.washes)
+        for group in groups:
+            ids = {o.id for o in group}
+            key = max(free, key=lambda k: len(free[k]["ids"] & ids), default=None)
+            if key is not None and not (free[key]["ids"] & ids):
+                key = None
+            values = self._wash_values(group, level)
+            if key is None:
+                if busy or len(self.washes) >= WASH_MAX:
+                    continue
+                key = min(ids)
+                while key in self.washes:
+                    key += 100000
+                node = self.engine.synth_on(WASH, dict(values, attack=WASH_FADE_S, release=WASH_FADE_S))
+                self.washes[key] = {"node": node, "ids": ids, "sent": values, "time": now}
+                continue
+            wash = free.pop(key)
+            wash["ids"] = ids
+            if now - wash["time"] >= SET_INTERVAL_S * 4:
+                changes = {k: v for k, v in values.items() if _differs(k, v, wash["sent"][k])}
+                if changes:
+                    self.engine.synth_set(wash["node"], changes)
+                    wash["sent"] = dict(wash["sent"], **changes)
+                wash["time"] = now
+        for key, wash in free.items():            # clusters that are gone: fade out slowly
+            self._release_wash(key, WASH_FADE_S, now)
+
+    def _release_wash(self, key: int, release: float, now: float) -> None:
+        wash = self.washes.pop(key)
+        self.engine.synth_release(wash["node"], release)
+        self._limit_tails(MAX_RELEASING - 1, now)
+        self.releasing.append((now + release + 0.05, wash["node"]))
+
     def _release(self, oid: int, release: float, now: float) -> None:
         node = self.nodes.pop(oid)
         self.sent.pop(oid, None)
@@ -404,6 +501,8 @@ class SpeciesVoices:
     def release_all(self, release: float, now: float) -> None:
         for oid in list(self.nodes):
             self._release(oid, release, now)
+        for key in list(self.washes):
+            self._release_wash(key, release, now)
         if self.clock is not None:
             self._release_clock(release, now)
 
@@ -426,6 +525,7 @@ class SpeciesVoices:
     def forget(self) -> None:
         """The audio server restarted: every synth is gone."""
         self.clock = None
+        self.washes.clear()
         self.nodes.clear()
         self.sent.clear()
         self.kind.clear()
@@ -433,7 +533,7 @@ class SpeciesVoices:
 
     @property
     def synths(self) -> int:
-        return len(self.nodes) + len(self.releasing) + (self.clock is not None)
+        return len(self.nodes) + len(self.washes) + len(self.releasing) + (self.clock is not None)
 
 
 def _differs(name: str, new: float, old: float) -> bool:
