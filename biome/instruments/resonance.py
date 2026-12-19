@@ -108,6 +108,7 @@ DEVELOPMENT_STEPS = (0.0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0)   # the row unde
 SOUND_KNOBS = ("tension", "damping", "stiffness", "excitation", "movement", "coupling", "transfer",
                "modulation", "bright", "ring", "harmonic", "noise")        # strips 1-4: LED = the voice
 SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
+KNOB_LAYER = False            # 0.10.6a1: no Shift knob layer on the Launch Control (sparse layout); True brings it back
 DEV_MAX_PENDING = 24           # extra hits (ratchets, stutters, crawls) waiting to sound
 DEV_GAP = 0.0625               # beats between the fast repeats of a ratchet or a crawl
 QUANTISE_NAMES = ("Free", "1/16", "1/8", "1/4", "1 bar")
@@ -514,7 +515,7 @@ class Resonance(Instrument):
         elif self._shift_down is not None:
             tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
             self._shift_down = None
-            if tap:
+            if tap and KNOB_LAYER:
                 self.layer2 = not self.layer2
                 self.log("Knob layer 2 (strips 1-4): top Ratchet, Dropout, Displacement, Glitch; middle "
                          "Crawl, Sample slice length, Sample slice start, Tempo; bottom Stone level, "
@@ -527,7 +528,7 @@ class Resonance(Instrument):
     def resolve(self, pid: str, touched: bool = False) -> str:
         if touched and self._shift_down is not None:
             self._shift_used = True
-        if not self.second_layer or not pid.startswith("resonance."):
+        if not KNOB_LAYER or not self.second_layer or not pid.startswith("resonance."):
             return pid
         second = SECOND.get(pid[len("resonance."):])
         return f"resonance.{second}" if second else pid
@@ -863,7 +864,7 @@ class Resonance(Instrument):
                     self.host.set_from_screen("resonance.coupling", 0.0)
                 self.loop.resume()
                 self.log("Rhythm mode: the sculpture is a kit (top to bottom: ticks, snaps, blocks, "
-                         "kicks). Press Record (the Launchpad's or Launch Control's own Record button), "
+                         "kicks). Press Record (the Launchpad's Record button), "
                          "then play pads; Record again to stop and let it loop. The master recording "
                          "is the screen's REC button now.")
             else:
@@ -897,8 +898,7 @@ class Resonance(Instrument):
         if int(self.params.value("resonance.exciter")):
             self.log(f"Objects are struck with {rel}")
         else:
-            self.log(f"Objects will be struck with {rel} once Strike with is Sample "
-                     "(Launch Control: lower button 2).")
+            self.log(f"Objects will be struck with {rel} once Strike with is Sample.")
 
     def sample_slot_in_use(self, slot: str) -> bool:
         return slot == "strike" and int(self.params.value("resonance.exciter")) == 1
@@ -1156,7 +1156,7 @@ class Resonance(Instrument):
                              f"{self.params.value('resonance.density'):.0%}")
             dev = self.params.value("resonance.development")
             lines.append(f"Development {dev:.0%}" + ("" if dev > 0 else " (the loop plays as recorded)"))
-        if self.second_layer:
+        if self.second_layer and KNOB_LAYER:
             lines.append("KNOB LAYER 2 (strips 1-4): Ratchet, Dropout, Displacement, Glitch / Crawl, "
                          "Slice length, Slice start, Tempo / Stone level, Key, Scale, Loop level; strip 8: Rain, Rain density")
         if self.frozen:

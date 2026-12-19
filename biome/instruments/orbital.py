@@ -114,6 +114,7 @@ LOCK_R = (SUN_RADIUS + 0.2, SIZE / 2 - 0.2)
 # OR-D: shaping
 SECOND = {"mass": "ecc", "energy": "drift", "bright": "env"}   # knob layer 2, strips 1-4
 SHIFT_TAP_S = 0.5              # a Launch Control Shift press this short, alone, latches layer 2
+KNOB_LAYER = False            # 0.10.6a1: no Shift knob layer on the Launch Control (sparse layout); True brings it back
 DRIFT_ACCEL = 0.8              # pads/s per second at full Drift: a slow wander
 DIFFUSE_SPREAD_S = 0.12        # at full Diffusion a note's copies spread over this long
 DIFFUSE_CENTS = 9.0            # and are this far out of tune, either way
@@ -948,7 +949,7 @@ class Orbital(Instrument):
         elif self._shift_down is not None:
             tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
             self._shift_down = None
-            if tap:
+            if tap and KNOB_LAYER:
                 self.layer2 = not self.layer2
                 self.log("Knob layer 2: eccentricity, drift and envelope. Tap Shift to go back."
                          if self.layer2 else "Knob layer 1")
@@ -964,7 +965,7 @@ class Orbital(Instrument):
             family = self.control_species(pid)
             if family is not None:
                 self._focus_family(family)
-        if not self.second_layer or not pid.startswith("orbital."):
+        if not KNOB_LAYER or not self.second_layer or not pid.startswith("orbital."):
             return pid
         base, _, n = pid[len("orbital."):].rpartition("_")
         second = SECOND.get(base)

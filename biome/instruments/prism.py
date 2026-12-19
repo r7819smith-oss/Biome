@@ -35,12 +35,11 @@ follows that band's output with the chosen operation lit. The row under the grid
 (track_select_1-8) mutes bands 1-8. Solo (left_4): hold it and press a row's pad to latch a solo
 on that band, again to release. Clear (left_3) brings every band back (Original, unmuted, no
 solo, centred).
-Launch Control XL 3: faders 1-7 the levels of bands 1-7 (fader 8 stays master volume); top knobs
-of strips 1-8 each band's operation intensity; bottom knobs the bands' stereo positions; Shift
-(held, or a quick tap latches it) gives the top knobs their second meaning: strips 1-4 Source
-level, Output level, Band shift, Sound speed, strip 5 Tempo, strip 8 band 8's level; the middle
-knobs are each band's Movement; upper buttons 1-8 mute
-bands; lower 1 Sound on/off, lower 2 Line in on/off, lower 3 Clear.
+Launch Control XL 3 (0.10.6a1, sparse layout): faders 1-4 turn the band pairs (1-2, 3-4, 5-6, 7-8)
+down, fader 5 Source level, 6 delay, 7 reverb, 8 master; the top knobs of strips 1-8 are each band's
+operation intensity; middle knobs of strips 6 and 7 Delay time and Reverb size. Output level, Band
+shift, Sound speed, Tempo, Movement and stereo positions are on the Controls page; the buttons
+(mute, Sound, Line in, Clear, Keep ...) are on the Launchpad and the screen.
 """
 
 from __future__ import annotations
@@ -83,6 +82,7 @@ OP_SHORT = ("", "Frz", "Str", "Pch", "Sme", "Pul", "Sca", "Reg")
 MIN_INTENSITY = 0.2             # a soft press still does something
 REFREEZE_GAP_S = 0.15           # pressing Freeze on a frozen band takes a new picture after this gap
 SHIFT_TAP_S = 0.5               # a Launch Control Shift press this short, alone, latches layer 2
+KNOB_LAYER = False            # 0.10.6a1: no Shift knob layer on the Launch Control (sparse layout); True brings it back
 #: Knob layer 2 (Launch Control Shift): the top knobs' second meaning.
 SECOND = {"it_1": "in_level", "it_2": "level", "it_3": "shift", "it_4": "speed", "it_5": "tempo",
           "band_7": "prism.level", "band_8": "master.volume"}    # a value with a dot is a whole id
@@ -128,7 +128,8 @@ class Prism(Instrument):
     dsp_cost = 14.0       # % of the Mac mini one copy adds (0.10.1a3: bands on Original are paused; every band busy is still about 20%)
     can_blend = True      # 0.9.0a9: two copies may sound at once (a scene bleeding in)
     not_in_presets = ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.keep", "prism.direct") \
-        + tuple(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS)       # routing, not sound
+        + tuple(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS) \
+        + tuple(f"prism.zone_{z + 1}" for z in range(4))      # routing, and the Launch Control's live mixer faders
     sample_slots = {"source": "Source sound"}               # the button reads "Use for Source"
 
     def __init__(self, host):
@@ -186,6 +187,9 @@ class Prism(Instrument):
         for i in range(BANDS):
             params.append(Parameter(f"prism.band_{i + 1}", f"Band {i + 1} level ({BAND_NAMES[i]})",
                                     0.0, 1.0, FADER_UNITY))
+        for z in range(BANDS // 2):                  # 0.10.6a1: Launch Control faders 1-4 move band pairs
+            params.append(Parameter(f"prism.zone_{z + 1}", f"Bands {2 * z + 1}-{2 * z + 2} level",
+                                    0.0, 1.0, FADER_UNITY))
         for i in range(BANDS):
             params.append(Parameter(f"prism.pos_{i + 1}", f"Band {i + 1} position ({BAND_NAMES[i]})",
                                     -1.0, 1.0, 0.0))
@@ -220,16 +224,16 @@ class Prism(Instrument):
                 "top. Pad columns: Original, Freeze, Stretch, Pitch (more come later); press harder for "
                 "more, the operation stays on until you press Original. The row under the grid mutes "
                 "bands, hold a row's first pad to solo it, or Solo plus a row pad latches a solo, Clear brings everything back. Launch "
-                "Control: faders 1-8 band levels (Shift: fader 7 output, fader 8 master), top knobs intensity, bottom knobs stereo positions, "
-                "upper buttons mute; Shift gives the top knobs Source level, Output level, Band shift "
-                "and Sound speed. Sources: the looped sound (Samples page, Use for Source) and the line "
+                "Control: faders 1-4 turn the band pairs (1-2, 3-4, 5-6, 7-8) down, fader 5 is Source level, 6 delay, 7 reverb, 8 master; "
+                "the top knobs are each band's intensity. Output level, Band shift, Sound speed, movement and stereo positions are on the Controls page. Sources: the looped sound (Samples page, Use for Source) and the line "
                 "in (off at start; headphones advised).")
 
     def control_groups(self) -> tuple:
         return (("Source", None, ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.direct",
                                   *(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS), "prism.in_level", "prism.speed",
                                   "prism.level", "prism.shift")),
-                ("Levels", None, tuple(f"prism.band_{i + 1}" for i in range(BANDS))),
+                ("Levels", None, tuple(f"prism.zone_{z + 1}" for z in range(BANDS // 2))
+                 + tuple(f"prism.band_{i + 1}" for i in range(BANDS))),
                 ("Position", None, tuple(f"prism.pos_{i + 1}" for i in range(BANDS))),
                 ("Operations", None, tuple(f"prism.op_{i + 1}" for i in range(BANDS))
                  + tuple(f"prism.it_{i + 1}" for i in range(BANDS))
@@ -348,7 +352,10 @@ class Prism(Instrument):
         A solo overrides the mutes."""
         if not self.band_audible(i):
             return 0.0
-        return fader_gain(self.params.value(f"prism.band_{i + 1}"))
+        # 0.10.6a1: a Launch Control fader moves a pair of bands (zone 1 = bands 1-2 ...); it only
+        # turns them down (at most unity), so a band's own level stays the ceiling.
+        zone = min(1.0, fader_gain(self.params.value(f"prism.zone_{i // 2 + 1}")))
+        return fader_gain(self.params.value(f"prism.band_{i + 1}")) * zone
 
     def _wanted(self) -> dict:
         v = self.params.value
@@ -798,7 +805,7 @@ class Prism(Instrument):
         elif self._shift_down is not None:
             tap = not self._shift_used and now - self._shift_down < SHIFT_TAP_S
             self._shift_down = None
-            if tap:
+            if tap and KNOB_LAYER:
                 self.layer2 = not self.layer2
                 self.log("Layer 2: top knobs 1-4 Source level, Output level, Band shift, Sound speed; "
                          "knob 5 Tempo; fader 7 Output level, fader 8 Master volume. Tap Shift to go back." if self.layer2
@@ -811,7 +818,7 @@ class Prism(Instrument):
     def resolve(self, pid: str, touched: bool = False) -> str:
         if touched and self._shift_down is not None:
             self._shift_used = True
-        if not self.second_layer or not pid.startswith("prism."):
+        if not KNOB_LAYER or not self.second_layer or not pid.startswith("prism."):
             return pid
         second = SECOND.get(pid[len("prism."):])
         if not second:
@@ -992,7 +999,7 @@ class Prism(Instrument):
                if int(self.params.value(f"prism.op_{i + 1}"))]
         if ops:
             lines.append("Operations: " + ", ".join(ops))
-        if self.second_layer:
+        if self.second_layer and KNOB_LAYER:
             lines.append("LAYER 2: top knobs Source level, Output level, Band shift, Sound speed, Tempo; "
                          "fader 7 Output level, fader 8 Master volume")
         if self.solo_armed:
