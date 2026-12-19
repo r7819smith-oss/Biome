@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 0.10.16a2
+- Roy 2026-12-19: the agent only concerns BIOME; the extra process check is removed.
+
+## 0.10.16a1
+- **Optional start-at-login for gigs (Roy chose option A, 2026-12-19; proposal gig/auto-start-proposal.md).** New `deploy/macmini/mini/autostart.sh`, reached as `macmini.sh autostart on|off|status`. OFF unless you run `on`. `on` installs a per-user LaunchAgent (`com.biome.autostart`, desktop session only). At login it waits for the desktop session (up to 2 min) and the UMC22 (up to 1 min, then goes on anyway), then runs the gig watch, which starts BIOME through Terminal as `start` always has. A deliberate `stop` ends the watch and launchd does not restart it. Pause one boot: create `~/BIOME/run/no-autostart`. `off` removes the agent and leaves BIOME playing. Log: `~/BIOME/logs/autostart.log`. Scripts only; no BIOME code changed (version bump only). Includes the 0.10.13a1 to 0.10.15a1 gig watch commits.
+- Tested in the cloud with stand-ins for launchctl, who and system_profiler: plist is valid, on/off/status, pause file, and `run` ends in the watch. NOT tried on the mini: login, power cycle, headless.
+
+## 0.10.15a1
+- **`start` ends an audio server left behind by a BIOME that is gone (Roy, 2026-12-19: after deploying 0.10.14a1, status showed "BIOME: not running" with an orphan scsynth at 37% CPU).** `biomectl.sh start` (so also `restart` and `watch`) now ends a scsynth on BIOME's own port (57510) before launching, since it holds the port and can stop the new BIOME sounding. Other apps' audio servers are never touched. Cause of that BIOME not running is not yet known (needs the log). Scripts only. Tested with a stand-in (cloud).
+
+## 0.10.14a1 (0.10.13a1 plus the stuck-stop fix)
+- **A BIOME that would not quit no longer blocks deploy and start (Roy, 2026-12-19: deploy of 0.10.13a1 stopped with "BIOME is still running after 15 s", `stop --force` missed it, two restarts said "did not start within 20 seconds").** The new build never got to run: the old BIOME was stuck while quitting and its single-instance guard refused the new one. Changes in `biomectl.sh` only: `stop` ends a BIOME that has not quit after 15 s (it used to give up and abort the deploy); `stop --force` also ends the PID-file process and its children and waits until they are gone; BIOME's Python is now found case-insensitively (macOS shows `Python.app`); a start that fails prints the last 15 log lines. Tested with a stand-in that ignores the quit signal (cloud). The 0.10.13a1 notes below still apply.
+
+## 0.10.13a1
+- **Gig watch (Roy, 2026-12-19, gig readiness review).** `macmini.sh watch` (or `~/BIOME/bin/biomectl.sh watch` in a Terminal on the mini) starts BIOME if it is not running and starts it again within about 3 s if it ends by any means (crash, kill, window closed). Ctrl-C ends the watch and leaves BIOME playing. `stop` and `stop --force` end the watch too (they write `~/BIOME/run/stop-requested`; `restart`/`start` clear it, and the watch waits 20 s for that). After 5 endings in 2 minutes it waits 30 s between tries. A left-over scsynth is cleared first. Only one watch at a time. Log: `~/BIOME/logs/watch.log`. No auto-start at login, no kiosk, nothing runs unless started. Shell scripts only, no BIOME code changed (version bump only). Does not detect a frozen but running BIOME.
+- Tested with a stand-in BIOME (cloud): starts it, restarts after kill -9, refuses a second watch, ends on stop. Not tried on the mini.
+
 ## 0.10.12a1 (was 0.10.10a3 before the merge with the Line in fix 0.10.11a1)
 - **ORBITAL OR-I3: links, scenes, restore, player guide (Roy: "do last stage", 2026-12-19).** Python only, no extra DSP. Version bumped past the Line in fix that is also labelled 0.10.10a2 on main.
   - **Links:** a soft spring between two objects (resting length = their distance when linked, 1 to 3.5 pads; strength 0.6, light damping, pull capped at 1 pad/s^2, speed eased above 4 pads/s; the lighter object moves more; locked objects stay on their circle). At most 4. Launchpad Pro: Shift + one object, then another (again to unlink; the same one twice cancels). Screen and iPad: a Link chip, then two objects. A line is drawn between linked objects. A link goes when either object goes. A ripple goes to a linked object before the nearest one.
