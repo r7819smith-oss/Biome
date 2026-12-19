@@ -401,7 +401,7 @@ class AudioEngine:
         "place": (0.0, 1.0), "decay": (0.1, 4.0), "bright": (0.0, 1.0), "damping": (0.0, 1.0),
         "hard": (0.0, 1.0), "stiff": (0.0, 1.0), "harm": (0.0, 1.0), "noise": (0.0, 1.0),
         "release": (0.02, 4.0), "bow": (0.0, 1.0), "hold": (0.0, 1.0), "mod": (0.0, 1.0),
-        "in_amt": (0.0, 1.0)}
+        "in_amt": (0.0, 1.0), "gain": (0.0, 4.0)}
     INSTRUMENT_SYNTHS["biome_res_modal_s"] = dict(INSTRUMENT_SYNTHS["biome_res_modal"],
                                                   buf=(100, 899), start=(0.0, 1.0),
                                                   slen=(0.03, 1.5), dry=(0.0, 1.0))

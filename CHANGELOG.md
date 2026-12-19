@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.9a2
+- **RESONANCE kits louder (Roy: "all kits seem a little quiet even at max").** The synth's `amp` stops at 0.25 and Classic hits already reach it, so there was no room in Python. New `gain` input on the three biome_res_modal SynthDefs (0 to 4, default 1 = the earlier sound; rebuilt with sclang, the engine lists it), used only in Rhythm mode: Classic 1.7 (+4.6 dB), Wood, Soft glass and Skins 2.0 (+6 dB), Sub 2.2 (+6.8 dB). Outside Rhythm mode nothing changed.
+- Checked in an offline render of every kit row at full velocity (my cloud check, the mini will differ): RMS over the first half second was Classic -44 to -38 dB, new kits -45 to -36 before; now Classic -42 to -34, Wood -41 to -33, Soft glass -35 to -31, Skins -36 to -31, Sub about -30. Worst peak 0.22 (-13 dBFS), so no clipping from one hit; the safety synth still sits after it. Sub at 2.5 was 3 dB hotter than the rest, so it is 2.2. Classic is Roy's old sound brought up by 4.6 dB, not left as it was, because its top rows were the quietest.
+- Tests: gain per kit, none outside Rhythm mode, the engine accepts it.
+
 ## 0.10.9a1
 - **RESONANCE RS-K1: kits, row levels and mutes, Kit tone (Roy approved 2026-12-19; proposal depth/resonance-rhythm-v2.md).** In Rhythm mode the four rows of the sculpture now take their sound from a **kit**:
   - **Classic** (default; exactly the earlier sound), **Wood**, **Soft glass**, **Skins**, **Sub**. All five reuse the existing modal synth, so there is no new SynthDef and no new DSP; the new kits use no metal, hardness at most 0.5, and the Sub kit never goes below 35 Hz.

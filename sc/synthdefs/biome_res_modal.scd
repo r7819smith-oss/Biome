@@ -37,12 +37,14 @@
 // bounded by `amp`, so nothing can run away. UGens: DynKlank, Impulse, Decay, WhiteNoise,
 // PinkNoise, PlayBuf, In, Limiter, LPF, HPF, EnvGen, Env.perc, Env.asr, Select,
 // DetectSilence, LeakDC, Pan2.
+// gain 0-4 (RS-K1, 0.10.9a2) multiplies the output after amp: 1 is the sound as it was; Rhythm mode kits
+// use 1.7 to 2.5 because their short, soft hits were quiet even with amp at its limit.
 (
 var make = { |name, mode|          // mode 0 click, 1 a library sample, 2 the live input
 	SynthDef(name, { |out = 0, gate = 1, freq = 220, amp = 0.05, pan = 0, material = 0,
 			place = 0.3, decay = 1, bright = 0.5, damping = 0.3, hard = 0.6, stiff = 0.3,
 			harm = 0, noise = 0.2, release = 0.15, bow = 0, hold = 0, mod = 0,
-			in_bus = 0, in_amt = 0, buf = 0, start = 0, slen = 0.3, dry = 0.7|
+			in_bus = 0, in_amt = 0, buf = 0, start = 0, slen = 0.3, dry = 0.7, gain = 1|
 		var f, pl, br, da, dec, mat, ratios, amps, decays, harmonic, base, exc, burst, tick,
 			sig, env, n, fm, bw, rub, live, modes, mults, slice, raw, heard;
 		f = freq.clip(30, 4000);
@@ -118,7 +120,7 @@ var make = { |name, mode|          // mode 0 click, 1 a library sample, 2 the li
 		sig = LeakDC.ar((sig * 3).tanh * 0.5 + tick + (heard * 1.8));
 		env = EnvGen.kr(Env.asr(0.001, 1, release.clip(0.02, 4), -3), gate, doneAction: 2);
 		DetectSilence.ar(sig, 0.0005, 0.4, doneAction: 2);
-		Out.ar(out, Pan2.ar(sig * env * amp.clip(0, 0.25), pan.clip(-1, 1)));
+		Out.ar(out, Pan2.ar(sig * env * amp.clip(0, 0.25) * gain.clip(0, 4), pan.clip(-1, 1)));
 	})
 };
 [make.(\biome_res_modal, 0), make.(\biome_res_modal_s, 1), make.(\biome_res_modal_i, 2)]

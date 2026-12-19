@@ -14,6 +14,9 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.9a2: RESONANCE kits louder (not tested on the mini; includes 0.10.9a1 below)
+Kits were quiet at max. Rhythm mode kits now have an output gain (Classic +4.6 dB, Wood, Soft glass, Skins +6 dB, Sub +6.8 dB). Is each kit loud enough at the same fader and master as the other instruments, and does Classic now feel balanced with the rest? Listen for clipping or a harsh peak when a busy loop plays with Ratchet and Development up, and watch the diagnostics report for DSP peaks (it should be unchanged: gain adds no DSP). Deploy lines are under 0.10.9a1 below; the release name should say 0.10.9a2.
+
 ## 0.10.9a1: RESONANCE kits, RS-K1 (not tested on the mini)
 Rhythm mode, with the Controls page's Rhythm tab (or the Launchpad Pro: Shift + row-under-grid pads 5 and 6). Classic should sound exactly like 0.10.8a1.
 1. Step through **Wood, Soft glass, Skins, Sub** and play each row of pads, then record a short loop and listen to it in each kit. Are they warm, soft and distinct? Is **Classic** unchanged?

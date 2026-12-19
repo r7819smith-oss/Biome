@@ -599,3 +599,20 @@ class KitTests(Base):
         enc = {(a["row"], a["strip"]): a["parameter"] for a in s.mapping["encoders"]["assign"]
                if a["device"] == LCX}
         self.assertEqual(enc[(1, 7)], "resonance.kit_tone")
+
+    def test_kits_are_lifted_by_a_synth_gain_and_the_sculpture_is_not(self):
+        from biome.instruments.resonance import KIT_GAIN_OUT, KITS
+        self.assertEqual(len(KIT_GAIN_OUT), len(KITS))
+        self.assertTrue(all(1.0 <= g <= 3.0 for g in KIT_GAIN_OUT), "bounded lift, nowhere near the synth's 4")
+        for k, g in enumerate(KIT_GAIN_OUT):
+            self.s.params["resonance.kit"].set(k)
+            self.assertEqual(self.strike_row(7)["gain"], g)
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.press(0, 7)
+        self.assertNotIn("gain", self.strikes()[-1][3], "outside Rhythm mode the sound is as before")
+
+    def test_the_engine_accepts_gain(self):
+        from biome.engine.engine import AudioEngine
+        for name in ("biome_res_modal", "biome_res_modal_s", "biome_res_modal_i"):
+            self.assertIn("gain", AudioEngine.INSTRUMENT_SYNTHS[name])

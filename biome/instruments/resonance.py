@@ -118,6 +118,11 @@ KITS = (
      ((3, 0.5, 0.40, 0.5, 0.30, 0.05), (3, 0.35, 0.50, 0.45, 0.30, 0.04),
       (3, 0.25, 0.60, 0.4, 0.25, 0.03), (3, 0.18, 0.80, 0.35, 0.25, 0.02))),
 )
+# Output gain by kit (0.10.9a2, Roy: the kits were quiet even at max). The synth's `amp` stops at
+# 0.25, which Classic's hits already reach, so the lift is a new synth `gain` multiplier. Measured in an
+# offline render of every row at full velocity (my cloud check): Classic -44 to -38 dB RMS over the first
+# half second, the new kits -45 to -36. With these gains: Classic -42 to -34, Wood -41 to -33, Soft glass -35 to -31, Skins -36 to -31, Sub about -30 (Sub 2.5 was too hot at -29), worst peak 0.22 (-13 dBFS), no clipping.
+KIT_GAIN_OUT = (1.7, 2.0, 2.0, 2.0, 2.2)
 KIT_MIN_HZ = 35.0              # the new kits never go below this (a rounded thump, not a rumble)
 # Tone (resonance.kit_tone) 1 = the kit as written ("Normal"); 0 = "Soft": a duller strike, less
 # noise tick and fewer upper modes. Soft only ever takes away top end.
@@ -700,6 +705,7 @@ class Resonance(Instrument):
             args["noise"] = max(args["noise"], kit[5])
             args["amp"] = min(0.25, args["amp"] * KIT_GAIN)
             args["amp"] *= v(f"resonance.voice_{obj // BLOCKS + 1}")      # RS-K1 row level
+            args["gain"] = KIT_GAIN_OUT[self.kit_index()]
             if self.kit_index() > 0:
                 args["freq"] = max(KIT_MIN_HZ, args["freq"])
             soft = 1.0 - v("resonance.kit_tone")                         # RS-K1 Tone
