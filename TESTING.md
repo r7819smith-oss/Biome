@@ -14,6 +14,32 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.5a2: lighter MYCELIUM synths (not tested on the mini)
+Same sounds as 0.10.5a1, less DSP. Drone, Mist and Bloom use a plain voice while Warmth and the Layers are all 0, a warm voice while only Warmth is up, and the full voice while any Layer is up.
+1. With Warmth 0 and the Layers 0, MYCELIUM should sound like 0.10.4a2 before Warmth. Turn Warmth up and then Hum up slowly: each step should swap smoothly (about a second of crossfade) with no click or gap. Listen for any dip in sound at the swap.
+2. DSP: the same five-instrument scene and scene recalls you used last time. Compare the System page DSP percentages and the diagnostics file (peaks over 100%) with Warmth at your usual amount and Layers at 0, and then with a Layer on.
+3. The listening test for 0.10.5a1 below still applies.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/mycelium-hum-stage2-0001`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.5a2.
+
+## 0.10.5a1: MYCELIUM Hum, Mist body, Haze, Grit (tested by Roy: sounds great; DSP concern fixed in a2)
+New **Layers** tab (after Sound) on the MYCELIUM Controls page. All four start at 0, which should sound exactly like 0.10.4a2.
+1. With Warmth at your usual amount and 8 to 12 organisms, raise **Hum** slowly to about 0.3 to 0.6. Listen for a fuller, softer floor that surrounds you without getting muddy. Hum is quiet by design, so try 1.0 too.
+2. Plant a few Mist organisms and raise **Mist body**: a soft cloud, or too busy? Then **Haze** (softer top) and **Grit** (a little dust).
+3. Listen for any shrill moment, any whine, anything that jumps.
+4. DSP: the System page percentage in a MYCELIUM and PRISM scene with these at 0 and then at 0.6. Above 50% new organisms should simply get no extra layers.
+Not tested: how it sounds, and DSP on the mini. Only an offline render check was possible in the cloud.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/mycelium-hum-stage2-0001`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.5a1.
+
 ## 0.10.4a2: MYCELIUM Warmth, with the silent-MYCELIUM fix (not tested on the mini)
 0.10.4a1 made MYCELIUM silent (fixed here). First check: MYCELIUM makes sound and the diagnostics report shows no KeyError 'warm'. Then the Warmth test below.
 Warmth is on the MYCELIUM Controls page, Sound tab. It starts at 0, which should sound exactly like before.

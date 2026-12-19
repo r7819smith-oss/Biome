@@ -483,8 +483,9 @@ class SoundTests(unittest.TestCase):
                     self.assertLessEqual(pitch_hz(x, y, 11, scale), 2000.0)
 
     def test_warmth_reaches_drone_mist_and_bloom_only(self):
-        """0.10.4 MY-T1: Warmth defaults to 0 (the old sound), goes to the three softened voices
-        and to no other, and a change reaches playing organisms."""
+        """0.10.4 MY-T1 / 0.10.5a2: Warmth defaults to 0, where those three voices use their plain
+        (lite) synths without the setting; above 0 they swap to the full synths, which carry it;
+        no other voice ever gets it."""
         from biome.instruments.mycelium import SPECIES
         self.assertEqual(self.s.params.value("mycelium.warmth"), 0.0)
         self.assertIn("mycelium.warmth", type(self.m).SOUND_CONTROLS)
@@ -493,15 +494,35 @@ class SoundTests(unittest.TestCase):
             self.tap(i, 7 - (i % 4))
         self.advance(0.5)
         started = {c[2]: c[3] for c in self.engine.of("synth_on")}
-        for synth in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
-            self.assertEqual(started[synth]["warm"], 0.0, synth)
+        for name in ("drone", "mist", "bloom"):
+            self.assertIn(f"biome_myc_{name}_lite", started)
+            self.assertNotIn(f"biome_myc_{name}", started)
+            self.assertNotIn("warm", started[f"biome_myc_{name}_lite"])
+        self.engine.calls.clear()
         self.s.set_from_screen("mycelium.warmth", 0.8)
-        self.advance(1.0)
-        updates = [c for c in self.engine.calls if "warm" in str(c[-1])]
-        self.assertTrue(updates, "a Warmth change reaches the playing synths")
-        for synth, args in started.items():
-            if synth not in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
+        self.advance(3.0)
+        full = {c[2]: c[3] for c in self.engine.of("synth_on")}
+        for name in ("drone", "mist", "bloom"):
+            self.assertEqual(full[f"biome_myc_{name}_warm"]["warm"], 0.8, name)
+            self.assertNotIn("hum", full[f"biome_myc_{name}_warm"])
+        self.assertTrue(self.engine.of("synth_release"), "the plain voices fade out")
+        self.engine.calls.clear()
+        self.s.set_from_screen("mycelium.hum", 0.4)          # a Layer on: the full voices
+        self.advance(3.0)
+        layered = {c[2]: c[3] for c in self.engine.of("synth_on")}
+        for name in ("drone", "mist", "bloom"):
+            self.assertEqual(layered[f"biome_myc_{name}"]["warm"], 0.8, name)
+            self.assertIn("hum", layered[f"biome_myc_{name}"])
+        self.s.set_from_screen("mycelium.hum", 0.0)
+        for synth, args in list(started.items()) + list(full.items()) + list(layered.items()):
+            if not synth.startswith(("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom")):
                 self.assertNotIn("warm", args, synth)
+        self.advance(3.0)
+        self.engine.calls.clear()
+        self.s.set_from_screen("mycelium.warmth", 0.0)       # and back to the plain voices
+        self.advance(3.0)
+        back = {c[2] for c in self.engine.of("synth_on")}
+        self.assertIn("biome_myc_drone_lite", back)
 
     def test_every_param_sent_to_a_synth_is_in_the_engine_ranges(self):
         """0.10.4a2: the real engine raised KeyError 'warm' because the fake engine does not
@@ -510,6 +531,8 @@ class SoundTests(unittest.TestCase):
         from biome.engine.engine import AudioEngine
         from biome.instruments.mycelium import SPECIES
         self.s.set_from_screen("mycelium.warmth", 0.5)
+        for pid in ("hum", "mist_body", "haze", "grit"):             # 0.10.5 MY-T2
+            self.s.set_from_screen(f"mycelium.{pid}", 0.6)
         for grains in (0, 1):
             for i, name in enumerate(SPECIES):
                 if name != "spore":
@@ -525,13 +548,47 @@ class SoundTests(unittest.TestCase):
                 self.assertIn(key, ranges, f"{c[2]} is sent '{key}' but the engine has no range for it")
             AudioEngine._synth_args(AudioEngine, c[2], c[3])      # the real check, as the engine does it
 
+    def test_layers_default_to_zero_and_the_hum_budget_holds(self):
+        """0.10.5 MY-T2: Hum, Mist body, Haze and Grit start at 0; at most HUM_MAX organisms
+        carry a Hum layer; a Mist that starts while the computer is busy gets no second band."""
+        from biome.instruments.mycelium import SPECIES
+        from biome.instruments.mycelium_sound import HUM_MAX
+        for pid in ("hum", "mist_body", "haze", "grit"):
+            self.assertEqual(self.s.params.value(f"mycelium.{pid}"), 0.0)
+        self.assertEqual(self.m.LAYER_CONTROLS, ("mycelium.hum", "mycelium.mist_body",
+                                                 "mycelium.haze", "mycelium.grit"))
+        self.s.set_from_screen("mycelium.hum", 0.5)
+        self.s.set_from_screen("mycelium.mist_body", 0.5)
+        self.s.set_from_screen("mycelium.species", SPECIES.index("drone"))
+        for i in range(9):
+            self.tap(i % 8, 2 + i // 8 * 3)
+        self.advance(1.0)
+        voices = self.m.voices
+        self.assertEqual(len(voices.hum_on), HUM_MAX)
+        sent = [v["hum"] for _, v in voices.sent.values()]
+        self.assertEqual(sum(1 for h in sent if h > 0), HUM_MAX)
+        self.assertEqual(sum(1 for h in sent if h == 0), len(sent) - HUM_MAX)
+        # busy computer: a new Mist gets no second band, the old one keeps it
+        self.engine.dsp_avg = 70.0
+        self.s.set_from_screen("mycelium.species", SPECIES.index("mist"))
+        self.tap(7, 7)
+        self.advance(1.0)
+        mists = [oid for oid, o in self.m.eco.organisms.items() if SPECIES[o.species] == "mist"]
+        self.assertTrue(mists)
+        self.assertFalse(any(oid in voices.body_ok for oid in mists))
+        self.engine.dsp_avg = 0.0
+        self.s.set_from_screen("mycelium.species", SPECIES.index("mist"))
+        self.tap(6, 6)
+        self.advance(1.0)
+        self.assertEqual(len(voices.body_ok), 1)
+
     def test_each_organism_gets_a_synth_of_its_species(self):
         self.tap(0, 7)
         self.s.set_from_screen("mycelium.species", 2)
         self.tap(7, 0)
         self.advance(0.2)
         on = self.engine.of("synth_on")
-        self.assertEqual([c[2] for c in on], ["biome_myc_drone", "biome_myc_pluck"])
+        self.assertEqual([c[2] for c in on], ["biome_myc_drone_lite", "biome_myc_pluck"])
         left, right = on[0][3], on[1][3]
         self.assertLess(left["pan"], 0)
         self.assertGreater(right["pan"], 0)
@@ -778,7 +835,7 @@ class SoundTests(unittest.TestCase):
         defs = [c[2] for c in self.engine.of("synth_on")]
         self.assertEqual(defs.count("biome_myc_clock"), 1, "one clock for every Pulse")
         self.assertEqual(defs.count("biome_myc_pulse"), 2)
-        self.assertEqual(defs.count("biome_myc_bloom"), 1)
+        self.assertEqual(defs.count("biome_myc_bloom_lite"), 1)
         pulse = next(c for c in self.engine.of("synth_on") if c[2] == "biome_myc_pulse")
         self.assertEqual(pulse[3]["chaos"], 0.5, "Pulses bounce by default (Roy, 2D)")
         self.s.set_from_screen("mycelium.pulse_chaos", 0)

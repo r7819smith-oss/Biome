@@ -13,10 +13,12 @@
 // cluster beats slowly (about 1 Hz at most, whatever the note), a quiet low body (sub-octave
 // and a soft fifth below) sits under the top, and a soft low-pass and a 35 Hz high-pass
 // finish it. Smoothed over 2 s.
+// `hum` (0-1, 0.10.5 MY-T2; 0 = as before): a very quiet low undertone (an octave below, folded
+// under about 300 Hz, with a soft fifth above it) that breathes on a 10-40 s cycle.
 // Writes to the private mix bus only; clamped and smoothed.
 SynthDef(\biome_myc_bloom, { |out = 0, gate = 1, freq = 220, amp = 0.05, bright = 0.5,
-		pan = 0, rate = 0.3, motion = 0.3, attack = 4.0, release = 4.0, chord = 0.5, unfold = 0.5, warm = 0|
-	var f, b, speed, ratios, sig, env, m, wide, ch, open, glass, cluster, w, warmed, body;
+		pan = 0, rate = 0.3, motion = 0.3, attack = 4.0, release = 4.0, chord = 0.5, unfold = 0.5, warm = 0, hum = 0|
+	var f, b, speed, ratios, sig, env, m, wide, ch, open, glass, cluster, w, warmed, body, hm, hf, hmix;
 	ch = Lag.kr(chord.clip(0, 1), 2.0);
 	w = Lag.kr(warm.clip(0, 1), 2.0);
 	f = VarLag.kr(freq.clip(30, 2000), 2.0);
@@ -43,9 +45,15 @@ SynthDef(\biome_myc_bloom, { |out = 0, gate = 1, freq = 220, amp = 0.05, bright 
 		SinOsc.ar((f * ratios[i] * shimmer).clip(20, 16000), Rand(0, 2pi)) * swell * weight * ceiling / (i + 1).sqrt
 	});
 	sig = sig * 0.6;
+	hm = Lag.kr(hum.clip(0, 1), 2.0);
+	hf = (f * 0.5).max(30);
+	hf = hf * (2 ** ((hf / 300).max(1).log2.ceil.neg));      // folded below about 300 Hz
+	hmix = ((SinOsc.ar(hf, Rand(0, 2pi)) * 0.7)
+		+ (SinOsc.ar(hf * 1.5 * (1 + (LFNoise2.kr(0.05) * 0.002)), Rand(0, 2pi)) * 0.3))
+		* LFNoise2.kr(0.04).range(0.35, 1) * 0.16 * hm;
 	body = ((SinOsc.ar((f * 0.5).max(25), Rand(0, 2pi)) * 0.14) + (SinOsc.ar((f * 0.75).max(25), Rand(0, 2pi)) * 0.05))
 		* LFNoise2.kr(0.05).range(0.6, 1);
-	sig = (sig + (body * w)) / (1 + (w * 0.15));
+	sig = (sig + (body * w) + hmix) / (1 + (w * 0.15));
 	warmed = HPF.ar(LPF.ar(LPF.ar(sig, 5000), 5000), 35);
 	sig = XFade2.ar(sig, warmed, (w * 2) - 1);
 	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,

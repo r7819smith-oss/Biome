@@ -12,10 +12,12 @@
 // up) gives way to a soft octave, the beating partner beats at 0.5 Hz at most whatever the
 // note, a quiet detuned low hum sits under it, a slow 10-30 s swell is added, and a soft
 // low-pass and a 35 Hz high-pass finish it. Smoothed over 2 s.
+// `hum` (0-1, 0.10.5 MY-T2; 0 = as before): a very quiet low undertone (an octave below, folded
+// under about 300 Hz, with a soft fifth above it) that breathes on a 10-40 s cycle.
 SynthDef(\biome_myc_drone, { |out = 0, gate = 1, freq = 110, amp = 0.05, bright = 0.5,
 		pan = 0, rate = 0.5, motion = 0.3, attack = 2.0, release = 4.0,
-		shimmer = 0, sub = 0, wander = 0, warm = 0|
-	var f, b, partials, sig, env, drift, m, swell, sh, su, dr, glow, w, beat, slow, hum, warmed;
+		shimmer = 0, sub = 0, wander = 0, warm = 0, hum = 0|
+	var f, b, partials, sig, env, drift, m, swell, sh, su, dr, glow, w, beat, slow, wbody, hmix, hf, hm, warmed;
 	w = Lag.kr(warm.clip(0, 1), 2.0);
 	sh = Lag.kr(shimmer.clip(0, 1), 0.5);
 	su = Lag.kr(sub.clip(0, 1), 0.5);
@@ -38,9 +40,15 @@ SynthDef(\biome_myc_drone, { |out = 0, gate = 1, freq = 110, amp = 0.05, bright 
 		+ (SinOsc.ar((f * 4.006).clip(20, 16000), Rand(0, 2pi)) * 0.1 * (1 - w))
 		+ (SinOsc.ar((f * 2).clip(20, 16000), Rand(0, 2pi)) * 0.1 * w)) * sh * glow);
 	sig = sig + (SinOsc.ar((f * 0.5).max(25)) * su * 0.55);
-	hum = SinOsc.ar((f * 0.5 * (1 + (LFNoise2.kr(0.05) * 0.0015))).max(25), Rand(0, 2pi)) * 0.12 * w;
+	wbody = SinOsc.ar((f * 0.5 * (1 + (LFNoise2.kr(0.05) * 0.0015))).max(25), Rand(0, 2pi)) * 0.12 * w;
+	hm = Lag.kr(hum.clip(0, 1), 2.0);
+	hf = (f * 0.5).max(30);
+	hf = hf * (2 ** ((hf / 300).max(1).log2.ceil.neg));      // folded below about 300 Hz
+	hmix = ((SinOsc.ar(hf, Rand(0, 2pi)) * 0.7)
+		+ (SinOsc.ar(hf * 1.5 * (1 + (LFNoise2.kr(0.05) * 0.002)), Rand(0, 2pi)) * 0.3))
+		* LFNoise2.kr(0.04).range(0.35, 1) * 0.16 * hm;
 	slow = SinOsc.kr(1 / Rand(10, 30), Rand(0, 2pi)).range(1 - (w * 0.25), 1);
-	sig = (sig + hum) * (0.8 + (drift * 0.2)) * swell * slow * 0.5 / (1 + (sh * 0.25) + (su * 0.35) + (w * 0.1));
+	sig = (sig + wbody + hmix) * (0.8 + (drift * 0.2)) * swell * slow * 0.5 / (1 + (sh * 0.25) + (su * 0.35) + (w * 0.1));
 	warmed = HPF.ar(LPF.ar(LPF.ar(sig, 5000), 5000), 35);
 	sig = XFade2.ar(sig, warmed, (w * 2) - 1);
 	env = EnvGen.kr(Env.asr(attack.clip(0.05, 30), 1, release.clip(0.1, 10), [2, -3]), gate,

@@ -163,7 +163,7 @@ class Served(unittest.TestCase):
         s = json.loads(body)
         self.assertEqual(s["instrument_id"], "mycelium")
         labels = [g[0] for g in s["groups"]]
-        self.assertEqual(labels[:5], ["Main", "Field", "Moves", "Sound", "Strips"])
+        self.assertEqual(labels[:5], ["Main", "Field", "Moves", "Sound", "Layers"])
         ids = {p["id"] for p in s["params"]}
         self.assertIn("master.volume", ids)
         self.assertNotIn("input.dry", ids, "monitoring stays on the System page")

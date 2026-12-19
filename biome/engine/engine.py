@@ -344,7 +344,10 @@ class AudioEngine:
                                                     buf=(100, 899))
     # MYCELIUM Warmth (0.10.4): only on the three voices it softens (0.10.4a1 forgot this entry)
     for _name in ("biome_myc_drone", "biome_myc_mist", "biome_myc_bloom"):
-        INSTRUMENT_SYNTHS[_name] = dict(INSTRUMENT_SYNTHS[_name], warm=(0.0, 1.0))
+        INSTRUMENT_SYNTHS[_name] = dict(INSTRUMENT_SYNTHS[_name], warm=(0.0, 1.0), hum=(0.0, 1.0))
+    # MYCELIUM Mist body, Haze and Grit (0.10.5 MY-T2): only on Mist
+    INSTRUMENT_SYNTHS["biome_myc_mist"] = dict(INSTRUMENT_SYNTHS["biome_myc_mist"],
+                                               mbody=(0.0, 1.0), haze=(0.0, 1.0), grit=(0.0, 1.0))
     # Each voice's own sound controls (0.4.2, Roy's choice): all 0-1.
     for _name, _keys in {"drone": ("shimmer", "sub", "wander"), "mist": ("air", "focus"),
                          "pluck": ("ring", "body", "echo"), "pulse": ("gate_len", "swing", "accent"),
@@ -353,6 +356,13 @@ class AudioEngine:
                          "resonator": ("ring", "metal", "damping")}.items():
         INSTRUMENT_SYNTHS[f"biome_myc_{_name}"] = dict(INSTRUMENT_SYNTHS[f"biome_myc_{_name}"],
                                                        **{k: (0.0, 1.0) for k in _keys})
+    # 0.10.5a2: the plain "lite" voices (as before Warmth and the Layers): no such settings
+    for _name in ("drone", "mist", "bloom"):
+        _full = INSTRUMENT_SYNTHS[f"biome_myc_{_name}"]
+        INSTRUMENT_SYNTHS[f"biome_myc_{_name}_warm"] = {
+            k: v for k, v in _full.items() if k not in ("hum", "mbody", "haze", "grit")}
+        INSTRUMENT_SYNTHS[f"biome_myc_{_name}_lite"] = {
+            k: v for k, v in _full.items() if k not in ("warm", "hum", "mbody", "haze", "grit")}
     # SEDIMENT's playing layers (SD-B): grains of the memory buffers (97 right, 98 left)
     # or of a fossil's pair (SD-C, 80-95). `dir` -1 plays backwards (Reverse).
     INSTRUMENT_SYNTHS["biome_sed_layer"] = {

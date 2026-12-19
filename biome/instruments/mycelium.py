@@ -222,6 +222,11 @@ class Mycelium(Instrument):
             # Warmth (0.10.4 MY-T1, Roy's tone principle): softens Bloom, Drone and Mist;
             # 0 is exactly the earlier sound.
             Parameter("mycelium.warmth", "Warmth", 0.0, 1.0, 0.0),
+            # Layers (0.10.5 MY-T2): all 0 = the earlier sound.
+            Parameter("mycelium.hum", "Hum", 0.0, 1.0, 0.0),
+            Parameter("mycelium.mist_body", "Mist body", 0.0, 1.0, 0.0),
+            Parameter("mycelium.haze", "Haze", 0.0, 1.0, 0.0),
+            Parameter("mycelium.grit", "Grit", 0.0, 1.0, 0.0),
             # Interactions (2C)
             Parameter("mycelium.spread", "Spread", 0.0, 1.0, 0.7),
             Parameter("mycelium.mutation", "Mutation", 0.0, 1.0, 0.3),
@@ -544,6 +549,7 @@ class Mycelium(Instrument):
     FIELD_CONTROLS = ("mycelium.growth", "mycelium.population", "mycelium.lifespan",
                       "mycelium.spread", "mycelium.mutation", "mycelium.resources",
                       "mycelium.harmony", "mycelium.buildup")
+    LAYER_CONTROLS = ("mycelium.hum", "mycelium.mist_body", "mycelium.haze", "mycelium.grit")
     MOVES_CONTROLS = ("mycelium.movement", "mycelium.movement_on", "mycelium.contest",
                       "mycelium.contest_on")
     SOUND_CONTROLS = ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.tempo", "fx.delay",
@@ -551,12 +557,12 @@ class Mycelium(Instrument):
                       "master.volume")
 
     def control_groups(self) -> tuple:
-        """Field, Moves (movement and contest), Sound, Strips (and the species to plant),
+        """Field, Moves (movement and contest), Sound, Layers (Hum, Mist body, Haze, Grit), Strips (and the species to plant),
         then one tab per species in its colour: level, its own
         knob, tone, octave and the Sound switch, plus the grain controls only while it
         plays grains."""
         groups = [("Field", None, self.FIELD_CONTROLS), ("Moves", None, self.MOVES_CONTROLS),
-                  ("Sound", None, self.SOUND_CONTROLS),
+                  ("Sound", None, self.SOUND_CONTROLS), ("Layers", None, self.LAYER_CONTROLS),
                   ("Strips", None, ("mycelium.species",) +
                    tuple(f"mycelium.strip_{k + 1}" for k in range(STRIPS)))]
         for i, (s, n) in enumerate(zip(SPECIES, SPECIES_NAMES)):
@@ -731,7 +737,8 @@ class Mycelium(Instrument):
             if not self.needs_sound(species):        # freed once its grains have faded
                 self.sounds[species].let_go()
             self.log(f"{SPECIES_NAMES[species]}: {'grains of ' + self.sounds[species].rel if on else 'synth'}")
-        if pid in ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.pluck_density",
+        if pid in ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.hum", "mycelium.mist_body",
+                   "mycelium.haze", "mycelium.grit", "mycelium.pluck_density",
                    "mycelium.tempo", "mycelium.pulse_chaos") or \
                 pid.startswith(self.PER_SPECIES):
             self._resend = True
