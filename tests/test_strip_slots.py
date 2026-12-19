@@ -93,6 +93,26 @@ class StripSlotTests(unittest.TestCase):
         self.press(LCX, "page_down")                         # without Shift: presets
         self.assertEqual(self.steps, [1])
 
+    def test_hold_a_species_button_and_press_the_arrows_to_step_its_strip(self):
+        """0.10.7a2 (Roy): on the Launchpad, hold a species button and press up or down."""
+        self.press(LPP, "track_select_2")                     # hold strip 2's species button (Mist)
+        self.press(LPP, "left_1")                             # up: the next species (Pluck)
+        self.assertEqual(self.strips(), [DRONE, PLUCK, MIST, PULSE, BLOOM], "swapped, none doubled")
+        self.press(LPP, "left_1")                             # still held: Pluck -> Pulse
+        self.assertEqual(self.strips(), [DRONE, PULSE, MIST, PLUCK, BLOOM])
+        self.press(LPP, "left_2")                             # down: back to Pluck
+        self.assertEqual(self.strips(), [DRONE, PLUCK, MIST, PULSE, BLOOM])
+        self.assertEqual(int(self.s.params.value("mycelium.species")), PLUCK, "pads plant it")
+        self.assertEqual(sorted(self.strips()), sorted(set(self.strips())))
+        self.press(LPP, "track_select_2", pressed=False)
+        self.press(LPP, "left_1")                             # not held: the arrows do their usual job
+        self.assertEqual(self.strips(), [DRONE, PLUCK, MIST, PULSE, BLOOM])
+        # the species wraps round the whole list, the strip holding strip 1's species swaps
+        self.press(LPP, "track_select_1")
+        self.press(LPP, "left_2")                             # Drone down: wraps to the last species
+        self.assertEqual(self.strips()[0], 7)
+        self.assertEqual(len(set(self.strips())), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

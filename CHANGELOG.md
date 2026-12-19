@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.7a2
+- **MYCELIUM: step a strip's voice type from the Launchpad (Roy).** Hold a species button (the row under the grid, buttons 1 to 5) and press the Launchpad's **up** or **down** arrow (left column, the top two buttons, `nav_up` and `nav_down`; the Launchpad X's up and down arrows work the same way): that strip steps to the next or previous of the eight species, and the strip that had that species takes the old one, so none is ever doubled (the same swap as hold-and-seed). **Up = next species in the list, down = previous**; it wraps round. Keep holding the button to keep stepping. The pads then plant that species. Strips are saved in presets already. Without a species button held the arrows do what they did before.
+- Hints updated: the Launchpad controls text on the MYCELIUM screen, the mapping note, and the manual source (Strip slots section; the PDF is rebuilt later).
+- Tests: test_strip_slots (stepping up and down, swap, wrap, pads plant it, arrows free when not held).
+
 ## 0.10.7a1
 - **MYCELIUM stage 3a (MY-T3a; Roy approved 2026-12-19): grain shape, Hold, Drift, Pair.** Four new settings on the Layers tab of the MYCELIUM Controls page, all off by default (the earlier grain sound). They act on every voice that plays grains (Spore cloud and any species set to Grains); this is global rather than per voice because per-voice controls would overfill the species tabs (small decision, easy to change):
   - **Grain shape** (0 to 1): longer, softer grains, up to 2.5 times as long; the level stays even.

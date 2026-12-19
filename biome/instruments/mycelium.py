@@ -262,7 +262,8 @@ class Mycelium(Instrument):
         return ("Launchpad pads: press an empty pad to plant an organism, press one to "
                 "select it, hold to remove it, pressure feeds it. Shift + pad freezes it. "
                 "The row under the grid chooses the species of strips 1-5 (hold one and "
-                "press a strip's seed button to put that species on that strip); button 6 "
+                "press a strip's seed button to put that species on that strip, or press the "
+                "up or down arrow to step that strip through the species); button 6 "
                 "fades the whole field. Bottom row: seed each strip's species. Left column: "
                 "Clear + pad removes, Duplicate + pad copies, Quantise steps the scale "
                 "(Shift: key), Fixed Length thins out, Play pauses, Record records. Launch "
@@ -702,8 +703,16 @@ class Mycelium(Instrument):
 
     def intercept_shared(self, action: str) -> bool:
         """Launch Control Shift + page up/down: step the species on the strip touched
-        last (Roy's choice, 2026-12-02)."""
+        last (Roy's choice, 2026-12-02). Launchpad (0.10.7a2, Roy): hold a species button (row
+        under the grid) and press the up or down arrow to step that strip's species: up goes to
+        the next species in the list, down to the previous; the species is swapped with the
+        strip that had it, so none is ever doubled."""
         self._used_with_shift()
+        if action in ("nav_up", "nav_down") and self._species_held:
+            k = self._species_held[-1]
+            self.set_strip(k, (self.strips[k] + (1 if action == "nav_up" else -1)) % len(SPECIES))
+            self.host.set_from_screen("mycelium.species", self.strips[k])   # pads plant it too
+            return True
         if self.shift and action in ("preset_next", "preset_previous"):
             k = self._last_strip
             step = 1 if action == "preset_next" else -1
