@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.13a1
+- **Gig watch (Roy, 2026-12-19, gig readiness review).** `macmini.sh watch` (or `~/BIOME/bin/biomectl.sh watch` in a Terminal on the mini) starts BIOME if it is not running and starts it again within about 3 s if it ends by any means (crash, kill, window closed). Ctrl-C ends the watch and leaves BIOME playing. `stop` and `stop --force` end the watch too (they write `~/BIOME/run/stop-requested`; `restart`/`start` clear it, and the watch waits 20 s for that). After 5 endings in 2 minutes it waits 30 s between tries. A left-over scsynth is cleared first. Only one watch at a time. Log: `~/BIOME/logs/watch.log`. No auto-start at login, no kiosk, nothing runs unless started. Shell scripts only, no BIOME code changed (version bump only). Does not detect a frozen but running BIOME.
+- Tested with a stand-in BIOME (cloud): starts it, restarts after kill -9, refuses a second watch, ends on stop. Not tried on the mini.
+
 ## 0.10.12a1 (was 0.10.10a3 before the merge with the Line in fix 0.10.11a1)
 - **ORBITAL OR-I3: links, scenes, restore, player guide (Roy: "do last stage", 2026-12-19).** Python only, no extra DSP. Version bumped past the Line in fix that is also labelled 0.10.10a2 on main.
   - **Links:** a soft spring between two objects (resting length = their distance when linked, 1 to 3.5 pads; strength 0.6, light damping, pull capped at 1 pad/s^2, speed eased above 4 pads/s; the lighter object moves more; locked objects stay on their circle). At most 4. Launchpad Pro: Shift + one object, then another (again to unlink; the same one twice cancels). Screen and iPad: a Link chip, then two objects. A line is drawn between linked objects. A link goes when either object goes. A ripple goes to a linked object before the nearest one.

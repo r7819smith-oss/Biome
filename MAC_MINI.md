@@ -196,7 +196,7 @@ No password or private key is stored in this repository or in the scripts.
 
 ## Not done yet (on purpose)
 
-No automatic start at login, no kiosk mode and no crash restart: these wait until
+No automatic start at login and no kiosk mode (a crash restart now exists only as the Terminal `macmini.sh watch`, 0.10.13a1, which you start and stop yourself): these wait until
 MYCELIUM has been played and approved on the mini (Roy, 2026-12-03). When they come,
 they belong in `deploy/macmini/` too (a launchd agent in the desktop session), not in
 BIOME's core.

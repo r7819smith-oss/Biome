@@ -1,5 +1,25 @@
 # TESTING
 
+## 0.10.13a1: gig watch (not tested on the mini)
+
+Deploy (each line separately, on the MacBook, `cd ~/Biome` first):
+
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-ydppgx
+
+    deploy/macmini/macmini.sh stop --force
+
+    deploy/macmini/macmini.sh restart
+
+Check the System page says 0.10.13a1.
+
+1. In Terminal on the MacBook: `deploy/macmini/macmini.sh watch`. It says "Watch started" (BIOME is already running, so nothing else).
+2. On the mini, quit BIOME with `pkill -f "python -m biome"` in a second Terminal. Within about 5 s the watch window says "starting it" and BIOME's window comes back with sound.
+3. Press the All off hold panic once: unaffected by the watch.
+4. Ctrl-C in the watch window: it says "Watch ended" and BIOME keeps playing.
+5. Start the watch again, then `deploy/macmini/macmini.sh stop`: BIOME stops and the watch says it ends (within 20 s).
+6. 2 hour soak: stop BIOME, then `deploy/macmini/macmini.sh soak 120 --window --scenes`, then `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`.
+7. 10 minute drill (see /mnt/project-files/gig/gig-readiness.md): UMC22 unplug and replug, Launchpad unplug and replug, `pkill scsynth`, panic hold, iPad Wi-Fi off and on. Note what the top bar says each time.
+
 ## 0.10.11a1: Shift + Fixed Length on the Instruments page (not tested on the mini)
 1. PRISM at the front, Line in off (headphones). Open the Instruments page, hold Shift (Launchpad Pro, top left) and press Fixed Length (left_6): Line in switches on. Again: off. The Instrument source does not change. Pass: [ ]
 2. Same with the page closed. Pass: [ ]
