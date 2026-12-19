@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.5a2
+- **Lighter MYCELIUM synths (Roy's diagnostics for 0.10.5a1: 3 DSP peaks over 100%, worst 106%, five instruments).** I found that the new Warmth and Layers filters and oscillators ran even when the settings were 0, so the layer budget saved no DSP. Drone, Mist and Bloom now have **three voices** and each organism uses the cheapest one that fits: **plain** (`_lite`, exactly the pre-Warmth voice) while Warmth and all four Layers are 0; **warm** (`_warm`, the 0.10.4a2 voice) while Warmth is up and the Layers are 0; **full** while any of Hum, Mist body, Haze or Grit is up. Turning a setting up or down fades the old voice out and the new one in over about a second (the same crossfade as the Sound switch). The sound at each setting is unchanged.
+- Offline timing (my own check: 24 voices rendered on a real scsynth, seconds; mini numbers will differ): Mist plain 0.81, warm 1.05, full 2.05; Drone 0.70, 1.05, 1.27; Bloom 0.68, 1.4, 1.6. The plain voices match the original pre-Warmth cost.
+- Tests: the voice-name tests use the plain voices; the Warmth test now covers plain, warm and full, the swaps and the return to plain.
+
 ## 0.10.5a1
 - **MYCELIUM stage 2 (MY-T2; Roy approved 2026-12-19): Hum layers and Mist body.** Four new settings on a new **Layers** tab of the MYCELIUM Controls page (all default 0 = exactly the 0.10.4a2 sound, in all seven factory presets):
   - **Hum:** a very quiet low undertone (an octave below, folded under about 300 Hz, with a soft fifth above it) under Drone, Bloom and Mist organisms, breathing on a slow 10 to 40 s cycle.
