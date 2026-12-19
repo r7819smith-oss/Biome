@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.10.9a1
+- **RESONANCE RS-K1: kits, row levels and mutes, Kit tone (Roy approved 2026-12-19; proposal depth/resonance-rhythm-v2.md).** In Rhythm mode the four rows of the sculpture now take their sound from a **kit**:
+  - **Classic** (default; exactly the earlier sound), **Wood**, **Soft glass**, **Skins**, **Sub**. All five reuse the existing modal synth, so there is no new SynthDef and no new DSP; the new kits use no metal, hardness at most 0.5, and the Sub kit never goes below 35 Hz.
+  - **Kit row 1 to 4 level** and **mute** (screen, iPad, presets and scenes carry them; a mute only counts in Rhythm mode).
+  - **Kit tone** (Soft to Normal, default Normal = the kit as written): Soft makes the strike duller, takes away the noise tick and limits the upper modes. It only ever takes top end away.
+  - Controls: Launchpad Pro MK3, Shift + the row under the grid pad 5 or 6 steps the kit back or forward, and Shift + Duplicate steps it forward. Launch Control XL: strip 7 top knob = Kit tone; upper buttons 1 to 4 mute the four kit rows (Rhythm mode). **A change from the proposal:** it put Kit tone on strip 5 bottom, but the sparse layout keeps that row dark, so it is on strip 7 top (free). The Launchpad X has no RESONANCE buttons, so kits there are chosen on the screen or iPad.
+- Tests: Classic equals the old table, every kit is valid and soft, a new kit changes the voicing, Sub floor, row level and mute, Soft tone only takes away, Launchpad Shift pads, and the shipped Launch Control mapping.
+- The kit numbers are first guesses; how they sound is Roy's to judge. Not tested on the mini.
+
 ## 0.10.8a1
 - **MYCELIUM stage 3b (MY-T3b; Roy approved 2026-12-19): Shared bloom and Texture.** Two new settings at the end of the Layers tab, both 0 by default (the earlier sound):
   - **Shared bloom** (0 to 1): a faint common wash under each cluster of **3 or more touching organisms** (the same neighbouring cells the ecosystem uses): a low hum (the cluster's average pitch, folded under 220 Hz, with a soft fifth and octave) and a soft wide band of mist above it, swelling on its own 20 to 40 s cycles, drifting slowly across the stereo field. Level follows the setting and the cluster's average energy. **At most 2 washes**, none start while the DSP average is above 50%, a wash follows its cluster as it grows or shrinks, and it fades in and out over 8 s. At 0 there is no wash voice at all.

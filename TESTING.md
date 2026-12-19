@@ -14,6 +14,21 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.9a1: RESONANCE kits, RS-K1 (not tested on the mini)
+Rhythm mode, with the Controls page's Rhythm tab (or the Launchpad Pro: Shift + row-under-grid pads 5 and 6). Classic should sound exactly like 0.10.8a1.
+1. Step through **Wood, Soft glass, Skins, Sub** and play each row of pads, then record a short loop and listen to it in each kit. Are they warm, soft and distinct? Is **Classic** unchanged?
+2. Listen for any shrill moment, any click that is too sharp, any whine, and any rumble in Sub that is more felt than heard.
+3. **Kit tone** (Launch Control strip 7 top knob, or the screen): Soft should be duller and quieter at the top. Normal is the kit as written.
+4. **Kit row levels** and **mutes** (Launch Control upper buttons 1 to 4 in Rhythm mode; the levels on the screen). A muted row should be silent both live and in the loop.
+5. Save a scene or preset with a kit, change the kit, and recall: the kit should come back.
+6. DSP: should be what RESONANCE costs now (about 4%); check your five-instrument scene.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-0myr99`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.9a1.
+
 ## 0.10.8a1: MYCELIUM Shared bloom and Texture (not tested on the mini)
 Both are at the end of the **Layers** tab on the MYCELIUM Controls page and start at 0, which should sound exactly like 0.10.7a2.
 1. Plant 8 or more organisms with some touching. Raise **Shared bloom** to about 0.4 to 0.7: a faint warm wash should fade in under each cluster over several seconds (at most two). Is it one soft place, or too much wash? Break a cluster up (remove a pad) and it should fade away; set to 0 and it all fades out.

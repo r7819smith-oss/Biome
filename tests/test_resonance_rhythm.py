@@ -494,3 +494,108 @@ class FactoryPresetTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KitTests(Base):
+    """RS-K1: kits, row levels and mutes, Tone. Fake engine; how they sound is judged by ear."""
+
+    def setUp(self):
+        super().setUp()
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+        self.run_for(0.1)
+
+    def strike_row(self, y):
+        self.press(0, y)
+        self.run_for(0.1)
+        return self.strikes()[-1][3]
+
+    def test_classic_is_the_default_and_matches_the_old_table(self):
+        from biome.instruments.resonance import KITS
+        self.assertEqual(KITS[0][2], KIT)
+        self.assertEqual(int(self.s.params.value("resonance.kit")), 0)
+        self.assertEqual(self.r.kit(0), KIT[0])
+
+    def test_every_kit_is_four_rows_of_valid_voices(self):
+        from biome.instruments.resonance import KITS
+        for name, names, rows in KITS:
+            self.assertEqual((len(names), len(rows)), (4, 4), name)
+            for material, pitch, ring, damping, hard, noise in rows:
+                self.assertIn(material, range(6))
+                self.assertTrue(0.1 <= pitch <= 2.0 and 0 < ring <= 1 and 0 <= damping <= 1, name)
+                self.assertTrue(0 <= hard <= 1 and 0 <= noise <= 1, name)
+                if name != "Classic":
+                    self.assertLessEqual(hard, 0.5, "the new kits stay soft")
+                    self.assertNotEqual(material, 2, "and use no metal")
+
+    def test_a_new_kit_changes_the_voicing(self):
+        classic = self.strike_row(7)
+        self.s.params["resonance.kit"].set(1)
+        wood = self.strike_row(7)
+        self.assertEqual(wood["material"], 0)
+        self.assertNotEqual(classic["material"], wood["material"])
+        self.assertLess(wood["hard"], classic["hard"])
+
+    def test_sub_never_goes_below_its_floor(self):
+        self.s.params["resonance.kit"].set(4)
+        self.assertGreaterEqual(self.strike_row(7)["freq"], 35.0)
+
+    def test_row_level_scales_and_zero_is_silent(self):
+        full = self.strike_row(7)["amp"]
+        self.s.params["resonance.voice_4"].set(0.5)
+        self.assertAlmostEqual(self.strike_row(7)["amp"], full * 0.5, places=6)
+        self.s.params["resonance.voice_4"].set(0.0)
+        n = len(self.strikes())
+        self.press(0, 7)
+        self.assertEqual(len(self.strikes()), n)
+
+    def test_row_mute_silences_only_that_row_and_only_in_rhythm_mode(self):
+        self.s.params["resonance.voice_mute_4"].set(1)
+        n = len(self.strikes())
+        self.press(0, 7)
+        self.assertEqual(len(self.strikes()), n, "bottom row muted")
+        self.press(0, 0)
+        self.assertEqual(len(self.strikes()), n + 1, "top row still sounds")
+        self.s.params["resonance.rhythm"].set(0)
+        self.r.parameter_changed("resonance.rhythm")
+        self.press(0, 7)
+        self.assertEqual(len(self.strikes()), n + 2, "outside Rhythm mode the mute is ignored")
+
+    def test_soft_tone_only_takes_away_top_end(self):
+        self.s.params["resonance.kit"].set(1)
+        normal = self.strike_row(0)
+        self.s.params["resonance.kit_tone"].set(0.0)
+        soft = self.strike_row(0)
+        self.assertLess(soft["hard"], normal["hard"])
+        self.assertLess(soft["noise"], normal["noise"])
+        self.assertLessEqual(soft["bright"], 0.5)
+        self.assertEqual(soft["freq"], normal["freq"])
+
+    def test_launchpad_shift_pads_step_the_kit(self):
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LPP, "press", "track_select_6", 127))
+        self.s.handle(ev(LPP, "release", "track_select_6", 0))
+        self.assertEqual(int(self.s.params.value("resonance.kit")), 1)
+        self.s.handle(ev(LPP, "press", "track_select_5", 127))
+        self.s.handle(ev(LPP, "release", "track_select_5", 0))
+        self.s.handle(ev(LPP, "press", "track_select_5", 127))
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(int(self.s.params.value("resonance.kit")), 4, "wraps round backwards")
+        self.assertEqual(self.s.params.value("resonance.development"), 0.0, "Shift pads do not change Development")
+
+    def test_launch_control_upper_buttons_mute_kit_rows(self):
+        """The shipped (sparse) mapping, not the legacy one the other tests use."""
+        from biome.core.session import load_mapping
+        from biome.core.parameters import build_parameters
+        from biome.core.session import PlaySession
+        s = PlaySession(self.engine, self.midi, build_parameters(Resonance, -18.0),
+                        load_mapping("resonance"), Resonance, clock=lambda: self.now, log=self.logged.append)
+        s.params["resonance.rhythm"].set(1)
+        s.tick()
+        s.handle(ev(LCX, "press", "button_upper", 127, 1))
+        self.assertEqual(int(s.params.value("resonance.voice_mute_2")), 1)
+        s.handle(ev(LCX, "press", "button_upper", 127, 1))
+        self.assertEqual(int(s.params.value("resonance.voice_mute_2")), 0)
+        enc = {(a["row"], a["strip"]): a["parameter"] for a in s.mapping["encoders"]["assign"]
+               if a["device"] == LCX}
+        self.assertEqual(enc[(1, 7)], "resonance.kit_tone")

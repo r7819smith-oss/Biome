@@ -42,3 +42,6 @@ Factory presets: Glass garden, Dry wood, Bowed metal, Stone hall, Strings and be
 ## With other instruments
 
 Hold Shift while picking another instrument and RESONANCE keeps playing behind it (and the other way round). The background has its own level (Shift + fader 8). Clear in the front instrument does not stop the background; All off (Launch Control lower 7), the stop-background control on the home screen, or recalling a scene does.
+
+## Kits (0.10.9a1)
+In Rhythm mode the four rows of the sculpture are a kit. **Classic** is the original Ticks, Snaps, Blocks and Kicks. **Wood**, **Soft glass**, **Skins** and **Sub** are warmer and softer. Step the kit with Shift + the row-under-grid pads 5 and 6 on the Launchpad Pro, or on the Controls page. **Kit tone** (Launch Control strip 7, top knob) goes from Soft to Normal; Soft takes top end away. Launch Control upper buttons 1 to 4 mute the four rows; their levels are on the Controls page.
