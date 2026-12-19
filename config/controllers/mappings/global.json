@@ -363,7 +363,7 @@
     ]
   },
   "mixer_page": {
-    "_note": "0.10.6a2 (Roy): on the Instruments (mixer) page the Launch Control faders are the instrument levels, so its knobs control BIOME's global settings instead of the last instrument. Strip 1 top Input gain, middle Dry monitoring; strips 6 and 7 the effects as in every instrument (strip 6 middle Delay feedback, bottom Delay time; strip 7 bottom Reverb size); strip 8 top Master volume, middle Background level, bottom Swap fade. All other knobs do nothing on that page.",
+    "_note": "0.10.6a2 (Roy): on the Instruments (mixer) page the Launch Control faders are the instrument levels, so its knobs control BIOME's global settings instead of the last instrument. Strip 1 top Input gain, middle Dry monitoring; strip 2 top Tempo, middle Key, bottom Scale (0.10.6a3: set on every playing instrument that has them); strips 6 and 7 the effects as in every instrument (strip 6 middle Delay feedback, bottom Delay time; strip 7 bottom Reverb size); strip 8 top Master volume, middle Background level, bottom Swap fade. All other knobs do nothing on that page.",
     "encoders": {
       "assign": [
         {
@@ -448,6 +448,39 @@
           "row": 3,
           "strip": 8,
           "parameter": "bed.fade",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 1,
+          "strip": 2,
+          "parameter": "global.tempo",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 2,
+          "strip": 2,
+          "parameter": "global.key",
+          "colour": [
+            60,
+            60,
+            90
+          ]
+        },
+        {
+          "device": "Launch Control XL 3",
+          "row": 3,
+          "strip": 2,
+          "parameter": "global.scale",
           "colour": [
             60,
             60,

@@ -14,6 +14,17 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.6a3: Tempo, Key and Scale on the Instruments page (not tested on the mini)
+1. Play two instruments that have a key (for example MYCELIUM front, ORBITAL in the background). Open the Instruments page. Strip 2 top knob: Tempo, middle: Key, bottom: Scale. Turn each; the log says what changed and in which instruments, and both instruments follow. Pass: [ ]
+2. SEDIMENT or PRISM playing with MYCELIUM: the Tempo knob moves both; Key and Scale move only MYCELIUM. Pass: [ ]
+3. An instrument that is not playing keeps its own values. Pass: [ ]
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a3.
+
 ## 0.10.6a2: three fixes after the sparse layout (not tested on the mini)
 1. PRISM: strip 6 middle knob is Delay feedback, bottom Delay time; strip 7 bottom Reverb size. Pass: [ ]
 2. Open the Instruments (mixer) page on the Launchpad. Faders 1-8 still set each instrument's level. Turn: strip 1 top (Input gain), strip 1 middle (Dry monitoring), strip 8 top (Master volume), middle (Background level), bottom (Swap fade), strip 6 and 7 effect knobs. They change the global setting, nothing in the last instrument moves, and the other knobs are dark and do nothing. Close the page: the knobs are the instrument's again. Pass: [ ]  Notes: ____

@@ -189,9 +189,27 @@ class MixerPageKnobTests(unittest.TestCase):
         got = {(a["row"], a["strip"]): a["parameter"] for a in m}
         self.assertEqual(got, {(1, 1): "input.gain", (2, 1): "input.dry", (2, 6): "fx.delay_feedback",
                                (3, 6): "fx.delay_time", (3, 7): "fx.reverb_size", (1, 8): "master.volume",
-                               (2, 8): "bed.level", (3, 8): "bed.fade"})
+                               (2, 8): "bed.level", (3, 8): "bed.fade",
+                               (1, 2): "global.tempo", (2, 2): "global.key", (3, 2): "global.scale"})
         for pid in got.values():
-            self.assertIn(pid, self.s.params.ids())
+            if not pid.startswith("global."):
+                self.assertIn(pid, self.s.params.ids())
+
+    def test_tempo_key_and_scale_knobs_reach_the_playing_instrument(self):
+        reg = self.s.params
+        self.s.open_selector(True)
+        tempo, key, scale = reg.value("orbital.tempo"), reg.value("orbital.key"), reg.value("orbital.scale")
+        self.turn(1, 2, 4)
+        self.assertEqual(reg.value("orbital.tempo"), tempo + 4)
+        for _ in range(3):
+            self.turn(2, 2, 4)                            # key: a step every 6 ticks
+        self.assertEqual(reg.value("orbital.key"), (key + 2) % 12)
+        self.turn(3, 2, -4)
+        self.turn(3, 2, -4)
+        self.assertEqual(reg.value("orbital.scale"), (scale - 1) % 4, "the scale wraps round")
+        self.s.open_selector(False)
+        self.turn(1, 2)                                   # off the page strip 2 is the family's Mass
+        self.assertEqual(reg.value("orbital.tempo"), tempo + 4)
 
 
 class PrismButtonTests(unittest.TestCase):

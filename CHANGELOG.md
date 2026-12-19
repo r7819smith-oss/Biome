@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.6a3
+- **Tempo, Key and Scale knobs on the Instruments page** (Roy): strip 2 top Tempo, middle Key, bottom Scale. They set the value in every playing instrument that has it (front, background and extras), all landing on the same value (the front instrument's value is the starting point). Tempo moves 1 bpm a tick; Key and Scale one step every 6 ticks, wrapping round. Tempo is in MYCELIUM (Pulse), SEDIMENT, ORBITAL, RESONANCE and PRISM (Pulse); Key and Scale in MYCELIUM, ORBITAL and RESONANCE. An instrument that is not playing keeps its own values. The true global setting (instruments always following one value) is a proposal waiting for Roy: /mnt/project-files/lcxl/global-music-proposal.md.
+- Tests: tempo, key and scale knobs (tests/test_lcxl_sparse.py).
+
 ## 0.10.6a2
 Roy's notes from the 0.10.6a1 mini test (it passed):
 - **PRISM Delay feedback is back** on strip 6 middle, with Delay time on strip 6 bottom and Reverb size on strip 7 bottom: the same places as in every other instrument.
