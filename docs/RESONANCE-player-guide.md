@@ -45,3 +45,6 @@ Hold Shift while picking another instrument and RESONANCE keeps playing behind i
 
 ## Kits (0.10.9a1)
 In Rhythm mode the four rows of the sculpture are a kit. **Classic** is the original Ticks, Snaps, Blocks and Kicks. **Wood**, **Soft glass**, **Skins** and **Sub** are warmer and softer. Step the kit with Shift + the row-under-grid pads 5 and 6 on the Launchpad Pro, or on the Controls page. **Kit tone** (Launch Control strip 7, top knob) goes from Soft to Normal; Soft takes top end away. Launch Control upper buttons 1 to 4 mute the four rows; their levels are on the Controls page.
+
+## Patterns (0.10.9a3)
+Rhythm mode holds four loops, A to D. On the Launchpad Pro hold Shift and press the row under the grid: pads 1 to 4 choose A to D (the change waits for the bar line, and the pad blinks until then), pad 7 makes a **Variation** in the next slot, pad 8 **copies** the pattern to the next slot. Launch Control upper buttons 5 to 8 also choose A to D. A Variation moves a few hits one sixteenth, drops the odd one and adds a quiet ghost hit or two, but never strays far from the pattern it began from. Clear clears only the pattern playing. Patterns are saved in scenes.

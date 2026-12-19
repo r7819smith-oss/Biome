@@ -670,6 +670,8 @@ function sculptChips(v, box) {
   if (rh[0] && rh.length > 6) list.push(["Quantise " + rh[6], "loop_quantise", false],
     ["Length " + rh[5] + (rh[5] > 1 ? " bars" : " bar"), "loop_length", false], ["Double loop", "loop_duplicate", false]);
   if (rh[0] && rh.length > 7) list.push(["Develop " + Math.round(rh[7] * 100) + "% (reset)", "develop_reset", rh[7] > 0]);
+  if (rh[0] && rh.length > 9) list.push(["Pattern " + rh[8] + (rh[9] ? " > " + rh[9] : ""), "pattern_next", !!rh[9]],
+    ["Variation", "pattern_variation", false], ["Copy to next", "pattern_copy", false]);
   const key = "resonance|" + list.map(([l, , on]) => `${l}${on ? 1 : 0}`).join("|");
   box.classList.remove("hidden"); $("info").classList.remove("hidden");
   if (box.dataset.key === key) return;

@@ -14,6 +14,15 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.9a3: RESONANCE patterns, RS-K2 (not tested on the mini; includes 0.10.9a2 and 0.10.9a1 below)
+Rhythm mode. Record a loop (pattern A), then:
+1. **Copy to next** (Launchpad Pro: Shift + row pad 8; or the Copy chip). Record or change B (Shift + pad 2, wait for the bar line, then Record to overdub, or Clear to start it empty). Switch A and B with Shift + pads 1 and 2 (or Launch Control upper 5 to 8). Does it always change **exactly on the bar line**, never off the beat? Do the pads blink while waiting?
+2. **Variation** (Shift + pad 7): it should arrive in the next slot at the bar line and sound like a relative of the loop, a little loosened. Press it several times in a row, moving through B, C, D: does it stay recognisably the same loop, never erratic?
+3. Switch while Development, Ratchet and Rain are up. Switch to an empty pattern: silence, clock still on, then back.
+4. Save a scene with two patterns filled, change them, recall: both patterns should come back.
+5. DSP should be unchanged (Python only).
+Deploy lines are under 0.10.9a1 below; the release name should say 0.10.9a3.
+
 ## 0.10.9a2: RESONANCE kits louder (not tested on the mini; includes 0.10.9a1 below)
 Kits were quiet at max. Rhythm mode kits now have an output gain (Classic +4.6 dB, Wood, Soft glass, Skins +6 dB, Sub +6.8 dB). Is each kit loud enough at the same fader and master as the other instruments, and does Classic now feel balanced with the rest? Listen for clipping or a harsh peak when a busy loop plays with Ratchet and Development up, and watch the diagnostics report for DSP peaks (it should be unchanged: gain adds no DSP). Deploy lines are under 0.10.9a1 below; the release name should say 0.10.9a2.
 

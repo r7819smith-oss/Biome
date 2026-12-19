@@ -1,3 +1,3 @@
 """BIOME: a standalone experimental electronic musical instrument."""
 
-__version__ = "0.10.9a2"
+__version__ = "0.10.9a3"

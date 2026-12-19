@@ -1,5 +1,5 @@
 {
-  "_note": "RESONANCE mapping (Stage 5, RS-A; plan approved by Roy 2026-12-11). Pads: the sculpture, sixteen objects of 2 x 2 pads; a pad strikes its object (lower pads near the centre, upper pads near the edge). Shift (Pro MK3 top left) + pad changes the object's material; Clear (Pro MK3 left_3) then a pad silences it; pressing harder on a held pad bows it (RS-B); Freeze is Pro MK3 left_7 and Launch Control Play. Launch Control strips 1-4: top Tension, Damping, Stiffness, Excitation; bottom Brightness, Ring, Harmonicity, Noise; strip 6 Delay time, Delay feedback, bottom Spatial spread; strip 7 Reverb size. Faders 1-3 Wood, Glass, Metal levels; 6 delay; 7 reverb; 8 master (global.json). Upper buttons 1-3 mute a material. RS-B middle row: strips 1-4 Energy movement, Coupling, Energy transfer, Modulation depth; strip 8 top Global energy, middle Random variation. Shared controls are in global.json. RS-C: six materials (Wood, Glass, Metal, Membrane, String, Stone); upper buttons 1-6 mute one; faders 1-5 the levels of the first five (Stone's level is on the Controls page); strip 5 top Live input level; lower button 1 Live input on/off (off at start; headphones advised), lower button 2 Strike with Click or Sample (the Samples page chooses the sound). Lower button 3: Input strikes the selected object (a sudden sound at the input strikes the object last chosen; off at start). Strip 5: top Live input level, middle Input strike sensitivity, bottom Sample heard in the strike. RS-D Rhythm mode (0.8.0a9 layout, as labelled on the Pro MK3): Shift + Record (left_8) turns Rhythm mode on or off; in Rhythm mode Record (left_8) records the loop; left_3 Clear clears the loop (Shift + Clear: silence one object); left_4 Duplicate turns Coupling off and on (Rhythm mode starts with it off; the screen's Double loop chip doubles the loop); left_5 Quantise steps Free, 1/16, 1/8, 1/4, 1 bar; left_6 Fixed Length steps 1, 2, 4 bars. Launch Control lower buttons 4 Rhythm, 5 Record, 6 Clear loop; track left/right step the Tempo (Shift on the Pro MK3 held: 10 bpm); strip 7 middle Loop level, bottom Quantise. RS-E (0.8.0a10): strip 8 bottom Development; Launch Control Shift (held, or a quick tap latches) gives knob layer 2: strips 1-4 top Ratchet, Dropout, Displacement, Glitch; strip 1 middle Crawl; Pro MK3 Shift + Quantise brings the loop back (Development 0). Map approved by Roy 2026-12-12 (0.8.0a10): layer 2 strips 1-4 top Ratchet, Dropout, Displacement, Glitch; middle Crawl, Sample slice length, Sample slice start, Tempo; bottom Stone level, Key, Scale, Loop level. Launch Control upper 7 silences everything, upper 8 resets Development. The row under the Launchpad grid (track_select_1-8): in Rhythm mode Development 0, 15, 30, 45, 60, 75, 90, 100%; otherwise 1-6 mute a material. 0.9.0a8 (Roy's pick, option 3): Strike with (Launch Control lower 2) steps Click, Sample, Input: with Input each strike lets a slice of the live input through (Sample slice length, Sample heard in the strike, Input level = strip 5 top). The old Live input rings objects switch (lower 1) is off the controls (parameter resonance.input stays, hidden). 0.8.1: knob layer 2 on strip 8: top Rain, middle Rain density; Silence all (upper 7, screen chip) also silences the background instrument. 0.10.6a1 (Roy approved the sparse layout, 2026-12-19; /mnt/project-files/lcxl/lcxl-sparse-proposal.md): Launch Control XL 3: faders 1-5 levels, 6 delay, 7 reverb, 8 master; bottom knobs of strips 6 and 7 Delay time and Reverb size (strip 6 middle Delay feedback); top and middle knobs of strips 1-5 the voice's two main controls; strip 8 three slow macros (Life, Feel, Drift); no Shift knob layer (KNOB_LAYER in the instrument), no lower buttons; upper buttons only where the Launchpad has no equivalent. 0.10.9a1 RS-K1 (Roy approved 2026-12-19, /mnt/project-files/depth/resonance-rhythm-v2.md): kits. Launchpad Pro MK3 in Rhythm mode: Shift (top left) + the row under the grid, pads 5 and 6 step the kit back and forward; Shift + Duplicate (left_4) steps it forward too. Launch Control XL: strip 7 top knob = Kit tone (Soft to Normal); upper buttons 1-4 mute the four kit rows in Rhythm mode. The four row levels are on the screen and iPad. Launchpad X has no RESONANCE buttons; the screen's Kit chips work there.",
+  "_note": "RESONANCE mapping (Stage 5, RS-A; plan approved by Roy 2026-12-11). Pads: the sculpture, sixteen objects of 2 x 2 pads; a pad strikes its object (lower pads near the centre, upper pads near the edge). Shift (Pro MK3 top left) + pad changes the object's material; Clear (Pro MK3 left_3) then a pad silences it; pressing harder on a held pad bows it (RS-B); Freeze is Pro MK3 left_7 and Launch Control Play. Launch Control strips 1-4: top Tension, Damping, Stiffness, Excitation; bottom Brightness, Ring, Harmonicity, Noise; strip 6 Delay time, Delay feedback, bottom Spatial spread; strip 7 Reverb size. Faders 1-3 Wood, Glass, Metal levels; 6 delay; 7 reverb; 8 master (global.json). Upper buttons 1-3 mute a material. RS-B middle row: strips 1-4 Energy movement, Coupling, Energy transfer, Modulation depth; strip 8 top Global energy, middle Random variation. Shared controls are in global.json. RS-C: six materials (Wood, Glass, Metal, Membrane, String, Stone); upper buttons 1-6 mute one; faders 1-5 the levels of the first five (Stone's level is on the Controls page); strip 5 top Live input level; lower button 1 Live input on/off (off at start; headphones advised), lower button 2 Strike with Click or Sample (the Samples page chooses the sound). Lower button 3: Input strikes the selected object (a sudden sound at the input strikes the object last chosen; off at start). Strip 5: top Live input level, middle Input strike sensitivity, bottom Sample heard in the strike. RS-D Rhythm mode (0.8.0a9 layout, as labelled on the Pro MK3): Shift + Record (left_8) turns Rhythm mode on or off; in Rhythm mode Record (left_8) records the loop; left_3 Clear clears the loop (Shift + Clear: silence one object); left_4 Duplicate turns Coupling off and on (Rhythm mode starts with it off; the screen's Double loop chip doubles the loop); left_5 Quantise steps Free, 1/16, 1/8, 1/4, 1 bar; left_6 Fixed Length steps 1, 2, 4 bars. Launch Control lower buttons 4 Rhythm, 5 Record, 6 Clear loop; track left/right step the Tempo (Shift on the Pro MK3 held: 10 bpm); strip 7 middle Loop level, bottom Quantise. RS-E (0.8.0a10): strip 8 bottom Development; Launch Control Shift (held, or a quick tap latches) gives knob layer 2: strips 1-4 top Ratchet, Dropout, Displacement, Glitch; strip 1 middle Crawl; Pro MK3 Shift + Quantise brings the loop back (Development 0). Map approved by Roy 2026-12-12 (0.8.0a10): layer 2 strips 1-4 top Ratchet, Dropout, Displacement, Glitch; middle Crawl, Sample slice length, Sample slice start, Tempo; bottom Stone level, Key, Scale, Loop level. Launch Control upper 7 silences everything, upper 8 resets Development. The row under the Launchpad grid (track_select_1-8): in Rhythm mode Development 0, 15, 30, 45, 60, 75, 90, 100%; otherwise 1-6 mute a material. 0.9.0a8 (Roy's pick, option 3): Strike with (Launch Control lower 2) steps Click, Sample, Input: with Input each strike lets a slice of the live input through (Sample slice length, Sample heard in the strike, Input level = strip 5 top). The old Live input rings objects switch (lower 1) is off the controls (parameter resonance.input stays, hidden). 0.8.1: knob layer 2 on strip 8: top Rain, middle Rain density; Silence all (upper 7, screen chip) also silences the background instrument. 0.10.6a1 (Roy approved the sparse layout, 2026-12-19; /mnt/project-files/lcxl/lcxl-sparse-proposal.md): Launch Control XL 3: faders 1-5 levels, 6 delay, 7 reverb, 8 master; bottom knobs of strips 6 and 7 Delay time and Reverb size (strip 6 middle Delay feedback); top and middle knobs of strips 1-5 the voice's two main controls; strip 8 three slow macros (Life, Feel, Drift); no Shift knob layer (KNOB_LAYER in the instrument), no lower buttons; upper buttons only where the Launchpad has no equivalent. 0.10.9a1 RS-K1 (Roy approved 2026-12-19, /mnt/project-files/depth/resonance-rhythm-v2.md): kits. Launchpad Pro MK3 in Rhythm mode: Shift (top left) + the row under the grid, pads 5 and 6 step the kit back and forward; Shift + Duplicate (left_4) steps it forward too. Launch Control XL: strip 7 top knob = Kit tone (Soft to Normal); upper buttons 1-4 mute the four kit rows in Rhythm mode. The four row levels are on the screen and iPad. Launchpad X has no RESONANCE buttons; the screen's Kit chips work there. 0.10.9a3 RS-K2 patterns (Roy approved 2026-12-19): in Rhythm mode Launchpad Pro MK3 Shift + the row under the grid, pads 1-4 = patterns A-D (they wait for the bar line), pad 7 = Variation, pad 8 = Copy to next; Launch Control upper buttons 5-8 = patterns A-D. The screen and iPad have Pattern, Variation and Copy to next chips.",
   "pads": {
     "devices": [
       "Launchpad Pro MK3",
@@ -450,6 +450,50 @@
           200,
           90,
           60
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 5,
+        "action": "pattern_1",
+        "colour": [
+          90,
+          150,
+          200
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 6,
+        "action": "pattern_2",
+        "colour": [
+          90,
+          150,
+          200
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 7,
+        "action": "pattern_3",
+        "colour": [
+          90,
+          150,
+          200
+        ]
+      },
+      {
+        "device": "Launch Control XL 3",
+        "control": "button_upper",
+        "strip": 8,
+        "action": "pattern_4",
+        "colour": [
+          90,
+          150,
+          200
         ]
       }
     ]
