@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.10.10a2: Shift + Fixed Length on the Instruments page (not tested on the mini)
+## 0.10.10a3: Shift + Fixed Length on the Instruments page (not tested on the mini)
 1. PRISM at the front, Line in off (headphones). Open the Instruments page, hold Shift (Launchpad Pro, top left) and press Fixed Length (left_6): Line in switches on. Again: off. The Instrument source does not change. Pass: [ ]
 2. Same with the page closed. Pass: [ ]
 3. RESONANCE in Rhythm mode: Shift + Fixed Length still steps the Evolve shape. Pass: [ ]
@@ -10,7 +10,7 @@ Deploy, stop, restart:
 `.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/project-thread-aolxea`
 `.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
 `.worktrees/macmini/deploy/macmini/macmini.sh restart`
-Check the release name says 0.10.10a2.
+Check the release name says 0.10.10a3.
 
 ## Morning list, 0.10.1a10 to a16 (overnight 2026-12-14)
 
@@ -25,6 +25,10 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 7. a16 panic: hold All off two seconds (or the iPad button): the sound reopens with everything still playing.
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
+
+## 0.10.10a2: ORBITAL Touch and chains, OR-I2 (not tested on the mini; includes 0.10.10a1, approved)
+Cloud: 1211 tests run, the same 5 libEGL errors as before, nothing new. Physics and note-count soak only, no audio.
+Roy to listen for: with Chain length 0 and Touch Bounce it must sound exactly as 0.10.10a1. Then Chain length 2 to 4 (Launch Control strip 6 top) with 4 to 8 objects: do collisions and close passes pass on soft, slower, quieter echoes to neighbours, like ripples? Any roar, pile-up or anything that jumps? Chain delay (strip 7 middle) and Chain fade (Controls page). Touch Stick (strip 7 top, or Shift + Duplicate): do objects join into the heavier one with a soft low note, and does the space thin out too fast? Touch Split: does a gentle new object appear, never too many? DSP in a five-instrument scene.
 
 ## 0.10.10a1: ORBITAL pull, Calm and soft touch, OR-I1 (not tested on the mini)
 Cloud: 1172 tests run, the same 5 errors as before this build (this container lacks libEGL for the Qt picture tests), nothing new. Offline soak of the physics only, no audio: at full Pull, 8 objects on circular orbits for 120 s, max speed 4.4 pads/s, energy steady. Nothing about how it sounds is tested.

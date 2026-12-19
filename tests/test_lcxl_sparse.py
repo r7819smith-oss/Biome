@@ -240,6 +240,14 @@ class PrismButtonTests(unittest.TestCase):
         self.assertEqual(v("prism.live"), live)
         self.s.handle(ControlEvent("Launchpad Pro MK3", "release", "corner_top_left", 0))
 
+    def test_fixed_length_alone_is_the_instrument_source_with_the_page_open_or_closed(self):
+        v = self.p.params.value
+        for page in (False, True, False):
+            self.s.open_selector(page)
+            lens, live = v("prism.lens"), v("prism.live")
+            self.tap("left_6")
+            self.assertEqual((v("prism.lens"), v("prism.live")), (1 - lens, live), f"page open: {page}")
+
     def test_shift_fixed_length_is_line_in_on_the_instruments_page_too(self):
         v = self.p.params.value
         self.s.open_selector(True)

@@ -2,7 +2,9 @@
 
 ## Current milestone
 
-**0.10.10a2 (fix: Shift + Fixed Length = PRISM Line in did not work with the Instruments page open; WAITING FOR ROY'S TEST, TESTING.md "0.10.10a2").**
+**0.10.10a3 (fix: Shift + Fixed Length = PRISM Line in did not work with the Instruments page open; WAITING FOR ROY'S TEST, TESTING.md "0.10.10a3").**
+
+**0.10.10a2 ORBITAL OR-I2 (Touch Stick/Split and chains; Roy approved 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.10a2").** Branch claude/project-thread-3d4l1x, off main 25e851f (OR-I1 0.10.10a1 merged as PR #24 after Roy's mini test, "all good"). Python only, no extra DSP. OR-I3 (links, scenes, manual) needs a separate OK.
 
 **0.10.10a1 ORBITAL OR-I1 (slow Pull between objects, Calm, softer collision touch; Roy approved OR-I1 and OR-I2 on 2026-12-19, one stage at a time; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.10a1").** Branch claude/project-thread-3d4l1x, off main (0.10.9a4). Python only, no extra DSP. Next after his OK: OR-I2 (Touch behaviours Stick/Split and chains). OR-I3 needs a separate OK. Note for OR-I2: the Launchpad Pro left_1, left_2 and left_8 are shared buttons, so Touch goes on a Shift combination, not left_2 as the proposal said.
 

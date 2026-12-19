@@ -1,8 +1,15 @@
 # CHANGELOG
 
-## 0.10.10a2
+## 0.10.10a3
+- (Numbered a3 because the ORBITAL OR-I2 build on main is also 0.10.10a2, and the deploy skips a build whose name the mini already has.)
 - **Fix: Shift + Fixed Length (PRISM Line in on and off) did nothing useful with the Instruments page open** (Roy). Cause: with that page open, Launchpad Shift belongs to the page (keep an instrument in the background), and the press was swallowed there, so the instrument never knew Shift was held and Fixed Length switched the Instrument source instead. The instrument now hears Shift's press on that page too. With the page closed it already worked. RESONANCE's Shift + Fixed Length (Evolve shape, Rhythm mode only) is a different instrument and does not clash.
 - Test: Shift + Fixed Length on the Instruments page switches Line in (tests/test_lcxl_sparse.py).
+
+- **ORBITAL OR-I2: Touch behaviours and chains (Roy approved 2026-12-19; proposal depth/orbital-interaction-v3.md).** Python only: no new synth and no extra DSP. Everything defaults to today's behaviour.
+  - **Touch** (Bounce default, Stick, Split). *Stick*: a sounding collision (not locked objects) joins the lighter object into the heavier one, which keeps the momentum of both (capped at 6 pads/s) and plays the soft low absorb note; the lighter slot is free again. *Split*: a gentle new object (at most 3 pads/s) leaves the touch if a slot is free, at most once every 6 s, never next to the sun.
+  - **Chains:** **Chain length** (0 to 4, default 0 = off), **Chain delay** (1 to 4 beats at the Tempo, never under 1 s, wandering by at most 12% slowly), **Chain fade** (how much quieter each link is, default 0.5 = x0.65). A collision or close pass hands a soft glow to the nearest object not yet in the ripple; it sounds later as a soft "chain" note (60% brightness, 0.8 level). At most 3 ripples at once, one ripple per object every 3 s, and chain notes use the same notes-per-second budget and 16-note cap as every other note (dropped notes just end the ripple).
+  - Controls: Launch Control strip 6 top = Chain length, strip 7 top = Touch, strip 7 middle = Chain delay (Chain fade on the Controls page and iPad); Launchpad Pro MK3 Shift + Duplicate (left_4) steps Touch (left_1, left_2 and left_8 are shared buttons, so the proposal's left_2 is not used); a Touch chip on the screen and iPad. The existing white flash on a pad shows each ripple note (no new drawing).
+- Tests: defaults change nothing, Stick keeps the heavier and respects locks, Split is gentle, rate-limited and needs a slot, ripple timing, level and bounds, no object twice, budget, Shift + Duplicate, chip, mapping, presets. Offline soak (cloud, 240 s, 8 objects, full Pull, chain length 4, each Touch): at most 3 ripples, at most 16 ringing notes, max speed 4.8 pads/s, chain notes about 1.4 a second at most.
 
 ## 0.10.10a1
 - **ORBITAL OR-I1: slow pull between objects, Calm, softer collision touch (Roy approved 2026-12-19; proposal depth/orbital-interaction-v3.md).** Python only: no new synth, no extra voices, no extra DSP.
