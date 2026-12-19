@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.10.13a1: gig watch (not tested on the mini)
+## 0.10.13a1 and 0.10.14a1: gig watch, stuck-stop fix (not tested on the mini)
 
 Deploy (each line separately, on the MacBook, `cd ~/Biome` first):
 
@@ -10,7 +10,7 @@ Deploy (each line separately, on the MacBook, `cd ~/Biome` first):
 
     deploy/macmini/macmini.sh restart
 
-Check the System page says 0.10.13a1.
+Check the System page says 0.10.14a1.
 
 1. In Terminal on the MacBook: `deploy/macmini/macmini.sh watch`. It says "Watch started" (BIOME is already running, so nothing else).
 2. On the mini, quit BIOME with `pkill -f "python -m biome"` in a second Terminal. Within about 5 s the watch window says "starting it" and BIOME's window comes back with sound.

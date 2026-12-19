@@ -34,7 +34,7 @@ biome_pid() {  # prints the PID if BIOME is running
 # Only BIOME's own: its Python, and the scsynth on BIOME's port (57510, or
 # BIOME_SCSYNTH_PORT), never another app's audio server (coexistence review, AD-51).
 SC_PORT="${BIOME_SCSYNTH_PORT:-57510}"
-python_pids() { pgrep -f -- "python.* -m biome( |$)" || true; }
+python_pids() { pgrep -i -f -- "python.* -m biome( |$)" || true; }   # -i: macOS shows the capital-P Python.app
 scsynth_pids() { pgrep -f -- "scsynth .*-u ${SC_PORT}( |$)" || true; }
 
 resolve_release() {  # NAME|stable|previous -> folder
@@ -70,6 +70,7 @@ cmd_start() {
     sleep 1
     if pid="$(biome_pid)"; then echo "BIOME started (PID $pid), release $(rel_name current)."; echo "Log: macmini.sh logs"; return; fi
   done
+  echo "---- last lines of the log:"; tail -n 15 "$B/logs/latest.log" 2>/dev/null || true
   die "BIOME did not start within 20 seconds. See: macmini.sh logs"
 }
 
@@ -86,14 +87,30 @@ cmd_stop() {
     sleep 1
     ps -p "$pid" >/dev/null 2>&1 || { rm -f "$PIDF"; echo "BIOME stopped."; break; }
   done
-  ps -p "$pid" >/dev/null 2>&1 && die "BIOME is still running after 15 s (PID $pid). Use 'macmini.sh stop --force' to end it."
+  if ps -p "$pid" >/dev/null 2>&1; then
+    # 0.10.14a1: a BIOME that will not quit is ended (it used to stop here and block the deploy)
+    echo "BIOME did not quit within 15 s (PID $pid): ending it."
+    cmd_force_stop
+    return
+  fi
   [[ -z "$(scsynth_pids)" ]] || echo "Note: an audio server is still running (PID $(scsynth_pids | tr '\n' ' '))."
 }
 
 cmd_force_stop() {
-  local p
+  # 0.10.14a1: also the PID file's process and its children, and wait until they are gone
+  # (before, a BIOME that was busy quitting could be missed and then blocked the next start).
+  local p c i
   touch "$STOPF"
-  for p in $(python_pids) $(scsynth_pids); do echo "Ending PID $p"; kill -KILL "$p" 2>/dev/null || true; done
+  local pids="$(python_pids) $(scsynth_pids)"
+  if [[ -s "$PIDF" ]]; then p="$(cat "$PIDF")"; pids="$pids $p $(pgrep -P "$p" || true)"; fi
+  for p in $(echo "$pids" | tr ' ' '\n' | sort -un); do
+    for c in $(pgrep -P "$p" || true); do pids="$pids $c"; done
+  done
+  for p in $(echo "$pids" | tr ' ' '\n' | sort -un); do
+    ps -p "$p" >/dev/null 2>&1 || continue
+    echo "Ending PID $p"; kill -KILL "$p" 2>/dev/null || true
+  done
+  for i in 1 2 3 4 5; do [[ -z "$(python_pids)$(scsynth_pids)" ]] && break; sleep 1; done
   rm -f "$PIDF"
 }
 
