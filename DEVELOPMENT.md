@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.9a4 RESONANCE RS-K3 (Evolve and Follow; Roy approved all three stages 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.9a4").** Branch claude/project-thread-0myr99, off main 5480f07 (kits and patterns 0.10.9a1 to a3 merged as PR #22 after Roy's mini test). Python only. This is the last stage of the Rhythm depth proposal (/mnt/project-files/depth/resonance-rhythm-v2.md); manual PDF rebuild waits. Not tested: how it sounds on the mini.
+
 **0.10.9a3 (RS-K2 patterns; WAITING FOR ROY'S TEST, TESTING.md "0.10.9a3"). 0.10.9a2 (kits louder; waiting for his test). 0.10.9a1 RESONANCE RS-K1 (kits, row levels and mutes, Kit tone; Roy approved all three stages one at a time on 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.9a1").** Branch claude/project-thread-0myr99, off main 0.10.8a1 (60dd8e4). Classic kit is the default and unchanged. No new DSP. Not tested: how the kits sound, on the mini. RS-K2 (patterns) and RS-K3 (Evolve) wait for Roy's OK after this test. Proposal: /mnt/project-files/depth/resonance-rhythm-v2.md.
 
 **0.10.8a1 MYCELIUM stage 3b (MY-T3b: Shared bloom, Texture; Roy approved 2026-12-19; WAITING FOR ROY'S LISTENING TEST ON THE MAC MINI, TESTING.md "0.10.8a1").** Branch claude/mycelium-bloom-3b-0001, off main 0.10.7a2 (19e9859). Both settings default 0; a wash voice exists only while Shared bloom is above 0. Not tested: how it sounds and the DSP, on the mini. After this MYCELIUM is finished (player guide and manual notes remain; the PDF rebuild waits). Proposal: /mnt/project-files/depth/mycelium-stage3b.md.

@@ -803,3 +803,145 @@ class PatternControlTests(Base):
         s.instrument.loop.record(1, 0.8, 0.5, None)
         s.handle(ev(LCX, "press", "button_upper", 127, 5))
         self.assertEqual(s.instrument.loop.pending, 1)
+
+
+class EvolveModuleTests(unittest.TestCase):
+    """RS-K3: the arc shapes, the drift and the glide."""
+
+    def test_every_shape_is_bounded_continuous_and_joins_its_neighbour(self):
+        from biome.instruments.resonance_evolve import SHAPES, arc
+        for shape in range(len(SHAPES)):
+            prev = arc(shape, 0.0)
+            for i in range(1, 2001):
+                cur = arc(shape, i / 2000)
+                for a, b in zip(prev, cur):
+                    self.assertTrue(0.0 <= b <= 1.0, (shape, i))
+                    self.assertLess(abs(a - b), 0.01, f"{SHAPES[shape]} steps at {i / 2000}")
+                prev = cur
+            self.assertAlmostEqual(arc(shape, 0.0)[0], arc(shape, 1.0)[0], places=9)
+            self.assertAlmostEqual(arc(shape, 0.0)[1], arc(shape, 1.0)[1], places=9)
+
+    def test_hold_does_nothing_build_is_busy_break_is_sparse(self):
+        from biome.instruments.resonance_evolve import arc
+        self.assertEqual(arc(0, 0.4), (0.0, 0.0))
+        busy, sparse = arc(1, 0.75)
+        self.assertEqual((round(busy, 6), sparse), (1.0, 0.0))
+        self.assertEqual(arc(1, 0.0)[0], 0.0)
+        busy, sparse = arc(2, 0.5)
+        self.assertEqual((busy, round(sparse, 6)), (0.0, 1.0))
+        self.assertAlmostEqual(arc(3, 0.0)[0], 1.0)
+        self.assertAlmostEqual(arc(3, 0.5)[0], 0.0)
+
+    def test_the_drift_is_slow_bounded_and_not_stepped(self):
+        import random
+        from biome.instruments.resonance_evolve import Wander
+        w = Wander(random.Random(3))
+        vals = [w.step(0.05) for _ in range(20000)]              # 1000 beats in small steps
+        self.assertTrue(all(-1.0 <= v <= 1.0 for v in vals))
+        self.assertLess(max(abs(b - a) for a, b in zip(vals, vals[1:])), 0.1, "no jumps")
+        self.assertGreater(max(vals) - min(vals), 0.3, "but it does wander")
+
+    def test_the_glide_never_steps(self):
+        from biome.instruments.resonance_evolve import Smooth
+        s = Smooth()
+        out = [s.step(1.0, 0.0, 0.05)[0] for _ in range(40)]
+        self.assertLess(max(b - a for a, b in zip([0.0] + out, out)), 0.06)
+        self.assertGreater(out[-1], 0.5)
+
+
+class EvolveControlTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.s.params["resonance.rhythm"].set(1)
+        self.r.parameter_changed("resonance.rhythm")
+        self.run_for(0.1)
+
+    def plays(self, n=400):
+        """How many sounds n loop hits make, at the current settings."""
+        r = self.r
+        before = len(r._pending)
+        count = 0
+        r._pending.clear()
+        for i in range(n):
+            r._beat = 100.0 + i
+            r._gap_until = 0.0
+            class H: obj, velocity, place = 5, 0.8, 0.5
+            calls = []
+            orig = r._play_loop_hit
+            r._play_loop_hit = lambda *a: calls.append(a)
+            r._develop(H)
+            r._play_loop_hit = orig
+            count += len(calls) + len(r._pending)
+            r._pending.clear()
+        return count
+
+    def test_it_is_off_by_default_and_changes_nothing(self):
+        self.assertEqual(self.s.params.value("resonance.evolve"), 0.0)
+        self.r._update_evolve(1.0)
+        self.assertEqual(self.r._evolve, (0.0, 0.0))
+        self.assertEqual(self.plays(50), 50, "the loop plays as recorded")
+
+    def test_busy_adds_repeats_and_sparse_takes_hits_away(self):
+        self.s.params["resonance.ratchet"].set(1.0)
+        self.s.params["resonance.dropout"].set(1.0)
+        base = self.plays()
+        self.r._evolve = (1.0, 0.0)
+        busy = self.plays()
+        self.assertGreater(busy, base * 1.15, "ratchets and stutters add hits")
+        self.r._evolve = (0.0, 1.0)
+        sparse = self.plays()
+        self.assertLess(sparse, base * 0.85, "dropouts thin the loop")
+
+    def test_it_runs_with_the_clock_and_glides(self):
+        self.s.params["resonance.evolve"].set(1.0)
+        self.s.params["resonance.evolve_shape"].set(1)
+        self.r.loop.start_recording(1)
+        self.r.loop.record(1, 0.8, 0.5, None)
+        self.r.loop.stop_recording()
+        seen = []
+        for _ in range(900):                       # 18 s at 100 bpm: 30 beats of an 8-bar cycle
+            self.run_for(0.02)
+            seen.append(self.r._evolve[0])
+        self.assertGreater(max(seen), 0.2)
+        self.assertLess(max(abs(b - a) for a, b in zip(seen, seen[1:])), 0.02, "no steps")
+
+    def test_follow_rolls_on_to_filled_patterns_only(self):
+        r = self.r
+        r.loop.start_recording(1)
+        r.loop.record(1, 0.8, 0.5, None)
+        r.loop.stop_recording()
+        r.loop.copy_to_next()                      # A and B filled, C and D empty
+        self.s.params["resonance.follow"].set(1)   # every 2 bars
+        for _ in range(int(2 * 2.4 / 0.02) + 150):  # a little over 2 bars at 100 bpm
+            self.run_for(0.02)
+        self.assertEqual(r.loop.active, 1)
+        for _ in range(int(2 * 2.4 / 0.02) + 150):
+            self.run_for(0.02)
+        self.assertEqual(r.loop.active, 0, "back to A, never into an empty C or D")
+
+    def test_follow_with_one_pattern_does_nothing(self):
+        r = self.r
+        r.loop.start_recording(1)
+        r.loop.record(1, 0.8, 0.5, None)
+        r.loop.stop_recording()
+        self.s.params["resonance.follow"].set(1)
+        for _ in range(int(6 * 2.4 / 0.02)):
+            self.run_for(0.02)
+        self.assertEqual((r.loop.active, r.loop.pending), (0, None))
+
+    def test_shift_fixed_length_steps_the_shape_and_plain_press_the_length(self):
+        self.s.handle(ev(LPP, "press", "corner_top_left", 127))
+        self.s.handle(ev(LPP, "press", "left_6", 127))
+        self.s.handle(ev(LPP, "release", "left_6", 0))
+        self.s.handle(ev(LPP, "release", "corner_top_left", 0))
+        self.assertEqual(int(self.s.params.value("resonance.evolve_shape")), 2)
+        bars = self.s.params.value("resonance.loop_bars")
+        self.s.handle(ev(LPP, "press", "left_6", 127))
+        self.assertNotEqual(self.s.params.value("resonance.loop_bars"), bars)
+
+    def test_the_shipped_launch_control_mapping_has_the_knobs(self):
+        from biome.core.session import load_mapping
+        enc = {(a["row"], a["strip"]): a["parameter"] for a in load_mapping("resonance")["encoders"]["assign"]
+               if a["device"] == LCX}
+        self.assertEqual(enc[(1, 6)], "resonance.evolve")
+        self.assertEqual(enc[(2, 7)], "resonance.evolve_bars")
