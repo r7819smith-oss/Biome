@@ -2628,10 +2628,10 @@ Musical readiness is judged by Roy through playing, not by automated tests.
 
 To be written at Stage 8.
 
-## 0.10.16a1: start at login (not tested on the mini; nothing is on until you turn it on)
+## 0.10.16a2: start at login (not tested on the mini; nothing is on until you turn it on)
 
 Each command on its own line, from the MacBook, in the BIOME folder.
-1. Deploy, then check the System page says 0.10.16a1.
+1. Deploy, then check the System page says 0.10.16a2.
 2. `deploy/macmini/macmini.sh autostart status` says "not installed".
 3. `deploy/macmini/macmini.sh autostart on`, then `deploy/macmini/macmini.sh autostart status` says installed and loaded, and BIOME is running (it starts the watch now).
 4. `deploy/macmini/macmini.sh stop`: BIOME stays stopped (the watch ends; launchd does not restart it).

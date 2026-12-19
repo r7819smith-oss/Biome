@@ -10,7 +10,6 @@
 # The agent only runs `biomectl.sh watch` (0.10.13a1) after some waiting; the watch starts BIOME
 # through Terminal, as `biomectl.sh start` always has, so Terminal's microphone permission applies.
 # Pause for one boot: create ~/BIOME/run/no-autostart (remove it to un-pause).
-# Stays out of the way if Genvolve is running (it must never start two apps on one UMC22).
 B="$HOME/BIOME"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 LABEL="com.biome.autostart"
@@ -68,9 +67,6 @@ cmd_status() {
 cmd_run() {
   alog "agent run: start"
   if [[ -e "$PAUSEF" ]]; then alog "paused ($PAUSEF exists): doing nothing"; exit 0; fi
-  # A best guess at Genvolve's process name (its repo is not visible to BIOME); a wrong guess only
-  # means this check never fires.
-  if pgrep -if "genvolve" >/dev/null 2>&1; then alog "Genvolve is running: not starting BIOME"; exit 0; fi
   local i
   for i in $(seq 1 60); do who | grep -q console && break; sleep 2; done    # desktop session, up to 2 min
   who | grep -q console || alog "no desktop session after 2 min; going on anyway"
