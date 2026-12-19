@@ -14,6 +14,20 @@ Deploy the last build, a16 (it contains all of them), then test in this order. E
 
 Not changed: level trims (see a14), the Launchpad X scenes. Nothing merged into main; after you approve, I merge through a pull request.
 
+## 0.10.6a1: MYCELIUM grain shape, Hold, Drift, Pair (not tested on the mini)
+New controls at the end of the **Layers** tab on the MYCELIUM Controls page. All start off, which should sound exactly like before. They act on every voice that plays grains.
+1. Set a Spore cloud (or any species to Grains). Raise **Grain shape** slowly: grains should get longer and softer, the cloud melting into a pad, with no change in loudness.
+2. **Grain drift** up: the spot in the sound should wander slowly and smoothly. **Grain hold** On: the texture should stay put and still feel alive; Off should ease back.
+3. **Grain pair** On: a second, lower layer swelling slowly underneath, on up to 4 organisms.
+4. Listen for any shrill moment, any whine, anything that jumps, and any dip when a setting swaps the voice (about a second of crossfade).
+5. DSP: your five-instrument scene with these off and then on.
+Deploy, stop, restart:
+`cd ~/Biome`
+`.worktrees/macmini/deploy/macmini/macmini.sh deploy origin/claude/mycelium-grains-3a-0001`
+`.worktrees/macmini/deploy/macmini/macmini.sh stop --force`
+`.worktrees/macmini/deploy/macmini/macmini.sh restart`
+Check the release name says 0.10.6a1.
+
 ## 0.10.5a2: lighter MYCELIUM synths (not tested on the mini)
 Same sounds as 0.10.5a1, less DSP. Drone, Mist and Bloom use a plain voice while Warmth and the Layers are all 0, a warm voice while only Warmth is up, and the full voice while any Layer is up.
 1. With Warmth 0 and the Layers 0, MYCELIUM should sound like 0.10.4a2 before Warmth. Turn Warmth up and then Hum up slowly: each step should swap smoothly (about a second of crossfade) with no click or gap. Listen for any dip in sound at the swap.

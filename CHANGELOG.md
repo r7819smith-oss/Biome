@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.10.6a1
+- **MYCELIUM stage 3a (MY-T3a; Roy approved 2026-12-19): grain shape, Hold, Drift, Pair.** Four new settings on the Layers tab of the MYCELIUM Controls page, all off by default (the earlier grain sound). They act on every voice that plays grains (Spore cloud and any species set to Grains); this is global rather than per voice because per-voice controls would overfill the species tabs (small decision, easy to change):
+  - **Grain shape** (0 to 1): longer, softer grains, up to 2.5 times as long; the level stays even.
+  - **Grain hold** (Off/On): freezes the wander of the play spot where it is (the spray still blurs it a little); releasing eases back over about 3 s.
+  - **Grain drift** (0 to 1): the play spot drifts slowly and smoothly (cycles of 20 to 60 s, bounded) instead of jumping.
+  - **Grain pair** (Off/On): a second layer of the **same** sound, an octave lower, read from another spot, slowly swelling and fading. This is not a true second sample (that needs a sample picker; proposed later if wanted). At most 4 organisms carry a Pair at once, and none start one above 50% DSP.
+- **Two grain voices (the lesson from 0.10.5a2):** the plain `biome_myc_spore` is used while all four are off; the full `biome_myc_spore_full` is used when any is on, swapped with the usual crossfade.
+- Offline check on a real scsynth (my own, 12 grain voices, 30 s; mini numbers will differ): run time plain 0.30, full voice with everything off 0.37, Shape and Drift on 0.44, Hold 0.37, Pair on all 12 0.41 (4 at most in play). Level within 0.1 dB of plain for Shape, Hold and the full voice at zero; Pair adds about 1.4 dB at 12 pairs; no added energy above 2 kHz.
+- Tests: grain voice choice, defaults, swaps and the Pair cap (test_grain_mode); range test covers the new settings; presets carry the four settings at 0.
+
 ## 0.10.5a2
 - **Lighter MYCELIUM synths (Roy's diagnostics for 0.10.5a1: 3 DSP peaks over 100%, worst 106%, five instruments).** I found that the new Warmth and Layers filters and oscillators ran even when the settings were 0, so the layer budget saved no DSP. Drone, Mist and Bloom now have **three voices** and each organism uses the cheapest one that fits: **plain** (`_lite`, exactly the pre-Warmth voice) while Warmth and all four Layers are 0; **warm** (`_warm`, the 0.10.4a2 voice) while Warmth is up and the Layers are 0; **full** while any of Hum, Mist body, Haze or Grit is up. Turning a setting up or down fades the old voice out and the new one in over about a second (the same crossfade as the Sound switch). The sound at each setting is unchanged.
 - Offline timing (my own check: 24 voices rendered on a real scsynth, seconds; mini numbers will differ): Mist plain 0.81, warm 1.05, full 2.05; Drone 0.70, 1.05, 1.27; Bloom 0.68, 1.4, 1.6. The plain voices match the original pre-Warmth cost.

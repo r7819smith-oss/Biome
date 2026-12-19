@@ -227,6 +227,12 @@ class Mycelium(Instrument):
             Parameter("mycelium.mist_body", "Mist body", 0.0, 1.0, 0.0),
             Parameter("mycelium.haze", "Haze", 0.0, 1.0, 0.0),
             Parameter("mycelium.grit", "Grit", 0.0, 1.0, 0.0),
+            # Grain voices (0.10.6a1 MY-T3a): all off = the earlier grain sound; they act on every
+            # voice that plays grains (a small choice: per voice would overfill the species tabs).
+            Parameter("mycelium.grain_shape", "Grain shape", 0.0, 1.0, 0.0),
+            Parameter("mycelium.grain_hold", "Grain hold", 0, 1, 0, step=1, labels=ON_OFF),
+            Parameter("mycelium.grain_drift", "Grain drift", 0.0, 1.0, 0.0),
+            Parameter("mycelium.grain_pair", "Grain pair", 0, 1, 0, step=1, labels=ON_OFF),
             # Interactions (2C)
             Parameter("mycelium.spread", "Spread", 0.0, 1.0, 0.7),
             Parameter("mycelium.mutation", "Mutation", 0.0, 1.0, 0.3),
@@ -276,6 +282,7 @@ class Mycelium(Instrument):
     PER_SPECIES = ("mycelium.level_", "mycelium.motion_", "mycelium.tone_", "mycelium.octave_",
                    "mycelium.grains_", "mycelium.density_", "mycelium.size_", "mycelium.spray_",
                    "mycelium.position_", "mycelium.scatter_", "mycelium.width_",
+                   
                    "mycelium.fade_", "mycelium.detune_",
                    *sorted({f"mycelium.{key}_" for v in CHARACTER.values() for key, _, _ in v}))
 
@@ -549,7 +556,9 @@ class Mycelium(Instrument):
     FIELD_CONTROLS = ("mycelium.growth", "mycelium.population", "mycelium.lifespan",
                       "mycelium.spread", "mycelium.mutation", "mycelium.resources",
                       "mycelium.harmony", "mycelium.buildup")
-    LAYER_CONTROLS = ("mycelium.hum", "mycelium.mist_body", "mycelium.haze", "mycelium.grit")
+    LAYER_CONTROLS = ("mycelium.hum", "mycelium.mist_body", "mycelium.haze", "mycelium.grit",
+                      "mycelium.grain_shape", "mycelium.grain_hold", "mycelium.grain_drift",
+                      "mycelium.grain_pair")
     MOVES_CONTROLS = ("mycelium.movement", "mycelium.movement_on", "mycelium.contest",
                       "mycelium.contest_on")
     SOUND_CONTROLS = ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.tempo", "fx.delay",
@@ -738,7 +747,8 @@ class Mycelium(Instrument):
                 self.sounds[species].let_go()
             self.log(f"{SPECIES_NAMES[species]}: {'grains of ' + self.sounds[species].rel if on else 'synth'}")
         if pid in ("mycelium.key", "mycelium.scale", "mycelium.warmth", "mycelium.hum", "mycelium.mist_body",
-                   "mycelium.haze", "mycelium.grit", "mycelium.pluck_density",
+                   "mycelium.haze", "mycelium.grit", "mycelium.grain_shape", "mycelium.grain_hold",
+                   "mycelium.grain_drift", "mycelium.grain_pair", "mycelium.pluck_density",
                    "mycelium.tempo", "mycelium.pulse_chaos") or \
                 pid.startswith(self.PER_SPECIES):
             self._resend = True
