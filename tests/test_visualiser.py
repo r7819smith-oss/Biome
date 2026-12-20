@@ -1,4 +1,4 @@
-"""The optional visualiser (0.10.40a2): read-only feed, guard rules, gentle model, and
+"""The optional visualiser (0.10.41a1): read-only feed, guard rules, gentle model, and
 that it stays out of BIOME's commands."""
 
 import os

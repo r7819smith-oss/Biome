@@ -1658,6 +1658,10 @@ class PlaySession:
             self.bed.release_all()
         for inst in self.extras:
             inst.release_all()
+        for inst in (self.instrument, self.bed, *self.extras):
+            hook = getattr(inst, "on_all_off", None)       # 0.10.35a1: RESONANCE also stops Rain
+            if hook is not None:
+                hook()
         self.log("All voices released")
 
     def set_from_screen(self, pid: str, value: float) -> None:

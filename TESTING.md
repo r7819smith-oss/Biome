@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.10.40a2: visualiser V1 characters and the Show visuals button (not tested on the mini)
+## 0.10.41a1: visualiser V1 characters and the Show visuals button (not tested on the mini)
 Same safety as 0.10.30a1 (tested: DSP 20-30%). Auto-start can stay ON. Commands on the MacBook, one per line.
 
 1. Deploy this build.
@@ -13,7 +13,7 @@ Same safety as 0.10.30a1 (tested: DSP 20-30%). Auto-start can stay ON. Commands 
 
 `~/Biome-vis/deploy/macmini/macmini.sh status`
 
-Pass: BIOME running, release name ends 0.10.40a2. [ ]
+Pass: BIOME running, release name ends 0.10.41a1. [ ]
 
 2. Start the picture (add `--fullscreen` for the HDMI screen).
 
@@ -29,7 +29,7 @@ Pass: BIOME running, release name ends 0.10.40a2. [ ]
 
 Pass: no peaks over 100%. [ ]
 8. Tell me what to change: sizes, speeds, colours, how clear each instrument is. [ ]
-9. The button (new in 0.10.40a2). Stop the picture first. Then on the mini's System page tap "Show visuals". Pass: the picture opens (full screen on a second screen if there is one, else a window), the button now says "Stop visuals"; tap it again and the picture closes. [ ]
+9. The button (new in 0.10.41a1). Stop the picture first. Then on the mini's System page tap "Show visuals". Pass: the picture opens (full screen on a second screen if there is one, else a window), the button now says "Stop visuals"; tap it again and the picture closes. [ ]
 10. Same from the iPad page: the small "Show visuals" button next to "Sound stopped?". Pass: it starts and stops it, and the text follows within a second or two. [ ]
 11. With it showing, tap Restart BIOME (or restart from the MacBook). Pass: the picture closes with BIOME and does not come back by itself. [ ]
 12. If DSP is above 50%, tapping Show visuals should refuse (message on the log line): optional. [ ]

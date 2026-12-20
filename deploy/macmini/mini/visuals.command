@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs ON THE MAC MINI, in a Terminal window on its own screen (opened by `biomectl.sh visuals`).
-# The optional BIOME visualiser (0.10.40a2): a separate program that only reads BIOME's phone page.
+# The optional BIOME visualiser (0.10.41a1): a separate program that only reads BIOME's phone page.
 # Close the window, press Esc or Q in the picture, or run `macmini.sh visuals-stop` to end it.
 B="$HOME/BIOME"
 mkdir -p "$B/logs" "$B/run"
