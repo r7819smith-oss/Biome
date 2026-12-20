@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.32a1
+- **Rain follows Tempo (Roy, 2026-12-20: it was Rain; it should respond to tempo).** Drops now fall on the sixteenth-note grid of the beat clock, each with a chance set by Rain density, so a faster Tempo gives more drops a second and they sit in time. At 100 bpm the rate is the same as before. Includes the 0.10.31a1 Clear fix (Clear switches Rain off). Test added. Not heard on the mini.
+
 ## 0.10.31a1
 - **Fix: RESONANCE kept playing slow notes after Clear (Roy, 2026-12-20).** Cause: Rain (tiny random hits under everything in Rhythm mode, on by the Spiders preset or any saved Rain setting). It needs no pattern, ignores tempo and follows Key and Scale, which matches what Roy heard. Now Clear (any way of clearing the loop) also sets Rain to 0 and says so in the log; raise Rain to bring it back. Test added (tests/test_resonance_rhythm.py). Not heard on the mini.
 

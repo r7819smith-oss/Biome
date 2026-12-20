@@ -479,15 +479,21 @@ class Resonance(Instrument):
     def _run_rain(self, dt: float) -> None:
         """RS-F follow-up (Roy): Rain, a sparse random scatter of tiny hits under everything in
         Rhythm mode. Rain is how loud the drops are (0 is off); Rain density is how often they
-        fall (about one every three seconds up to eight a second). At most three a pass."""
+        fall (about one every three seconds up to eight a second at 100 bpm; Rain follows Tempo)."""
         rain = self.params.value("resonance.rain")
         if not self.rhythm or rain <= 0.0:
             self._rain_due = 0.0
             return
-        rate = 0.3 + self.params.value("resonance.density") ** 2 * 7.7
-        self._rain_due += dt * rate
+        # 0.10.31a1 (Roy): Rain follows Tempo. Drops fall on the sixteenth-note grid of the beat
+        # clock; each sixteenth has a chance, so a faster Tempo means more drops a second and they
+        # sit in time. At 100 bpm the average rate is what it was (about 0.3 to 8 a second).
+        per_second = 0.3 + self.params.value("resonance.density") ** 2 * 7.7
+        p = min(1.0, per_second / (100.0 / 60.0 * 4.0))               # chance per sixteenth at 100 bpm
+        self._rain_due += dt * self.params.value("resonance.tempo") / 60.0 * 4.0   # sixteenths passed
         for _ in range(min(3, int(self._rain_due))):
             self._rain_due -= 1.0
+            if self._rng.random() >= p:
+                continue
             obj = self._rng.randrange(OBJECTS)
             velocity = 0.06 + rain * self._rng.uniform(0.1, 0.4)
             self.strike(obj, self._rng.random(), velocity, replay=True, record=False)

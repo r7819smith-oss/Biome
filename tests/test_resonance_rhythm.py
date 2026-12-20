@@ -112,6 +112,18 @@ class RhythmTests(Base):
         self.run_for(10.0)
         self.assertEqual(len(self.strikes()), n)
 
+    def test_rain_follows_tempo(self):
+        self.rhythm_on()
+        self.s.params["resonance.rain"].set(0.5)
+        self.s.params["resonance.density"].set(0.5)
+        counts = []
+        for bpm in (60, 200):
+            self.s.params["resonance.tempo"].set(bpm)
+            n = len(self.strikes())
+            self.run_for(30.0)
+            counts.append(len(self.strikes()) - n)
+        self.assertGreater(counts[1], counts[0] * 1.8)
+
     def test_the_kit_is_crisp(self):
         self.press(0, 7)
         normal = self.strikes()[-1][3]
