@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## 0.10.35a1
+- **Fix: the orange All off button (Launchpad Pro right_7, Launchpad X scene_7, the screen's All notes off) did not stop Rain (Roy, 2026-12-20).** 0.10.34a1 put the Rain stop on RESONANCE's own silence button, but the shared All off goes through the session and a plain `release_all`, which is also used when an instrument stops, so Rain is stopped by a new `on_all_off` hook instead. Test added.
+
+## 0.10.34a1
+- **Roy 2026-12-20, 0.10.33a1: Rain follows Tempo now, but his Clear never reached the loop-clear (no "Clear (build ...)" line).** Likely he pressed a control that is not Clear loop: in RESONANCE, Launchpad Clear is Clear loop only in Rhythm mode with Shift not held (otherwise it is Silence one object). New: pressing Clear any other way logs what it did and the Rhythm and Shift state; All off (silence all) also switches Rain off, with a log line. Waiting for Roy to say which control he pressed.
+
+## 0.10.33a1
+- **Rain diagnostics (Roy, 2026-12-20: on the mini 0.10.32a1 Rain did not switch off on Clear and did not follow Tempo, though the cloud tests pass).** Every code path for Clear (Launchpad, Launch Control, screen, iPad) reaches the same function, and Tempo is the same object as the global Tempo, so the likely cause is that the old build was still running (see the deploy note: use `stop --force` and check the release name). New log lines name the build: one at every Clear ("Clear (build ...): Rain is ..., tempo ...") and one every 10 s while Rain falls ("Rain (build ...): level, density, tempo, chance per sixteenth, drops in the last 10 s"). No change to behaviour.
+
+## 0.10.32a1
+- **Rain follows Tempo (Roy, 2026-12-20: it was Rain; it should respond to tempo).** Drops now fall on the sixteenth-note grid of the beat clock, each with a chance set by Rain density, so a faster Tempo gives more drops a second and they sit in time. At 100 bpm the rate is the same as before. Includes the 0.10.31a1 Clear fix (Clear switches Rain off). Test added. Not heard on the mini.
+
+## 0.10.31a1
+- **Fix: RESONANCE kept playing slow notes after Clear (Roy, 2026-12-20).** Cause: Rain (tiny random hits under everything in Rhythm mode, on by the Spiders preset or any saved Rain setting). It needs no pattern, ignores tempo and follows Key and Scale, which matches what Roy heard. Now Clear (any way of clearing the loop) also sets Rain to 0 and says so in the log; raise Rain to bring it back. Test added (tests/test_resonance_rhythm.py). Not heard on the mini.
+
 ## 0.10.22a1
 - **The 0.10.21a1 experiment (Live mode, pause, Programmer mode for the Launchpad Pro MK3) is taken out again; it did not help (Roy, 2026-12-20).** After a power-on the Launchpad Pro MK3 can stay in its default mode until it is unplugged and replugged; BIOME's Programmer-mode message goes to the right port (see 0.10.19a1's log) and is ignored. Roy accepts replugging, so this is now a known limit, written into TESTING.md and the gig checklist. Kept: the extra logging (0.10.19a1), one start at a time (0.10.20a1), the late output search and the five resends in the first minute (harmless; they do not cure it).
 
