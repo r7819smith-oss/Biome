@@ -1,20 +1,55 @@
 # TESTING
 
 ## 0.10.30a1: visualiser experiment (not tested on the mini)
-Read only; BIOME itself is unchanged. Do step 1 first and note the DSP figure.
-1. Start BIOME as usual, five instruments if you like, play for 5 minutes. Note the DSP average and peak on the System page. Pass: [ ]
-2. System page: the phone page must be on. Then on the MacBook: `~/Biome-vis/deploy/macmini/macmini.sh visuals`. A Terminal and a window open on the mini. Pass: orbs appear within 2 s and drift slowly. [ ]
-3. Same with a screen: `~/Biome-vis/deploy/macmini/macmini.sh visuals --fullscreen` (the last screen; `--screen 0` picks the first). [ ]
-4. Play 10 minutes, recalling scenes every minute. Compare DSP average and peak with step 1, and `macmini.sh perf` for the visualiser's own CPU. Pass: no new peaks over 100%, no new late messages in diagnostics, fan not louder. [ ]
-5. Kill switches: press Esc in the picture. Start it again, then `~/Biome-vis/deploy/macmini/macmini.sh visuals-stop`. Pass: it closes both times. [ ]
-6. Stop BIOME while it runs. Pass: the picture closes within about 5 s. [ ]
-Deploy, stop, restart:
-`git -C ~/Biome fetch origin claude/project-thread-bw11qa`
-`git -C ~/Biome worktree add ~/Biome-vis origin/claude/project-thread-bw11qa`
-`~/Biome-vis/deploy/macmini/macmini.sh deploy HEAD`
-`~/Biome-vis/deploy/macmini/macmini.sh stop --force`
+Read only; BIOME's start, stop and the login agent are not touched. Auto-start can stay ON for the whole test. Every command runs on the MacBook, one per line. The visualiser reads the access code from BIOME's own settings on the mini, so nothing to type.
+
+1. Get this build (main 0.10.22a1 is merged into it) and deploy it. Deploy restarts BIOME by itself; the login agent's watch keeps running.
+
+`git -C ~/Biome-vis fetch origin claude/project-thread-bw11qa`
+
+`git -C ~/Biome-vis checkout --detach origin/claude/project-thread-bw11qa`
+
+`~/Biome-vis/deploy/macmini/macmini.sh deploy origin/claude/project-thread-bw11qa`
+
+`~/Biome-vis/deploy/macmini/macmini.sh status`
+
+Pass: status says BIOME is running, release name ends 0.10.30a1. [ ] (If BIOME is not running, wait 15 s for the watch; still not: `~/Biome-vis/deploy/macmini/macmini.sh restart`.)
+
+2. On the mini play five instruments for 5 minutes. Note the System page DSP average and peak (no visualiser yet). Check the phone page is on in System. [ ]
+
+3. Start the visualiser in a window.
+
+`~/Biome-vis/deploy/macmini/macmini.sh visuals`
+
+Pass: a Terminal and a dark window open on the mini; soft glowing orbs appear within 2 s and drift slowly; BIOME's sound is unchanged. [ ]
+
+4. Play 10 minutes, recalling a scene every minute. Look at DSP average and peak against step 2, then:
+
+`~/Biome-vis/deploy/macmini/macmini.sh perf 20`
+
+Pass: no DSP peak over 100%, no new late messages in `macmini.sh diagnostics`, visualiser CPU shown by perf stays low, fan not louder. [ ]
+
+5. Kill switches. Press Esc in the window (it closes). Start it again, then:
+
+`~/Biome-vis/deploy/macmini/macmini.sh visuals-stop`
+
+Pass: it closes both times and BIOME keeps playing. [ ]
+
+6. Full screen on the HDMI screen, then stop it with Esc.
+
+`~/Biome-vis/deploy/macmini/macmini.sh visuals --fullscreen`
+
+Pass: fills the last screen (add `--screen 0` for the first). Tell me how it looks and whether BIOME's own window is in the way. [ ]
+
+7. With the visualiser running, restart BIOME.
+
 `~/Biome-vis/deploy/macmini/macmini.sh restart`
-Check the release name says 0.10.30a1. (Use ~/Biome-vis for every command here, including `visuals`: only this branch's script has it.)
+
+Pass: the picture closes within about 5 s, BIOME and the watch come back by themselves, auto-start unaffected. [ ]
+
+8. Optional soak: start it again and leave it 30 minutes with sound playing. Then `~/Biome-vis/deploy/macmini/macmini.sh diagnostics`. Pass: no peaks over 100%. [ ]
+
+Rollback if anything is odd: `~/Biome-vis/deploy/macmini/macmini.sh rollback`
 
 ## 0.10.13a1 to 0.10.15a1: gig watch, stuck-stop fix (not tested on the mini)
 

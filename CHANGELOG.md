@@ -1,6 +1,7 @@
 # CHANGELOG
 
-## 0.10.30a1: visualiser experiment, VIS-A (not tested on the mini)
+## 0.10.30a1: visualiser experiment, VIS-A (not tested on the mini; main 0.10.22a1 merged in)
+- Works with auto-start on: `visuals` and `visuals-stop` never start or stop BIOME. Checked in the cloud with the gig watch running: the visualiser is not mistaken for BIOME (the watch's process patterns do not match it), appearing and ending changed nothing, and the watch started BIOME once. A leftover audio server holding the lock is ended by the merged start fix (checked with a stand-in scsynth).
 - **An optional audience picture (DESIGN_SPEC R14, Roy's OK 2026-12-19).** A separate program, `python -m biome.visualiser`, in `biome/visualiser/`. BIOME never starts it, and BIOME's audio, control and web code are unchanged.
   - **Read only:** it signs in to the phone page like the iPad (POST /login) and polls GET /state 4 times a second. It never posts to /command (a test checks this). With BIOME on the same computer it reads the access code from BIOME's own settings file; otherwise give `--code`.
   - **Picture:** one soft glowing orb per playing instrument (instrument colour, size from its mixer level, slow fixed orbit, swells at most 12% with the master output level), a slow ring when the scene changes. Warm, no flashes. Drawn at 960x540 and scaled, so a big screen costs no more. 30 fps cap, 10 fps for 2 s around a scene change.
