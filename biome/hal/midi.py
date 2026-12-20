@@ -287,6 +287,16 @@ class MidiManager:
         messages = conn.driver.init_messages() + conn.driver.query_messages()
         if not messages or conn.outport is None:
             return
+        pre = conn.driver.pre_init_messages()
+        if pre:
+            self.log(f"  {conn.driver.name}: first {', '.join(m.hex() for m in pre)}, then a pause")
+            try:
+                conn.send_all(pre)
+                if isinstance(self.backend, MidoBackend):
+                    time.sleep(0.25)            # (not with the fake ports of the tests)
+            except Exception as exc:
+                self._report_error(f"Could not set up {conn.driver.name} ({exc}).")
+                return
         conn.last_setup_at = time.monotonic()
         for m in messages:
             self.log(f"  {conn.driver.name}: sending to '{conn.output_name}': {m.hex()}")

@@ -2652,3 +2652,10 @@ Each command on its own line, from the MacBook, in the BIOME folder.
 
 1. Deploy, check 0.10.20a1, `macmini.sh stop --force`, then `macmini.sh restart`: it should now say "BIOME started" (not "did not start") and `macmini.sh logs` should show the new run.
 2. The Launchpad logging from 0.10.19a1 is read from the rotating log: `ssh biome-mini 'grep -h -E "MIDI ports|sending to|sent:|Launchpad" ~/BIOME/logs/biome.log | tail -50'`
+
+## 0.10.21a1: Launchpad Live then Programmer (experiment)
+
+1. Deploy, check 0.10.21a1. `macmini.sh restart` should say "BIOME started".
+2. Look at the Launchpad without touching it: BIOME's screen within about 10 s?
+3. If not, send: `ssh biome-mini 'grep -h -E "first|sending to|Launchpad" ~/BIOME/logs/biome.log | tail -20'`
+4. Best test: restart the mini itself and see if the Launchpad lights without a replug.

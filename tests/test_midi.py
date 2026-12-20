@@ -166,7 +166,8 @@ class RoysSetupTests(unittest.TestCase):
                          ["LCXL3 2 DAW Out", "Launchpad Pro MK3 LPProMK3 MIDI"])
         lpp_out = self.backend.opened_out["Launchpad Pro MK3 LPProMK3 MIDI"].sent
         self.assertEqual([m.bytes() for m in lpp_out],
-                         [[0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x0E, 0x01, 0xF7]])
+                         [[0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x0E, 0x00, 0xF7],     # Live first (0.10.21a1)
+                      [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0E, 0x0E, 0x01, 0xF7]])
         self.assertIn("LCXL3 2 DAW In", self.backend.opened_out)
 
     def test_ports_changing_while_listed_keeps_controllers(self):
