@@ -112,6 +112,12 @@ class RhythmTests(Base):
         self.run_for(10.0)
         self.assertEqual(len(self.strikes()), n)
 
+    def test_all_off_also_stops_rain(self):
+        self.rhythm_on()
+        self.s.params["resonance.rain"].set(0.5)
+        self.s.all_off()
+        self.assertEqual(self.s.params.value("resonance.rain"), 0.0)
+
     def test_rain_follows_tempo(self):
         self.rhythm_on()
         self.s.params["resonance.rain"].set(0.5)

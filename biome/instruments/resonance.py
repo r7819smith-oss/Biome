@@ -379,6 +379,13 @@ class Resonance(Instrument):
             self.bow[obj] = 0.0
         self._queue.clear()
 
+    def on_all_off(self) -> None:
+        """The All off button (Launchpad Pro right_7, Launchpad X scene_7, the screen's All notes off):
+        Rain would go on dropping notes, so it is switched off too (Roy 2026-12-20)."""
+        if self.params.value("resonance.rain") > 0.0:
+            self.host.set_from_screen("resonance.rain", 0.0)
+            self.log("Rain switched off too (raise Rain to bring it back).")
+
     def release_resources(self) -> None:
         self.sound.release()
         e = self.engine

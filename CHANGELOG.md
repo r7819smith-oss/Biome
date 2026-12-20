@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.35a1
+- **Fix: the orange All off button (Launchpad Pro right_7, Launchpad X scene_7, the screen's All notes off) did not stop Rain (Roy, 2026-12-20).** 0.10.34a1 put the Rain stop on RESONANCE's own silence button, but the shared All off goes through the session and a plain `release_all`, which is also used when an instrument stops, so Rain is stopped by a new `on_all_off` hook instead. Test added.
+
 ## 0.10.34a1
 - **Roy 2026-12-20, 0.10.33a1: Rain follows Tempo now, but his Clear never reached the loop-clear (no "Clear (build ...)" line).** Likely he pressed a control that is not Clear loop: in RESONANCE, Launchpad Clear is Clear loop only in Rhythm mode with Shift not held (otherwise it is Silence one object). New: pressing Clear any other way logs what it did and the Rhythm and Shift state; All off (silence all) also switches Rain off, with a log line. Waiting for Roy to say which control he pressed.
 
