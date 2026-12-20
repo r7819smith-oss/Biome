@@ -39,11 +39,12 @@ class SystemPage(QWidget):
 
     CONFIRM_S = 4.0             # a second tap within this time confirms a restart
 
-    def __init__(self, control, remote=None, parent=None, updater=None):
+    def __init__(self, control, remote=None, parent=None, updater=None, visuals=None):
         super().__init__(parent)
         self.control = control
         self.remote = remote
         self.updater = updater
+        self.visuals = visuals                  # 0.10.40a2: Show visuals button (visualiser launcher)
         self.heading = QLabel("System")
         self.back_button = TouchButton("Back", theme.ACCENT)
         self.back_button.clicked.connect(self.back.emit)
@@ -74,6 +75,11 @@ class SystemPage(QWidget):
         self.restart_app.clicked.connect(self._restart_app_tapped)
         if updater is None or not updater.available:
             self.restart_app.hide()
+        # 0.10.40a2 (Roy): a button instead of Terminal. One tap starts or stops the separate visualiser.
+        self.visuals_button = TouchButton("Show visuals", theme.ACCENT)
+        self.visuals_button.clicked.connect(self._visuals_tapped)
+        if visuals is None:
+            self.visuals_button.hide()
         # 0.10.1a18 (Roy: cut-outs): a bigger audio buffer rides out short bursts of work.
         self.buffer = TouchButton("Audio buffer: 256 (least delay)", theme.ACCENT)
         self.buffer.clicked.connect(self._next_buffer)
@@ -122,12 +128,13 @@ class SystemPage(QWidget):
         left = QGridLayout()
         left.addWidget(self.reopen, 0, 0, 1, 2)       # 0.10.1a17: first and full width, so it is found at once
         left.addWidget(self.restart_app, 1, 0, 1, 2)
-        left.addWidget(self.output, 2, 0, 1, 2)
-        left.addWidget(self.input_dev, 3, 0, 1, 2)
+        left.addWidget(self.visuals_button, 2, 0, 1, 2)
+        left.addWidget(self.output, 3, 0, 1, 2)
+        left.addWidget(self.input_dev, 4, 0, 1, 2)
         sliders = list(self.sliders.values())
         for i, slider in enumerate(sliders):
-            left.addWidget(slider, 4 + i // 2, i % 2)
-        row = 4 + (len(sliders) + 1) // 2
+            left.addWidget(slider, 5 + i // 2, i % 2)
+        row = 5 + (len(sliders) + 1) // 2
         left.addWidget(self.keep_alive, row, 0, 1, 2)
         row += 1
         left.addWidget(self.screen, row, 0, 1, 2)
@@ -316,6 +323,7 @@ class SystemPage(QWidget):
             w.set_scale(scale)
         self.advanced.set_scale(scale)
         self.restart_app.set_scale(scale)
+        self.visuals_button.set_scale(scale)
         self.buffer.set_scale(scale)
         self.keep_alive.set_scale(scale)
         self.input_mode.set_scale(scale)
@@ -385,6 +393,19 @@ class SystemPage(QWidget):
         elif state == "ready" and self._confirmed("restart"):
             u.restart()
         self.show_update()
+
+    def _visuals_tapped(self) -> None:
+        if self.visuals is not None:
+            self.visuals.toggle()
+            self._show_visuals()
+
+    def _show_visuals(self) -> None:
+        if self.visuals is None:
+            return
+        text = "Stop visuals" if self.visuals.status() == "on" else "Show visuals"
+        if self.visuals_button.text != text:
+            self.visuals_button.text = text
+            self.visuals_button.update()
 
     def _restart_app_tapped(self) -> None:
         if self._confirmed("app"):
@@ -480,6 +501,7 @@ class SystemPage(QWidget):
         if self.input_mode.text != text:
             self.input_mode.text = self.input_mode.on_text = text
             self.input_mode.update()
+        self._show_visuals()
         self._outputs = tuple(getattr(snap, "outputs", ()))
         if not self._output_timer.isActive():        # not in the middle of choosing
             self._output_pick = getattr(snap, "output_choice", None)

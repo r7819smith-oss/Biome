@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.10.40a2: Show visuals button on the System page and the iPad page (not tested on the mini; includes 0.10.40a1, V1 characters)
+- **Roy: "a load visuals button on the System page on the mini and on the iPad".** One tap starts the visualiser, one tap stops it, no Terminal.
+  - System page: "Show visuals" / "Stop visuals", under Restart BIOME. iPad page: a small button beside the sound-reopen one, same text; hidden if BIOME has no launcher.
+  - **How it stays safe (AD-55 amended):** BIOME starts it only on a tap, never at start-up and never again by itself. `Popen` returns at once and BIOME never waits for it; its output goes to visuals.log beside settings.json. It stays a separate program with its own guard (quits at DSP above 60% for 5 s, or within 5 s of BIOME disappearing), so a crash of either cannot hurt the other. A start is refused when DSP is already above 50% and a second tap within 5 s is ignored. Stop sends SIGTERM only to its own child, or to the pid in the visualiser's pid file after checking the process really is `biome.visualiser`; no other program is touched. BIOME ends its child when it quits. The iPad button needs the access code like every other command; the commands are `visuals_start` and `visuals_stop`.
+  - **Screen:** started this way it fills the last screen if the mini has a second one (the HDMI picture), otherwise it opens as a window, so it never covers BIOME's own window on a single screen.
+  - Terminal commands (`macmini.sh visuals`, `visuals-stop`) still work.
+- Tests: launcher (starts once with --auto, cooldown and busy refusal, nothing at start-up, stop, close, dead one never restarted, spawn failure, stops a hand-started visualiser but not another program), System page button, phone page state and commands. 1290 tests pass. Cloud end to end: the launcher started the real visualiser against a real phone page, it ran, and stopped on the button. Not tested: the mini, the iPad button on a real iPad, full screen on a second screen.
+
+
 ## 0.10.40a1: visualiser V1, a character for MYCELIUM, ORBITAL and RESONANCE (not tested on the mini; includes 0.10.30a1, which Roy tested: DSP 20-30%, no peaks over 100%)
 - **Roy's feedback on 0.10.30a1** ("slow, suggests ambient; wants each instrument to react differently; size, movement and other qualities too"). Python in `biome/visualiser/` only; BIOME, its web page and the sound are unchanged. Proposal: /mnt/project-files/visualiser/visualiser-per-instrument-proposal.md.
 - The instrument at the front now draws its own character from the visual state the iPad page already gets; its plain orb dims to a faint halo. Background instruments keep the plain orb. A change of front instrument cross-fades over about 3 s.

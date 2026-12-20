@@ -29,6 +29,8 @@ def parse(argv=None) -> argparse.Namespace:
     p.add_argument("--port", type=int, default=DEFAULT_PORT)
     p.add_argument("--code", default="", help="BIOME's access code (default on the same computer: read from BIOME's settings; or BIOME_VIS_CODE; or typed)")
     p.add_argument("--fullscreen", action="store_true", help="fill the screen (Esc or Q quits)")
+    p.add_argument("--auto", action="store_true",
+                   help="used by BIOME's Show visuals button: full screen on a second screen if there is one, else a window")
     p.add_argument("--screen", type=int, default=-1, help="screen number for --fullscreen (default: the last one)")
     p.add_argument("--fps", type=int, default=FPS, help=f"frame cap (default {FPS})")
     p.add_argument("--dsp-limit", type=float, default=60.0, help="quit when BIOME's DSP stays above this %% for 5 s")
@@ -175,8 +177,10 @@ def main(argv=None) -> int:
     PIDFILE.parent.mkdir(parents=True, exist_ok=True)
     PIDFILE.write_text(str(os.getpid()))
 
+    screens = app.screens()
+    if args.auto and len(screens) > 1:
+        args.fullscreen = True
     if args.fullscreen:
-        screens = app.screens()
         screen = screens[args.screen] if 0 <= args.screen < len(screens) else screens[-1]
         view.setScreen(screen)
         view.setGeometry(screen.geometry())

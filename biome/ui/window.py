@@ -39,7 +39,7 @@ NARROW_WINDOW = 1000
 
 class MainWindow(QWidget):
     def __init__(self, control, max_fps: int = 30, show_picture: bool = True,
-                 remember: bool = False, remote=None, updater=None):
+                 remember: bool = False, remote=None, updater=None, visuals=None):
         """`remember`: save picture and screen-update choices in the user settings (the
         real window does; tests do not). `remote`: the phone and iPad page's server
         (WEB-A), switched on and off on the System page."""
@@ -169,7 +169,7 @@ class MainWindow(QWidget):
         self.presets = PresetPage(control)
         self.presets.back.connect(lambda: self._show_page(None))
         self.updater = updater                   # UPD-A: updates from GitHub (Mac mini)
-        self.system = SystemPage(control, remote, updater=updater)
+        self.system = SystemPage(control, remote, updater=updater, visuals=visuals)
         self.system.back.connect(lambda: self._show_page(None))
         self.system.picture_changed.connect(self._picture_chosen)
         self.system.rate_changed.connect(self._rate_chosen)

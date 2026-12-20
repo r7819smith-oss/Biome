@@ -124,6 +124,7 @@
   .sound .play { flex: none; width: 48px; min-height: 40px; padding: 0; }
   .sound .play.on { background: var(--warn); border-color: var(--warn); color: var(--bg); }
   #panic { font-size: 11px; color: var(--dim); background: none; border: 1px solid var(--dim); border-radius: 6px; padding: 4px 8px; flex: none; margin-top: 4px; touch-action: manipulation; }
+  #visuals { font-size: 11px; color: var(--dim); background: none; border: 1px solid var(--dim); border-radius: 6px; padding: 4px 8px; flex: none; margin-top: 4px; touch-action: manipulation; }
   #panic.holding { color: #fff; border-color: #e55; }
   #messages { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
   #offline { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px; padding-bottom: calc(env(safe-area-inset-bottom) + 10px);
@@ -196,6 +197,7 @@
       </div>
       <div id="messages"></div>
       <button id="panic" type="button" title="Hold for two seconds">Sound stopped? Hold to reopen the sound</button>
+      <button id="visuals" type="button" class="hidden">Show visuals</button>
     </div>
   </main>
 </section>
@@ -563,6 +565,11 @@ canvas.addEventListener("pointercancel", () => { pressed = null; drag = null; if
 // The rest of the page ----------------------------------------------------------------
 function render() {
   const s = state;
+  {  // 0.10.40a2 (Roy): start or stop the visualiser on the mini; hidden when BIOME has none
+    const v = $("visuals");
+    v.classList.toggle("hidden", s.visuals === undefined || s.visuals === "unavailable");
+    v.textContent = s.visuals === "on" ? "Stop visuals" : "Show visuals";
+  }
   $("instrument").textContent = s.instrument + (s.switching ? "..." : "");
   $("instrument").style.cursor = "pointer";
   $("presetline").textContent = (s.preset ? s.preset + (s.preset_modified ? " (changed)" : "") : "No preset") +
@@ -612,6 +619,8 @@ $("title").onclick = () => showView("mixer");
   ["pointerup", "pointerleave", "pointercancel"].forEach((n) => b.addEventListener(n, stop));
   b.addEventListener("contextmenu", (e) => e.preventDefault());
 })();
+
+$("visuals").onclick = () => send(state && state.visuals === "on" ? "visuals_stop" : "visuals_start");
 
 for (const b of $("views").children) b.onclick = () => {
   view = b.dataset.view;

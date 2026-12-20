@@ -1,0 +1,148 @@
+"""A button's way to start and stop the visualiser (System page and iPad page). No Qt.
+
+Safety, in short (ARCHITECTURE.md AD-55):
+- Only on a tap. Never at start-up, never again by itself, never restarted when it ends.
+- BIOME does not wait for it: `Popen` returns at once, nothing here blocks, and the child's
+  output goes to a log file. If it dies, crashes or is killed, BIOME notices nothing.
+- It stays a separate program with its own guard (it quits when DSP stays above 60% or BIOME
+  stops answering), so even if BIOME is killed it closes itself within seconds.
+- Refuses to start when DSP is already above 50%, and ignores a second start within 5 s.
+- Stops only a visualiser: its own child, or the one named in the visualiser's pid file after
+  checking the process really is `biome.visualiser`. It never touches any other process.
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from .app import PIDFILE
+
+START_DSP_LIMIT = 50.0
+COOLDOWN_S = 5.0
+STATUS_CACHE_S = 1.5
+
+
+def _is_visualiser(pid: int) -> bool:
+    try:
+        out = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True,
+                             text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "biome.visualiser" in out
+
+
+def running_pid(pidfile: Path = PIDFILE) -> int | None:
+    """The pid of a running visualiser (started by a button or by hand), else None."""
+    try:
+        pid = int(Path(pidfile).read_text().strip())
+    except (OSError, ValueError):
+        return None
+    return pid if _is_visualiser(pid) else None
+
+
+class VisualiserLauncher:
+    def __init__(self, dsp=lambda: 0.0, log_path: Path | None = None, log=print,
+                 clock=time.monotonic, spawn=subprocess.Popen, pidfile: Path = PIDFILE,
+                 code_dir: Path | None = None):
+        self.dsp = dsp                      # returns BIOME's average DSP percent
+        self.log_path = log_path
+        self.log = log
+        self.clock = clock
+        self.spawn = spawn
+        self.pidfile = pidfile
+        self.code_dir = Path(code_dir) if code_dir else Path(__file__).resolve().parents[2]
+        self._proc = None
+        self._last_start = -1e9
+        self._lock = threading.Lock()
+        self._checked = (-1e9, "off")
+        self.message = ""                   # the last thing worth telling the player
+
+    # Reading ----------------------------------------------------------------
+
+    def status(self) -> str:
+        """"on" while a visualiser is running (ours or one started by hand), else "off"."""
+        with self._lock:
+            if self._proc is not None and self._proc.poll() is None:
+                return "on"
+            self._proc = None
+            now = self.clock()
+            if now - self._checked[0] < STATUS_CACHE_S:      # the screens ask often; `ps` is not free
+                return self._checked[1]
+        value = "on" if running_pid(self.pidfile) else "off"
+        with self._lock:
+            self._checked = (self.clock(), value)
+        return value
+
+    # Doing ------------------------------------------------------------------
+
+    def start(self) -> str:
+        """Start it if it is not running. Returns a short message for the player."""
+        with self._lock:
+            now = self.clock()
+            if now - self._last_start < COOLDOWN_S:
+                return self._say("Visuals: wait a moment.")
+            self._last_start = now
+        if self.status() == "on":
+            return self._say("Visuals are already showing.")
+        try:
+            if float(self.dsp()) > START_DSP_LIMIT:
+                return self._say(f"Visuals not started: audio load is above {START_DSP_LIMIT:.0f}%.")
+        except (TypeError, ValueError):
+            pass
+        out = subprocess.DEVNULL
+        try:
+            if self.log_path is not None:
+                Path(self.log_path).parent.mkdir(parents=True, exist_ok=True)
+                out = open(self.log_path, "a")
+            self._proc = self.spawn([sys.executable, "-m", "biome.visualiser", "--auto"],
+                                    cwd=str(self.code_dir), stdin=subprocess.DEVNULL,
+                                    stdout=out, stderr=subprocess.STDOUT)
+        except OSError as exc:
+            return self._say(f"Visuals could not start: {exc.strerror or exc}.")
+        finally:
+            if out is not subprocess.DEVNULL:
+                out.close()                 # the child keeps its own copy
+        self._checked = (-1e9, "off")
+        return self._say("Starting the visuals.")
+
+    def stop(self) -> str:
+        """Ask a running visualiser to quit (SIGTERM). Never waits."""
+        with self._lock:
+            proc, self._proc = self._proc, None
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            self._checked = (-1e9, "off")
+            return self._say("Stopping the visuals.")
+        pid = running_pid(self.pidfile)
+        if pid is not None:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                return self._say("Visuals could not be stopped.")
+            self._checked = (-1e9, "off")
+            return self._say("Stopping the visuals.")
+        return self._say("Visuals are not running.")
+
+    def toggle(self) -> str:
+        return self.stop() if self.status() == "on" else self.start()
+
+    def close(self) -> None:
+        """When BIOME quits: end the visualiser BIOME started (if any)."""
+        with self._lock:
+            proc, self._proc = self._proc, None
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+
+    def _say(self, text: str) -> str:
+        self.message = text
+        try:
+            self.log(text)
+        except Exception:
+            pass
+        return text

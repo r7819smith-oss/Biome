@@ -126,8 +126,9 @@ class WebRemote:
     """The page's web server. start() and stop() may be called from any thread."""
 
     def __init__(self, control, port: int = DEFAULT_PORT, code: str = "",
-                 host: str = "0.0.0.0", clock=time.monotonic, log=None):
+                 host: str = "0.0.0.0", clock=time.monotonic, log=None, visuals=None):
         self.control = control
+        self.visuals = visuals            # the visualiser launcher (button on the page), or None
         self.log = log or (lambda text: print(text, flush=True))   # Terminal only (AD-3)
         self.port = int(port)
         self.host = host
@@ -179,11 +180,12 @@ class WebRemote:
     # Switching on and off (System page, or the settings) ------------------------------
 
     @classmethod
-    def from_config(cls, control, config: dict) -> "WebRemote":
+    def from_config(cls, control, config: dict, visuals=None) -> "WebRemote":
         """Built from the "web" settings; started if they say it is on. Choices are
         remembered through the control thread's save_settings command."""
         web = config.get("web", {})
-        remote = cls(control, port=int(web.get("port", DEFAULT_PORT)), code=str(web.get("code") or ""))
+        remote = cls(control, port=int(web.get("port", DEFAULT_PORT)), code=str(web.get("code") or ""),
+                     visuals=visuals)
         if not web.get("code"):
             remote._save({"code": remote.code})
         if web.get("enabled"):
@@ -321,6 +323,7 @@ class WebRemote:
             "adjusting": _plain(snap.adjusting),
             "voices": snap.voices, "voices_word": snap.voices_word,
             "messages": list(snap.messages[-3:]),
+            "visuals": self.visuals.status() if self.visuals is not None else "unavailable",
             "dsp": [round(snap.dsp_avg, 1), round(snap.dsp_peak, 1)],
             "dsp_limit": snap.dsp_limit,
             "controllers": list(snap.controllers),
@@ -368,6 +371,9 @@ class WebRemote:
             self.control.command(name, args[0], float(args[1]))
         elif name == "set" and len(args) == 2 and args[0] in known and number(args[1]):
             self.control.command(name, args[0], float(args[1]))
+        elif name in ("visuals_start", "visuals_stop") and not args and self.visuals is not None:
+            # 0.10.40a2: the visualiser button; the launcher never blocks and starts nothing by itself
+            (self.visuals.start if name == "visuals_start" else self.visuals.stop)()
         elif name == "mute" and len(args) == 1 and isinstance(args[0], bool):
             self.control.command(name, args[0])
         elif name in ("toggle_mute", "master_record", "all_off", "panic_audio", "preset_defaults", "preset_save") and not args:
