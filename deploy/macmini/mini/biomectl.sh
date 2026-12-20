@@ -248,7 +248,7 @@ cmd_watch() {  # 0.10.13a1 gig watch: starts BIOME if needed and starts it again
       for i in $(seq 1 20); do [[ -e "$STOPF" ]] || break; sleep 1; done   # a restart clears it again
       if [[ -e "$STOPF" ]]; then wlog "BIOME was stopped on purpose; the watch ends."; return 0; fi
     fi
-    if ! biome_pid >/dev/null && [[ -z "$(python_pids)" ]]; then
+    if ! biome_pid >/dev/null && [[ -z "$(python_pids)" ]] && [[ ! -d "$B/run/starting" ]]; then   # 0.10.20a1: not while a start is in progress
       # BIOME has gone. If its audio server is left behind, give its own watchdog 5 s, then end it.
       for i in 1 2 3 4 5; do [[ -z "$(scsynth_pids)" ]] && break; sleep 1; done
       for i in $(scsynth_pids); do kill -KILL "$i" 2>/dev/null || true; done
