@@ -71,6 +71,7 @@ class Connection:
     def __init__(self, driver: Driver, input_name: str, inport, output_name=None, outport=None):
         self.connected_at = time.monotonic()
         self.setup_attempts = 1
+        self.heard = 0
         self.last_setup_at = self.connected_at
         self.warned = False
         self.driver = driver
@@ -150,11 +151,9 @@ class MidiManager:
             self.events.put(ControlEvent("MIDI", "unmapped", "error", raw=(text,)))
 
     LIST_TRIES = 3
-    SETUP_RETRY_S = 4.0
     # A controller that cannot confirm its mode (Launchpad Pro MK3) gets the set-up again at these
-    # ages in seconds after connecting (0.10.17a1).
+    # ages in seconds after connecting (0.10.19a1).
     BLIND_RESEND_AGES = (3.0, 8.0, 15.0, 30.0, 60.0)
-    SETUP_RETRY_WINDOW_S = 90.0
 
     def ports(self) -> tuple[list[str], list[str]] | None:
         """Input and output port names, or None if they could not be listed.
@@ -190,6 +189,8 @@ class MidiManager:
         if listed is None:
             return                              # try again at the next poll
         inputs, outputs = listed
+        if self._last_inputs is None:
+            self.log(f"  MIDI ports at start: in {inputs}; out {outputs}")
         if self._last_inputs is not None and set(inputs) != self._last_inputs:
             added = sorted(set(inputs) - self._last_inputs)
             removed = sorted(self._last_inputs - set(inputs))
@@ -222,7 +223,7 @@ class MidiManager:
             self._send_setup(conn)
         self._bind_late_outputs(outputs)
 
-    # 0.10.17a1 (Roy, 2026-12-20: after an automatic start at boot the Launchpad was not recognised until
+    # 0.10.19a1 (Roy, 2026-12-20: after an automatic start at boot the Launchpad was not recognised until
     # he unplugged and replugged it). A controller's input port can be listed before its output port
     # (USB devices come up in steps, most likely right after a power-on). The connection then had no
     # output, so no set-up was ever sent and nothing retried. Now the output is looked for at every poll.
@@ -249,6 +250,12 @@ class MidiManager:
         def on_message(msg, driver=driver):
             if msg.type in REALTIME_TYPES and not self.show_realtime:
                 return
+            # 0.10.19a1: what a controller sends in the first minute after it connects (at most 25
+            # messages), so the log shows whether it answers the set-up. Not clock or active sensing.
+            conn_ = self.connections.get(input_name)
+            if conn_ is not None and conn_.heard < 25 and time.monotonic() - conn_.connected_at < 60:
+                conn_.heard += 1
+                self.log(f"  {driver.name} sent: {msg.hex()}")
             try:
                 for event in driver.parse(msg):
                     self.events.put(event)
@@ -281,6 +288,8 @@ class MidiManager:
         if not messages or conn.outport is None:
             return
         conn.last_setup_at = time.monotonic()
+        for m in messages:
+            self.log(f"  {conn.driver.name}: sending to '{conn.output_name}': {m.hex()}")
         self.log(f"  {conn.driver.name}: sending {len(messages)} set-up message(s)")
         try:
             conn.send_all(messages)
@@ -302,7 +311,7 @@ class MidiManager:
                 continue
             age = now - conn.connected_at
             if conn.driver.confirmed is None:
-                # 0.10.17a1 (Roy, 2026-12-20: after a power-on the Launchpad Pro MK3 showed its own
+                # 0.10.19a1 (Roy, 2026-12-20: after a power-on the Launchpad Pro MK3 showed its own
                 # lights until he replugged it). It cannot say whether it switched to Programmer
                 # mode, so a set-up sent while it was still starting up was never noticed as lost.
                 # Send it again a few times in the first minute.
@@ -321,12 +330,7 @@ class MidiManager:
                 self._report_error(
                     f"{conn.driver.name} has not confirmed its set-up. Set-up was sent to "
                     f"'{conn.output_name}'. Check that this is the right port.")
-            # 0.10.17a1: a controller that is still starting up (right after a power-on) may ignore
-            # the first set-up. Keep sending it every 4 s for the first 90 s until it confirms.
-            if (conn.setup_attempts >= 2 and age <= self.SETUP_RETRY_WINDOW_S
-                    and now - conn.last_setup_at >= self.SETUP_RETRY_S):
-                conn.setup_attempts += 1
-                self._resend_setup(conn)
+
 
     def _disconnect(self, input_name: str, reason: str) -> None:
         conn = self.connections.pop(input_name)

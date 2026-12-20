@@ -362,24 +362,6 @@ class MidiManagerTests(unittest.TestCase):
         self.assertIn("has not confirmed", self.manager.error)
         self.assertIn("Launchpad X LPX MIDI In", self.manager.error)
 
-    def test_unconfirmed_set_up_keeps_being_resent_for_90_seconds(self):
-        self.manager.poll(force=True)
-        conn = self.manager.connections["Launchpad X LPX MIDI Out"]
-        out = self.backend.opened_out["Launchpad X LPX MIDI In"]
-        conn.connected_at -= 2
-        self.manager.poll(force=True)
-        self.assertEqual(len(out.sent), 6)
-        conn.connected_at -= 10
-        conn.last_setup_at -= 5                                # 5 s since the last one
-        self.manager.poll(force=True)
-        self.assertEqual(len(out.sent), 9)                      # sent again
-        self.manager.poll(force=True)
-        self.assertEqual(len(out.sent), 9)                      # not again within 4 s
-        conn.connected_at -= 100                                # past the 90 s window
-        conn.last_setup_at -= 10
-        self.manager.poll(force=True)
-        self.assertEqual(len(out.sent), 9)
-
     def test_output_listed_after_the_input_still_gets_set_up(self):
         backend = FakeBackend(["Launchpad X LPX MIDI Out"], [])   # input first, output not there yet
         manager = MidiManager(backend=backend, profiles=load_profiles())
@@ -427,3 +409,17 @@ class MidiManagerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class LoggingTests(unittest.TestCase):
+    def test_port_list_set_up_and_replies_are_logged(self):
+        lines = []
+        backend = FakeBackend(["Launchpad X LPX MIDI Out"], ["Launchpad X LPX MIDI In"])
+        manager = MidiManager(backend=backend, profiles=load_profiles(), log=lines.append)
+        manager.poll(force=True)
+        backend.opened_in["Launchpad X LPX MIDI Out"].callback(mido.Message("note_on", note=11, velocity=5))
+        text = "\n".join(lines)
+        self.assertIn("MIDI ports at start", text)
+        self.assertIn("sending to 'Launchpad X LPX MIDI In'", text)
+        self.assertIn("Launchpad X sent: 90 0B 05", text)

@@ -831,7 +831,7 @@ class ControlThread:
 
     def _run(self) -> None:
         midi = self._midi or MidiManager(poll_interval=self.config["midi"]["poll_interval_s"],
-                                         log=lambda text: None)
+                                         log=self.log)       # 0.10.19a1: port list, set-up sent, replies
         session = PlaySession(_SilentEngine(), midi, self._start_params, self._start_mapping,
                               self._start_cls, led_max_rate_hz=self.config["midi"]["led_max_rate_hz"],
                               log=self.log, choices=self._choices,
@@ -903,7 +903,7 @@ class ControlThread:
         self._follow_devices(session, now)
         midi.poll()
         for event in midi.drain():
-            if event.kind in ("connected", "disconnected"):
+            if event.kind in ("connected", "disconnected") and event.raw != ("set-up sent again",):
                 self.log(f"{event.device} {event.kind}")
             session.handle(event)
         self._apply_commands(session)
