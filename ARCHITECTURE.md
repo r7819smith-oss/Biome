@@ -655,7 +655,7 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
-### AD-55 The visualiser is a separate read-only program. Adopted 2026-12-19 (VIS-A, 0.10.17a1).
+### AD-55 The visualiser is a separate read-only program. Adopted 2026-12-19 (VIS-A, 0.10.30a1).
 `biome/visualiser/` is started by hand (`python -m biome.visualiser`), never by BIOME. It signs in to
 the phone page (AD-42) and polls `/state`; it sends no commands and has no access to the audio server,
 MIDI or the control thread. A crash or a stop of it cannot touch the sound, and BIOME runs the same
@@ -738,7 +738,7 @@ started beside each scsynth, which stops that scsynth by PID (TERM, then KILL af
 `faulthandler` into `crash.log`; (5) `updates.enabled` (false with `--no-update` or
 `--gig-mode on`) turns off the start-up check and the update buttons; (6) the mini's
 `biomectl.sh` finds scsynth by BIOME's port, never by name alone. Folders in
-`runtime` (config). Rules kept: no BIOME auto-start or LaunchAgent; any MIDI output
+`runtime` (config). Rules kept: no BIOME auto-start or LaunchAgent unless Roy turns it on (amended 2026-12-19, 0.10.16a1: an optional agent in `deploy/macmini/`, off by default, `macmini.sh autostart on|off`; a shared launcher, if one is ever built, replaces it); any MIDI output
 (clock, Digitone) off by default and per port; SIGTERM stays the stop command.
 Smooth swaps (Roy, 2026-12-06): `bed.fade` (Swap fade, 0.5-20 s, default 8, shared)
 is the lag of `biome_lane` and the glide of `biome_fx` while the front and background

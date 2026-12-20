@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.10.17a1: visualiser experiment (not tested on the mini)
+## 0.10.30a1: visualiser experiment (not tested on the mini)
 Read only; BIOME itself is unchanged. Do step 1 first and note the DSP figure.
 1. Start BIOME as usual, five instruments if you like, play for 5 minutes. Note the DSP average and peak on the System page. Pass: [ ]
 2. System page: the phone page must be on. Then on the MacBook: `~/Biome-vis/deploy/macmini/macmini.sh visuals`. A Terminal and a window open on the mini. Pass: orbs appear within 2 s and drift slowly. [ ]
@@ -14,7 +14,27 @@ Deploy, stop, restart:
 `~/Biome-vis/deploy/macmini/macmini.sh deploy HEAD`
 `~/Biome-vis/deploy/macmini/macmini.sh stop --force`
 `~/Biome-vis/deploy/macmini/macmini.sh restart`
-Check the release name says 0.10.17a1. (Use ~/Biome-vis for every command here, including `visuals`: only this branch's script has it.)
+Check the release name says 0.10.30a1. (Use ~/Biome-vis for every command here, including `visuals`: only this branch's script has it.)
+
+## 0.10.13a1 to 0.10.15a1: gig watch, stuck-stop fix (not tested on the mini)
+
+Deploy (each line separately, on the MacBook, `cd ~/Biome` first):
+
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-ydppgx
+
+    deploy/macmini/macmini.sh stop --force
+
+    deploy/macmini/macmini.sh restart
+
+Check the System page says 0.10.15a1.
+
+1. In Terminal on the MacBook: `deploy/macmini/macmini.sh watch`. It says "Watch started" (BIOME is already running, so nothing else).
+2. On the mini, quit BIOME with `pkill -f "python -m biome"` in a second Terminal. Within about 5 s the watch window says "starting it" and BIOME's window comes back with sound.
+3. Press the All off hold panic once: unaffected by the watch.
+4. Ctrl-C in the watch window: it says "Watch ended" and BIOME keeps playing.
+5. Start the watch again, then `deploy/macmini/macmini.sh stop`: BIOME stops and the watch says it ends (within 20 s).
+6. 2 hour soak: stop BIOME, then `deploy/macmini/macmini.sh soak 120 --window --scenes`, then `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`.
+7. 10 minute drill (see /mnt/project-files/gig/gig-readiness.md): UMC22 unplug and replug, Launchpad unplug and replug, `pkill scsynth`, panic hold, iPad Wi-Fi off and on. Note what the top bar says each time.
 
 ## 0.10.11a1: Shift + Fixed Length on the Instruments page (not tested on the mini)
 1. PRISM at the front, Line in off (headphones). Open the Instruments page, hold Shift (Launchpad Pro, top left) and press Fixed Length (left_6): Line in switches on. Again: off. The Instrument source does not change. Pass: [ ]
@@ -2623,3 +2643,32 @@ Musical readiness is judged by Roy through playing, not by automated tests.
 ## Raspberry Pi deployment tests
 
 To be written at Stage 8.
+
+## 0.10.16a2: start at login (not tested on the mini; nothing is on until you turn it on)
+
+Each command on its own line, from the MacBook, in the BIOME folder.
+1. Deploy, then check the System page says 0.10.16a2.
+2. `deploy/macmini/macmini.sh autostart status` says "not installed".
+3. `deploy/macmini/macmini.sh autostart on`, then `deploy/macmini/macmini.sh autostart status` says installed and loaded, and BIOME is running (it starts the watch now).
+4. `deploy/macmini/macmini.sh stop`: BIOME stays stopped (the watch ends; launchd does not restart it).
+5. On the mini: restart it from the Apple menu. After login (automatic login is on), BIOME starts by itself in about a minute. Look at `~/BIOME/logs/autostart.log`.
+6. `touch ~/BIOME/run/no-autostart` over SSH, restart the mini: BIOME does not start. Remove the file again.
+7. `deploy/macmini/macmini.sh autostart off`, restart the mini: BIOME does not start.
+8. Only if 1 to 7 are good: power-cycle test with the screen unplugged, then the hotspot test (gig/auto-start-proposal.md).
+
+## 0.10.18a1: Launchpad at boot (not tested on the mini)
+
+1. Deploy, then check the System page says 0.10.18a1.
+2. With auto-start on, restart the mini with the Launchpad and Launch Control plugged in. Do not touch either.
+3. Within about a minute the Launchpad should show BIOME's lights, with no replug. Tell me if it took longer or if it still shows its own lights.
+4. Read what happened: `ssh biome-mini grep -n -i "set-up\|opening\|MIDI ports" ~/BIOME/logs/latest.log`. Lines saying "set-up sent again" are the new resends. Send me those lines either way.
+5. While playing, nothing should flicker after the first minute.
+
+## 0.10.20a1: one start at a time
+
+1. Deploy, check 0.10.20a1, `macmini.sh stop --force`, then `macmini.sh restart`: it should now say "BIOME started" (not "did not start") and `macmini.sh logs` should show the new run.
+2. The Launchpad logging from 0.10.19a1 is read from the rotating log: `ssh biome-mini 'grep -h -E "MIDI ports|sending to|sent:|Launchpad" ~/BIOME/logs/biome.log | tail -50'`
+
+## Known limit (2026-12-20): Launchpad Pro MK3 after a power-on
+
+If the Launchpad shows its own lights after the mini has booted, unplug and replug its USB lead. It then switches to BIOME's screen at once. BIOME sends the right message to the right port, repeatedly, and the Launchpad ignores it until it has been freshly connected (tried: resends over the first minute, Live then Programmer mode; neither helped). The Launch Control XL 3 does not have this problem.

@@ -127,7 +127,7 @@ on the mini's screen**; Screen Sharing shows it. Tests that need audio work the 
 The first time BIOME uses the audio input, macOS asks on the mini's screen whether
 Terminal may use the microphone: click **OK** (via Screen Sharing).
 
-## Visualiser (experiment, 0.10.17a1)
+## Visualiser (experiment, 0.10.30a1)
 An optional picture for the HDMI screen, separate from BIOME (ARCHITECTURE.md AD-55). BIOME must be running with the phone page on. From the MacBook: `macmini.sh visuals [--fullscreen] [--screen N]` opens it on the mini's screen, `macmini.sh visuals-stop` ends it (also Esc or Q in the picture). It reads the access code from BIOME's settings on the mini. It quits itself if BIOME's DSP stays above 60% for 5 s. Not auto-started. Log: ~/BIOME/logs/visuals.log.
 
 ## Audio devices on the mini (measured 2026-12-03)
@@ -197,9 +197,13 @@ corrected in BIOME's own code later, not here.
 To set up a replacement mini: enable Remote Login and Screen Sharing, repeat 1-3.
 No password or private key is stored in this repository or in the scripts.
 
+## Start at login (optional, off by default; 0.10.16a1, not yet tried on the mini)
+
+`macmini.sh autostart on` installs a login agent that runs the gig watch (so BIOME starts and is kept running); `autostart off` removes it; `autostart status` shows it. Pause one boot with `touch ~/BIOME/run/no-autostart`. Still needed by hand: Energy Saver "Start up automatically after a power failure", Automatic login (Users & Groups), Wi-Fi order (home first, hotspot second). See /mnt/project-files/gig/auto-start-proposal.md.
+
 ## Not done yet (on purpose)
 
-No automatic start at login, no kiosk mode and no crash restart: these wait until
+No automatic start at login and no kiosk mode (a crash restart now exists only as the Terminal `macmini.sh watch`, 0.10.13a1, which you start and stop yourself): these wait until
 MYCELIUM has been played and approved on the mini (Roy, 2026-12-03). When they come,
 they belong in `deploy/macmini/` too (a launchd agent in the desktop session), not in
 BIOME's core.
