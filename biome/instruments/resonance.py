@@ -200,6 +200,7 @@ class Resonance(Instrument):
         self._shift_down: float | None = None
         self._shift_used = False
         self._rain_due = 0.0
+        self._rain_log_t, self._rain_drops = 0.0, 0
         self._pending: list = []                         # RS-E: (due beat, obj, velocity, place)
         self._beat = 0.0                                 # beats since Rhythm mode started
         self._gap_until = 0.0                            # glitch: silence until this beat
@@ -483,17 +484,26 @@ class Resonance(Instrument):
         rain = self.params.value("resonance.rain")
         if not self.rhythm or rain <= 0.0:
             self._rain_due = 0.0
+            self._rain_log_t = 0.0
             return
         # 0.10.31a1 (Roy): Rain follows Tempo. Drops fall on the sixteenth-note grid of the beat
         # clock; each sixteenth has a chance, so a faster Tempo means more drops a second and they
         # sit in time. At 100 bpm the average rate is what it was (about 0.3 to 8 a second).
         per_second = 0.3 + self.params.value("resonance.density") ** 2 * 7.7
         p = min(1.0, per_second / (100.0 / 60.0 * 4.0))               # chance per sixteenth at 100 bpm
-        self._rain_due += dt * self.params.value("resonance.tempo") / 60.0 * 4.0   # sixteenths passed
+        tempo = self.params.value("resonance.tempo")
+        self._rain_due += dt * tempo / 60.0 * 4.0                      # sixteenths passed
+        self._rain_log_t += dt
+        if self._rain_log_t >= 10.0:                                  # a line every 10 s while Rain falls
+            from biome import __version__
+            self.log(f"Rain (build {__version__}): level {rain:.2f}, density {self.params.value('resonance.density'):.2f}, "
+                     f"tempo {tempo:.0f} bpm, chance {p:.2f} per sixteenth, {self._rain_drops} drops in the last 10 s.")
+            self._rain_log_t, self._rain_drops = 0.0, 0
         for _ in range(min(3, int(self._rain_due))):
             self._rain_due -= 1.0
             if self._rng.random() >= p:
                 continue
+            self._rain_drops += 1
             obj = self._rng.randrange(OBJECTS)
             velocity = 0.06 + rain * self._rng.uniform(0.1, 0.4)
             self.strike(obj, self._rng.random(), velocity, replay=True, record=False)
@@ -728,6 +738,9 @@ class Resonance(Instrument):
         self.loop.clear()
         self.log(f"Pattern {PATTERN_NAMES[self.loop.active]} cleared." if self.loop.active or
                  any(self.loop.filled()) else "Loop cleared.")
+        from biome import __version__
+        self.log(f"Clear (build {__version__}): Rain is {self.params.value('resonance.rain'):.2f}, "
+                 f"tempo {self.params.value('resonance.tempo'):.0f} bpm.")
         if self.params.value("resonance.rain") > 0.0:
             # Roy 2026-12-20: Rain keeps dropping notes after a clear (it needs no pattern, ignores
             # tempo, follows Key and Scale). A cleared loop is meant to be silent, so Clear sets Rain to 0.

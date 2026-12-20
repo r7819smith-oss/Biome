@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.33a1
+- **Rain diagnostics (Roy, 2026-12-20: on the mini 0.10.32a1 Rain did not switch off on Clear and did not follow Tempo, though the cloud tests pass).** Every code path for Clear (Launchpad, Launch Control, screen, iPad) reaches the same function, and Tempo is the same object as the global Tempo, so the likely cause is that the old build was still running (see the deploy note: use `stop --force` and check the release name). New log lines name the build: one at every Clear ("Clear (build ...): Rain is ..., tempo ...") and one every 10 s while Rain falls ("Rain (build ...): level, density, tempo, chance per sixteenth, drops in the last 10 s"). No change to behaviour.
+
 ## 0.10.32a1
 - **Rain follows Tempo (Roy, 2026-12-20: it was Rain; it should respond to tempo).** Drops now fall on the sixteenth-note grid of the beat clock, each with a chance set by Rain density, so a faster Tempo gives more drops a second and they sit in time. At 100 bpm the rate is the same as before. Includes the 0.10.31a1 Clear fix (Clear switches Rain off). Test added. Not heard on the mini.
 
