@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## 0.10.17a1
+## 0.10.18a1
 - **Controllers after an automatic start at boot (Roy, 2026-12-20: after the start-at-login test both controllers showed as connected, but the Launchpad kept its own default lights until he unplugged and replugged it; the Launch Control XL 3 was fine).** Likely cause (not proven, no boot log yet): the Launchpad Pro MK3 has no mode readback, so BIOME sent its Programmer-mode switch once and never knew if it was ignored while the Launchpad was still starting up. The Launch Control and Launchpad X confirm their mode and were already resent. Changes in `biome/hal/midi.py`: (1) a controller that cannot confirm gets the set-up again 3, 8, 15, 30 and 60 s after it connects, and the play session repaints all its lights each time; (2) a controller that does confirm keeps being resent every 4 s for the first 90 s until it does (before: twice, then only a warning); (3) if a controller's output port is listed after its input port, the output is found at a later poll and the set-up sent then (before: it was never sent). Each resend is logged as "set-up sent again". Tests: tests/test_midi.py. Not tried on a real boot.
 
 ## 0.10.16a2

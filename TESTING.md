@@ -2640,9 +2640,9 @@ Each command on its own line, from the MacBook, in the BIOME folder.
 7. `deploy/macmini/macmini.sh autostart off`, restart the mini: BIOME does not start.
 8. Only if 1 to 7 are good: power-cycle test with the screen unplugged, then the hotspot test (gig/auto-start-proposal.md).
 
-## 0.10.17a1: Launchpad at boot (not tested on the mini)
+## 0.10.18a1: Launchpad at boot (not tested on the mini)
 
-1. Deploy, then check the System page says 0.10.17a1.
+1. Deploy, then check the System page says 0.10.18a1.
 2. With auto-start on, restart the mini with the Launchpad and Launch Control plugged in. Do not touch either.
 3. Within about a minute the Launchpad should show BIOME's lights, with no replug. Tell me if it took longer or if it still shows its own lights.
 4. Read what happened: `ssh biome-mini grep -n -i "set-up\|opening\|MIDI ports" ~/BIOME/logs/latest.log`. Lines saying "set-up sent again" are the new resends. Send me those lines either way.
