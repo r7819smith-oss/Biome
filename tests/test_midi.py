@@ -1,3 +1,4 @@
+import time
 import unittest
 
 import mido
@@ -360,6 +361,51 @@ class MidiManagerTests(unittest.TestCase):
         self.assertEqual(len(out.sent), 6)
         self.assertIn("has not confirmed", self.manager.error)
         self.assertIn("Launchpad X LPX MIDI In", self.manager.error)
+
+    def test_unconfirmed_set_up_keeps_being_resent_for_90_seconds(self):
+        self.manager.poll(force=True)
+        conn = self.manager.connections["Launchpad X LPX MIDI Out"]
+        out = self.backend.opened_out["Launchpad X LPX MIDI In"]
+        conn.connected_at -= 2
+        self.manager.poll(force=True)
+        self.assertEqual(len(out.sent), 6)
+        conn.connected_at -= 10
+        conn.last_setup_at -= 5                                # 5 s since the last one
+        self.manager.poll(force=True)
+        self.assertEqual(len(out.sent), 9)                      # sent again
+        self.manager.poll(force=True)
+        self.assertEqual(len(out.sent), 9)                      # not again within 4 s
+        conn.connected_at -= 100                                # past the 90 s window
+        conn.last_setup_at -= 10
+        self.manager.poll(force=True)
+        self.assertEqual(len(out.sent), 9)
+
+    def test_output_listed_after_the_input_still_gets_set_up(self):
+        backend = FakeBackend(["Launchpad X LPX MIDI Out"], [])   # input first, output not there yet
+        manager = MidiManager(backend=backend, profiles=load_profiles())
+        manager.poll(force=True)
+        conn = manager.connections["Launchpad X LPX MIDI Out"]
+        self.assertIsNone(conn.outport)
+        backend.outputs.append("Launchpad X LPX MIDI In")         # the output comes up a little later
+        manager.poll(force=True)
+        self.assertIsNotNone(conn.outport)
+        self.assertEqual(len(backend.opened_out["Launchpad X LPX MIDI In"].sent), 3)
+
+    def test_a_controller_that_cannot_confirm_gets_set_up_again_in_the_first_minute(self):
+        backend = FakeBackend(["LPProMK3 MIDI Out"], ["LPProMK3 MIDI In"])
+        manager = MidiManager(backend=backend, profiles=load_profiles())
+        manager.poll(force=True)
+        conn = manager.connections["LPProMK3 MIDI Out"]
+        self.assertIsNone(conn.driver.confirmed)
+        out = backend.opened_out["LPProMK3 MIDI In"]
+        first = len(out.sent)
+        manager.drain()
+        for age, expected_sends in ((2, 1), (4, 2), (9, 3), (16, 4), (31, 5), (61, 6), (200, 6)):
+            conn.connected_at = time.monotonic() - age
+            manager.poll(force=True)
+            self.assertEqual(len(out.sent), first * expected_sends, f"age {age}")
+        kinds = [e.kind for e in manager.drain()]
+        self.assertEqual(kinds.count("connected"), 5)            # the session repaints the lights each time
 
     def test_confirmed_set_up_is_not_resent(self):
         self.manager.poll(force=True)

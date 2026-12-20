@@ -71,6 +71,7 @@ class Connection:
     def __init__(self, driver: Driver, input_name: str, inport, output_name=None, outport=None):
         self.connected_at = time.monotonic()
         self.setup_attempts = 1
+        self.last_setup_at = self.connected_at
         self.warned = False
         self.driver = driver
         self.input_name = input_name
@@ -149,6 +150,11 @@ class MidiManager:
             self.events.put(ControlEvent("MIDI", "unmapped", "error", raw=(text,)))
 
     LIST_TRIES = 3
+    SETUP_RETRY_S = 4.0
+    # A controller that cannot confirm its mode (Launchpad Pro MK3) gets the set-up again at these
+    # ages in seconds after connecting (0.10.17a1).
+    BLIND_RESEND_AGES = (3.0, 8.0, 15.0, 30.0, 60.0)
+    SETUP_RETRY_WINDOW_S = 90.0
 
     def ports(self) -> tuple[list[str], list[str]] | None:
         """Input and output port names, or None if they could not be listed.
@@ -214,6 +220,28 @@ class MidiManager:
                 self._connect(name, GenericDriver({"name": name}), None)
         for conn in new_connections:
             self._send_setup(conn)
+        self._bind_late_outputs(outputs)
+
+    # 0.10.17a1 (Roy, 2026-12-20: after an automatic start at boot the Launchpad was not recognised until
+    # he unplugged and replugged it). A controller's input port can be listed before its output port
+    # (USB devices come up in steps, most likely right after a power-on). The connection then had no
+    # output, so no set-up was ever sent and nothing retried. Now the output is looked for at every poll.
+    def _bind_late_outputs(self, outputs: list[str]) -> None:
+        for conn in self.connections.values():
+            if conn.outport is not None or "port_match" not in conn.driver.profile:
+                continue                       # has an output already, or a generic port (never has one)
+            name = _output_for(conn.input_name, outputs, conn.driver.profile)
+            if not name:
+                continue
+            try:
+                conn.outport = self.backend.open_output(name)
+            except Exception:
+                continue                       # not ready yet: the next poll tries again
+            conn.output_name = name
+            conn.connected_at = time.monotonic()
+            conn.setup_attempts = 1
+            self.log(f"  {conn.driver.name}: output '{name}' appeared late; sending set-up")
+            self._send_setup(conn)
 
     # Connections -----------------------------------------------------------
 
@@ -252,6 +280,7 @@ class MidiManager:
         messages = conn.driver.init_messages() + conn.driver.query_messages()
         if not messages or conn.outport is None:
             return
+        conn.last_setup_at = time.monotonic()
         self.log(f"  {conn.driver.name}: sending {len(messages)} set-up message(s)")
         try:
             conn.send_all(messages)
@@ -259,21 +288,45 @@ class MidiManager:
         except Exception as exc:
             self._report_error(f"Could not set up {conn.driver.name} ({exc}).")
 
+    def _resend_setup(self, conn: Connection) -> None:
+        self._send_setup(conn)
+        self.log(f"  {conn.driver.name}: set-up sent again (attempt {conn.setup_attempts})")
+        # Tell the play session to paint every light again, as it does when a controller connects.
+        self.events.put(ControlEvent(conn.driver.name, "connected", "device", raw=("set-up sent again",)))
+
     def _check_setup(self) -> None:
         """Resend set-up once if a device has not confirmed it; warn if it still has not."""
         now = time.monotonic()
         for conn in self.connections.values():
-            if conn.driver.confirmed is not False or conn.outport is None:
+            if conn.outport is None:
                 continue
             age = now - conn.connected_at
+            if conn.driver.confirmed is None:
+                # 0.10.17a1 (Roy, 2026-12-20: after a power-on the Launchpad Pro MK3 showed its own
+                # lights until he replugged it). It cannot say whether it switched to Programmer
+                # mode, so a set-up sent while it was still starting up was never noticed as lost.
+                # Send it again a few times in the first minute.
+                i = conn.setup_attempts - 1
+                if i < len(self.BLIND_RESEND_AGES) and age > self.BLIND_RESEND_AGES[i]:
+                    conn.setup_attempts += 1
+                    self._resend_setup(conn)
+                continue
+            if conn.driver.confirmed is not False:
+                continue
             if conn.setup_attempts == 1 and age > 1.5:
                 conn.setup_attempts = 2
-                self._send_setup(conn)
-            elif conn.setup_attempts == 2 and age > 3.5 and not conn.warned:
+                self._resend_setup(conn)
+            elif conn.setup_attempts >= 2 and age > 3.5 and not conn.warned:
                 conn.warned = True
                 self._report_error(
                     f"{conn.driver.name} has not confirmed its set-up. Set-up was sent to "
                     f"'{conn.output_name}'. Check that this is the right port.")
+            # 0.10.17a1: a controller that is still starting up (right after a power-on) may ignore
+            # the first set-up. Keep sending it every 4 s for the first 90 s until it confirms.
+            if (conn.setup_attempts >= 2 and age <= self.SETUP_RETRY_WINDOW_S
+                    and now - conn.last_setup_at >= self.SETUP_RETRY_S):
+                conn.setup_attempts += 1
+                self._resend_setup(conn)
 
     def _disconnect(self, input_name: str, reason: str) -> None:
         conn = self.connections.pop(input_name)
