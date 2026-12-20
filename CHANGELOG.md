@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.34a1
+- **Roy 2026-12-20, 0.10.33a1: Rain follows Tempo now, but his Clear never reached the loop-clear (no "Clear (build ...)" line).** Likely he pressed a control that is not Clear loop: in RESONANCE, Launchpad Clear is Clear loop only in Rhythm mode with Shift not held (otherwise it is Silence one object). New: pressing Clear any other way logs what it did and the Rhythm and Shift state; All off (silence all) also switches Rain off, with a log line. Waiting for Roy to say which control he pressed.
+
 ## 0.10.33a1
 - **Rain diagnostics (Roy, 2026-12-20: on the mini 0.10.32a1 Rain did not switch off on Clear and did not follow Tempo, though the cloud tests pass).** Every code path for Clear (Launchpad, Launch Control, screen, iPad) reaches the same function, and Tempo is the same object as the global Tempo, so the likely cause is that the old build was still running (see the deploy note: use `stop --force` and check the release name). New log lines name the build: one at every Clear ("Clear (build ...): Rain is ..., tempo ...") and one every 10 s while Rain falls ("Rain (build ...): level, density, tempo, chance per sixteenth, drops in the last 10 s"). No change to behaviour.
 

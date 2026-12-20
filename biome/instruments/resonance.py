@@ -1144,6 +1144,9 @@ class Resonance(Instrument):
                     self._stop(obj, DAMP_RELEASE_S)
                     self.energy[obj] = 0.0
                     self.bow[obj] = 0.0
+            if self.params.value("resonance.rain") > 0.0:       # 0.10.34a1: Rain is stopped by All off too
+                self.host.set_from_screen("resonance.rain", 0.0)
+                self.log("Rain switched off too (raise Rain to bring it back).")
             bed = getattr(self.host, "bed", None)           # Roy 12-12: it silences the background too
             if bed is not None and bed is not self:
                 bed.release_all()
@@ -1168,6 +1171,10 @@ class Resonance(Instrument):
             elif 1 <= n <= len(MATERIALS):
                 self.handle_button(f"mute_{n}", True)
         elif action == "clear" and pressed:
+            if not (self.rhythm and not self.modifier):
+                self.log(f"Clear pressed (rhythm mode {'on' if self.rhythm else 'off'}, Shift {'held' if self.modifier else 'not held'}): "
+                         + ("it chooses a sound to silence, press the object." if not self.clearing else "silence-one mode is off again.")
+                         + " Clear loop is Clear alone in Rhythm mode.")
             if self.rhythm and not self.modifier:     # 0.8.0a9: Clear clears the loop in Rhythm mode
                 self.clear_loop()
             else:                                     # (Shift + Clear: silence one object)
