@@ -100,6 +100,18 @@ class RhythmTests(Base):
         self.s.params["resonance.rhythm"].set(1)
         self.r.parameter_changed("resonance.rhythm")
 
+    def test_clear_also_stops_rain(self):
+        """Roy 2026-12-20: Rain kept playing after Clear. A cleared loop is silent."""
+        self.rhythm_on()
+        self.s.params["resonance.rain"].set(0.5)
+        self.run_for(5.0)
+        self.assertTrue(self.strikes(), "rain falls with no pattern")
+        self.r.clear_loop()
+        self.assertEqual(self.s.params.value("resonance.rain"), 0.0)
+        n = len(self.strikes())
+        self.run_for(10.0)
+        self.assertEqual(len(self.strikes()), n)
+
     def test_the_kit_is_crisp(self):
         self.press(0, 7)
         normal = self.strikes()[-1][3]

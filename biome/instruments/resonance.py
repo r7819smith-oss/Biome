@@ -722,6 +722,11 @@ class Resonance(Instrument):
         self.loop.clear()
         self.log(f"Pattern {PATTERN_NAMES[self.loop.active]} cleared." if self.loop.active or
                  any(self.loop.filled()) else "Loop cleared.")
+        if self.params.value("resonance.rain") > 0.0:
+            # Roy 2026-12-20: Rain keeps dropping notes after a clear (it needs no pattern, ignores
+            # tempo, follows Key and Scale). A cleared loop is meant to be silent, so Clear sets Rain to 0.
+            self.host.set_from_screen("resonance.rain", 0.0)
+            self.log("Rain switched off too, so the cleared loop is silent (raise Rain to bring it back).")
 
     # Patterns (RS-K2) -------------------------------------------------------------------
 

@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.31a1
+- **Fix: RESONANCE kept playing slow notes after Clear (Roy, 2026-12-20).** Cause: Rain (tiny random hits under everything in Rhythm mode, on by the Spiders preset or any saved Rain setting). It needs no pattern, ignores tempo and follows Key and Scale, which matches what Roy heard. Now Clear (any way of clearing the loop) also sets Rain to 0 and says so in the log; raise Rain to bring it back. Test added (tests/test_resonance_rhythm.py). Not heard on the mini.
+
 ## 0.10.22a1
 - **The 0.10.21a1 experiment (Live mode, pause, Programmer mode for the Launchpad Pro MK3) is taken out again; it did not help (Roy, 2026-12-20).** After a power-on the Launchpad Pro MK3 can stay in its default mode until it is unplugged and replugged; BIOME's Programmer-mode message goes to the right port (see 0.10.19a1's log) and is ignored. Roy accepts replugging, so this is now a known limit, written into TESTING.md and the gig checklist. Kept: the extra logging (0.10.19a1), one start at a time (0.10.20a1), the late output search and the five resends in the first minute (harmless; they do not cure it).
 
