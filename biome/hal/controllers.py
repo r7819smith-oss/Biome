@@ -73,10 +73,6 @@ class Driver:
     def init_messages(self) -> list[mido.Message]:
         return []
 
-    def pre_init_messages(self) -> list[mido.Message]:
-        """Sent, then a short pause, before init_messages (0.10.21a1 experiment; empty for most)."""
-        return []
-
     def query_messages(self) -> list[mido.Message]:
         """Messages asking the device to confirm its set-up (sent after init)."""
         return []
@@ -238,13 +234,6 @@ class LaunchpadProMK3(Launchpad):
     """
 
     HEADER = (0x00, 0x20, 0x29, 0x02, 0x0E)   # p.6; mode switch 0Eh <mode>: p.19
-
-    def pre_init_messages(self):
-        # 0.10.21a1 experiment (Roy, 2026-12-20: after a power-on the Programmer-mode message was
-        # sent, logged and ignored, while the same message after a replug works). Go to Live mode
-        # first (the documented exit message), pause, then Programmer mode, in case the device
-        # takes "Programmer" as already done and does not redraw.
-        return self.exit_messages()
 
 
     def parse_reply(self, data):
