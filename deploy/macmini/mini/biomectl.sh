@@ -274,7 +274,7 @@ cmd_soak() {  # soak MINUTES [extra soak_test.py options]
   run_task ".venv/bin/python scripts/soak_test.py --minutes $mins $*" $(( mins * 60 + 600 ))
 }
 
-cmd_visuals() {   # 0.10.30a1: the optional visualiser, opened on the mini's screen like BIOME itself
+cmd_visuals() {   # 0.10.40a1: the optional visualiser, opened on the mini's screen like BIOME itself
   [[ -L "$B/current" ]] || die "Nothing deployed yet. Run: macmini.sh deploy"
   who | grep -q console || die "Nobody is logged in on the mini's screen. Log in (Screen Sharing) and try again."
   biome_pid >/dev/null || [[ -n "$(python_pids)" ]] || die "BIOME is not running. Start it first: macmini.sh start"
@@ -293,7 +293,7 @@ usage() {
 biomectl.sh: start | stop [--force] | restart | status | list | logs [lines] | perf [seconds]
              diag | diagnostics | use <release|stable|previous> | rollback | mark-stable
              test [--scsynth] | soak [minutes] [soak options] | audio-device [NAME] | watch
-             visuals [options] | visuals-stop   (optional visualiser, 0.10.30a1)
+             visuals [options] | visuals-stop   (optional visualiser, 0.10.40a1)
              autostart on|off|status   (login agent, off unless you turn it on; 0.10.16a1)
 EOF
 }

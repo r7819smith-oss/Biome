@@ -9,6 +9,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from .characters import CHARACTERS, approach
+
 MAX_ORBS = 5
 DEFAULT_COLOUR = (200, 160, 110)
 
@@ -22,6 +24,7 @@ class Orb:
     x: float            # 0..1
     y: float            # 0..1
     alpha: float        # 0..1, falls to 0 when muted or removed
+    dim: float = 1.0    # 0..1, the front instrument's plain orb gives way to its character
 
 
 @dataclass
@@ -49,6 +52,9 @@ class Model:
         self._targets: dict[str, tuple] = {}     # id -> (name, colour, size, alpha)
         self._last = None
         self.have_state = False
+        self.chars: dict = {}           # instrument id -> Character (front one fades in, others out)
+        self.front = ""
+        self.prims: list = []           # this frame's character primitives, in the unit square
 
     def feed(self, now: float, state: dict) -> None:
         """Take a new /state reply (at most a few times a second)."""
@@ -70,6 +76,21 @@ class Model:
         except (ValueError, TypeError):
             out = 0.0
         self._out = _clamp(out)
+        self.front = str(state.get("instrument_id") or "")
+        visual = state.get("visual")
+        cls = CHARACTERS.get(self.front)
+        if cls is not None and isinstance(visual, dict):
+            char = self.chars.get(self.front)
+            if char is None:
+                char = self.chars[self.front] = cls()
+            char.wanted = 1.0
+            try:
+                char.feed(now, visual)
+            except Exception:            # odd data must never stop the picture
+                pass
+        for iid, char in self.chars.items():
+            if iid != self.front:
+                char.wanted = 0.0
         scene = state.get("scene_now")
         if self._scene is not None and scene != self._scene:
             self.rings.append(Ring(now))
@@ -105,6 +126,41 @@ class Model:
             orb.x = 0.5 + 0.22 * math.cos(t * (1.0 + 0.13 * k) + phase) + 0.05 * math.sin(t * 0.7 + k)
             orb.y = 0.5 + 0.18 * math.sin(t * (0.8 + 0.11 * k) + phase)
         self.rings = [r for r in self.rings if now - r.born < 8.0]
+        self.prims = []
+        for iid in list(self.chars):
+            char = self.chars[iid]
+            try:
+                drawn = char.step(now)
+            except Exception:
+                drawn = []
+            if char.wanted == 0.0 and char.presence < 0.01:
+                del self.chars[iid]
+                continue
+            self.prims.extend(self._place(char, drawn, now))
+        for iid, orb in self.orbs.items():
+            char = self.chars.get(iid)
+            orb.dim = approach(orb.dim, 1.0 - 0.85 * (char.presence if char else 0.0), dt, 1.0)
+
+    def _place(self, char, prims: list, now: float) -> list:
+        """Size and movement belong to the instrument: its own zoom, a very slow turn or sway of the
+        whole picture, and a slight swell with the master level (at most 5%)."""
+        zoom = char.zoom * (1.0 + 0.05 * self.level)
+        ang = char.spin * now + char.sway * math.sin(now * 0.05)
+        ca, sa = math.cos(ang), math.sin(ang)
+
+        def pt(x, y):
+            x, y = (x - 0.5) * zoom, (y - 0.5) * zoom
+            return 0.5 + x * ca - y * sa, 0.5 + x * sa + y * ca
+
+        out = []
+        for p in prims:
+            if p[0] == "line":
+                (x1, y1), (x2, y2) = pt(p[1], p[2]), pt(p[3], p[4])
+                out.append(("line", x1, y1, x2, y2) + p[5:])
+            else:
+                x, y = pt(p[1], p[2])
+                out.append((p[0], x, y, p[3] * zoom) + p[4:])
+        return out
 
     def breath(self, orb: Orb) -> float:
         """Size multiplier: the master level swells the orb slightly (at most 12%)."""

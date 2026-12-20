@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.10.40a1: visualiser V1, a character for MYCELIUM, ORBITAL and RESONANCE (not tested on the mini; includes 0.10.30a1, which Roy tested: DSP 20-30%, no peaks over 100%)
+- **Roy's feedback on 0.10.30a1** ("slow, suggests ambient; wants each instrument to react differently; size, movement and other qualities too"). Python in `biome/visualiser/` only; BIOME, its web page and the sound are unchanged. Proposal: /mnt/project-files/visualiser/visualiser-per-instrument-proposal.md.
+- The instrument at the front now draws its own character from the visual state the iPad page already gets; its plain orb dims to a faint halo. Background instruments keep the plain orb. A change of front instrument cross-fades over about 3 s.
+  - **MYCELIUM:** spores in their species colours. A new organism buds out of its nearest relative and drifts to its place over a few seconds; a gone one shrinks back. Size follows energy, each breathes slowly; faint threads join related organisms; a soft haze behind grows with the population. Fills the picture (zoom 1.15) and rocks very slightly, like a field in a breeze.
+  - **ORBITAL:** a pale sun in the middle; each body circles on its real orbit (eased between polls), with a long soft arc behind it; a collision sends one slow ripple. Big and open, no extra turn: the orbits are the movement.
+  - **RESONANCE:** sixteen soft points in a ring (compact, zoom 0.9) tinted by material. A strike lights its point quickly and lets it fade slowly, and sends one ring spreading for about 5 s (2 s while Damp is on); coupling pulses draw a faint line between points. The whole ring turns once in about 26 minutes.
+  - **All:** movement follows polls eased over 0.3-2.5 s, no flashes, the whole picture swells at most 5% with the master level, polls are 5 a second. Odd data is skipped, never fatal.
+- Tests: tests/test_visualiser_characters.py (budding and fading, bodies eased, one ring per strike, Damp shorter, quick light and slow fade, cross-fade and dimmed orb, junk data, slow zoom and turn, painting a frame without a window). Cloud: demo frames rendered for all three, 1281 tests pass. Not tested: the mini (CPU, DSP, look on the real screen), live data from the real instruments.
+- Still to come only with Roy's OK: V2 PRISM and SEDIMENT (SEDIMENT needs a read-only key added to the phone page), V3 other instruments in the background.
+
+
 ## 0.10.30a1: visualiser experiment, VIS-A (not tested on the mini; main 0.10.22a1 merged in)
 - Works with auto-start on: `visuals` and `visuals-stop` never start or stop BIOME. Checked in the cloud with the gig watch running: the visualiser is not mistaken for BIOME (the watch's process patterns do not match it), appearing and ending changed nothing, and the watch started BIOME once. A leftover audio server holding the lock is ended by the merged start fix (checked with a stand-in scsynth).
 - **An optional audience picture (DESIGN_SPEC R14, Roy's OK 2026-12-19).** A separate program, `python -m biome.visualiser`, in `biome/visualiser/`. BIOME never starts it, and BIOME's audio, control and web code are unchanged.

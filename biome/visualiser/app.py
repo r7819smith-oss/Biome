@@ -77,7 +77,7 @@ def main(argv=None) -> int:
     code = args.code or os.environ.get("BIOME_VIS_CODE", "") or local_code(args.host)
     if not code:
         code = getpass.getpass("BIOME access code (System page): ")
-    feed = Feed(code, args.host, args.port)
+    feed = Feed(code, args.host, args.port, interval=0.2)
     if not feed.login():
         print(feed.problem or f"Cannot reach BIOME at {args.host}:{args.port}. Is BIOME running with the phone page on?",
               file=sys.stderr)
@@ -89,7 +89,8 @@ def main(argv=None) -> int:
         pass
 
     from PySide6.QtCore import Qt, QTimer
-    from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen, QRadialGradient
+    from PySide6.QtGui import QImage, QPainter
+    from .render import paint
     from PySide6.QtWidgets import QApplication, QWidget
 
     guard = Guard(dsp_limit=args.dsp_limit)
@@ -134,34 +135,6 @@ def main(argv=None) -> int:
                 p.drawImage(self.rect().adjusted((w - tw) // 2, (h - th) // 2, -(w - tw) // 2, -(h - th) // 2), canvas)
             p.end()
 
-    def draw(now: float):
-        p = QPainter(canvas)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.fillRect(canvas.rect(), QColor(8, 6, 10))
-        cw, ch = CANVAS
-        short = min(cw, ch)
-        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-        for orb in model.orbs.values():
-            r = orb.size * short * model.breath(orb) * 1.6
-            if r < 2 or orb.alpha < 0.01:
-                continue
-            cx, cy = orb.x * cw, orb.y * ch
-            red, green, blue = orb.colour
-            grad = QRadialGradient(cx, cy, r)
-            grad.setColorAt(0.0, QColor(red, green, blue, int(220 * orb.alpha)))
-            grad.setColorAt(0.45, QColor(red, green, blue, int(105 * orb.alpha)))
-            grad.setColorAt(1.0, QColor(red, green, blue, 0))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QBrush(grad))
-            p.drawEllipse(int(cx - r), int(cy - r), int(2 * r), int(2 * r))
-        for ring in model.rings:
-            age = (now - ring.born) / 8.0
-            r = (0.1 + 0.8 * age) * short
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(QColor(220, 180, 130, int(70 * (1.0 - age))), 3))
-            p.drawEllipse(int(ring.x * cw - r), int(ring.y * ch - r), int(2 * r), int(2 * r))
-        p.end()
-
     view = View()
     started = time.monotonic()
     timer = QTimer()
@@ -190,7 +163,7 @@ def main(argv=None) -> int:
             interval["ms"] = want
             timer.setInterval(want)
         model.step(now)
-        draw(now)
+        paint(canvas, model, now)
         if args.save_frame and now - started > 4.0 and not stopping.get("saved"):
             stopping["saved"] = True
             canvas.save(args.save_frame)

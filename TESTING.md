@@ -1,9 +1,9 @@
 # TESTING
 
-## 0.10.30a1: visualiser experiment (not tested on the mini)
-Read only; BIOME's start, stop and the login agent are not touched. Auto-start can stay ON for the whole test. Every command runs on the MacBook, one per line. The visualiser reads the access code from BIOME's own settings on the mini, so nothing to type.
+## 0.10.40a1: visualiser V1, MYCELIUM, ORBITAL, RESONANCE characters (not tested on the mini)
+Same safety as 0.10.30a1 (tested: DSP 20-30%). Auto-start can stay ON. Commands on the MacBook, one per line.
 
-1. Get this build (main 0.10.22a1 is merged into it) and deploy it. Deploy restarts BIOME by itself; the login agent's watch keeps running.
+1. Deploy this build.
 
 `git -C ~/Biome-vis fetch origin claude/project-thread-bw11qa`
 
@@ -13,43 +13,30 @@ Read only; BIOME's start, stop and the login agent are not touched. Auto-start c
 
 `~/Biome-vis/deploy/macmini/macmini.sh status`
 
-Pass: status says BIOME is running, release name ends 0.10.30a1. [ ] (If BIOME is not running, wait 15 s for the watch; still not: `~/Biome-vis/deploy/macmini/macmini.sh restart`.)
+Pass: BIOME running, release name ends 0.10.40a1. [ ]
 
-2. On the mini play five instruments for 5 minutes. Note the System page DSP average and peak (no visualiser yet). Check the phone page is on in System. [ ]
-
-3. Start the visualiser in a window.
+2. Start the picture (add `--fullscreen` for the HDMI screen).
 
 `~/Biome-vis/deploy/macmini/macmini.sh visuals`
 
-Pass: a Terminal and a dark window open on the mini; soft glowing orbs appear within 2 s and drift slowly; BIOME's sound is unchanged. [ ]
+3. MYCELIUM at the front, plant a few organisms. Pass: each new one buds out of a neighbour and drifts to its place; they breathe; related ones show faint threads. Does it read as spores multiplying? [ ]
+4. ORBITAL at the front, throw a few objects. Pass: a pale sun, each object circling with a soft arc behind it, one slow ripple at collisions. Does the orbit match what you hear? [ ]
+5. RESONANCE at the front, strike objects (Rhythm mode too). Pass: a ring of 16 points; a strike lights a point and sends one slow ring; Damp makes the rings short. [ ]
+6. Switch instrument at the front. Pass: the picture changes over about 3 s, no jump. Run a second instrument in the background: it stays a plain orb. [ ]
+7. Play 10 minutes with scene recalls. Check DSP the same way as before.
 
-4. Play 10 minutes, recalling a scene every minute. Look at DSP average and peak against step 2, then:
+`~/Biome-vis/deploy/macmini/macmini.sh diagnostics`
 
-`~/Biome-vis/deploy/macmini/macmini.sh perf 20`
+Pass: no peaks over 100%. [ ]
+8. Tell me what to change: sizes, speeds, colours, how clear each instrument is. [ ]
 
-Pass: no DSP peak over 100%, no new late messages in `macmini.sh diagnostics`, visualiser CPU shown by perf stays low, fan not louder. [ ]
-
-5. Kill switches. Press Esc in the window (it closes). Start it again, then:
+Stop it: Esc in the picture, or
 
 `~/Biome-vis/deploy/macmini/macmini.sh visuals-stop`
 
-Pass: it closes both times and BIOME keeps playing. [ ]
+Rollback:
 
-6. Full screen on the HDMI screen, then stop it with Esc.
-
-`~/Biome-vis/deploy/macmini/macmini.sh visuals --fullscreen`
-
-Pass: fills the last screen (add `--screen 0` for the first). Tell me how it looks and whether BIOME's own window is in the way. [ ]
-
-7. With the visualiser running, restart BIOME.
-
-`~/Biome-vis/deploy/macmini/macmini.sh restart`
-
-Pass: the picture closes within about 5 s, BIOME and the watch come back by themselves, auto-start unaffected. [ ]
-
-8. Optional soak: start it again and leave it 30 minutes with sound playing. Then `~/Biome-vis/deploy/macmini/macmini.sh diagnostics`. Pass: no peaks over 100%. [ ]
-
-Rollback if anything is odd: `~/Biome-vis/deploy/macmini/macmini.sh rollback`
+`~/Biome-vis/deploy/macmini/macmini.sh rollback`
 
 ## 0.10.13a1 to 0.10.15a1: gig watch, stuck-stop fix (not tested on the mini)
 
