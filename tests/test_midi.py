@@ -1,3 +1,4 @@
+import time
 import unittest
 
 import mido
@@ -361,6 +362,33 @@ class MidiManagerTests(unittest.TestCase):
         self.assertIn("has not confirmed", self.manager.error)
         self.assertIn("Launchpad X LPX MIDI In", self.manager.error)
 
+    def test_output_listed_after_the_input_still_gets_set_up(self):
+        backend = FakeBackend(["Launchpad X LPX MIDI Out"], [])   # input first, output not there yet
+        manager = MidiManager(backend=backend, profiles=load_profiles())
+        manager.poll(force=True)
+        conn = manager.connections["Launchpad X LPX MIDI Out"]
+        self.assertIsNone(conn.outport)
+        backend.outputs.append("Launchpad X LPX MIDI In")         # the output comes up a little later
+        manager.poll(force=True)
+        self.assertIsNotNone(conn.outport)
+        self.assertEqual(len(backend.opened_out["Launchpad X LPX MIDI In"].sent), 3)
+
+    def test_a_controller_that_cannot_confirm_gets_set_up_again_in_the_first_minute(self):
+        backend = FakeBackend(["LPProMK3 MIDI Out"], ["LPProMK3 MIDI In"])
+        manager = MidiManager(backend=backend, profiles=load_profiles())
+        manager.poll(force=True)
+        conn = manager.connections["LPProMK3 MIDI Out"]
+        self.assertIsNone(conn.driver.confirmed)
+        out = backend.opened_out["LPProMK3 MIDI In"]
+        first = len(out.sent)
+        manager.drain()
+        for age, expected_sends in ((2, 1), (4, 2), (9, 3), (16, 4), (31, 5), (61, 6), (200, 6)):
+            conn.connected_at = time.monotonic() - age
+            manager.poll(force=True)
+            self.assertEqual(len(out.sent), first * expected_sends, f"age {age}")
+        kinds = [e.kind for e in manager.drain()]
+        self.assertEqual(kinds.count("connected"), 5)            # the session repaints the lights each time
+
     def test_confirmed_set_up_is_not_resent(self):
         self.manager.poll(force=True)
         conn = self.manager.connections["Launchpad X LPX MIDI Out"]
@@ -381,3 +409,17 @@ class MidiManagerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class LoggingTests(unittest.TestCase):
+    def test_port_list_set_up_and_replies_are_logged(self):
+        lines = []
+        backend = FakeBackend(["Launchpad X LPX MIDI Out"], ["Launchpad X LPX MIDI In"])
+        manager = MidiManager(backend=backend, profiles=load_profiles(), log=lines.append)
+        manager.poll(force=True)
+        backend.opened_in["Launchpad X LPX MIDI Out"].callback(mido.Message("note_on", note=11, velocity=5))
+        text = "\n".join(lines)
+        self.assertIn("MIDI ports at start", text)
+        self.assertIn("sending to 'Launchpad X LPX MIDI In'", text)
+        self.assertIn("Launchpad X sent: 90 0B 05", text)

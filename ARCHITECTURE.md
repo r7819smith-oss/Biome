@@ -728,7 +728,7 @@ started beside each scsynth, which stops that scsynth by PID (TERM, then KILL af
 `faulthandler` into `crash.log`; (5) `updates.enabled` (false with `--no-update` or
 `--gig-mode on`) turns off the start-up check and the update buttons; (6) the mini's
 `biomectl.sh` finds scsynth by BIOME's port, never by name alone. Folders in
-`runtime` (config). Rules kept: no BIOME auto-start or LaunchAgent; any MIDI output
+`runtime` (config). Rules kept: no BIOME auto-start or LaunchAgent unless Roy turns it on (amended 2026-12-19, 0.10.16a1: an optional agent in `deploy/macmini/`, off by default, `macmini.sh autostart on|off`; a shared launcher, if one is ever built, replaces it); any MIDI output
 (clock, Digitone) off by default and per port; SIGTERM stays the stop command.
 Smooth swaps (Roy, 2026-12-06): `bed.fade` (Swap fade, 0.5-20 s, default 8, shared)
 is the lag of `biome_lane` and the glide of `biome_fx` while the front and background

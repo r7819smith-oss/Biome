@@ -17,6 +17,8 @@ B="$HOME/BIOME"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PIDF="$B/run/biome.pid"
 mkdir -p "$B/releases" "$B/logs" "$B/run"
+STOPF="$B/run/stop-requested"   # written by stop; tells `watch` that BIOME was stopped on purpose
+WATCHF="$B/run/watch.pid"
 
 die() { echo "$*" >&2; exit 1; }
 rel_name() { [[ -L "$B/$1" ]] && basename "$(readlink "$B/$1")" || echo "(none)"; }
@@ -32,7 +34,7 @@ biome_pid() {  # prints the PID if BIOME is running
 # Only BIOME's own: its Python, and the scsynth on BIOME's port (57510, or
 # BIOME_SCSYNTH_PORT), never another app's audio server (coexistence review, AD-51).
 SC_PORT="${BIOME_SCSYNTH_PORT:-57510}"
-python_pids() { pgrep -f -- "python.* -m biome( |$)" || true; }
+python_pids() { pgrep -i -f -- "python.* -m biome( |$)" || true; }   # -i: macOS shows the capital-P Python.app
 scsynth_pids() { pgrep -f -- "scsynth .*-u ${SC_PORT}( |$)" || true; }
 
 resolve_release() {  # NAME|stable|previous -> folder
@@ -62,11 +64,22 @@ cmd_start() {
   [[ -L "$B/current" ]] || die "Nothing deployed yet. Run: macmini.sh deploy"
   who | grep -q console || die "Nobody is logged in on the mini's screen, so BIOME cannot use audio or show its window. Log in (Screen Sharing) and try again."
   printf '%s\n' "$*" > "$B/run/start-args"
+  # 0.10.15a1: an audio server left behind by a BIOME that is gone holds BIOME's port and
+  # would stop the new one from sounding. It is BIOME's own (its port only), so end it first.
+  if [[ -n "$(scsynth_pids)" ]]; then
+    echo "An audio server was left behind (PID $(scsynth_pids | tr '\n' ' ')): ending it."
+    kill -TERM $(scsynth_pids) 2>/dev/null || true
+    for _ in 1 2 3 4; do [[ -z "$(scsynth_pids)" ]] && break; sleep 1; done
+    [[ -z "$(scsynth_pids)" ]] || kill -KILL $(scsynth_pids) 2>/dev/null || true
+    sleep 1
+  fi
+  rm -f "$STOPF"
   open "$HERE/start.command"
   for _ in $(seq 1 20); do
     sleep 1
     if pid="$(biome_pid)"; then echo "BIOME started (PID $pid), release $(rel_name current)."; echo "Log: macmini.sh logs"; return; fi
   done
+  echo "---- last lines of the log:"; tail -n 15 "$B/logs/latest.log" 2>/dev/null || true
   die "BIOME did not start within 20 seconds. See: macmini.sh logs"
 }
 
@@ -75,6 +88,7 @@ cmd_stop() {
   if ! pid="$(biome_pid)"; then
     [[ -z "$(python_pids)" ]] || { echo "BIOME was started by hand (PID $(python_pids | tr '\n' ' ')); asking it to quit."; pid="$(python_pids | head -1)"; }
   fi
+  touch "$STOPF"
   [[ -n "${pid:-}" ]] || { echo "BIOME is not running."; return; }
   # SIGTERM: BIOME releases the voices, fades out, stops scsynth and resets the controllers.
   kill -TERM "$pid"
@@ -82,13 +96,30 @@ cmd_stop() {
     sleep 1
     ps -p "$pid" >/dev/null 2>&1 || { rm -f "$PIDF"; echo "BIOME stopped."; break; }
   done
-  ps -p "$pid" >/dev/null 2>&1 && die "BIOME is still running after 15 s (PID $pid). Use 'macmini.sh stop --force' to end it."
+  if ps -p "$pid" >/dev/null 2>&1; then
+    # 0.10.14a1: a BIOME that will not quit is ended (it used to stop here and block the deploy)
+    echo "BIOME did not quit within 15 s (PID $pid): ending it."
+    cmd_force_stop
+    return
+  fi
   [[ -z "$(scsynth_pids)" ]] || echo "Note: an audio server is still running (PID $(scsynth_pids | tr '\n' ' '))."
 }
 
 cmd_force_stop() {
-  local p
-  for p in $(python_pids) $(scsynth_pids); do echo "Ending PID $p"; kill -KILL "$p" 2>/dev/null || true; done
+  # 0.10.14a1: also the PID file's process and its children, and wait until they are gone
+  # (before, a BIOME that was busy quitting could be missed and then blocked the next start).
+  local p c i
+  touch "$STOPF"
+  local pids="$(python_pids) $(scsynth_pids)"
+  if [[ -s "$PIDF" ]]; then p="$(cat "$PIDF")"; pids="$pids $p $(pgrep -P "$p" || true)"; fi
+  for p in $(echo "$pids" | tr ' ' '\n' | sort -un); do
+    for c in $(pgrep -P "$p" || true); do pids="$pids $c"; done
+  done
+  for p in $(echo "$pids" | tr ' ' '\n' | sort -un); do
+    ps -p "$p" >/dev/null 2>&1 || continue
+    echo "Ending PID $p"; kill -KILL "$p" 2>/dev/null || true
+  done
+  for i in 1 2 3 4 5; do [[ -z "$(python_pids)$(scsynth_pids)" ]] && break; sleep 1; done
   rm -f "$PIDF"
 }
 
@@ -198,6 +229,44 @@ cmd_test() {
   fi
 }
 
+cmd_watch() {  # 0.10.13a1 gig watch: starts BIOME if needed and starts it again if it ends by itself
+  # Run it in a Terminal window (the mini's own, or `macmini.sh watch`). Ctrl-C ends the watch and
+  # leaves BIOME playing. `stop` ends BIOME and the watch together. No auto-start at login.
+  local interval="${BIOME_WATCH_SECONDS:-3}" log="$B/logs/watch.log" i
+  local -a times=()
+  if [[ -s "$WATCHF" ]] && ps -p "$(cat "$WATCHF")" >/dev/null 2>&1; then
+    die "A watch is already running (PID $(cat "$WATCHF")). Ctrl-C it first."
+  fi
+  echo $$ > "$WATCHF"
+  trap 'rm -f "$WATCHF"; echo "Watch ended."; exit 0' INT TERM
+  trap 'rm -f "$WATCHF"' EXIT
+  wlog() { local m; m="$(date '+%Y-%m-%d %H:%M:%S') $*"; echo "$m"; echo "$m" >> "$log"; }
+  rm -f "$STOPF"
+  wlog "Watch started. BIOME is started again if it ends. Ctrl-C ends the watch (BIOME keeps playing)."
+  while true; do
+    if [[ -e "$STOPF" ]]; then
+      for i in $(seq 1 20); do [[ -e "$STOPF" ]] || break; sleep 1; done   # a restart clears it again
+      if [[ -e "$STOPF" ]]; then wlog "BIOME was stopped on purpose; the watch ends."; return 0; fi
+    fi
+    if ! biome_pid >/dev/null && [[ -z "$(python_pids)" ]] && [[ ! -d "$B/run/starting" ]]; then   # 0.10.20a1: not while a start is in progress
+      # BIOME has gone. If its audio server is left behind, give its own watchdog 5 s, then end it.
+      for i in 1 2 3 4 5; do [[ -z "$(scsynth_pids)" ]] && break; sleep 1; done
+      for i in $(scsynth_pids); do kill -KILL "$i" 2>/dev/null || true; done
+      [[ -e "$STOPF" ]] && continue
+      local now keep=() t; now=$(date +%s)
+      for t in ${times[@]+"${times[@]}"}; do (( now - t < 120 )) && keep+=("$t"); done
+      times=(${keep[@]+"${keep[@]}"} "$now")
+      if (( ${#times[@]} > 4 )); then
+        wlog "BIOME has ended ${#times[@]} times in 2 minutes. Waiting 30 s before the next try."
+        sleep 30; [[ -e "$STOPF" ]] && continue
+      fi
+      wlog "BIOME is not running: starting it."
+      if (cmd_start) >> "$log" 2>&1; then wlog "BIOME started."; else wlog "Start failed (see above). Trying again."; fi
+    fi
+    sleep "$interval"
+  done
+}
+
 cmd_soak() {  # soak MINUTES [extra soak_test.py options]
   local mins="${1:-60}"; shift || true
   biome_pid >/dev/null && die "Stop BIOME first (the soak test runs its own audio server)."
@@ -209,7 +278,8 @@ usage() {
   cat <<'EOF'
 biomectl.sh: start | stop [--force] | restart | status | list | logs [lines] | perf [seconds]
              diag | diagnostics | use <release|stable|previous> | rollback | mark-stable
-             test [--scsynth] | soak [minutes] [soak options] | audio-device [NAME]
+             test [--scsynth] | soak [minutes] [soak options] | audio-device [NAME] | watch
+             autostart on|off|status   (login agent, off unless you turn it on; 0.10.16a1)
 EOF
 }
 
@@ -226,6 +296,8 @@ case "$c" in
   diagnostics) cmd_diagnostics ;;
   test)        cmd_test "$@" ;;
   soak)        cmd_soak "$@" ;;
+  watch)       cmd_watch ;;
+  autostart)   exec "$HERE/autostart.sh" "$@" ;;
   use|activate)
                t="$(resolve_release "${1:?which release?}")"
                running=0; biome_pid >/dev/null && running=1
