@@ -2652,3 +2652,7 @@ Each command on its own line, from the MacBook, in the BIOME folder.
 
 1. Deploy, check 0.10.20a1, `macmini.sh stop --force`, then `macmini.sh restart`: it should now say "BIOME started" (not "did not start") and `macmini.sh logs` should show the new run.
 2. The Launchpad logging from 0.10.19a1 is read from the rotating log: `ssh biome-mini 'grep -h -E "MIDI ports|sending to|sent:|Launchpad" ~/BIOME/logs/biome.log | tail -50'`
+
+## Known limit (2026-12-20): Launchpad Pro MK3 after a power-on
+
+If the Launchpad shows its own lights after the mini has booted, unplug and replug its USB lead. It then switches to BIOME's screen at once. BIOME sends the right message to the right port, repeatedly, and the Launchpad ignores it until it has been freshly connected (tried: resends over the first minute, Live then Programmer mode; neither helped). The Launch Control XL 3 does not have this problem.

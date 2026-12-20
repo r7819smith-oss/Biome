@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.22a1
+- **The 0.10.21a1 experiment (Live mode, pause, Programmer mode for the Launchpad Pro MK3) is taken out again; it did not help (Roy, 2026-12-20).** After a power-on the Launchpad Pro MK3 can stay in its default mode until it is unplugged and replugged; BIOME's Programmer-mode message goes to the right port (see 0.10.19a1's log) and is ignored. Roy accepts replugging, so this is now a known limit, written into TESTING.md and the gig checklist. Kept: the extra logging (0.10.19a1), one start at a time (0.10.20a1), the late output search and the five resends in the first minute (harmless; they do not cure it).
+
 ## 0.10.20a1
 - **Fix: two starts at once with start-at-login on (Roy, 2026-12-20: `restart` said "did not start within 20 seconds" while BIOME was playing, and `latest.log` showed none of the MIDI lines).** Cause (found by reading the scripts, matches both symptoms): `restart` clears the stop marker and opens `start.command`; within a second the gig watch (run by the login agent) sees the marker gone and BIOME not yet up, and opens `start.command` too. The second BIOME refuses to run (one-instance guard), but its `start.command` had already pointed `latest.log` at its own empty log, and on exit it deleted the PID file of the BIOME that was playing. Now `start.command` takes a one-start-at-a-time lock (`~/BIOME/run/starting`, released when that BIOME ends, after 30 s, or if stale after a minute), a second one does nothing, and the watch waits while a start is in progress. Scripts only. Tested with stand-ins (cloud): the second start does nothing and the first keeps its PID file and log. Not tried on the mini. Version 0.10.19a1's logging for the Launchpad is unchanged; its lines are in `~/BIOME/logs/biome.log`.
 
