@@ -179,7 +179,8 @@ class TideJobs(unittest.TestCase):
             return t
         slow, fast = run(60), run(120)
         self.assertGreater(fast.flow_t, slow.flow_t * 1.8)
-        self.assertAlmostEqual(slow.beat, 2.0 % 1.0, delta=0.08)   # 2 s at 60 bpm = 2 beats
+        self.assertAlmostEqual(slow.beats, 2.0, delta=0.1)           # 2 s at 60 bpm = 2 beats
+        self.assertAlmostEqual(fast.beats, 4.0, delta=0.15)
         t = Tide()
         t.set_tempo("junk")
         self.assertEqual(t.want_bpm, 90.0)
@@ -189,6 +190,22 @@ class TideJobs(unittest.TestCase):
         top = t.pulse()
         t.beat = 0.5
         self.assertGreater(top, t.pulse())
+
+    def test_idle_orbs_drift_with_tempo(self):
+        from biome.visualiser.model import Model
+        def travelled(bpm):
+            m = Model()
+            m.feed(0.0, {"instruments": [["a", "A", [200, 150, 90]]], "mix": [["a", "A", "front", -6.0, False, False]],
+                         "tempo": bpm})
+            m.tide.bpm = m.tide.want_bpm
+            m.step(0.0)
+            for i in range(1, 301):
+                m.step(i / 30.0)
+            o = m.orbs["a"]
+            return m.tide.beats, (o.x, o.y)
+        slow, fast = travelled(60), travelled(120)
+        self.assertGreater(fast[0], slow[0] * 1.9)
+        self.assertNotEqual(slow[1], fast[1])
 
     def test_busy_and_intensity_settings(self):
         t = Tide()

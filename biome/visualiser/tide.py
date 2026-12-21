@@ -78,6 +78,8 @@ class Tide:
         self.want_bpm = 90.0                 # global Tempo from BIOME
         self.bpm = 90.0                      # eased
         self.flow_t = 0.0                    # time that runs faster or slower with Tempo
+        self._tick_last = None
+        self.beats = 0.0
         self.beat = 0.0                      # 0..1 phase of the beat, free-running at Tempo
         self.erosion = 0.0
         self.recording = False
@@ -101,6 +103,18 @@ class Tide:
         self.playing: set = set()
         self.t = 0.0
         self._phase = {}                     # hue phase per palette (kept when frozen)
+
+    def tick(self, now: float) -> None:
+        """Advance the Tempo clocks (safe to call more than once per frame, and in either look)."""
+        last = self._tick_last
+        self._tick_last = now
+        dt = 0.033 if last is None else clamp(now - last, 0.0, 0.2)
+        if dt <= 0.0:
+            return
+        self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
+        self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
+        self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
+        self.beats += dt * self.bpm / 60.0                                     # beats since start (never wraps)
 
     def set_tempo(self, bpm) -> None:
         try:
@@ -293,9 +307,7 @@ class Tide:
         dt = 0.033 if self._last is None else clamp(now - self._last, 0.0, 0.2)
         self._last = now
         self.t = now
-        self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
-        self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
-        self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
+        self.tick(now)
         if not self.have_prism:
             self.hue_phase = (self.hue_phase + dt * 0.012) % 1.0                # no PRISM: a quiet warm drift
         self.band_shown = [approach(a, b, dt, 0.25) for a, b in zip(self.band_shown, self.band_levels)]

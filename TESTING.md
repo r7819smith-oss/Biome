@@ -2,7 +2,7 @@
 
 ## 0.10.54a1: Tide follows Tempo (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.54a1. [ ] This build also has 0.10.53a1 (SEDIMENT flows; see below).
-Show visuals, play, then change Tempo on the Instruments page between about 60 and 140. Pass: the whole picture flows slower and faster, and a soft brightness breath matches the speed of the beat within a couple of seconds. [ ]
+Show visuals with nothing playing (the quiet background), then change Tempo on the Instruments page between about 60 and 140. Pass: the background drift and the soft breath speed up and slow down with Tempo, glide rather than jump, and the look is the same as before. [ ]
 
 ## 0.10.53a1: SEDIMENT flows (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.53a1. [ ]

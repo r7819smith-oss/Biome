@@ -1,9 +1,10 @@
 # CHANGELOG
 
 ## 0.10.54a1: the Tide follows the global Tempo (not tested on the mini; includes 0.10.53a1)
-Roy: better tempo matching with the background effects. Read as the visuals (the Tide); the sound is unchanged.
+Roy: better tempo matching with the background visuals. The sound is unchanged.
 - `/state` now reports `tempo` (the global Tempo in bpm, read only; 90 if unreadable). The visualiser eases it (changes glide over about 1.5 s).
 - Tied to Tempo: (1) the clock of all flow: SEDIMENT's meandering currents and the general slow current run faster or slower with Tempo (90 bpm = the old speed); (2) a soft once-per-beat breathing of brightness (about 7%, a raised cosine, no flashes), free-running at Tempo.
+- **Background visuals (Roy: the basic visuals that show when no instrument plays; he likes how they look, only the constant movement should follow Tempo):** the slow orbs now travel on the Tempo clock (one lap = 48 bars, about the old speed at 90 bpm) and breathe by 3% on each beat; the Tide's idle flow, warm drift and currents run on the same clock. Look unchanged, only timing. Speed changes glide, so nothing jumps, and the breath is a soft cosine, so it is never mechanical-looking.
 - Not tied: ORBITAL bodies (they move with their real positions), RESONANCE strikes and MYCELIUM growth (they follow what BIOME plays). The beat phase is not locked to the actual beat position (BIOME does not send it); it matches the speed, not the downbeat.
 - Tests: tempo drives the flow clock and beat, junk and out-of-range Tempo, `/state` has tempo.
 

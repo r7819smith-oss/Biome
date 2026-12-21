@@ -134,12 +134,13 @@ class Model:
                 orb.alpha += (0.0 - orb.alpha) * ease
                 if orb.alpha < 0.01:
                     del self.orbs[iid]
+        self.tide.tick(now)
         ids = sorted(self.orbs)
         for k, iid in enumerate(ids):
             orb = self.orbs[iid]
             # each orb has its own slow, fixed orbit: nothing random
             phase = 2 * math.pi * (k / max(1, len(ids)))
-            t = now * 0.05
+            t = self.tide.beats * 6.283 / 192.0 * 1.0       # one lap = 48 bars of Tempo (about 2 min at 90 bpm)
             orb.x = 0.5 + 0.22 * math.cos(t * (1.0 + 0.13 * k) + phase) + 0.05 * math.sin(t * 0.7 + k)
             orb.y = 0.5 + 0.18 * math.sin(t * (0.8 + 0.11 * k) + phase)
         self.rings = [r for r in self.rings if now - r.born < 8.0]
@@ -187,4 +188,4 @@ class Model:
 
     def breath(self, orb: Orb) -> float:
         """Size multiplier: the master level swells the orb slightly (at most 12%)."""
-        return 1.0 + 0.12 * self.level * orb.alpha
+        return (1.0 + 0.12 * self.level * orb.alpha) * (0.97 + 0.03 * self.tide.pulse())   # a soft breath on each beat
