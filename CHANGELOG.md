@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.53a1: SEDIMENT flows with the Tide (not tested on the mini; includes 0.10.52a1)
+Roy: SEDIMENT still felt static and horizontal, distracting from the flow of everything else.
+- The fixed horizontal layers are gone. Each of SEDIMENT's memory rows is now a slow meandering current that drifts and swells across the picture (two slow sine bends per current, moving in different directions, so the shape never settles).
+- Threads in a current are carried along it (following its bend) and only gently drawn into it, so they stream instead of pooling and stopping. They still warm toward amber and brighten; loop playheads travel along their current; erosion loosens it; recording still lengthens trails.
+- The marker is a very soft wide curved stroke following each current, replacing the horizontal glow bands.
+- Tests: 17 tide tests pass; full suite run before commit. Preview: /mnt/project-files/visualiser/v2-demo/tide-sediment-flow.png.
+
 ## 0.10.52a1: Busy and Intensity settings for the Tide (not tested on the mini; includes 0.10.51a1)
 Roy: "a setting to change its business and intensity".
 - **Busy** (Low / Normal / High) sets how many light threads flow: 250 / 600 / 900. **Intensity** (Soft / Normal / Strong) scales how bright everything is: threads, glows, PRISM haze and bars, RESONANCE dots, ORBITAL wells, MYCELIUM. Normal/Normal is exactly the 0.10.51a1 picture.

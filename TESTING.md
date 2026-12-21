@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.53a1: SEDIMENT flows (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.53a1. [ ]
+Play SEDIMENT (record or play loops) with the Tide look. Pass: its threads move along slowly bending, drifting currents, no fixed horizontal bands, and it feels part of the flow. [ ]
+
 ## 0.10.52a1: Tide Busy and Intensity settings (not tested on the mini)
 Auto-start can stay ON. Everything in 0.10.51a1 below still applies; this build adds two settings.
 

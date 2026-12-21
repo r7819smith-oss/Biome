@@ -135,22 +135,26 @@ def paint_tide(canvas, model, now: float) -> None:
             h = 3 + 26 * lv
             p.setBrush(QColor(r, g, b, min(255, int((60 + 120 * lv) * gain))))
             p.drawRoundedRect(QRectF(cw * (c + 0.15) / 8, ch - 8 - h, cw * 0.7 / 8, h), 2.5, 2.5)
-    # SEDIMENT: each layer of the field gets a very soft warm glow along its centre, so the strata
-    # read as part of the flow (the threads themselves pool and warm there)
+    # SEDIMENT: each memory row is a slow warm current that meanders across the picture; the threads
+    # ride it (see Tide.step). A very soft wide stroke marks where it runs.
     if tide.rib_alpha > 0.02 and tide.r_shown:
         rows = len(tide.r_shown)
-        half = ch * 0.36 / max(1, rows - 1)
         for r, row in enumerate(tide.r_shown):
             if not row:
                 continue
             mean = sum(row) / len(row)
-            yc = ch * (0.14 + 0.72 * r / max(1, rows - 1))
-            g = QLinearGradient(0, yc - half, 0, yc + half)
-            a = min(255, int(26 * mean * tide.rib_alpha * gain))
-            g.setColorAt(0.0, QColor(255, 205, 150, 0))
-            g.setColorAt(0.5, QColor(255, 205, 150, a))
-            g.setColorAt(1.0, QColor(255, 205, 150, 0))
-            p.fillRect(QRectF(0, yc - half, cw, 2 * half), QBrush(g))
+            a = min(255, int(22 * mean * tide.rib_alpha * gain))
+            if a < 2:
+                continue
+            pts = [QPointF(cw * i / 24, ch * tide.stream(r, rows, i / 24, tide.t)[0]) for i in range(25)]
+            pen = QPen(QColor(255, 195, 140, a))
+            pen.setWidthF(ch * 0.1)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPolyline(pts)
+            p.setPen(Qt.PenStyle.NoPen)
     # RESONANCE: dots on the nodal lines of the ringing modes
     if tide.dots:
         k = tide.res_amount

@@ -205,6 +205,16 @@ class Tide:
         except (TypeError, ValueError, IndexError):
             pass
 
+    def stream(self, r: int, nrows: int, xn: float, t: float) -> tuple:
+        """Centre y and slope (dy/dx in world units) of SEDIMENT's r-th current: a slow meander
+        that drifts and swells, never a fixed horizontal line."""
+        base = 0.16 + 0.68 * (r + 0.5) / max(1, nrows)
+        p1 = 6.283 * (0.9 * xn + 0.021 * t + 0.37 * r)
+        p2 = 6.283 * (1.7 * xn - 0.016 * t + 0.61 * r)
+        y = base + 0.13 * math.sin(p1) + 0.05 * math.sin(p2)
+        dydxn = 6.283 * (0.13 * 0.9 * math.cos(p1) + 0.05 * 1.7 * math.cos(p2))
+        return y, dydxn / ASPECT
+
     def _feed_sediment(self, now, v):
         if not isinstance(v, dict):
             self.ribbons, self.playheads, self.recording = [], [], False
@@ -315,24 +325,31 @@ class Tide:
                     ax += dx * 0.0025
                     ay += dy * 0.0025
             lit = 0.0
-            if nrows > 1:                                    # SEDIMENT: the field's own layers (below)
-                r = int((th.y - 0.14) / 0.72 * (nrows - 1) + 0.5)
-                if 0 <= r < nrows and rows[r]:
-                    yr = 0.14 + 0.72 * r / (nrows - 1)
-                    dy = (th.y - yr) / (0.36 / (nrows - 1))
+            if nrows:                                        # SEDIMENT: slow meandering currents (below)
+                xn = th.x / ASPECT
+                for r in range(nrows):
+                    row = rows[r]
+                    if not row:
+                        continue
+                    yr, slope = self.stream(r, nrows, xn, now)
+                    dy = (th.y - yr) / 0.16
                     gate = 1.0 - dy * dy
-                    if gate > 0.0:
-                        row = rows[r]
-                        d = gate * row[min(len(row) - 1, int(th.x / ASPECT * (len(row) - 1)))] ** 0.7 * self.rib_alpha
-                        ay += (yr - th.y) * 0.0018 * d * (1.0 - 0.6 * eros)       # threads pool into the layer
-                        ay += (rnd() - 0.5) * 0.0007 * eros * d                   # erosion loosens it
-                        th.vx *= 1.0 - 0.04 * d
-                        lit = d
-                        for hr, along, pressure in heads:                          # a loop's playhead brightens it
-                            if hr == r:
-                                dx = abs(th.x / ASPECT - along)
-                                if dx < 0.07:
-                                    lit = max(lit, (1.0 - dx / 0.07) * (0.6 + 0.4 * pressure))
+                    if gate <= 0.0:
+                        continue
+                    d = gate * row[min(len(row) - 1, int(xn * (len(row) - 1)))] ** 0.7 * self.rib_alpha
+                    if d < 0.02:
+                        continue
+                    k = 0.0007 * d * (1.0 - 0.5 * eros)
+                    ax += k                                   # the thread rides the current...
+                    ay += k * slope
+                    ay += (yr - th.y) * 0.0004 * d            # ...and is only gently drawn into it
+                    ay += (rnd() - 0.5) * 0.0006 * eros * d
+                    lit = max(lit, d)
+                    for hr, along, pressure in heads:         # a loop's playhead brightens it as it travels
+                        if hr == r:
+                            ddx = abs(xn - along)
+                            if ddx < 0.07:
+                                lit = max(lit, (1.0 - ddx / 0.07) * (0.6 + 0.4 * pressure))
             th.lit = lit
             th.vx = (th.vx + ax) * 0.96
             th.vy = (th.vy + ay) * 0.96
