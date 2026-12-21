@@ -169,6 +169,27 @@ class TideJobs(unittest.TestCase):
         self.assertGreater(t.count, MIN_THREADS)
         self.assertLessEqual(t.count, t.cap)
 
+    def test_tempo_sets_the_beat_and_the_currents_clock(self):
+        def run(bpm):
+            t = Tide()
+            t.set_tempo(bpm)
+            t.bpm = t.want_bpm
+            for i in range(60):
+                t.step(i / 30.0)
+            return t
+        slow, fast = run(60), run(120)
+        self.assertGreater(fast.flow_t, slow.flow_t * 1.8)
+        self.assertAlmostEqual(slow.beat, 2.0 % 1.0, delta=0.08)   # 2 s at 60 bpm = 2 beats
+        t = Tide()
+        t.set_tempo("junk")
+        self.assertEqual(t.want_bpm, 90.0)
+        t.set_tempo(999)
+        self.assertEqual(t.want_bpm, 200.0)
+        t.beat = 0.0
+        top = t.pulse()
+        t.beat = 0.5
+        self.assertGreater(top, t.pulse())
+
     def test_busy_and_intensity_settings(self):
         t = Tide()
         self.assertEqual((t.cap, t.gain), (BUSY_COUNTS["normal"], 1.0))
@@ -268,6 +289,7 @@ class BiomeSide(unittest.TestCase):
         self.assertTrue(r.command("visuals_intensity", ["soft"]))
         s2 = r.state()
         self.assertEqual((s2["visuals_busy"], s2["visuals_intensity"]), ("high", "soft"))
+        self.assertIn("tempo", s2)
         self.assertEqual(saved[-2:], [("busy", "high"), ("intensity", "soft")])
         self.assertFalse(r.command("visuals_busy", ["huge"]))
         self.assertFalse(r.command("visuals_intensity", []))

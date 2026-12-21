@@ -290,6 +290,13 @@ class WebRemote:
             pass
         return found
 
+    def _tempo(self) -> float:
+        """The global Tempo (bpm), read only, for the visualiser's pulses. 90 if it cannot be read."""
+        try:
+            return round(float(self.control.params.value("music.tempo")), 1)
+        except Exception:
+            return 90.0
+
     def state(self) -> dict:
         snap = self.control.snapshot()
         labels = self._labels(snap.instrument_id, snap.params)
@@ -327,6 +334,7 @@ class WebRemote:
             "levels": _plain(list(snap.input_levels) + list(snap.output_levels), 4),
             "visual": visual,
             "mix_visual": mix_visual,
+            "tempo": self._tempo(),
             "visuals_look": self.visuals.look if self.visuals is not None else "tide",
             "visuals_busy": self.visuals.busy if self.visuals is not None else "normal",
             "visuals_intensity": self.visuals.intensity if self.visuals is not None else "normal",

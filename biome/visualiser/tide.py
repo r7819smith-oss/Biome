@@ -75,6 +75,10 @@ class Tide:
         self.playheads: list = []            # (row, 0..1 along)
         self.r_shown: list = []              # the ribbons as drawn (eased)
         self.rib_alpha = 0.0
+        self.want_bpm = 90.0                 # global Tempo from BIOME
+        self.bpm = 90.0                      # eased
+        self.flow_t = 0.0                    # time that runs faster or slower with Tempo
+        self.beat = 0.0                      # 0..1 phase of the beat, free-running at Tempo
         self.erosion = 0.0
         self.recording = False
         self.band_levels = [0.0] * 8
@@ -97,6 +101,16 @@ class Tide:
         self.playing: set = set()
         self.t = 0.0
         self._phase = {}                     # hue phase per palette (kept when frozen)
+
+    def set_tempo(self, bpm) -> None:
+        try:
+            self.want_bpm = clamp(float(bpm), 40.0, 200.0)
+        except (TypeError, ValueError):
+            self.want_bpm = 90.0
+
+    def pulse(self) -> float:
+        """A soft once-per-beat swell, 0..1 (a raised cosine, so it breathes rather than flashes)."""
+        return (0.5 + 0.5 * math.cos(6.283 * self.beat)) ** 2
 
     def set_levels(self, busy: str, intensity: str) -> None:
         cap = BUSY_COUNTS.get(busy, self.cap)
@@ -279,6 +293,9 @@ class Tide:
         dt = 0.033 if self._last is None else clamp(now - self._last, 0.0, 0.2)
         self._last = now
         self.t = now
+        self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
+        self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
+        self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
         if not self.have_prism:
             self.hue_phase = (self.hue_phase + dt * 0.012) % 1.0                # no PRISM: a quiet warm drift
         self.band_shown = [approach(a, b, dt, 0.25) for a, b in zip(self.band_shown, self.band_levels)]
@@ -300,8 +317,8 @@ class Tide:
         eros = self.erosion
         rnd = self.rnd.random
         for th in self.threads[:self.count]:
-            ax = 0.00016 * math.sin(6.28 * th.y * 1.3 + now * 0.15)             # the slow general current
-            ay = 0.00016 * math.cos(6.28 * th.x * 0.62 + now * 0.11)
+            ax = 0.00016 * math.sin(6.28 * th.y * 1.3 + self.flow_t * 0.15)             # the slow general current
+            ay = 0.00016 * math.cos(6.28 * th.x * 0.62 + self.flow_t * 0.11)
             for wx, wy, st in wells:
                 dx, dy = th.x - wx, th.y - wy
                 d2 = dx * dx + dy * dy + 0.01
@@ -331,7 +348,7 @@ class Tide:
                     row = rows[r]
                     if not row:
                         continue
-                    yr, slope = self.stream(r, nrows, xn, now)
+                    yr, slope = self.stream(r, nrows, xn, self.flow_t)
                     dy = (th.y - yr) / 0.16
                     gate = 1.0 - dy * dy
                     if gate <= 0.0:

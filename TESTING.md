@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.54a1: Tide follows Tempo (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.54a1. [ ] This build also has 0.10.53a1 (SEDIMENT flows; see below).
+Show visuals, play, then change Tempo on the Instruments page between about 60 and 140. Pass: the whole picture flows slower and faster, and a soft brightness breath matches the speed of the beat within a couple of seconds. [ ]
+
 ## 0.10.53a1: SEDIMENT flows (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.53a1. [ ]
 Play SEDIMENT (record or play loops) with the Tide look. Pass: its threads move along slowly bending, drifting currents, no fixed horizontal bands, and it feels part of the flow. [ ]

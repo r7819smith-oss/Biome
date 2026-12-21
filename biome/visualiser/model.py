@@ -82,6 +82,7 @@ class Model:
         self._out = _clamp(out)
         self.look = state.get("visuals_look") if state.get("visuals_look") in ("tide", "characters") else "characters"
         mix = state.get("mix_visual")
+        self.tide.set_tempo(state.get("tempo"))
         self.tide.set_levels(str(state.get("visuals_busy") or "normal"), str(state.get("visuals_intensity") or "normal"))
         if self.active_look == "tide":
             try:

@@ -98,7 +98,7 @@ def paint_tide(canvas, model, now: float) -> None:
     t.fillRect(trail.rect(), QColor(6, 5, 9, int(14 - 7 * tide.persistence)))      # fades; recording makes trails last
     t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
     gain = tide.gain
-    swell = (0.75 + 0.25 * tide.level) * gain
+    swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse())   # breathes with Tempo
     amber = (255, 205, 150)
     pens = []                               # [place across the picture][how lit by SEDIMENT's layers: 0..3]
     for i in range(32):
@@ -146,7 +146,7 @@ def paint_tide(canvas, model, now: float) -> None:
             a = min(255, int(22 * mean * tide.rib_alpha * gain))
             if a < 2:
                 continue
-            pts = [QPointF(cw * i / 24, ch * tide.stream(r, rows, i / 24, tide.t)[0]) for i in range(25)]
+            pts = [QPointF(cw * i / 24, ch * tide.stream(r, rows, i / 24, tide.flow_t)[0]) for i in range(25)]
             pen = QPen(QColor(255, 195, 140, a))
             pen.setWidthF(ch * 0.1)
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
