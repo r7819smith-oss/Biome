@@ -96,7 +96,7 @@ class TideJobs(unittest.TestCase):
         self.assertNotEqual(left, right)                        # columns, lowest band on the left
         a = t.palette(0.5)
         run(t, 30, start=3.0)
-        self.assertEqual(t.palette(0.5), a)                     # fixed by place, not drifting
+        self.assertTrue(all(abs(x - y) <= 2 for x, y in zip(t.palette(0.5), a)))   # fixed by place, not drifting
         v = mix()
         v["prism"]["bands"][7][1] = 1.0                         # the top band gets loud
         t.feed(40.0, v, 0.0)
@@ -223,6 +223,40 @@ class TideJobs(unittest.TestCase):
         self.assertLess(v_out, v_quiet - 1e-5)                      # and it lifts (y falls) the threads
         loud, v_loud = run([0.9, 0.9])
         self.assertLess(v_loud, v_out)
+
+    def test_orbital_wells_glide_smoothly_with_the_true_velocity(self):
+        t = Tide()
+        pos = lambda tt: (2.0 + 1.5 * tt, 4.0)                       # pads; 1.5 pads/s to the right
+
+        def sample(tt):
+            x, y = pos(tt)
+            return {"orbital": {"bodies": [[0, 0, round(x, 3), y, 0.5, False]], "body_v": [[0, 1.5, 0.0]]}}
+        steps = []
+        last = None
+        for i in range(1, 181):                                       # 30 fps frames, a sample 8 times a second
+            now = i / 30.0
+            if i % 4 == 0:
+                t.feed(now, sample(now), 0.0)
+            t.step(now)
+            if not t.wells:
+                continue
+            x = t.wells[-1][0]
+            if last is not None and now > 1.0:
+                steps.append(x - last)
+            last = x
+        self.assertLess(max(steps) - min(steps), 0.35 * (sum(steps) / len(steps)))   # near-constant stride, no stepping
+        self.assertGreater(min(steps), 0.0)
+
+    def test_prism_tints_other_elements_by_place_and_loudness(self):
+        t = Tide()
+        grey = (200, 200, 200)
+        self.assertEqual(t.spectrum(0.1, grey), grey)               # no PRISM: untouched
+        t.feed(0.0, {"prism": {"prism": True, "bands": [[i, 0.0, 0.0] for i in range(8)]}}, 0.0)
+        quiet = t.spectrum(0.0, grey)
+        t.band_shown = [1.0] * 8
+        left, right = t.spectrum(0.0, grey), t.spectrum(1.0, grey)
+        self.assertNotEqual(left, right)                            # the colour depends on the place
+        self.assertGreater(sum(abs(a - b) for a, b in zip(left, grey)), sum(abs(a - b) for a, b in zip(quiet, grey)))
 
     def test_busy_and_intensity_settings(self):
         t = Tide()

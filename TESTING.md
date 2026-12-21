@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.56a1: ORBITAL smoothness, PRISM tints everything, projector (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.56a1. [ ]
+1. Play ORBITAL (Tide look) with a few moving bodies. Pass: the swirls glide with no stepping. [ ]
+2. Play PRISM with ORBITAL, MYCELIUM and RESONANCE. Pass: the colours of the spores, filaments, orbital glows and threads change with the spectrum; raising or lowering a band changes the colours in that part of the picture. [ ]
+3. On the projector, in the room you will use. Pass: faint parts still read; if not, set Intensity to Strong and tell me. [ ]
+4. After a few minutes, read the visuals log: `ssh biome-mini tail -5 ~/BIOME/visuals.log` (beside settings.json; the path may differ). Send me the "frames ..." lines. [ ]
+
 ## 0.10.55a1: PRISM in the Tide (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.55a1. [ ]
 Play PRISM with a source, with the Tide look. Pass: the bars at the bottom move even with a quiet source; threads in the columns of loud bands drift upward in a gentle current and the colours glow with the bands. [ ]

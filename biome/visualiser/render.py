@@ -10,12 +10,23 @@ from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPe
 from .tide import ASPECT
 
 
-def draw_prims(p, prims, short, cw, ch, gain: float = 1.0) -> None:
+def _tinted(prim, spectrum, ox, sq, cw):
+    kind = prim[0]
+    if kind == "line":
+        u = (ox + (prim[1] + prim[3]) / 2 * sq) / cw
+        return prim[:5] + (spectrum(u, prim[5]),) + prim[6:]
+    u = (ox + prim[1] * sq) / cw
+    return prim[:4] + (spectrum(u, prim[4]),) + prim[5:]
+
+
+def draw_prims(p, prims, short, cw, ch, gain: float = 1.0, spectrum=None) -> None:
     """The characters' primitives: a unit square, centred, a little smaller than the picture."""
     sq = short * 0.92
     ox, oy = (cw - sq) / 2, (ch - sq) / 2
     for prim in prims:
         kind = prim[0]
+        if spectrum is not None:                    # PRISM tints the shape by where it is across the picture
+            prim = _tinted(prim, spectrum, ox, sq, cw)
         if kind == "glow":
             _k, x, y, r, rgb, a = prim
             r *= sq
@@ -107,7 +118,7 @@ def paint_tide(canvas, model, now: float) -> None:
         for lv in range(4):
             k = 0.7 * lv / 3.0              # lit threads warm toward amber and shine a little more
             row.append(QPen(QColor(int(r + (amber[0] - r) * k), int(g + (amber[1] - g) * k), int(b + (amber[2] - b) * k),
-                                   min(255, int((200 + 18 * lv) * swell))), 1.3 + 0.25 * lv))
+                                   min(255, int((200 + 18 * lv) * swell))), 1.6 + 0.25 * lv))
         pens.append(row)
     inv = 31.99 / ASPECT
     for th in tide.threads[:tide.count]:
@@ -124,17 +135,30 @@ def paint_tide(canvas, model, now: float) -> None:
     # field and a row of small bars along the bottom, each as tall as that band is loud
     if tide.have_prism:
         from .tide import BAND_RGB
+        # a whole-field wash of the band colours, then tall soft curtains of light that rise from the bottom,
+        # one per band, as high as that band is loud and swaying slowly: the spectrum, unmistakable
         grad = QLinearGradient(0, 0, cw, 0)
         for c, (r, g, b) in enumerate(BAND_RGB):
-            grad.setColorAt((c + 0.5) / 8.0, QColor(r, g, b, min(255, int(46 * gain * tide.band_shown[c]))))
-        grad.setColorAt(0.0, QColor(*BAND_RGB[0], min(255, int(46 * gain * tide.band_shown[0]))))
-        grad.setColorAt(1.0, QColor(*BAND_RGB[7], min(255, int(46 * gain * tide.band_shown[7]))))
+            grad.setColorAt((c + 0.5) / 8.0, QColor(r, g, b, min(255, int(70 * gain * tide.band_shown[c]))))
+        grad.setColorAt(0.0, QColor(*BAND_RGB[0], min(255, int(70 * gain * tide.band_shown[0]))))
+        grad.setColorAt(1.0, QColor(*BAND_RGB[7], min(255, int(70 * gain * tide.band_shown[7]))))
         p.fillRect(0, 0, cw, ch, QBrush(grad))
         for c, (r, g, b) in enumerate(BAND_RGB):
             lv = tide.band_shown[c]
-            h = 3 + 26 * lv
-            p.setBrush(QColor(r, g, b, min(255, int((60 + 120 * lv) * gain))))
-            p.drawRoundedRect(QRectF(cw * (c + 0.15) / 8, ch - 8 - h, cw * 0.7 / 8, h), 2.5, 2.5)
+            if lv < 0.03:
+                continue
+            sway = math.sin(tide.flow_t * 0.35 + c * 1.3) * cw * 0.015
+            xc = cw * (c + 0.5) / 8.0 + sway
+            p.save()                                                # a soft mound of light rising from the bottom
+            p.translate(xc, ch)
+            p.scale(cw / 8.0 * 1.15, ch * (0.35 + 0.65 * lv))
+            cg = QRadialGradient(0, 0, 1.0)
+            cg.setColorAt(0.0, QColor(r, g, b, min(255, int(125 * lv * gain))))
+            cg.setColorAt(0.55, QColor(r, g, b, min(255, int(55 * lv * gain))))
+            cg.setColorAt(1.0, QColor(r, g, b, 0))
+            p.setBrush(QBrush(cg))
+            p.drawEllipse(QPointF(0, 0), 1.0, 1.0)
+            p.restore()
     # SEDIMENT: each memory row is a slow warm current that meanders across the picture; the threads
     # ride it (see Tide.step). A very soft wide stroke marks where it runs.
     if tide.rib_alpha > 0.02 and tide.r_shown:
@@ -143,7 +167,7 @@ def paint_tide(canvas, model, now: float) -> None:
             if not row:
                 continue
             mean = sum(row) / len(row)
-            a = min(255, int(22 * mean * tide.rib_alpha * gain))
+            a = min(255, int(34 * mean * tide.rib_alpha * gain))
             if a < 2:
                 continue
             pts = [QPointF(cw * i / 24, ch * tide.stream(r, rows, i / 24, tide.flow_t)[0]) for i in range(25)]
@@ -160,18 +184,19 @@ def paint_tide(canvas, model, now: float) -> None:
         k = tide.res_amount
         for x, y, v in tide.dots:
             r, g, b = tide.palette(x / ASPECT)
-            p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(115 * v * k * gain))))
+            p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(140 * v * k * gain))))
             rad = 1.0 + 2.2 * v
             p.drawEllipse(QPointF(x * ch, y * ch), rad, rad)
     # ORBITAL: a faint glow where each well sits, so you can see what bends the flow
     for x, y, st in tide.wells:
+        wr, wg, wb = tide.spectrum(x / ASPECT, (150, 215, 235))
         g = QRadialGradient(x * ch, y * ch, 34 * st + 8)
-        g.setColorAt(0, QColor(150, 215, 235, min(255, int(110 * min(1.0, st) * gain))))
-        g.setColorAt(1, QColor(150, 215, 235, 0))
+        g.setColorAt(0, QColor(wr, wg, wb, min(255, int(110 * min(1.0, st) * gain))))
+        g.setColorAt(1, QColor(wr, wg, wb, 0))
         p.setBrush(QBrush(g))
         p.drawEllipse(QPointF(x * ch, y * ch), 34 * st + 8, 34 * st + 8)
     # MYCELIUM: the spores and filaments, as in the characters look (Roy likes it)
-    draw_prims(p, tide.myc_prims(), min(cw, ch), cw, ch, gain)
+    draw_prims(p, tide.myc_prims(), min(cw, ch), cw, ch, gain, tide.spectrum if tide.have_prism else None)
     p.end()
 
 

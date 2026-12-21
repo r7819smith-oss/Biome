@@ -132,6 +132,7 @@ def main(argv=None) -> int:
 
         def paintEvent(self, _event):
             p = QPainter(self)
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)    # no pixel stepping when scaled up
             p.fillRect(self.rect(), Qt.GlobalColor.black)
             if model.have_state:
                 w, h = self.width(), self.height()
@@ -143,11 +144,23 @@ def main(argv=None) -> int:
     view = View()
     started = time.monotonic()
     timer = QTimer()
-    timer.setTimerType(Qt.TimerType.CoarseTimer)
+    timer.setTimerType(Qt.TimerType.PreciseTimer)      # steady frame spacing: motion looks even
     interval = {"ms": 0}
+
+    stats = {"last": None, "gaps": [], "ms": [], "report": time.monotonic()}
 
     def frame():
         now = time.monotonic()
+        if stats["last"] is not None:
+            stats["gaps"].append((now - stats["last"]) * 1000.0)
+        stats["last"] = now
+        if now - stats["report"] > 60.0 and stats["gaps"]:         # one line a minute in visuals.log: is it even?
+            gaps, ms = sorted(stats["gaps"]), sorted(stats["ms"] or [0.0])
+            print("frames %d: spacing median %.0f ms, p95 %.0f ms, max %.0f ms; draw median %.1f ms, p95 %.1f ms; "
+                  "threads %d, fps scale %.2f" % (len(gaps), gaps[len(gaps) // 2], gaps[int(len(gaps) * .95)], gaps[-1],
+                                                  ms[len(ms) // 2], ms[int(len(ms) * .95)], model.tide.count,
+                                                  model.tide.fps_scale), flush=True)
+            stats.update(gaps=[], ms=[], report=now)
         got = box["state"]
         if got is not None:
             box["state"] = None
@@ -172,6 +185,7 @@ def main(argv=None) -> int:
         paint(canvas, model, now)
         if model.active_look == "tide":
             model.tide.timed((time.monotonic() - now) * 1000.0)
+            stats["ms"].append((time.monotonic() - now) * 1000.0)
         if args.save_frame and now - started > 4.0 and not stopping.get("saved"):
             stopping["saved"] = True
             canvas.save(args.save_frame)

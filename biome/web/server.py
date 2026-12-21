@@ -59,7 +59,7 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "resources", "paused", "fights", "held", "roots", "placeholder", "stage",
                "cursor",
                # ORBITAL (GIG-D): the second player draws the space and its objects too
-               "sun", "bodies", "trails", "family_colours", "clearing", "forces", "locked",
+               "sun", "bodies", "body_v", "trails", "family_colours", "clearing", "forces", "locked",
                "frozen", "passes", "armed", "duplicating", "flashes", "calm", "touch", "link_armed",
                # RESONANCE (RS-C): the sculpture of sixteen objects
                "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm",

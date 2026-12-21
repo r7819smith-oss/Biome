@@ -153,6 +153,7 @@ class Tide:
             return
         try:
             seen = set()
+            vel = {int(r[0]): (float(r[1]), float(r[2])) for r in v.get("body_v", [])[:8]}
             for row in v.get("bodies", [])[:8]:
                 slot = row[0]
                 x, y = pad_to_world(float(row[2]), float(row[3]))
@@ -163,7 +164,11 @@ class Tide:
                     self.bodies[slot] = {"x": x, "y": y, "vx": 0.0, "vy": 0.0, "t": now, "dx": x, "dy": y, "st": st}
                     continue
                 dt = now - b["t"]
-                if dt > 0.02:
+                if slot in vel:                                    # BIOME sends the true velocity (pads/s)
+                    vx, vy = vel[slot][0] * SQ / 8.0, vel[slot][1] * SQ / 8.0
+                    b["vx"], b["vy"], b["real"] = vx, vy, True
+                    b["x"], b["y"], b["t"] = x, y, now
+                elif dt > 0.02:                                    # an older BIOME: estimate it from the samples
                     vx, vy = (x - b["x"]) / dt, (y - b["y"]) / dt
                     sp = math.hypot(vx, vy)
                     if sp > 0.8:                                   # a jump (a throw, a restore): no runaway
@@ -184,10 +189,18 @@ class Tide:
     def _move_wells(self, now: float, dt: float) -> None:
         wells = [(*pad_to_world(4.0, 4.0), 0.5)] if "orbital" in self.playing else []      # the sun
         for b in self.bodies.values():
-            ahead = min(now - b["t"], 0.3)
+            # every frame the well moves by its own velocity (so it never waits for the next sample), and is
+            # nudged gently toward where the last sample says it should be by now
+            ahead = min(now - b["t"], 0.4)
             tx, ty = b["x"] + b["vx"] * ahead, b["y"] + b["vy"] * ahead
-            b["dx"] = approach(b["dx"], tx, dt, 0.07)
-            b["dy"] = approach(b["dy"], ty, dt, 0.07)
+            if math.hypot(tx - b["dx"], ty - b["dy"]) > 0.25:      # a jump (throw, restore): follow at once
+                b["dx"], b["dy"] = tx, ty
+            else:
+                b["dx"] += b["vx"] * dt
+                b["dy"] += b["vy"] * dt
+                k = 1.0 - math.exp(-dt / 0.3)
+                b["dx"] += (tx - b["dx"]) * k
+                b["dy"] += (ty - b["dy"]) * k
             wells.append((b["dx"], b["dy"], b["st"]))
         self.wells = wells
 
@@ -278,6 +291,20 @@ class Tide:
 
     # Colour ---------------------------------------------------------------
 
+    def spectrum(self, u: float, rgb: tuple) -> tuple:
+        """PRISM's say over everything else: an element at place u (0 left .. 1 right) takes on the colour of
+        the band there, more strongly the louder that band is. Without PRISM the colour is left as it is."""
+        if not self.have_prism:
+            return rgb
+        n = len(BAND_RGB)
+        x = clamp(u) * (n - 1)
+        i = min(n - 2, int(x))
+        f = x - i
+        a, b = BAND_RGB[i], BAND_RGB[i + 1]
+        lv = self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f
+        k = 0.2 + 0.65 * lv
+        return tuple(int(rgb[c] * (1 - k) + (a[c] + (b[c] - a[c]) * f) * k) for c in range(3))
+
     def palette(self, u: float) -> tuple:
         """The colour at a place across the picture (u: 0 left .. 1 right).
 
@@ -291,7 +318,7 @@ class Tide:
             f = x - i
             a, b = BAND_RGB[i], BAND_RGB[i + 1]
             r, g, bl = (a[k] + (b[k] - a[k]) * f for k in range(3))
-            lv = 0.25 + 0.75 * (self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f)
+            lv = 0.4 + 0.6 * (self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f)
             return int(r * lv), int(g * lv), int(bl * lv)
         cols = WARM_RGB
         n = len(cols)
@@ -359,7 +386,7 @@ class Tide:
                 f = u - i
                 bl = self.band_shown[i] * (1.0 - f) + self.band_shown[i + 1] * f
                 if bl > 0.02:
-                    ay -= 0.0007 * bl * (1.15 - 0.5 * th.x / ASPECT) * (0.7 + 0.3 * math.sin(6.283 * th.y * 1.5 - self.flow_t * 0.7))
+                    ay -= 0.0014 * bl * (1.15 - 0.5 * th.x / ASPECT) * (0.7 + 0.3 * math.sin(6.283 * th.y * 1.5 - self.flow_t * 0.7))
             lit = 0.0
             if nrows:                                        # SEDIMENT: slow meandering currents (below)
                 xn = th.x / ASPECT
