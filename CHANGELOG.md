@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.10.52a1: Busy and Intensity settings for the Tide (not tested on the mini; includes 0.10.51a1)
+Roy: "a setting to change its business and intensity".
+- **Busy** (Low / Normal / High) sets how many light threads flow: 250 / 600 / 900. **Intensity** (Soft / Normal / Strong) scales how bright everything is: threads, glows, PRISM haze and bars, RESONANCE dots, ORBITAL wells, MYCELIUM. Normal/Normal is exactly the 0.10.51a1 picture.
+- Buttons: System page "Busy: ..." and "Intensity: ..." beside the Look button; iPad page "Busy" and "Intensity" beside Look. Each tap steps to the next level. Saved in settings.json as `visuals.busy` and `visuals.intensity`; the running visualiser follows within a second (`/state` `visuals_busy`, `visuals_intensity`; commands `visuals_busy`, `visuals_intensity`).
+- The self-throttle still applies: it never goes below the chosen Busy's own count, and recovers up to it.
+- Cloud timing (960x540, not the mini): Low/Soft 7.0 ms median, Normal 8.5 ms, High/Strong 10.3 ms. Preview of the three: /mnt/project-files/visualiser/v2-demo/busy-intensity-low-normal-high.png.
+- Tests: launcher steppers and saving, state and commands, both buttons on both pages, tide thread counts and gain. 1310 tests pass.
+
 ## 0.10.51a1: Living tide, second pass (not tested on the mini; includes 0.10.50a1)
 Roy's feedback on the Tide look: SEDIMENT does not fit, ORBITAL is a little stepped next to the swirls, PRISM is unclear; RESONANCE behind MYCELIUM and ORBITAL is liked. RESONANCE and MYCELIUM are unchanged. Characters look untouched.
 - **ORBITAL smoother:** the bodies were drawn from a state that arrives 5 times a second, so the wells stepped. Now (1) BIOME always passes the front instrument's fresh state between its 5 a second summaries, (2) the visualiser polls 8 times a second instead of 5, and (3) each body keeps a velocity and its well glides ahead of the last sample (dead reckoning, capped at 0.3 s and at a sane speed) and is eased, so the swirl moves every frame. A test checks that a body moving at a steady speed moves by nearly the same amount each frame.

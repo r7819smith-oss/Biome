@@ -10,7 +10,7 @@ from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPe
 from .tide import ASPECT
 
 
-def draw_prims(p, prims, short, cw, ch) -> None:
+def draw_prims(p, prims, short, cw, ch, gain: float = 1.0) -> None:
     """The characters' primitives: a unit square, centred, a little smaller than the picture."""
     sq = short * 0.92
     ox, oy = (cw - sq) / 2, (ch - sq) / 2
@@ -23,8 +23,9 @@ def draw_prims(p, prims, short, cw, ch) -> None:
                 continue
             cx, cy = ox + x * sq, oy + y * sq
             grad = QRadialGradient(cx, cy, r)
-            grad.setColorAt(0.0, QColor(rgb[0], rgb[1], rgb[2], int(255 * min(1.0, a))))
-            grad.setColorAt(0.5, QColor(rgb[0], rgb[1], rgb[2], int(110 * min(1.0, a))))
+            a = min(1.0, a * gain)
+            grad.setColorAt(0.0, QColor(rgb[0], rgb[1], rgb[2], int(255 * a)))
+            grad.setColorAt(0.5, QColor(rgb[0], rgb[1], rgb[2], int(110 * a)))
             grad.setColorAt(1.0, QColor(rgb[0], rgb[1], rgb[2], 0))
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QBrush(grad))
@@ -35,13 +36,13 @@ def draw_prims(p, prims, short, cw, ch) -> None:
             if a < 0.01:
                 continue
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(QColor(rgb[0], rgb[1], rgb[2], int(255 * min(1.0, a))), w))
+            p.setPen(QPen(QColor(rgb[0], rgb[1], rgb[2], int(255 * min(1.0, a * gain))), w))
             p.drawEllipse(int(ox + x * sq - r), int(oy + y * sq - r), int(2 * r), int(2 * r))
         else:
             _k, x1, y1, x2, y2, rgb, a, w = prim
             if a < 0.01:
                 continue
-            p.setPen(QPen(QColor(rgb[0], rgb[1], rgb[2], int(255 * min(1.0, a))), w))
+            p.setPen(QPen(QColor(rgb[0], rgb[1], rgb[2], int(255 * min(1.0, a * gain))), w))
             p.drawLine(int(ox + x1 * sq), int(oy + y1 * sq), int(ox + x2 * sq), int(oy + y2 * sq))
 
 
@@ -96,7 +97,8 @@ def paint_tide(canvas, model, now: float) -> None:
     t.setRenderHint(QPainter.RenderHint.Antialiasing)
     t.fillRect(trail.rect(), QColor(6, 5, 9, int(14 - 7 * tide.persistence)))      # fades; recording makes trails last
     t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-    swell = 0.75 + 0.25 * tide.level
+    gain = tide.gain
+    swell = (0.75 + 0.25 * tide.level) * gain
     amber = (255, 205, 150)
     pens = []                               # [place across the picture][how lit by SEDIMENT's layers: 0..3]
     for i in range(32):
@@ -124,14 +126,14 @@ def paint_tide(canvas, model, now: float) -> None:
         from .tide import BAND_RGB
         grad = QLinearGradient(0, 0, cw, 0)
         for c, (r, g, b) in enumerate(BAND_RGB):
-            grad.setColorAt((c + 0.5) / 8.0, QColor(r, g, b, int(46 * tide.band_shown[c])))
-        grad.setColorAt(0.0, QColor(*BAND_RGB[0], int(46 * tide.band_shown[0])))
-        grad.setColorAt(1.0, QColor(*BAND_RGB[7], int(46 * tide.band_shown[7])))
+            grad.setColorAt((c + 0.5) / 8.0, QColor(r, g, b, min(255, int(46 * gain * tide.band_shown[c]))))
+        grad.setColorAt(0.0, QColor(*BAND_RGB[0], min(255, int(46 * gain * tide.band_shown[0]))))
+        grad.setColorAt(1.0, QColor(*BAND_RGB[7], min(255, int(46 * gain * tide.band_shown[7]))))
         p.fillRect(0, 0, cw, ch, QBrush(grad))
         for c, (r, g, b) in enumerate(BAND_RGB):
             lv = tide.band_shown[c]
             h = 3 + 26 * lv
-            p.setBrush(QColor(r, g, b, int(60 + 120 * lv)))
+            p.setBrush(QColor(r, g, b, min(255, int((60 + 120 * lv) * gain))))
             p.drawRoundedRect(QRectF(cw * (c + 0.15) / 8, ch - 8 - h, cw * 0.7 / 8, h), 2.5, 2.5)
     # SEDIMENT: each layer of the field gets a very soft warm glow along its centre, so the strata
     # read as part of the flow (the threads themselves pool and warm there)
@@ -144,7 +146,7 @@ def paint_tide(canvas, model, now: float) -> None:
             mean = sum(row) / len(row)
             yc = ch * (0.14 + 0.72 * r / max(1, rows - 1))
             g = QLinearGradient(0, yc - half, 0, yc + half)
-            a = int(26 * mean * tide.rib_alpha)
+            a = min(255, int(26 * mean * tide.rib_alpha * gain))
             g.setColorAt(0.0, QColor(255, 205, 150, 0))
             g.setColorAt(0.5, QColor(255, 205, 150, a))
             g.setColorAt(1.0, QColor(255, 205, 150, 0))
@@ -154,18 +156,18 @@ def paint_tide(canvas, model, now: float) -> None:
         k = tide.res_amount
         for x, y, v in tide.dots:
             r, g, b = tide.palette(x / ASPECT)
-            p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), int(115 * v * k)))
+            p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(115 * v * k * gain))))
             rad = 1.0 + 2.2 * v
             p.drawEllipse(QPointF(x * ch, y * ch), rad, rad)
     # ORBITAL: a faint glow where each well sits, so you can see what bends the flow
     for x, y, st in tide.wells:
         g = QRadialGradient(x * ch, y * ch, 34 * st + 8)
-        g.setColorAt(0, QColor(150, 215, 235, int(110 * min(1.0, st))))
+        g.setColorAt(0, QColor(150, 215, 235, min(255, int(110 * min(1.0, st) * gain))))
         g.setColorAt(1, QColor(150, 215, 235, 0))
         p.setBrush(QBrush(g))
         p.drawEllipse(QPointF(x * ch, y * ch), 34 * st + 8, 34 * st + 8)
     # MYCELIUM: the spores and filaments, as in the characters look (Roy likes it)
-    draw_prims(p, tide.myc_prims(), min(cw, ch), cw, ch)
+    draw_prims(p, tide.myc_prims(), min(cw, ch), cw, ch, gain)
     p.end()
 
 

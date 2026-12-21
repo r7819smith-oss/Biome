@@ -11,7 +11,7 @@ from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
 from biome.visualiser.launcher import VisualiserLauncher
 from biome.visualiser.model import Model
-from biome.visualiser.tide import ASPECT, MAX_THREADS, MIN_THREADS, Tide
+from biome.visualiser.tide import ASPECT, BUSY_COUNTS, MAX_THREADS, MIN_THREADS, Tide
 from biome.web.server import VISUAL_KEYS, WebRemote
 from test_gui import wait_for
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
@@ -167,7 +167,27 @@ class TideJobs(unittest.TestCase):
             t.timed(5.0)
         self.assertEqual(t.fps_scale, 1.0)
         self.assertGreater(t.count, MIN_THREADS)
-        self.assertLessEqual(t.count, MAX_THREADS)
+        self.assertLessEqual(t.count, t.cap)
+
+    def test_busy_and_intensity_settings(self):
+        t = Tide()
+        self.assertEqual((t.cap, t.gain), (BUSY_COUNTS["normal"], 1.0))
+        t.set_levels("high", "strong")
+        self.assertEqual((t.cap, t.count), (BUSY_COUNTS["high"], BUSY_COUNTS["high"]))
+        self.assertGreater(t.gain, 1.0)
+        self.assertLessEqual(t.cap, MAX_THREADS)
+        t.set_levels("low", "soft")
+        self.assertEqual(t.count, BUSY_COUNTS["low"])
+        self.assertLess(t.gain, 1.0)
+        t.set_levels("nonsense", "nonsense")              # an unknown word changes nothing
+        self.assertEqual(t.cap, BUSY_COUNTS["low"])
+        t.feed(0.0, mix(), 0.0)
+        run(t, 2)                                         # fewer threads really are the ones that move
+        moved = sum(1 for th in t.threads if th.px != th.x)
+        self.assertLessEqual(moved, BUSY_COUNTS["low"])
+        for _ in range(300):                              # a slow machine on low still never goes under its own cap's floor
+            t.timed(40.0)
+        self.assertGreaterEqual(t.count, min(MIN_THREADS, t.cap))
 
 
 class TheModelLooks(unittest.TestCase):
@@ -235,15 +255,22 @@ class BiomeSide(unittest.TestCase):
 
     def test_the_page_state_carries_it_and_the_look(self):
         saved = []
-        launcher = VisualiserLauncher(look="tide", save=saved.append, log=lambda t: None)
+        launcher = VisualiserLauncher(look="tide", save=lambda k, v: saved.append((k, v)), log=lambda t: None)
         r = WebRemote(self.c, port=0, code="246810", log=lambda t: None, visuals=launcher)
         s = r.state()
         self.assertIn("mycelium", s["mix_visual"])
         self.assertEqual(s["visuals_look"], "tide")
         self.assertTrue(r.command("visuals_look", ["characters"]))
         self.assertEqual(r.state()["visuals_look"], "characters")
-        self.assertEqual(saved, ["characters"])
+        self.assertEqual(saved, [("look", "characters")])
         self.assertFalse(r.command("visuals_look", ["rain"]))
+        self.assertTrue(r.command("visuals_busy", ["high"]))
+        self.assertTrue(r.command("visuals_intensity", ["soft"]))
+        s2 = r.state()
+        self.assertEqual((s2["visuals_busy"], s2["visuals_intensity"]), ("high", "soft"))
+        self.assertEqual(saved[-2:], [("busy", "high"), ("intensity", "soft")])
+        self.assertFalse(r.command("visuals_busy", ["huge"]))
+        self.assertFalse(r.command("visuals_intensity", []))
         self.assertFalse(r.command("visuals_look", []))
         bare = WebRemote(self.c, port=0, code="246810", log=lambda t: None)
         self.assertFalse(bare.command("visuals_look", ["tide"]))
@@ -259,15 +286,16 @@ class LookButton(unittest.TestCase):
         from biome.ui.system import SystemPage
         QApplication.instance() or QApplication([])
         saved = []
-        launcher = VisualiserLauncher(look="tide", save=saved.append, log=lambda t: None)
+        launcher = VisualiserLauncher(look="tide", save=lambda k, v: saved.append((k, v)), log=lambda t: None)
         c = type("C", (), {"command": lambda *a: None,
                            "snapshot": lambda self: type("S", (), {"params": ()})()})()
         page = SystemPage(c, visuals=launcher)
         self.assertEqual(page.look_button.text, "Visuals look: Tide")
         page._look_tapped()
         self.assertEqual(page.look_button.text, "Visuals look: Characters")
-        self.assertEqual(saved, ["characters"])
-        self.assertTrue(SystemPage(c).look_button.isHidden())
+        self.assertEqual(saved, [("look", "characters")])
+        bare = SystemPage(c)
+        self.assertTrue(bare.look_button.isHidden() and bare.busy_button.isHidden() and bare.intensity_button.isHidden())
 
 
 if __name__ == "__main__":

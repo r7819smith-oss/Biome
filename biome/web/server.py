@@ -328,6 +328,8 @@ class WebRemote:
             "visual": visual,
             "mix_visual": mix_visual,
             "visuals_look": self.visuals.look if self.visuals is not None else "tide",
+            "visuals_busy": self.visuals.busy if self.visuals is not None else "normal",
+            "visuals_intensity": self.visuals.intensity if self.visuals is not None else "normal",
             "adjusting": _plain(snap.adjusting),
             "voices": snap.voices, "voices_word": snap.voices_word,
             "messages": list(snap.messages[-3:]),
@@ -385,6 +387,12 @@ class WebRemote:
         elif name == "visuals_look" and len(args) == 1 and args[0] in ("tide", "characters") \
                 and self.visuals is not None:
             self.visuals.set_look(args[0])
+        elif name == "visuals_busy" and len(args) == 1 and args[0] in ("low", "normal", "high") \
+                and self.visuals is not None:
+            self.visuals.set_busy(args[0])
+        elif name == "visuals_intensity" and len(args) == 1 and args[0] in ("soft", "normal", "strong") \
+                and self.visuals is not None:
+            self.visuals.set_intensity(args[0])
         elif name == "mute" and len(args) == 1 and isinstance(args[0], bool):
             self.control.command(name, args[0])
         elif name in ("toggle_mute", "master_record", "all_off", "panic_audio", "preset_defaults", "preset_save") and not args:

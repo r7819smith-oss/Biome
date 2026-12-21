@@ -37,7 +37,9 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
                                  log_path=user_settings_path(detect_platform()).parent / "visuals.log",
                                  log=lambda text: print(text, flush=True),
                                  look=str(config.get("visuals", {}).get("look", "tide")),
-                                 save=lambda look: control.command("save_settings", {"visuals": {"look": look}}))
+                                 busy=str(config.get("visuals", {}).get("busy", "normal")),
+                                 intensity=str(config.get("visuals", {}).get("intensity", "normal")),
+                                 save=lambda key, value: control.command("save_settings", {"visuals": {key: value}}))
     remote = WebRemote.from_config(control, config, visuals=visuals)      # phone and iPad page (WEB-A)
     updater = Updater(config, user_settings_path(detect_platform()),     # UPD-A
                       log=lambda text: print(text, flush=True))

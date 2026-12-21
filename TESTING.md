@@ -1,5 +1,15 @@
 # TESTING
 
+## 0.10.52a1: Tide Busy and Intensity settings (not tested on the mini)
+Auto-start can stay ON. Everything in 0.10.51a1 below still applies; this build adds two settings.
+
+1. Deploy (the four commands in the 0.10.51a1 section below). Pass: release name ends 0.10.52a1. [ ]
+2. Show visuals. On the System page tap "Busy: Normal" repeatedly. Pass: it steps Low, Normal, High; Low is sparser, High is denser, within about a second. [ ]
+3. Tap "Intensity: Normal". Pass: it steps Soft, Normal, Strong; Soft is dimmer, Strong brighter. [ ]
+4. Do the same on the iPad page (Busy and Intensity buttons beside Look). Pass: the same changes, and both pages show the same level. [ ]
+5. Quit and restart BIOME. Pass: your chosen levels are remembered. [ ]
+6. Run High and Strong for a few minutes with all five playing, then read diagnostics. Pass: no DSP peaks over 100% and the picture stays smooth. [ ]
+
 ## 0.10.51a1: visualiser V2, the Living tide, second pass (not tested on the mini)
 Auto-start can stay ON. Commands on the MacBook, one per line. This build includes everything from 0.10.41a1 (Rain fixes, characters, Show visuals button).
 

@@ -26,8 +26,10 @@ from .characters import Mycelium, approach, clamp
 
 ASPECT = 16.0 / 9.0
 SQ = 0.92                       # the instruments' 8x8 space, as a square of this height, centred
-MAX_THREADS = 600
+MAX_THREADS = 900               # the most ever made; "high" busyness uses them all
 MIN_THREADS = 150
+BUSY_COUNTS = {"low": 250, "normal": 600, "high": 900}              # Roy: a setting for how busy it is
+INTENSITY_GAIN = {"soft": 0.6, "normal": 1.0, "strong": 1.45}       # ... and how intense (brightness)
 BAND_RGB = ((150, 70, 215), (85, 100, 235), (60, 170, 235), (55, 210, 170),
             (160, 220, 70), (240, 195, 60), (240, 125, 70), (245, 150, 195))
 WARM_RGB = ((235, 170, 110), (225, 130, 120), (200, 120, 170), (150, 130, 210))     # no PRISM: a quiet warm sweep
@@ -59,7 +61,9 @@ class Thread:
 class Tide:
     def __init__(self, seed: int = 11):
         self.rnd = random.Random(seed)
-        self.count = MAX_THREADS
+        self.cap = BUSY_COUNTS["normal"]        # how many threads the busyness setting allows
+        self.count = self.cap
+        self.gain = 1.0                      # the intensity setting: a brightness factor
         self.threads = [Thread(self.rnd) for _ in range(MAX_THREADS)]
         self.myc = Mycelium()
         self.myc.zoom = 1.0
@@ -93,6 +97,14 @@ class Tide:
         self.playing: set = set()
         self.t = 0.0
         self._phase = {}                     # hue phase per palette (kept when frozen)
+
+    def set_levels(self, busy: str, intensity: str) -> None:
+        cap = BUSY_COUNTS.get(busy, self.cap)
+        if cap != self.cap:
+            self.cap = cap
+            self.count = cap                 # a new setting starts from it; the self-throttle may lower it again
+            self.fps_scale = 1.0
+        self.gain = INTENSITY_GAIN.get(intensity, self.gain)
 
     # Taking in the instruments ------------------------------------------------
 
@@ -372,8 +384,9 @@ class Tide:
         self._ms_avg = ms if self._ms_avg == 0.0 else 0.9 * self._ms_avg + 0.1 * ms
         if self._ms_avg > 25.0:
             self._calm_since = None
-            if self.count > MIN_THREADS:
-                self.count = max(MIN_THREADS, int(self.count * 0.85))
+            floor = min(MIN_THREADS, self.cap)
+            if self.count > floor:
+                self.count = max(floor, int(self.count * 0.85))
                 self._ms_avg *= 0.85
             elif self.fps_scale > 0.5:
                 self.fps_scale = 0.5
@@ -384,5 +397,5 @@ class Tide:
                 self._calm_since = self.t
                 if self.fps_scale < 1.0:
                     self.fps_scale = 1.0
-                elif self.count < MAX_THREADS:
-                    self.count = min(MAX_THREADS, int(self.count * 1.15) + 1)
+                elif self.count < self.cap:
+                    self.count = min(self.cap, int(self.count * 1.15) + 1)
