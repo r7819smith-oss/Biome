@@ -1522,7 +1522,14 @@ class ControlThread:
         if session is None:
             return {}
         if last is not None and (now - last[0] < self.MIX_VISUAL_EVERY_S or self._loop_ms > self.MIX_VISUAL_SKIP_MS):
-            return last[1]
+            # between summaries the front instrument's own state is always fresh (it is built anyway), so a
+            # fast mover like ORBITAL is not stepped at 5 a second when it is in front
+            out = dict(last[1])
+            try:
+                out[type(session.instrument).id] = front_visual
+            except Exception:
+                pass
+            return out
         out = {}
         try:
             front = type(session.instrument).id

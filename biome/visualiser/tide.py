@@ -45,7 +45,7 @@ class Wave:
 
 
 class Thread:
-    __slots__ = ("x", "y", "vx", "vy", "px", "py", "u", "age")
+    __slots__ = ("x", "y", "vx", "vy", "px", "py", "u", "age", "lit")
 
     def __init__(self, rnd):
         self.x, self.y = rnd.random() * ASPECT, rnd.random()
@@ -53,6 +53,7 @@ class Thread:
         self.vx = self.vy = 0.0
         self.u = rnd.random()                # a fixed position in the palette, so colours stay put
         self.age = rnd.random() * 400
+        self.lit = 0.0                       # 0..1: SEDIMENT's strata and playheads warm and brighten the thread
 
 
 class Tide:
@@ -63,6 +64,7 @@ class Tide:
         self.myc = Mycelium()
         self.myc.zoom = 1.0
         self.wells: list = []                # (x, y, strength)
+        self.bodies: dict = {}               # ORBITAL slot -> {x, y, vx, vy, t, dx, dy, st} (dead-reckoned, eased)
         self.nodes: list = []                # mycelium (x, y)
         self.waves: list[Wave] = []
         self.ribbons: list = []              # per row of SEDIMENT's memory: list of 0..1 heights
@@ -72,6 +74,7 @@ class Tide:
         self.erosion = 0.0
         self.recording = False
         self.band_levels = [0.0] * 8
+        self.band_shown = [0.0] * 8          # eased copy used for drawing
         self.have_prism = False
         self.frozen = False
         self.hue_phase = 0.0
@@ -103,20 +106,50 @@ class Tide:
         self._feed_prism(now, mix.get("prism"))
 
     def _feed_orbital(self, now, v):
-        self.wells = []
+        """Body positions arrive a few times a second; each body keeps a velocity so the well can glide
+        between samples (dead reckoning) instead of stepping."""
         if not isinstance(v, dict):
+            self.bodies = {}
             return
         try:
-            self.wells.append((*pad_to_world(4.0, 4.0), 0.5))                  # the sun
+            seen = set()
             for row in v.get("bodies", [])[:8]:
+                slot = row[0]
                 x, y = pad_to_world(float(row[2]), float(row[3]))
-                self.wells.append((x, y, 0.55 + 0.6 * clamp(float(row[4]))))
-            for f in v.get("flashes", [])[:6]:                                  # a collision: one soft wave
+                st = 0.55 + 0.6 * clamp(float(row[4]))
+                seen.add(slot)
+                b = self.bodies.get(slot)
+                if b is None:
+                    self.bodies[slot] = {"x": x, "y": y, "vx": 0.0, "vy": 0.0, "t": now, "dx": x, "dy": y, "st": st}
+                    continue
+                dt = now - b["t"]
+                if dt > 0.02:
+                    vx, vy = (x - b["x"]) / dt, (y - b["y"]) / dt
+                    sp = math.hypot(vx, vy)
+                    if sp > 0.8:                                   # a jump (a throw, a restore): no runaway
+                        vx, vy = vx * 0.8 / sp, vy * 0.8 / sp
+                    b["vx"], b["vy"] = 0.5 * b["vx"] + 0.5 * vx, 0.5 * b["vy"] + 0.5 * vy
+                    b["x"], b["y"], b["t"] = x, y, now
+                b["st"] = st
+            for slot in list(self.bodies):
+                if slot not in seen:
+                    del self.bodies[slot]
+            for f in v.get("flashes", [])[:6]:                      # a collision: one soft wave
                 if float(f[2]) < 0.15:
-                    x, y = pad_to_world(float(f[0]), float(f[1]))
-                    self._add_wave(x, y, now, 0.6)
+                    fx, fy = pad_to_world(float(f[0]), float(f[1]))
+                    self._add_wave(fx, fy, now, 0.6)
         except (TypeError, ValueError, IndexError):
-            self.wells = self.wells[:1]
+            self.bodies = {}
+
+    def _move_wells(self, now: float, dt: float) -> None:
+        wells = [(*pad_to_world(4.0, 4.0), 0.5)] if "orbital" in self.playing else []      # the sun
+        for b in self.bodies.values():
+            ahead = min(now - b["t"], 0.3)
+            tx, ty = b["x"] + b["vx"] * ahead, b["y"] + b["vy"] * ahead
+            b["dx"] = approach(b["dx"], tx, dt, 0.07)
+            b["dy"] = approach(b["dy"], ty, dt, 0.07)
+            wells.append((b["dx"], b["dy"], b["st"]))
+        self.wells = wells
 
     def _add_wave(self, x, y, now, power):
         for w in self.waves:
@@ -196,18 +229,27 @@ class Tide:
     # Colour ---------------------------------------------------------------
 
     def palette(self, u: float) -> tuple:
-        """Colour at position u (0..1) across the field: PRISM's bands when it plays, else a warm sweep."""
-        cols = BAND_RGB if self.have_prism else WARM_RGB
+        """The colour at a place across the picture (u: 0 left .. 1 right).
+
+        With PRISM playing, the picture IS its spectrum: eight fixed columns, lowest band on the left,
+        each in its band colour and as bright as that band is loud right now. Without PRISM it is a
+        quiet warm sweep that drifts slowly."""
+        if self.have_prism:
+            n = len(BAND_RGB)
+            x = clamp(u) * (n - 1)
+            i = min(n - 2, int(x))
+            f = x - i
+            a, b = BAND_RGB[i], BAND_RGB[i + 1]
+            r, g, bl = (a[k] + (b[k] - a[k]) * f for k in range(3))
+            lv = 0.25 + 0.75 * (self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f)
+            return int(r * lv), int(g * lv), int(bl * lv)
+        cols = WARM_RGB
         n = len(cols)
         x = ((u + self.hue_phase) % 1.0) * n
         i = int(x) % n
         f = x - int(x)
         a, b = cols[i], cols[(i + 1) % n]
-        r, g, bl = (a[k] + (b[k] - a[k]) * f for k in range(3))
-        if self.have_prism:                       # a band that is loud shines, a quiet one stays soft
-            lv = 0.35 + 0.65 * (self.band_levels[i] * (1 - f) + self.band_levels[(i + 1) % n] * f)
-            return int(r * lv), int(g * lv), int(bl * lv)
-        return int(r * 0.8), int(g * 0.8), int(bl * 0.8)
+        return tuple(int((a[k] + (b[k] - a[k]) * f) * 0.8) for k in range(3))
 
     # Moving -----------------------------------------------------------------
 
@@ -215,8 +257,10 @@ class Tide:
         dt = 0.033 if self._last is None else clamp(now - self._last, 0.0, 0.2)
         self._last = now
         self.t = now
-        if not self.frozen:
-            self.hue_phase = (self.hue_phase + dt * 0.012) % 1.0                # a slow drift through the colours
+        if not self.have_prism:
+            self.hue_phase = (self.hue_phase + dt * 0.012) % 1.0                # no PRISM: a quiet warm drift
+        self.band_shown = [approach(a, b, dt, 0.25) for a, b in zip(self.band_shown, self.band_levels)]
+        self._move_wells(now, dt)
         self.persistence = approach(self.persistence, 1.0 if self.recording else 0.0, dt, 1.5)
         self.waves = [w for w in self.waves if now - w.born < 5.0]
         self._myc_prims = self.myc.step(now) if self._myc_playing or self.myc.presence > 0.01 else []
@@ -228,6 +272,11 @@ class Tide:
                 shown[k] = approach(shown[k], row[k], dt, 0.5)
         self.rib_alpha = approach(self.rib_alpha, 1.0 if want else 0.0, dt, 1.5)
         wells, waves, nodes = self.wells, self.waves, self.nodes[:12]
+        rows = self.r_shown if self.rib_alpha > 0.02 else []
+        nrows = len(rows)
+        heads = self.playheads
+        eros = self.erosion
+        rnd = self.rnd.random
         for th in self.threads[:self.count]:
             ax = 0.00016 * math.sin(6.28 * th.y * 1.3 + now * 0.15)             # the slow general current
             ay = 0.00016 * math.cos(6.28 * th.x * 0.62 + now * 0.11)
@@ -253,6 +302,26 @@ class Tide:
                 if dx * dx + dy * dy < 0.03:
                     ax += dx * 0.0025
                     ay += dy * 0.0025
+            lit = 0.0
+            if nrows > 1:                                    # SEDIMENT: the field's own layers (below)
+                r = int((th.y - 0.14) / 0.72 * (nrows - 1) + 0.5)
+                if 0 <= r < nrows and rows[r]:
+                    yr = 0.14 + 0.72 * r / (nrows - 1)
+                    dy = (th.y - yr) / (0.36 / (nrows - 1))
+                    gate = 1.0 - dy * dy
+                    if gate > 0.0:
+                        row = rows[r]
+                        d = gate * row[min(len(row) - 1, int(th.x / ASPECT * (len(row) - 1)))] ** 0.7 * self.rib_alpha
+                        ay += (yr - th.y) * 0.0018 * d * (1.0 - 0.6 * eros)       # threads pool into the layer
+                        ay += (rnd() - 0.5) * 0.0007 * eros * d                   # erosion loosens it
+                        th.vx *= 1.0 - 0.04 * d
+                        lit = d
+                        for hr, along, pressure in heads:                          # a loop's playhead brightens it
+                            if hr == r:
+                                dx = abs(th.x / ASPECT - along)
+                                if dx < 0.07:
+                                    lit = max(lit, (1.0 - dx / 0.07) * (0.6 + 0.4 * pressure))
+            th.lit = lit
             th.vx = (th.vx + ax) * 0.96
             th.vy = (th.vy + ay) * 0.96
             sp = math.hypot(th.vx, th.vy)

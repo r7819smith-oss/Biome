@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QBrush, QColor, QImage, QPainter, QPen, QPolygonF, QRadialGradient
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPen, QRadialGradient
 
 from .tide import ASPECT
 
@@ -97,12 +97,19 @@ def paint_tide(canvas, model, now: float) -> None:
     t.fillRect(trail.rect(), QColor(6, 5, 9, int(14 - 7 * tide.persistence)))      # fades; recording makes trails last
     t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
     swell = 0.75 + 0.25 * tide.level
-    pens = []
+    amber = (255, 205, 150)
+    pens = []                               # [place across the picture][how lit by SEDIMENT's layers: 0..3]
     for i in range(32):
         r, g, b = tide.palette(i / 31.0)
-        pens.append(QPen(QColor(r, g, b, int(200 * swell)), 1.3))
+        row = []
+        for lv in range(4):
+            k = 0.7 * lv / 3.0              # lit threads warm toward amber and shine a little more
+            row.append(QPen(QColor(int(r + (amber[0] - r) * k), int(g + (amber[1] - g) * k), int(b + (amber[2] - b) * k),
+                                   min(255, int((200 + 18 * lv) * swell))), 1.3 + 0.25 * lv))
+        pens.append(row)
+    inv = 31.99 / ASPECT
     for th in tide.threads[:tide.count]:
-        t.setPen(pens[int(th.u * 31.99)])
+        t.setPen(pens[min(31, int(th.x * inv))][min(3, int(th.lit * 3.99))])     # colour follows where the thread is
         t.drawLine(int(th.px * ch), int(th.py * ch), int(th.x * ch), int(th.y * ch))
     t.end()
 
@@ -111,38 +118,37 @@ def paint_tide(canvas, model, now: float) -> None:
     p.drawImage(0, 0, trail)
     p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
     p.setPen(Qt.PenStyle.NoPen)
-    # SEDIMENT: ribbons that ride the recorded sound, grains lifting off, a playhead on a loop
+    # PRISM: its spectrum, lowest band on the left: a soft haze of the eight band colours behind the
+    # field and a row of small bars along the bottom, each as tall as that band is loud
+    if tide.have_prism:
+        from .tide import BAND_RGB
+        grad = QLinearGradient(0, 0, cw, 0)
+        for c, (r, g, b) in enumerate(BAND_RGB):
+            grad.setColorAt((c + 0.5) / 8.0, QColor(r, g, b, int(46 * tide.band_shown[c])))
+        grad.setColorAt(0.0, QColor(*BAND_RGB[0], int(46 * tide.band_shown[0])))
+        grad.setColorAt(1.0, QColor(*BAND_RGB[7], int(46 * tide.band_shown[7])))
+        p.fillRect(0, 0, cw, ch, QBrush(grad))
+        for c, (r, g, b) in enumerate(BAND_RGB):
+            lv = tide.band_shown[c]
+            h = 3 + 26 * lv
+            p.setBrush(QColor(r, g, b, int(60 + 120 * lv)))
+            p.drawRoundedRect(QRectF(cw * (c + 0.15) / 8, ch - 8 - h, cw * 0.7 / 8, h), 2.5, 2.5)
+    # SEDIMENT: each layer of the field gets a very soft warm glow along its centre, so the strata
+    # read as part of the flow (the threads themselves pool and warm there)
     if tide.rib_alpha > 0.02 and tide.r_shown:
         rows = len(tide.r_shown)
+        half = ch * 0.36 / max(1, rows - 1)
         for r, row in enumerate(tide.r_shown):
-            base = ch * (0.14 + 0.72 * r / max(1, rows - 1))
-            n = len(row)
-            pts = [QPointF(cw * k / max(1, n - 1), base - ch * 0.07 * row[k] * (1.0 + 0.3 * math.sin(now * 0.4 + r))) for k in range(n)]
-            poly = QPolygonF(pts + [QPointF(cw, base + ch * 0.03), QPointF(0, base + ch * 0.03)])
-            tone = 90 + 14 * r
-            p.setBrush(QBrush(QColor(tone, 100 + 6 * r, 150 - 6 * r, int(20 * tide.rib_alpha))))
-            p.drawPolygon(poly)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.setPen(QPen(QColor(230, 200, 160, int(80 * tide.rib_alpha)), 1.2))
-            p.drawPolyline(QPolygonF(pts))
-            p.setPen(Qt.PenStyle.NoPen)
-        for row_i, along, pressure in tide.playheads:
-            if 0 <= row_i < rows:
-                x = cw * clamp01(along)
-                y = ch * (0.14 + 0.72 * row_i / max(1, rows - 1))
-                g = QRadialGradient(x, y, 30)
-                g.setColorAt(0, QColor(255, 230, 190, int(150 * tide.rib_alpha * (0.5 + 0.5 * pressure))))
-                g.setColorAt(1, QColor(255, 230, 190, 0))
-                p.setBrush(QBrush(g))
-                p.drawEllipse(QPointF(x, y), 30, 30)
-        if tide.erosion > 0.02:
-            rnd = int(now * 3)
-            for k in range(int(40 * tide.erosion)):
-                gx = (hash((rnd, k)) % 1000) / 1000.0 * cw
-                gy = (hash((k, rnd, 7)) % 1000) / 1000.0 * ch
-                p.setPen(QPen(QColor(220, 190, 150, 70), 1.5))
-                p.drawPoint(int(gx), int(gy))
-            p.setPen(Qt.PenStyle.NoPen)
+            if not row:
+                continue
+            mean = sum(row) / len(row)
+            yc = ch * (0.14 + 0.72 * r / max(1, rows - 1))
+            g = QLinearGradient(0, yc - half, 0, yc + half)
+            a = int(26 * mean * tide.rib_alpha)
+            g.setColorAt(0.0, QColor(255, 205, 150, 0))
+            g.setColorAt(0.5, QColor(255, 205, 150, a))
+            g.setColorAt(1.0, QColor(255, 205, 150, 0))
+            p.fillRect(QRectF(0, yc - half, cw, 2 * half), QBrush(g))
     # RESONANCE: dots on the nodal lines of the ringing modes
     if tide.dots:
         k = tide.res_amount

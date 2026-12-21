@@ -47,6 +47,7 @@ class TideJobs(unittest.TestCase):
     def test_each_instrument_does_its_own_job(self):
         t = Tide()
         t.feed(0.0, mix(), 0.4)
+        t.step(0.033)
         self.assertEqual(len(t.wells), 3)                       # the sun and two bodies bend the flow
         self.assertEqual(len(t.nodes), 1)                       # mycelium gathers
         self.assertEqual(len(t.ribbons), 8)                     # sediment's memory
@@ -87,18 +88,65 @@ class TideJobs(unittest.TestCase):
         moved = [abs(th.vy) for th in t.threads[:20]]
         self.assertGreater(max(moved), 0.00005)
 
-    def test_prism_colours_and_freeze(self):
+    def test_prism_is_the_spectrum_across_the_picture(self):
         t = Tide()
         t.feed(0.0, mix(), 0.0)
-        a = t.palette(0.2)
-        run(t, 30)
-        self.assertNotEqual(t.palette(0.2), a)                  # the hue drifts slowly
+        run(t, 3)
+        left, right = t.palette(0.0), t.palette(1.0)
+        self.assertNotEqual(left, right)                        # columns, lowest band on the left
+        a = t.palette(0.5)
+        run(t, 30, start=3.0)
+        self.assertEqual(t.palette(0.5), a)                     # fixed by place, not drifting
         v = mix()
-        v["prism"]["keep"] = True
-        t.feed(30.0, v, 0.0)
-        frozen = t.hue_phase
-        run(t, 10, start=30.0)
-        self.assertEqual(t.hue_phase, frozen)                   # Freeze holds the colours
+        v["prism"]["bands"][7][1] = 1.0                         # the top band gets loud
+        t.feed(40.0, v, 0.0)
+        run(t, 3, start=40.0)
+        self.assertGreater(sum(t.palette(1.0)), sum(right))     # that column shines brighter
+        quiet = Tide()
+        quiet.feed(0.0, {"orbital": {"bodies": []}}, 0.0)       # no PRISM: a slow warm drift instead
+        first = quiet.palette(0.3)
+        run(quiet, 60)
+        self.assertNotEqual(quiet.palette(0.3), first)
+
+    def test_orbital_wells_glide_between_polls(self):
+        t = Tide()
+        pos = []
+        now = 0.0
+        for frame in range(300):                                # 10 s, body moving at a steady 1 pad/s, polled 5 a second
+            now = frame / 30.0
+            if frame % 6 == 0:
+                t.feed(now, {"orbital": {"bodies": [[0, 0, 1.0 + now, 4.0, 0.3, False]]}}, 0.0)
+            t.step(now)
+            if frame > 60:
+                pos.append(t.wells[-1][0])
+        steps = [b - a for a, b in zip(pos, pos[1:])]
+        mean = sum(steps) / len(steps)
+        self.assertGreater(mean, 0.0)
+        self.assertLess(max(steps), 1.8 * mean)                 # no stepping: every frame moves about the same
+
+    def test_sediment_is_the_fields_own_layers(self):
+        t = Tide()
+        v = mix()
+        v["sediment"]["wave"] = [[1.0] * 8 for _ in range(8)]
+        v["sediment"]["marks"] = [[0, 3, 0.5, 0.5, -1, 1.0]]
+        t.feed(0.0, v, 0.0)
+        run(t, 4)                                               # the layers fade in
+        for th in t.threads[:60]:
+            th.x, th.y = ASPECT * 0.5, 0.14 + 0.72 * 3 / 7 + 0.01       # in the middle of layer 3, at the playhead
+        t.step(4.1)
+        self.assertGreater(max(th.lit for th in t.threads[:60]), 0.5)
+        far = Tide()
+        far.feed(0.0, mix(), 0.0)
+        for th in far.threads[:60]:
+            th.y = 0.02                                          # above every layer
+        far.step(0.033)
+        self.assertEqual(max(th.lit for th in far.threads[:60]), 0.0)
+        # threads in a layer are pulled in towards its centre
+        ys = [0.14 + 0.72 * 3 / 7 + 0.03] * 40
+        for th, y in zip(t.threads, ys):
+            th.x, th.y, th.vx, th.vy = 0.3, y, 0.0, 0.0
+        t.step(4.2)
+        self.assertLess(sum(th.vy for th in t.threads[:40]) / 40, 0.0)
 
     def test_junk_is_safe(self):
         t = Tide()

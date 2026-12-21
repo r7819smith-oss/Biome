@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.10.50a1: visualiser V2, the Living tide (not tested on the mini)
+## 0.10.51a1: visualiser V2, the Living tide, second pass (not tested on the mini)
 Auto-start can stay ON. Commands on the MacBook, one per line. This build includes everything from 0.10.41a1 (Rain fixes, characters, Show visuals button).
 
 1. Deploy.
@@ -13,10 +13,10 @@ Auto-start can stay ON. Commands on the MacBook, one per line. This build includ
 
 `~/Biome-vis/deploy/macmini/macmini.sh status`
 
-Pass: release name ends 0.10.50a1. [ ]
+Pass: release name ends 0.10.51a1. [ ]
 
 2. Play with all five instruments (scene recalls help). On the System page tap Show visuals. Pass: a flowing field of fine light threads fills the picture. [ ]
-3. Watch each job. ORBITAL bends the flow round its bodies. RESONANCE strikes send a ripple through the threads and dot patterns appear and change. MYCELIUM spores bud and gather threads. SEDIMENT ribbons move with the recorded sound; trails last longer while it records. PRISM changes the colours; Freeze holds them. Tell me which are clear and which are not. [ ]
+3. What changed since 0.10.50a1: ORBITAL's swirls should move smoothly (no stepping); SEDIMENT is now layers inside the flow (threads pool and warm in horizontal bands; loops brighten threads as they play; recording lengthens trails); PRISM is the spectrum across the width (eight colour columns, lowest band left, bars along the bottom rise and fall with each band). Watch each job. ORBITAL bends the flow round its bodies. RESONANCE strikes send a ripple through the threads and dot patterns appear and change. MYCELIUM spores bud and gather threads. SEDIMENT ribbons move with the recorded sound; trails last longer while it records. PRISM changes the colours; Freeze holds them. Tell me which are clear and which are not. [ ]
 4. Tap "Visuals look" on the System page (or "Look" on the iPad page). Pass: it changes to the old Characters look within about a second and back again. [ ]
 5. Check the sound. Play 10 minutes with scene recalls.
 

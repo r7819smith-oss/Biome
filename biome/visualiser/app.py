@@ -79,7 +79,7 @@ def main(argv=None) -> int:
     code = args.code or os.environ.get("BIOME_VIS_CODE", "") or local_code(args.host)
     if not code:
         code = getpass.getpass("BIOME access code (System page): ")
-    feed = Feed(code, args.host, args.port, interval=0.2)
+    feed = Feed(code, args.host, args.port, interval=0.125)
     if not feed.login():
         print(feed.problem or f"Cannot reach BIOME at {args.host}:{args.port}. Is BIOME running with the phone page on?",
               file=sys.stderr)

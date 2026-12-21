@@ -661,7 +661,7 @@ the phone page (AD-42) and polls `/state`; it sends no commands and has no acces
 MIDI or the control thread. A crash or a stop of it cannot touch the sound, and BIOME runs the same
 without it. It gives way to the sound: nice 19, a frame cap, a lower rate around scene changes, and it
 quits when BIOME's average DSP stays above 60% for 5 s or the feed stops (`guard.py`). No new dependency.
-Since 0.10.50a1 the control thread also builds `Snapshot.mix_visual` (every playing instrument's `visual_state()`, at most 5 a second, skipped while a control pass is over 150 ms); the phone page's `/state` exposes it filtered, so the visualiser can draw one combined picture. It is read only.
+Since 0.10.51a1 the control thread also builds `Snapshot.mix_visual` (every playing instrument's `visual_state()`, at most 5 a second, skipped while a control pass is over 150 ms); the phone page's `/state` exposes it filtered, so the visualiser can draw one combined picture. It is read only.
 *Why:* DESIGN_SPEC R14 and Roy's OK for a first experiment; the feasibility review is
 /mnt/project-files/visualiser/visualiser-feasibility.md. The contract is today's `/state` JSON; a
 versioned events feed would be added only if Roy wants more than this.
