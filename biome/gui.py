@@ -35,7 +35,9 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     from .visualiser.launcher import VisualiserLauncher
     visuals = VisualiserLauncher(dsp=lambda: control.snapshot().dsp_avg,          # Show visuals button
                                  log_path=user_settings_path(detect_platform()).parent / "visuals.log",
-                                 log=lambda text: print(text, flush=True))
+                                 log=lambda text: print(text, flush=True),
+                                 look=str(config.get("visuals", {}).get("look", "tide")),
+                                 save=lambda look: control.command("save_settings", {"visuals": {"look": look}}))
     remote = WebRemote.from_config(control, config, visuals=visuals)      # phone and iPad page (WEB-A)
     updater = Updater(config, user_settings_path(detect_platform()),     # UPD-A
                       log=lambda text: print(text, flush=True))

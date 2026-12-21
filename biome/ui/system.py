@@ -78,8 +78,11 @@ class SystemPage(QWidget):
         # 0.10.40a2 (Roy): a button instead of Terminal. One tap starts or stops the separate visualiser.
         self.visuals_button = TouchButton("Show visuals", theme.ACCENT)
         self.visuals_button.clicked.connect(self._visuals_tapped)
+        self.look_button = TouchButton("Visuals look: Tide", theme.ACCENT)     # 0.10.50a1: Tide or Characters
+        self.look_button.clicked.connect(self._look_tapped)
         if visuals is None:
             self.visuals_button.hide()
+            self.look_button.hide()
         # 0.10.1a18 (Roy: cut-outs): a bigger audio buffer rides out short bursts of work.
         self.buffer = TouchButton("Audio buffer: 256 (least delay)", theme.ACCENT)
         self.buffer.clicked.connect(self._next_buffer)
@@ -129,12 +132,13 @@ class SystemPage(QWidget):
         left.addWidget(self.reopen, 0, 0, 1, 2)       # 0.10.1a17: first and full width, so it is found at once
         left.addWidget(self.restart_app, 1, 0, 1, 2)
         left.addWidget(self.visuals_button, 2, 0, 1, 2)
-        left.addWidget(self.output, 3, 0, 1, 2)
-        left.addWidget(self.input_dev, 4, 0, 1, 2)
+        left.addWidget(self.look_button, 3, 0, 1, 2)
+        left.addWidget(self.output, 4, 0, 1, 2)
+        left.addWidget(self.input_dev, 5, 0, 1, 2)
         sliders = list(self.sliders.values())
         for i, slider in enumerate(sliders):
-            left.addWidget(slider, 5 + i // 2, i % 2)
-        row = 5 + (len(sliders) + 1) // 2
+            left.addWidget(slider, 6 + i // 2, i % 2)
+        row = 6 + (len(sliders) + 1) // 2
         left.addWidget(self.keep_alive, row, 0, 1, 2)
         row += 1
         left.addWidget(self.screen, row, 0, 1, 2)
@@ -324,6 +328,7 @@ class SystemPage(QWidget):
         self.advanced.set_scale(scale)
         self.restart_app.set_scale(scale)
         self.visuals_button.set_scale(scale)
+        self.look_button.set_scale(scale)
         self.buffer.set_scale(scale)
         self.keep_alive.set_scale(scale)
         self.input_mode.set_scale(scale)
@@ -399,9 +404,18 @@ class SystemPage(QWidget):
             self.visuals.toggle()
             self._show_visuals()
 
+    def _look_tapped(self) -> None:
+        if self.visuals is not None:
+            self.visuals.toggle_look()
+            self._show_visuals()
+
     def _show_visuals(self) -> None:
         if self.visuals is None:
             return
+        look = "Visuals look: Tide" if self.visuals.look == "tide" else "Visuals look: Characters"
+        if self.look_button.text != look:
+            self.look_button.text = look
+            self.look_button.update()
         text = "Stop visuals" if self.visuals.status() == "on" else "Show visuals"
         if self.visuals_button.text != text:
             self.visuals_button.text = text

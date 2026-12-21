@@ -64,7 +64,10 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                # RESONANCE (RS-C): the sculpture of sixteen objects
                "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm",
                # PRISM (PR-E): eight bands by eight operations
-               "prism", "bands", "ops", "edges", "sources", "keep", "hear")
+               "prism", "bands", "ops", "edges", "sources", "keep", "hear",
+               # SEDIMENT (0.10.50a1, visualiser; the page ignores them): the memory picture
+               "strata", "memory_length", "memory_filled", "listening", "layers", "fossils",
+               "still", "wave", "erosion", "marks")
 TOUCH_NAMES = ("pad", "freeze", "calm", "touch", "link", "throw", "force", "clear", "lock", "duplicate", "material", "damp",
                "rhythm", "loop_record", "loop_clear", "loop_quantise", "loop_length",
                "loop_duplicate", "pattern_next", "pattern_variation", "pattern_copy", "develop_reset", "keep", "lens", "replace", "sample", "live", "silence_all")
@@ -301,6 +304,9 @@ class WebRemote:
         else:
             groups = [["Controls", None, [p["id"] for p in params]]]
         visual = {k: _plain(snap.visual[k]) for k in VISUAL_KEYS if k in snap.visual}
+        # 0.10.50a1: every playing instrument's picture state, for the visualiser's combined look (read only)
+        mix_visual = {iid: {k: _plain(v[k]) for k in VISUAL_KEYS if k in v}
+                      for iid, v in snap.mix_visual.items()}
         return {
             "version": __version__,
             "audio": snap.audio, "audio_detail": snap.audio_detail,
@@ -320,6 +326,8 @@ class WebRemote:
             "preset_modified": snap.preset_modified,
             "levels": _plain(list(snap.input_levels) + list(snap.output_levels), 4),
             "visual": visual,
+            "mix_visual": mix_visual,
+            "visuals_look": self.visuals.look if self.visuals is not None else "tide",
             "adjusting": _plain(snap.adjusting),
             "voices": snap.voices, "voices_word": snap.voices_word,
             "messages": list(snap.messages[-3:]),
@@ -374,6 +382,9 @@ class WebRemote:
         elif name in ("visuals_start", "visuals_stop") and not args and self.visuals is not None:
             # 0.10.40a2: the visualiser button; the launcher never blocks and starts nothing by itself
             (self.visuals.start if name == "visuals_start" else self.visuals.stop)()
+        elif name == "visuals_look" and len(args) == 1 and args[0] in ("tide", "characters") \
+                and self.visuals is not None:
+            self.visuals.set_look(args[0])
         elif name == "mute" and len(args) == 1 and isinstance(args[0], bool):
             self.control.command(name, args[0])
         elif name in ("toggle_mute", "master_record", "all_off", "panic_audio", "preset_defaults", "preset_save") and not args:

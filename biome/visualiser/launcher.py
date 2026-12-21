@@ -25,6 +25,7 @@ from .app import PIDFILE
 
 START_DSP_LIMIT = 50.0
 COOLDOWN_S = 5.0
+LOOKS = ("tide", "characters")
 STATUS_CACHE_S = 1.5
 
 
@@ -49,7 +50,7 @@ def running_pid(pidfile: Path = PIDFILE) -> int | None:
 class VisualiserLauncher:
     def __init__(self, dsp=lambda: 0.0, log_path: Path | None = None, log=print,
                  clock=time.monotonic, spawn=subprocess.Popen, pidfile: Path = PIDFILE,
-                 code_dir: Path | None = None):
+                 code_dir: Path | None = None, look: str = "tide", save=None):
         self.dsp = dsp                      # returns BIOME's average DSP percent
         self.log_path = log_path
         self.log = log
@@ -57,6 +58,8 @@ class VisualiserLauncher:
         self.spawn = spawn
         self.pidfile = pidfile
         self.code_dir = Path(code_dir) if code_dir else Path(__file__).resolve().parents[2]
+        self.look = look if look in LOOKS else "tide"     # which picture: the combined "tide" or per-instrument "characters"
+        self.save = save                    # called with the new look to remember it (settings)
         self._proc = None
         self._last_start = -1e9
         self._lock = threading.Lock()
@@ -128,6 +131,21 @@ class VisualiserLauncher:
             self._checked = (-1e9, "off")
             return self._say("Stopping the visuals.")
         return self._say("Visuals are not running.")
+
+    def set_look(self, look: str) -> str:
+        """Choose the picture. The running visualiser follows within a second (it reads it from BIOME)."""
+        if look not in LOOKS:
+            return self._say("Unknown look.")
+        self.look = look
+        if self.save is not None:
+            try:
+                self.save(look)
+            except Exception:
+                pass
+        return self._say(f"Visuals look: {look}.")
+
+    def toggle_look(self) -> str:
+        return self.set_look("characters" if self.look == "tide" else "tide")
 
     def toggle(self) -> str:
         return self.stop() if self.status() == "on" else self.start()

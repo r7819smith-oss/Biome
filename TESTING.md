@@ -1,5 +1,40 @@
 # TESTING
 
+## 0.10.50a1: visualiser V2, the Living tide (not tested on the mini)
+Auto-start can stay ON. Commands on the MacBook, one per line. This build includes everything from 0.10.41a1 (Rain fixes, characters, Show visuals button).
+
+1. Deploy.
+
+`git -C ~/Biome-vis fetch origin claude/project-thread-bw11qa`
+
+`git -C ~/Biome-vis checkout --detach origin/claude/project-thread-bw11qa`
+
+`~/Biome-vis/deploy/macmini/macmini.sh deploy origin/claude/project-thread-bw11qa`
+
+`~/Biome-vis/deploy/macmini/macmini.sh status`
+
+Pass: release name ends 0.10.50a1. [ ]
+
+2. Play with all five instruments (scene recalls help). On the System page tap Show visuals. Pass: a flowing field of fine light threads fills the picture. [ ]
+3. Watch each job. ORBITAL bends the flow round its bodies. RESONANCE strikes send a ripple through the threads and dot patterns appear and change. MYCELIUM spores bud and gather threads. SEDIMENT ribbons move with the recorded sound; trails last longer while it records. PRISM changes the colours; Freeze holds them. Tell me which are clear and which are not. [ ]
+4. Tap "Visuals look" on the System page (or "Look" on the iPad page). Pass: it changes to the old Characters look within about a second and back again. [ ]
+5. Check the sound. Play 10 minutes with scene recalls.
+
+`~/Biome-vis/deploy/macmini/macmini.sh diagnostics`
+
+Pass: no DSP peaks over 100%, "slowest control pass" not worse than before (the 5 a second summary is the only change inside BIOME). [ ]
+6. If the picture ever looks slow or choppy, tell me. It should lower its own thread count and frame rate by itself. [ ]
+7. Tell me what to change: speed, brightness, busy-ness, colours, how clear each instrument is. [ ]
+
+Stop: tap Stop visuals, or
+
+`~/Biome-vis/deploy/macmini/macmini.sh visuals-stop`
+
+Rollback:
+
+`~/Biome-vis/deploy/macmini/macmini.sh rollback`
+
+
 ## 0.10.41a1: visualiser V1 characters and the Show visuals button (not tested on the mini)
 Same safety as 0.10.30a1 (tested: DSP 20-30%). Auto-start can stay ON. Commands on the MacBook, one per line.
 

@@ -123,6 +123,9 @@ def main(argv=None) -> int:
         def keyPressEvent(self, event):
             if event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Q):
                 request_stop("closed from the keyboard")
+            elif event.key() == Qt.Key.Key_L:          # a local look change; BIOME's buttons set the shared one
+                model.local_look = "characters" if model.active_look == "tide" else "tide"
+                print(f"Look (this window only): {model.local_look}", flush=True)
 
         def closeEvent(self, event):
             request_stop("window closed")
@@ -160,12 +163,15 @@ def main(argv=None) -> int:
             timer.stop()
             app.quit()
             return
-        want = int(1000 / (CALM_FPS if guard.calm(now) else max(1, min(60, args.fps))))
+        slow = model.tide.fps_scale if model.active_look == "tide" else 1.0     # the tide sheds frames if it struggles
+        want = int(1000 / (CALM_FPS if guard.calm(now) else max(1.0, min(60, args.fps) * slow)))
         if want != interval["ms"]:
             interval["ms"] = want
             timer.setInterval(want)
         model.step(now)
         paint(canvas, model, now)
+        if model.active_look == "tide":
+            model.tide.timed((time.monotonic() - now) * 1000.0)
         if args.save_frame and now - started > 4.0 and not stopping.get("saved"):
             stopping["saved"] = True
             canvas.save(args.save_frame)

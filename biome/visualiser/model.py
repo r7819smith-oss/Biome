@@ -10,6 +10,7 @@ import math
 from dataclasses import dataclass
 
 from .characters import CHARACTERS, approach
+from .tide import Tide
 
 MAX_ORBS = 5
 DEFAULT_COLOUR = (200, 160, 110)
@@ -55,6 +56,9 @@ class Model:
         self.chars: dict = {}           # instrument id -> Character (front one fades in, others out)
         self.front = ""
         self.prims: list = []           # this frame's character primitives, in the unit square
+        self.look = "characters"        # what BIOME says: "tide" or "characters"
+        self.local_look = ""            # the L key in the window overrides it
+        self.tide = Tide()
 
     def feed(self, now: float, state: dict) -> None:
         """Take a new /state reply (at most a few times a second)."""
@@ -76,6 +80,13 @@ class Model:
         except (ValueError, TypeError):
             out = 0.0
         self._out = _clamp(out)
+        self.look = state.get("visuals_look") if state.get("visuals_look") in ("tide", "characters") else "characters"
+        mix = state.get("mix_visual")
+        if self.active_look == "tide":
+            try:
+                self.tide.feed(now, mix if isinstance(mix, dict) else {}, self._out)
+            except Exception:                    # odd data must never stop the picture
+                pass
         self.front = str(state.get("instrument_id") or "")
         visual = state.get("visual")
         cls = CHARACTERS.get(self.front)
@@ -98,6 +109,10 @@ class Model:
         self._scene = scene
 
     _out = 0.0
+
+    @property
+    def active_look(self) -> str:
+        return self.local_look or self.look
 
     def step(self, now: float) -> None:
         """Move everything a little towards its target. Call every frame."""
@@ -127,6 +142,12 @@ class Model:
             orb.y = 0.5 + 0.18 * math.sin(t * (0.8 + 0.11 * k) + phase)
         self.rings = [r for r in self.rings if now - r.born < 8.0]
         self.prims = []
+        if self.active_look == "tide":
+            try:
+                self.tide.step(now)
+            except Exception:
+                pass
+            return
         for iid in list(self.chars):
             char = self.chars[iid]
             try:

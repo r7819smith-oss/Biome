@@ -132,6 +132,7 @@ class OnTheSystemPage(unittest.TestCase):
 
         class Fake:
             on = False
+            look = "tide"
 
             def status(self):
                 return "on" if self.on else "off"
@@ -166,6 +167,8 @@ class OnThePage(unittest.TestCase):
 
     def test_state_and_commands(self):
         class Fake:
+            look = "tide"
+
             def __init__(self):
                 self.calls = []
 

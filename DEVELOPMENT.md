@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.50a1 Visualiser V2: the Living tide and a Look switch (Roy chose it 2026-12-20; WAITING FOR ROY'S TEST ON THE MAC MINI, TESTING.md "0.10.50a1").** Branch claude/project-thread-bw11qa, on main 0.10.35a1 (Rain fixes) plus 0.10.41a1. One read-only addition inside BIOME (the 5 a second `mix_visual` summary); the rest is in biome/visualiser/. Not tested: CPU and look on the mini. Stop after the test.
+
 **0.10.41a1 Visualiser V1 and a Show visuals button on the System page and iPad page (Roy 2026-12-20; see CHANGELOG) (characters for MYCELIUM, ORBITAL, RESONANCE; Roy approved 2026-12-20; WAITING FOR ROY'S TEST ON THE MAC MINI, TESTING.md "0.10.41a1"; builds on VIS-A 0.10.30a1, tested by Roy: DSP 20-30%). Visualiser experiment (VIS-A; Roy chose "Yes, simple shapes experiment" on 2026-12-19; WAITING FOR ROY'S TEST ON THE MAC MINI, TESTING.md "0.10.41a1").** Branch claude/project-thread-bw11qa, off main 0.10.12a1. A separate optional program, `python -m biome.visualiser`; BIOME's own audio and control code is not changed (only the version). Review: /mnt/project-files/visualiser/visualiser-feasibility.md. Not tested: CPU, heat and DSP effect on the mini, how it looks on the HDMI screen. Stop after the test: photo/video "Framed" and any wider use wait for Roy's OK.
 
 **0.10.18a1 (Launchpad set-up resent in the first minute; Roy's boot test 2026-12-20; WAITING FOR ROY'S MINI TEST, TESTING.md "0.10.18a1").** **0.10.16a2 optional start-at-login agent (Roy chose A, 2026-12-19; WAITING FOR ROY'S MINI TEST, TESTING.md "0.10.16a2"). Branch claude/project-thread-kwokmi, on top of the gig watch branch.** Scripts only. Nothing is enabled until Roy runs `macmini.sh autostart on`.
