@@ -10,7 +10,7 @@ different as part of it"):
     MYCELIUM   growth: nodes gather threads and join with filaments; the spores keep today's look
     SEDIMENT   memory: ribbons ride the recorded sound, trails last longer while it records,
                loops show a slow playhead, erosion lifts grains
-    PRISM      colour: its eight band levels shape the hue across the field; Freeze holds it
+    PRISM      colour: its eight band levels shape the hue across the field, and each band gently lifts the threads in its column
 
 Everything is slow and never erratic. World units: x runs 0..ASPECT, y runs 0..1 (height).
 It times itself and sheds threads, then frame rate, if the machine is struggling.
@@ -266,7 +266,7 @@ class Tide:
             return
         try:
             for row in v.get("bands", [])[:8]:
-                self.band_levels[int(row[0])] = clamp(float(row[1]))
+                self.band_levels[int(row[0])] = clamp(max(float(row[1]), float(row[2])))   # what it takes in OR what you hear
             self.frozen = bool(v.get("keep"))
         except (TypeError, ValueError, IndexError):
             pass
@@ -353,6 +353,13 @@ class Tide:
                 if dx * dx + dy * dy < 0.03:
                     ax += dx * 0.0025
                     ay += dy * 0.0025
+            if self.have_prism:                              # each band lifts the threads in its column
+                u = th.x / ASPECT * 7.0
+                i = min(6, int(u))
+                f = u - i
+                bl = self.band_shown[i] * (1.0 - f) + self.band_shown[i + 1] * f
+                if bl > 0.02:
+                    ay -= 0.0007 * bl * (1.15 - 0.5 * th.x / ASPECT) * (0.7 + 0.3 * math.sin(6.283 * th.y * 1.5 - self.flow_t * 0.7))
             lit = 0.0
             if nrows:                                        # SEDIMENT: slow meandering currents (below)
                 xn = th.x / ASPECT

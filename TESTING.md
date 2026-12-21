@@ -1,5 +1,10 @@
 # TESTING
 
+## 0.10.55a1: PRISM in the Tide (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.55a1. [ ]
+Play PRISM with a source, with the Tide look. Pass: the bars at the bottom move even with a quiet source; threads in the columns of loud bands drift upward in a gentle current and the colours glow with the bands. [ ]
+Lower one band's level. Pass: its column's current and glow fall and the others stay. [ ]
+
 ## 0.10.54a1: Tide follows Tempo (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.54a1. [ ] This build also has 0.10.53a1 (SEDIMENT flows; see below).
 Show visuals with nothing playing (the quiet background), then change Tempo on the Instruments page between about 60 and 140. Pass: the background drift and the soft breath speed up and slow down with Tempo, glide rather than jump, and the look is the same as before. [ ]

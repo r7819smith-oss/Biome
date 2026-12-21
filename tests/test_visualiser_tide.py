@@ -54,7 +54,7 @@ class TideJobs(unittest.TestCase):
         self.assertTrue(t.recording)
         self.assertEqual(t.playheads[0][0], 2)
         self.assertTrue(t.have_prism)
-        self.assertAlmostEqual(t.band_levels[3], 0.3)
+        self.assertAlmostEqual(t.band_levels[3], 0.5)            # the louder of input (0.3) and output (0.5)
 
     def test_a_strike_is_one_wave_and_changes_the_standing_pattern(self):
         t = Tide()
@@ -206,6 +206,23 @@ class TideJobs(unittest.TestCase):
         slow, fast = travelled(60), travelled(120)
         self.assertGreater(fast[0], slow[0] * 1.9)
         self.assertNotEqual(slow[1], fast[1])
+
+    def test_prism_bands_lift_threads_and_follow_the_louder_level(self):
+        def run(row):
+            t = Tide()
+            t.feed(0.0, {"prism": {"prism": True, "bands": [[i] + row for i in range(8)]}}, 0.0)
+            t.band_shown = list(t.band_levels)
+            for th in t.threads:
+                th.x, th.y, th.vx, th.vy, th.age = 0.8, 0.5, 0.0, 0.0, 0
+            t.step(0.0)
+            t.step(0.033)
+            return t, sum(th.vy for th in t.threads[:t.count]) / t.count
+        quiet_in, v_quiet = run([0.0, 0.0])
+        out_only, v_out = run([0.0, 0.8])
+        self.assertAlmostEqual(out_only.band_levels[0], 0.8)        # output counts, not only input
+        self.assertLess(v_out, v_quiet - 1e-5)                      # and it lifts (y falls) the threads
+        loud, v_loud = run([0.9, 0.9])
+        self.assertLess(v_loud, v_out)
 
     def test_busy_and_intensity_settings(self):
         t = Tide()

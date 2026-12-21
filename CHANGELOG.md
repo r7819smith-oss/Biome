@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.55a1: PRISM in the Tide made visible (not tested on the mini; on main 0.10.54a1)
+Roy: PRISM still wasn't clearly doing much, only flat coloured bars at the bottom.
+- **Level fixed:** the Tide used only each band's input (source) level, so a quiet source or a lowered band left the picture dark and the bars flat. It now follows the louder of input and output, i.e. what you hear.
+- **Currents:** each band gently lifts the threads in its column (stronger for lower bands, with a slow wave along the height so it flows rather than drains). A loud band is visible as a rising current, not just a tint. Smooth: band levels already ease over about half a second.
+- Tests: output level counts; a loud band lifts threads more than a quiet one. 1313 tests pass.
+
 ## 0.10.54a1: the Tide follows the global Tempo (not tested on the mini; includes 0.10.53a1)
 Roy: better tempo matching with the background visuals. The sound is unchanged.
 - `/state` now reports `tempo` (the global Tempo in bpm, read only; 90 if unreadable). The visualiser eases it (changes glide over about 1.5 s).
