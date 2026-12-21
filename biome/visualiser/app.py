@@ -1,0 +1,210 @@
+"""The visualiser window (PySide6) and its command line. See __init__.py."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import math
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from .feed import DEFAULT_PORT, Feed
+from .guard import Guard
+from .model import Model
+
+FPS = 30
+CALM_FPS = 10               # while a scene change is being made (the heavy moment for the sound)
+CANVAS = (960, 540)         # drawn here, then scaled to the window: cost does not grow with the screen
+PIDFILE = Path(os.environ.get("BIOME_HOME", Path.home() / "BIOME")) / "run" / "visuals.pid"
+
+
+def parse(argv=None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(prog="python -m biome.visualiser",
+                                description="Optional audience picture; reads BIOME's phone page, changes nothing.")
+    p.add_argument("--host", default="127.0.0.1", help="where BIOME runs (default: this computer)")
+    p.add_argument("--port", type=int, default=DEFAULT_PORT)
+    p.add_argument("--code", default="", help="BIOME's access code (default on the same computer: read from BIOME's settings; or BIOME_VIS_CODE; or typed)")
+    p.add_argument("--fullscreen", action="store_true", help="fill the screen (Esc or Q quits)")
+    p.add_argument("--auto", action="store_true",
+                   help="used by BIOME's Show visuals button: full screen on a second screen if there is one, else a window")
+    p.add_argument("--screen", type=int, default=-1, help="screen number for --fullscreen (default: the last one)")
+    p.add_argument("--fps", type=int, default=FPS, help=f"frame cap (default {FPS})")
+    p.add_argument("--dsp-limit", type=float, default=60.0, help="quit when BIOME's DSP stays above this %% for 5 s")
+    p.add_argument("--save-frame", default="", metavar="FILE", help="testing: save one picture to FILE after 4 s")
+    p.add_argument("--stop", action="store_true", help="stop a running visualiser and exit")
+    return p.parse_args(argv)
+
+
+def local_code(host: str) -> str:
+    """With BIOME on this same computer, read the access code from BIOME's own settings file
+    (read only), so a gig needs no typing. Another computer: the code must be given."""
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        return ""
+    try:
+        import json
+
+        from ..config import user_settings_path
+        data = json.loads(user_settings_path("macos" if sys.platform == "darwin" else "linux").read_text())
+        return str(data.get("web", {}).get("code") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def stop_running() -> int:
+    """The kill switch from outside: `python -m biome.visualiser --stop`."""
+    try:
+        pid = int(PIDFILE.read_text().strip())
+    except (OSError, ValueError):
+        print("No visualiser is running.")
+        return 0
+    cmd = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
+    if "biome.visualiser" not in cmd:
+        PIDFILE.unlink(missing_ok=True)
+        print("No visualiser is running.")
+        return 0
+    os.kill(pid, signal.SIGTERM)
+    print(f"Asked the visualiser (PID {pid}) to quit.")
+    return 0
+
+
+def main(argv=None) -> int:
+    args = parse(argv)
+    if args.stop:
+        return stop_running()
+
+    code = args.code or os.environ.get("BIOME_VIS_CODE", "") or local_code(args.host)
+    if not code:
+        code = getpass.getpass("BIOME access code (System page): ")
+    feed = Feed(code, args.host, args.port, interval=0.125)
+    if not feed.login():
+        print(feed.problem or f"Cannot reach BIOME at {args.host}:{args.port}. Is BIOME running with the phone page on?",
+              file=sys.stderr)
+        return 1
+
+    try:
+        os.nice(19)                       # lowest CPU priority: the sound comes first
+    except OSError:
+        pass
+
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtGui import QImage, QPainter
+    from .render import paint
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    guard = Guard(dsp_limit=args.dsp_limit)
+    model = Model()
+    box = {"state": None}                 # latest reply, handed to the GUI thread
+
+    def on_state(state):
+        box["state"] = (time.monotonic(), state)
+
+    feed.on_state = on_state
+    feed.start()
+
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    canvas = QImage(*CANVAS, QImage.Format.Format_RGB32)
+    stopping = {"flag": False, "why": ""}
+
+    def request_stop(why: str):
+        if not stopping["flag"]:
+            stopping.update(flag=True, why=why)
+
+    class View(QWidget):
+        def __init__(self):
+            super().__init__()
+            self.setWindowTitle("BIOME visualiser")
+            self.setStyleSheet("background:black")
+            self.setCursor(Qt.CursorShape.BlankCursor)
+
+        def keyPressEvent(self, event):
+            if event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Q):
+                request_stop("closed from the keyboard")
+            elif event.key() == Qt.Key.Key_L:          # a local look change; BIOME's buttons set the shared one
+                model.local_look = "characters" if model.active_look == "tide" else "tide"
+                print(f"Look (this window only): {model.local_look}", flush=True)
+
+        def closeEvent(self, event):
+            request_stop("window closed")
+
+        def paintEvent(self, _event):
+            p = QPainter(self)
+            p.fillRect(self.rect(), Qt.GlobalColor.black)
+            if model.have_state:
+                w, h = self.width(), self.height()
+                scale = min(w / CANVAS[0], h / CANVAS[1])
+                tw, th = int(CANVAS[0] * scale), int(CANVAS[1] * scale)
+                p.drawImage(self.rect().adjusted((w - tw) // 2, (h - th) // 2, -(w - tw) // 2, -(h - th) // 2), canvas)
+            p.end()
+
+    view = View()
+    started = time.monotonic()
+    timer = QTimer()
+    timer.setTimerType(Qt.TimerType.CoarseTimer)
+    interval = {"ms": 0}
+
+    def frame():
+        now = time.monotonic()
+        got = box["state"]
+        if got is not None:
+            box["state"] = None
+            guard.update(got[0], got[1])
+            if got[1] is not None:
+                model.feed(now, got[1])
+        if feed.problem:
+            request_stop(feed.problem)
+        guard.tick(now)
+        if guard.reason:
+            request_stop(guard.reason)
+        if stopping["flag"]:
+            timer.stop()
+            app.quit()
+            return
+        slow = model.tide.fps_scale if model.active_look == "tide" else 1.0     # the tide sheds frames if it struggles
+        want = int(1000 / (CALM_FPS if guard.calm(now) else max(1.0, min(60, args.fps) * slow)))
+        if want != interval["ms"]:
+            interval["ms"] = want
+            timer.setInterval(want)
+        model.step(now)
+        paint(canvas, model, now)
+        if model.active_look == "tide":
+            model.tide.timed((time.monotonic() - now) * 1000.0)
+        if args.save_frame and now - started > 4.0 and not stopping.get("saved"):
+            stopping["saved"] = True
+            canvas.save(args.save_frame)
+        view.update()
+
+    timer.timeout.connect(frame)
+    signal.signal(signal.SIGINT, lambda *_: request_stop("Ctrl-C"))
+    signal.signal(signal.SIGTERM, lambda *_: request_stop("asked to stop"))
+    PIDFILE.parent.mkdir(parents=True, exist_ok=True)
+    PIDFILE.write_text(str(os.getpid()))
+
+    screens = app.screens()
+    if args.auto and len(screens) > 1:
+        args.fullscreen = True
+    if args.fullscreen:
+        screen = screens[args.screen] if 0 <= args.screen < len(screens) else screens[-1]
+        view.setScreen(screen)
+        view.setGeometry(screen.geometry())
+        view.showFullScreen()
+    else:
+        view.resize(1280, 720)
+        view.show()
+    frame()
+    timer.start()
+    print("BIOME visualiser running. Esc or Q in its window, Ctrl-C here, or `python -m biome.visualiser --stop` quits it.")
+    try:
+        app.exec()
+    finally:
+        feed.stop()
+        try:
+            if PIDFILE.read_text().strip() == str(os.getpid()):
+                PIDFILE.unlink()
+        except OSError:
+            pass
+    print(f"Visualiser stopped: {stopping['why'] or 'finished'}.")
+    return 0 if not guard.reason and not feed.problem else 2

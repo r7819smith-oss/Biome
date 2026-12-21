@@ -11,6 +11,8 @@
 #   deploy/macmini/macmini.sh stop | restart | status | list | logs [N] | perf [SECONDS] | diag | diagnostics
 #   deploy/macmini/macmini.sh watch              gig watch: keeps BIOME running (starts it again if it ends); Ctrl-C ends the watch
 #   deploy/macmini/macmini.sh autostart on|off|status   start BIOME at login (off unless turned on)
+#   deploy/macmini/macmini.sh visuals [ARGS]     (optional, experiment) open the visualiser on the mini's screen;
+#                                                visuals-stop ends it
 #   deploy/macmini/macmini.sh rollback           back to the release before the last switch
 #   deploy/macmini/macmini.sh use stable|NAME    switch to the stable or a named release
 #   deploy/macmini/macmini.sh mark-stable        remember the current release as known good
@@ -91,7 +93,7 @@ case "$c" in
              "$src" "$HOST:Music/BIOME\ Samples/"
            echo "Done. BIOME looks through the folder again when you open the Samples or System page." ;;
   watch)   sync_tools; exec ssh -t -o LogLevel=ERROR "$HOST" '~/BIOME/bin/biomectl.sh watch' ;;
-  start|stop|restart|status|list|logs|perf|diag|diagnostics|use|rollback|mark-stable|test|soak|audio-device|autostart)
+  start|stop|restart|status|list|logs|perf|diag|diagnostics|use|rollback|mark-stable|test|soak|audio-device|visuals|visuals-stop|autostart)
            sync_tools; remote "$c" "$@" ;;
   -h|--help|help) sed -n "2,24p" "$0" | sed 's/^# \{0,1\}//' ;;
   *)       # not a command this (possibly older) script knows: let the mini's own, freshly synced

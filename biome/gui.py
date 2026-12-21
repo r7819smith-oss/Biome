@@ -32,12 +32,20 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     app.setApplicationName("BIOME")
     control = ControlThread(config, device, log=lambda text: print(text, flush=True))
     control.start()
-    remote = WebRemote.from_config(control, config)      # phone and iPad page (WEB-A)
+    from .visualiser.launcher import VisualiserLauncher
+    visuals = VisualiserLauncher(dsp=lambda: control.snapshot().dsp_avg,          # Show visuals button
+                                 log_path=user_settings_path(detect_platform()).parent / "visuals.log",
+                                 log=lambda text: print(text, flush=True),
+                                 look=str(config.get("visuals", {}).get("look", "tide")),
+                                 busy=str(config.get("visuals", {}).get("busy", "normal")),
+                                 intensity=str(config.get("visuals", {}).get("intensity", "normal")),
+                                 save=lambda key, value: control.command("save_settings", {"visuals": {key: value}}))
+    remote = WebRemote.from_config(control, config, visuals=visuals)      # phone and iPad page (WEB-A)
     updater = Updater(config, user_settings_path(detect_platform()),     # UPD-A
                       log=lambda text: print(text, flush=True))
     window = MainWindow(control, max_fps=config["ui"]["max_fps"],
                         show_picture=config["ui"].get("show_picture", True), remember=True,
-                        remote=remote, updater=updater)
+                        remote=remote, updater=updater, visuals=visuals)
     if fullscreen if fullscreen is not None else config["ui"]["fullscreen"]:
         window.showFullScreen()
     else:
@@ -64,6 +72,7 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     try:
         app.exec()
     finally:
+        visuals.close()                  # a visualiser BIOME started closes with it
         tick.stop()
         status.update(state="stopping")
         window.timer.stop()

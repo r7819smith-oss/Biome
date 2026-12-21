@@ -1,0 +1,447 @@
+"""The Living tide (V2): ONE picture that all five instruments act on. Pure logic, no Qt.
+
+A field of fine light threads flows across the whole picture. Each instrument does a different
+job on that same field (Roy, 2026-12-20: "one cohesive visual, the instruments doing something
+different as part of it"):
+
+    ORBITAL    vortex wells: each body bends the flow around it as it orbits
+    RESONANCE  waves: each strike sends a ripple through the threads, and a standing-wave dot
+               pattern (like sand on a plate) shows which modes are ringing
+    MYCELIUM   growth: nodes gather threads and join with filaments; the spores keep today's look
+    SEDIMENT   memory: ribbons ride the recorded sound, trails last longer while it records,
+               loops show a slow playhead, erosion lifts grains
+    PRISM      colour: its eight band levels shape the hue across the field; Freeze holds it
+
+Everything is slow and never erratic. World units: x runs 0..ASPECT, y runs 0..1 (height).
+It times itself and sheds threads, then frame rate, if the machine is struggling.
+"""
+
+from __future__ import annotations
+
+import colorsys
+import math
+import random
+
+from .characters import Mycelium, approach, clamp
+
+ASPECT = 16.0 / 9.0
+SQ = 0.92                       # the instruments' 8x8 space, as a square of this height, centred
+MAX_THREADS = 900               # the most ever made; "high" busyness uses them all
+MIN_THREADS = 150
+BUSY_COUNTS = {"low": 250, "normal": 600, "high": 900}              # Roy: a setting for how busy it is
+INTENSITY_GAIN = {"soft": 0.6, "normal": 1.0, "strong": 1.45}       # ... and how intense (brightness)
+BAND_RGB = ((150, 70, 215), (85, 100, 235), (60, 170, 235), (55, 210, 170),
+            (160, 220, 70), (240, 195, 60), (240, 125, 70), (245, 150, 195))
+WARM_RGB = ((235, 170, 110), (225, 130, 120), (200, 120, 170), (150, 130, 210))     # no PRISM: a quiet warm sweep
+
+
+def pad_to_world(px: float, py: float, size: float = 8.0) -> tuple:
+    return (ASPECT - SQ) / 2 + SQ * px / size, (1.0 - SQ) / 2 + SQ * py / size
+
+
+class Wave:
+    __slots__ = ("x", "y", "born", "power")
+
+    def __init__(self, x, y, born, power):
+        self.x, self.y, self.born, self.power = x, y, born, power
+
+
+class Thread:
+    __slots__ = ("x", "y", "vx", "vy", "px", "py", "u", "age", "lit")
+
+    def __init__(self, rnd):
+        self.x, self.y = rnd.random() * ASPECT, rnd.random()
+        self.px, self.py = self.x, self.y
+        self.vx = self.vy = 0.0
+        self.u = rnd.random()                # a fixed position in the palette, so colours stay put
+        self.age = rnd.random() * 400
+        self.lit = 0.0                       # 0..1: SEDIMENT's strata and playheads warm and brighten the thread
+
+
+class Tide:
+    def __init__(self, seed: int = 11):
+        self.rnd = random.Random(seed)
+        self.cap = BUSY_COUNTS["normal"]        # how many threads the busyness setting allows
+        self.count = self.cap
+        self.gain = 1.0                      # the intensity setting: a brightness factor
+        self.threads = [Thread(self.rnd) for _ in range(MAX_THREADS)]
+        self.myc = Mycelium()
+        self.myc.zoom = 1.0
+        self.wells: list = []                # (x, y, strength)
+        self.bodies: dict = {}               # ORBITAL slot -> {x, y, vx, vy, t, dx, dy, st} (dead-reckoned, eased)
+        self.nodes: list = []                # mycelium (x, y)
+        self.waves: list[Wave] = []
+        self.ribbons: list = []              # per row of SEDIMENT's memory: list of 0..1 heights
+        self.playheads: list = []            # (row, 0..1 along)
+        self.r_shown: list = []              # the ribbons as drawn (eased)
+        self.rib_alpha = 0.0
+        self.want_bpm = 90.0                 # global Tempo from BIOME
+        self.bpm = 90.0                      # eased
+        self.flow_t = 0.0                    # time that runs faster or slower with Tempo
+        self._tick_last = None
+        self.beats = 0.0
+        self.beat = 0.0                      # 0..1 phase of the beat, free-running at Tempo
+        self.erosion = 0.0
+        self.recording = False
+        self.band_levels = [0.0] * 8
+        self.band_shown = [0.0] * 8          # eased copy used for drawing
+        self.have_prism = False
+        self.frozen = False
+        self.hue_phase = 0.0
+        self.persistence = 0.0               # 0..1: longer trails while SEDIMENT listens
+        self.level = 0.0
+        self.res_energy: dict = {}
+        self.modes = [(3, 5, 1.0), (4, 7, 0.7), (2, 6, 0.5)]
+        self.res_amount = 0.0                # how much RESONANCE is ringing (0..1)
+        self.dots: list = []                 # cached standing-wave dots (x, y, strength)
+        self._dots_at = -1.0
+        self._myc_playing = False
+        self._last = None
+        self._ms_avg = 0.0
+        self._calm_since = None
+        self.fps_scale = 1.0
+        self.playing: set = set()
+        self.t = 0.0
+        self._phase = {}                     # hue phase per palette (kept when frozen)
+
+    def tick(self, now: float) -> None:
+        """Advance the Tempo clocks (safe to call more than once per frame, and in either look)."""
+        last = self._tick_last
+        self._tick_last = now
+        dt = 0.033 if last is None else clamp(now - last, 0.0, 0.2)
+        if dt <= 0.0:
+            return
+        self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
+        self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
+        self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
+        self.beats += dt * self.bpm / 60.0                                     # beats since start (never wraps)
+
+    def set_tempo(self, bpm) -> None:
+        try:
+            self.want_bpm = clamp(float(bpm), 40.0, 200.0)
+        except (TypeError, ValueError):
+            self.want_bpm = 90.0
+
+    def pulse(self) -> float:
+        """A soft once-per-beat swell, 0..1 (a raised cosine, so it breathes rather than flashes)."""
+        return (0.5 + 0.5 * math.cos(6.283 * self.beat)) ** 2
+
+    def set_levels(self, busy: str, intensity: str) -> None:
+        cap = BUSY_COUNTS.get(busy, self.cap)
+        if cap != self.cap:
+            self.cap = cap
+            self.count = cap                 # a new setting starts from it; the self-throttle may lower it again
+            self.fps_scale = 1.0
+        self.gain = INTENSITY_GAIN.get(intensity, self.gain)
+
+    # Taking in the instruments ------------------------------------------------
+
+    def feed(self, now: float, mix: dict, level: float, master_out: float = 0.0) -> None:
+        self.level = clamp(level)
+        self.playing = set(mix)
+        self._feed_orbital(now, mix.get("orbital"))
+        self._feed_resonance(now, mix.get("resonance"))
+        self._feed_mycelium(now, mix.get("mycelium"))
+        self._feed_sediment(now, mix.get("sediment"))
+        self._feed_prism(now, mix.get("prism"))
+
+    def _feed_orbital(self, now, v):
+        """Body positions arrive a few times a second; each body keeps a velocity so the well can glide
+        between samples (dead reckoning) instead of stepping."""
+        if not isinstance(v, dict):
+            self.bodies = {}
+            return
+        try:
+            seen = set()
+            for row in v.get("bodies", [])[:8]:
+                slot = row[0]
+                x, y = pad_to_world(float(row[2]), float(row[3]))
+                st = 0.55 + 0.6 * clamp(float(row[4]))
+                seen.add(slot)
+                b = self.bodies.get(slot)
+                if b is None:
+                    self.bodies[slot] = {"x": x, "y": y, "vx": 0.0, "vy": 0.0, "t": now, "dx": x, "dy": y, "st": st}
+                    continue
+                dt = now - b["t"]
+                if dt > 0.02:
+                    vx, vy = (x - b["x"]) / dt, (y - b["y"]) / dt
+                    sp = math.hypot(vx, vy)
+                    if sp > 0.8:                                   # a jump (a throw, a restore): no runaway
+                        vx, vy = vx * 0.8 / sp, vy * 0.8 / sp
+                    b["vx"], b["vy"] = 0.5 * b["vx"] + 0.5 * vx, 0.5 * b["vy"] + 0.5 * vy
+                    b["x"], b["y"], b["t"] = x, y, now
+                b["st"] = st
+            for slot in list(self.bodies):
+                if slot not in seen:
+                    del self.bodies[slot]
+            for f in v.get("flashes", [])[:6]:                      # a collision: one soft wave
+                if float(f[2]) < 0.15:
+                    fx, fy = pad_to_world(float(f[0]), float(f[1]))
+                    self._add_wave(fx, fy, now, 0.6)
+        except (TypeError, ValueError, IndexError):
+            self.bodies = {}
+
+    def _move_wells(self, now: float, dt: float) -> None:
+        wells = [(*pad_to_world(4.0, 4.0), 0.5)] if "orbital" in self.playing else []      # the sun
+        for b in self.bodies.values():
+            ahead = min(now - b["t"], 0.3)
+            tx, ty = b["x"] + b["vx"] * ahead, b["y"] + b["vy"] * ahead
+            b["dx"] = approach(b["dx"], tx, dt, 0.07)
+            b["dy"] = approach(b["dy"], ty, dt, 0.07)
+            wells.append((b["dx"], b["dy"], b["st"]))
+        self.wells = wells
+
+    def _add_wave(self, x, y, now, power):
+        for w in self.waves:
+            if abs(w.x - x) < 0.02 and abs(w.y - y) < 0.02 and now - w.born < 0.6:
+                return
+        self.waves.append(Wave(x, y, now, power))
+        del self.waves[:-10]
+
+    def _feed_resonance(self, now, v):
+        if not isinstance(v, dict):
+            self.res_amount = approach(self.res_amount, 0.0, 0.2, 2.0)
+            return
+        try:
+            total = 0.0
+            for row in v.get("nodes", [])[:16]:
+                o, col, rw, _mat, energy = row[:5]
+                o, energy = int(o), clamp(float(energy))
+                total += energy
+                last = self.res_energy.get(o, 0.0)
+                if energy > last + 0.25:                                        # a strike: a wave, a new mode
+                    x = (ASPECT - SQ) / 2 + SQ * (int(col) + 0.5) / 4
+                    y = (1.0 - SQ) / 2 + SQ * (int(rw) + 0.5) / 4
+                    self._add_wave(x, y, now, 0.5 + 0.5 * energy)
+                    self.modes = [(2 + (o % 4), 3 + (o // 4) * 2, 1.0)] + [(n, m, a * 0.75) for n, m, a in self.modes[:2]]
+                self.res_energy[o] = energy
+            self.res_amount = clamp(total / 3.0)
+        except (TypeError, ValueError, IndexError):
+            pass
+
+    def _feed_mycelium(self, now, v):
+        self._myc_playing = isinstance(v, dict)
+        self.nodes = []
+        if not self._myc_playing:
+            self.myc.wanted = 0.0
+            return
+        self.myc.wanted = 1.0
+        try:
+            self.myc.feed(now, v)
+            for row in v.get("field", [])[:30]:
+                self.nodes.append(pad_to_world(float(row[2]) + 0.5, float(row[3]) + 0.5))
+        except (TypeError, ValueError, IndexError):
+            pass
+
+    def stream(self, r: int, nrows: int, xn: float, t: float) -> tuple:
+        """Centre y and slope (dy/dx in world units) of SEDIMENT's r-th current: a slow meander
+        that drifts and swells, never a fixed horizontal line."""
+        base = 0.16 + 0.68 * (r + 0.5) / max(1, nrows)
+        p1 = 6.283 * (0.9 * xn + 0.021 * t + 0.37 * r)
+        p2 = 6.283 * (1.7 * xn - 0.016 * t + 0.61 * r)
+        y = base + 0.13 * math.sin(p1) + 0.05 * math.sin(p2)
+        dydxn = 6.283 * (0.13 * 0.9 * math.cos(p1) + 0.05 * 1.7 * math.cos(p2))
+        return y, dydxn / ASPECT
+
+    def _feed_sediment(self, now, v):
+        if not isinstance(v, dict):
+            self.ribbons, self.playheads, self.recording = [], [], False
+            self.erosion = approach(self.erosion, 0.0, 0.2, 2.0)
+            return
+        try:
+            wave = v.get("wave") or []
+            self.ribbons = [[clamp(float(c)) for c in row] for row in wave[:8]]
+            self.recording = bool(v.get("listening"))
+            self.erosion = clamp(float(v.get("erosion") or 0.0))
+            self.playheads = [(int(m[1]), (float(m[2]) + float(m[3])) / 2, float(m[5]))
+                              for m in v.get("marks", [])[:8] if int(m[1]) >= 0]
+        except (TypeError, ValueError, IndexError):
+            self.ribbons = []
+
+    def _feed_prism(self, now, v):
+        self.have_prism = isinstance(v, dict)
+        if not self.have_prism:
+            self.band_levels = [approach(b, 0.0, 0.2, 2.0) for b in self.band_levels]
+            self.frozen = False
+            return
+        try:
+            for row in v.get("bands", [])[:8]:
+                self.band_levels[int(row[0])] = clamp(float(row[1]))
+            self.frozen = bool(v.get("keep"))
+        except (TypeError, ValueError, IndexError):
+            pass
+
+    def myc_prims(self) -> list:
+        return self._myc_prims
+
+    _myc_prims: list = []
+
+    # Colour ---------------------------------------------------------------
+
+    def palette(self, u: float) -> tuple:
+        """The colour at a place across the picture (u: 0 left .. 1 right).
+
+        With PRISM playing, the picture IS its spectrum: eight fixed columns, lowest band on the left,
+        each in its band colour and as bright as that band is loud right now. Without PRISM it is a
+        quiet warm sweep that drifts slowly."""
+        if self.have_prism:
+            n = len(BAND_RGB)
+            x = clamp(u) * (n - 1)
+            i = min(n - 2, int(x))
+            f = x - i
+            a, b = BAND_RGB[i], BAND_RGB[i + 1]
+            r, g, bl = (a[k] + (b[k] - a[k]) * f for k in range(3))
+            lv = 0.25 + 0.75 * (self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f)
+            return int(r * lv), int(g * lv), int(bl * lv)
+        cols = WARM_RGB
+        n = len(cols)
+        x = ((u + self.hue_phase) % 1.0) * n
+        i = int(x) % n
+        f = x - int(x)
+        a, b = cols[i], cols[(i + 1) % n]
+        return tuple(int((a[k] + (b[k] - a[k]) * f) * 0.8) for k in range(3))
+
+    # Moving -----------------------------------------------------------------
+
+    def step(self, now: float) -> None:
+        dt = 0.033 if self._last is None else clamp(now - self._last, 0.0, 0.2)
+        self._last = now
+        self.t = now
+        self.tick(now)
+        if not self.have_prism:
+            self.hue_phase = (self.hue_phase + dt * 0.012) % 1.0                # no PRISM: a quiet warm drift
+        self.band_shown = [approach(a, b, dt, 0.25) for a, b in zip(self.band_shown, self.band_levels)]
+        self._move_wells(now, dt)
+        self.persistence = approach(self.persistence, 1.0 if self.recording else 0.0, dt, 1.5)
+        self.waves = [w for w in self.waves if now - w.born < 5.0]
+        self._myc_prims = self.myc.step(now) if self._myc_playing or self.myc.presence > 0.01 else []
+        want = self.ribbons
+        if len(self.r_shown) != len(want):
+            self.r_shown = [list(r) for r in want]
+        for shown, row in zip(self.r_shown, want):
+            for k in range(min(len(shown), len(row))):
+                shown[k] = approach(shown[k], row[k], dt, 0.5)
+        self.rib_alpha = approach(self.rib_alpha, 1.0 if want else 0.0, dt, 1.5)
+        wells, waves, nodes = self.wells, self.waves, self.nodes[:12]
+        rows = self.r_shown if self.rib_alpha > 0.02 else []
+        nrows = len(rows)
+        heads = self.playheads
+        eros = self.erosion
+        rnd = self.rnd.random
+        for th in self.threads[:self.count]:
+            ax = 0.00016 * math.sin(6.28 * th.y * 1.3 + self.flow_t * 0.15)             # the slow general current
+            ay = 0.00016 * math.cos(6.28 * th.x * 0.62 + self.flow_t * 0.11)
+            for wx, wy, st in wells:
+                dx, dy = th.x - wx, th.y - wy
+                d2 = dx * dx + dy * dy + 0.01
+                k = 0.00045 * st / d2
+                ax += -dy * k
+                ay += dx * k
+                ax -= dx * 0.00006 * st / d2
+                ay -= dy * 0.00006 * st / d2
+            for w in waves:
+                dx, dy = th.x - w.x, th.y - w.y
+                age = now - w.born
+                d = math.hypot(dx, dy) + 1e-4
+                ring = abs(d - 0.08 * age)
+                if ring < 0.05:
+                    k = (1.0 - ring / 0.05) * math.exp(-age / 2.0) * 0.004 * w.power / d
+                    ax += dx * k
+                    ay += dy * k
+            for nx, ny in nodes:
+                dx, dy = nx - th.x, ny - th.y
+                if dx * dx + dy * dy < 0.03:
+                    ax += dx * 0.0025
+                    ay += dy * 0.0025
+            lit = 0.0
+            if nrows:                                        # SEDIMENT: slow meandering currents (below)
+                xn = th.x / ASPECT
+                for r in range(nrows):
+                    row = rows[r]
+                    if not row:
+                        continue
+                    yr, slope = self.stream(r, nrows, xn, self.flow_t)
+                    dy = (th.y - yr) / 0.16
+                    gate = 1.0 - dy * dy
+                    if gate <= 0.0:
+                        continue
+                    d = gate * row[min(len(row) - 1, int(xn * (len(row) - 1)))] ** 0.7 * self.rib_alpha
+                    if d < 0.02:
+                        continue
+                    k = 0.0007 * d * (1.0 - 0.5 * eros)
+                    ax += k                                   # the thread rides the current...
+                    ay += k * slope
+                    ay += (yr - th.y) * 0.0004 * d            # ...and is only gently drawn into it
+                    ay += (rnd() - 0.5) * 0.0006 * eros * d
+                    lit = max(lit, d)
+                    for hr, along, pressure in heads:         # a loop's playhead brightens it as it travels
+                        if hr == r:
+                            ddx = abs(xn - along)
+                            if ddx < 0.07:
+                                lit = max(lit, (1.0 - ddx / 0.07) * (0.6 + 0.4 * pressure))
+            th.lit = lit
+            th.vx = (th.vx + ax) * 0.96
+            th.vy = (th.vy + ay) * 0.96
+            sp = math.hypot(th.vx, th.vy)
+            if sp > 0.0035:
+                th.vx *= 0.0035 / sp
+                th.vy *= 0.0035 / sp
+            th.px, th.py = th.x, th.y
+            th.x += th.vx
+            th.y += th.vy
+            th.age += 1
+            if not (0 < th.x < ASPECT and 0 < th.y < 1) or th.age > 500:
+                th.x, th.y = self.rnd.random() * ASPECT, self.rnd.random()
+                th.px, th.py = th.x, th.y
+                th.vx = th.vy = 0.0
+                th.age = 0
+        if self.res_amount > 0.03 and now - self._dots_at > 0.1:
+            self._dots_at = now
+            self._standing_waves(now)
+        elif self.res_amount <= 0.03:
+            self.dots = []
+
+    COLS, ROWS = 60, 34
+
+    def _standing_waves(self, now: float) -> None:
+        """RESONANCE as a pattern: dots gather on the nodal lines of the ringing modes."""
+        dots = []
+        cols, rows = self.COLS, self.ROWS
+        cx = {n: [math.cos(n * math.pi * (i + 0.5) / cols) for i in range(cols)] for n, _m, _a in self.modes}
+        cy = {n: [math.cos(n * math.pi * (j + 0.5) / rows) for j in range(rows)] for n, _m, _a in self.modes}
+        for _n, m, _a in self.modes:
+            cx.setdefault(m, [math.cos(m * math.pi * (i + 0.5) / cols) for i in range(cols)])
+            cy.setdefault(m, [math.cos(m * math.pi * (j + 0.5) / rows) for j in range(rows)])
+        phases = [(n, m, a * math.cos(0.18 * now * (n + m))) for n, m, a in self.modes]
+        for i in range(cols):
+            for j in range(rows):
+                f = 0.0
+                for n, m, a in phases:
+                    f += a * (cx[n][i] * cy[m][j] - cx[m][i] * cy[n][j])
+                v = math.exp(-(f / 0.10) ** 2)
+                if v > 0.2:
+                    dots.append(((i + 0.5) / cols * ASPECT, (j + 0.5) / rows, v))
+        self.dots = dots
+
+    # Keeping up ---------------------------------------------------------------
+
+    def timed(self, ms: float) -> None:
+        """Called with how long a whole frame (moving and painting) took. Sheds work when slow."""
+        self._ms_avg = ms if self._ms_avg == 0.0 else 0.9 * self._ms_avg + 0.1 * ms
+        if self._ms_avg > 25.0:
+            self._calm_since = None
+            floor = min(MIN_THREADS, self.cap)
+            if self.count > floor:
+                self.count = max(floor, int(self.count * 0.85))
+                self._ms_avg *= 0.85
+            elif self.fps_scale > 0.5:
+                self.fps_scale = 0.5
+        elif self._ms_avg < 12.0:
+            if self._calm_since is None:
+                self._calm_since = self.t
+            elif self.t - self._calm_since > 15.0:           # calm for a while: slowly win back
+                self._calm_since = self.t
+                if self.fps_scale < 1.0:
+                    self.fps_scale = 1.0
+                elif self.count < self.cap:
+                    self.count = min(self.cap, int(self.count * 1.15) + 1)

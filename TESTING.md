@@ -1,5 +1,100 @@
 # TESTING
 
+## 0.10.54a1: Tide follows Tempo (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.54a1. [ ] This build also has 0.10.53a1 (SEDIMENT flows; see below).
+Show visuals with nothing playing (the quiet background), then change Tempo on the Instruments page between about 60 and 140. Pass: the background drift and the soft breath speed up and slow down with Tempo, glide rather than jump, and the look is the same as before. [ ]
+
+## 0.10.53a1: SEDIMENT flows (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.53a1. [ ]
+Play SEDIMENT (record or play loops) with the Tide look. Pass: its threads move along slowly bending, drifting currents, no fixed horizontal bands, and it feels part of the flow. [ ]
+
+## 0.10.52a1: Tide Busy and Intensity settings (not tested on the mini)
+Auto-start can stay ON. Everything in 0.10.51a1 below still applies; this build adds two settings.
+
+1. Deploy (the four commands in the 0.10.51a1 section below). Pass: release name ends 0.10.52a1. [ ]
+2. Show visuals. On the System page tap "Busy: Normal" repeatedly. Pass: it steps Low, Normal, High; Low is sparser, High is denser, within about a second. [ ]
+3. Tap "Intensity: Normal". Pass: it steps Soft, Normal, Strong; Soft is dimmer, Strong brighter. [ ]
+4. Do the same on the iPad page (Busy and Intensity buttons beside Look). Pass: the same changes, and both pages show the same level. [ ]
+5. Quit and restart BIOME. Pass: your chosen levels are remembered. [ ]
+6. Run High and Strong for a few minutes with all five playing, then read diagnostics. Pass: no DSP peaks over 100% and the picture stays smooth. [ ]
+
+## 0.10.51a1: visualiser V2, the Living tide, second pass (not tested on the mini)
+Auto-start can stay ON. Commands on the MacBook, one per line. This build includes everything from 0.10.41a1 (Rain fixes, characters, Show visuals button).
+
+1. Deploy.
+
+`git -C ~/Biome-vis fetch origin claude/project-thread-bw11qa`
+
+`git -C ~/Biome-vis checkout --detach origin/claude/project-thread-bw11qa`
+
+`~/Biome-vis/deploy/macmini/macmini.sh deploy origin/claude/project-thread-bw11qa`
+
+`~/Biome-vis/deploy/macmini/macmini.sh status`
+
+Pass: release name ends 0.10.51a1. [ ]
+
+2. Play with all five instruments (scene recalls help). On the System page tap Show visuals. Pass: a flowing field of fine light threads fills the picture. [ ]
+3. What changed since 0.10.50a1: ORBITAL's swirls should move smoothly (no stepping); SEDIMENT is now layers inside the flow (threads pool and warm in horizontal bands; loops brighten threads as they play; recording lengthens trails); PRISM is the spectrum across the width (eight colour columns, lowest band left, bars along the bottom rise and fall with each band). Watch each job. ORBITAL bends the flow round its bodies. RESONANCE strikes send a ripple through the threads and dot patterns appear and change. MYCELIUM spores bud and gather threads. SEDIMENT ribbons move with the recorded sound; trails last longer while it records. PRISM changes the colours; Freeze holds them. Tell me which are clear and which are not. [ ]
+4. Tap "Visuals look" on the System page (or "Look" on the iPad page). Pass: it changes to the old Characters look within about a second and back again. [ ]
+5. Check the sound. Play 10 minutes with scene recalls.
+
+`~/Biome-vis/deploy/macmini/macmini.sh diagnostics`
+
+Pass: no DSP peaks over 100%, "slowest control pass" not worse than before (the 5 a second summary is the only change inside BIOME). [ ]
+6. If the picture ever looks slow or choppy, tell me. It should lower its own thread count and frame rate by itself. [ ]
+7. Tell me what to change: speed, brightness, busy-ness, colours, how clear each instrument is. [ ]
+
+Stop: tap Stop visuals, or
+
+`~/Biome-vis/deploy/macmini/macmini.sh visuals-stop`
+
+Rollback:
+
+`~/Biome-vis/deploy/macmini/macmini.sh rollback`
+
+
+## 0.10.41a1: visualiser V1 characters and the Show visuals button (not tested on the mini)
+Same safety as 0.10.30a1 (tested: DSP 20-30%). Auto-start can stay ON. Commands on the MacBook, one per line.
+
+1. Deploy this build.
+
+`git -C ~/Biome-vis fetch origin claude/project-thread-bw11qa`
+
+`git -C ~/Biome-vis checkout --detach origin/claude/project-thread-bw11qa`
+
+`~/Biome-vis/deploy/macmini/macmini.sh deploy origin/claude/project-thread-bw11qa`
+
+`~/Biome-vis/deploy/macmini/macmini.sh status`
+
+Pass: BIOME running, release name ends 0.10.41a1. [ ]
+
+2. Start the picture (add `--fullscreen` for the HDMI screen).
+
+`~/Biome-vis/deploy/macmini/macmini.sh visuals`
+
+3. MYCELIUM at the front, plant a few organisms. Pass: each new one buds out of a neighbour and drifts to its place; they breathe; related ones show faint threads. Does it read as spores multiplying? [ ]
+4. ORBITAL at the front, throw a few objects. Pass: a pale sun, each object circling with a soft arc behind it, one slow ripple at collisions. Does the orbit match what you hear? [ ]
+5. RESONANCE at the front, strike objects (Rhythm mode too). Pass: a ring of 16 points; a strike lights a point and sends one slow ring; Damp makes the rings short. [ ]
+6. Switch instrument at the front. Pass: the picture changes over about 3 s, no jump. Run a second instrument in the background: it stays a plain orb. [ ]
+7. Play 10 minutes with scene recalls. Check DSP the same way as before.
+
+`~/Biome-vis/deploy/macmini/macmini.sh diagnostics`
+
+Pass: no peaks over 100%. [ ]
+8. Tell me what to change: sizes, speeds, colours, how clear each instrument is. [ ]
+9. The button (new in 0.10.41a1). Stop the picture first. Then on the mini's System page tap "Show visuals". Pass: the picture opens (full screen on a second screen if there is one, else a window), the button now says "Stop visuals"; tap it again and the picture closes. [ ]
+10. Same from the iPad page: the small "Show visuals" button next to "Sound stopped?". Pass: it starts and stops it, and the text follows within a second or two. [ ]
+11. With it showing, tap Restart BIOME (or restart from the MacBook). Pass: the picture closes with BIOME and does not come back by itself. [ ]
+12. If DSP is above 50%, tapping Show visuals should refuse (message on the log line): optional. [ ]
+
+Stop it: Esc in the picture, or
+
+`~/Biome-vis/deploy/macmini/macmini.sh visuals-stop`
+
+Rollback:
+
+`~/Biome-vis/deploy/macmini/macmini.sh rollback`
+
 ## 0.10.13a1 to 0.10.15a1: gig watch, stuck-stop fix (not tested on the mini)
 
 Deploy (each line separately, on the MacBook, `cd ~/Biome` first):

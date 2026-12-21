@@ -134,6 +134,7 @@ class Snapshot:
     preset_kind: str = ""              # its kind
     preset_modified: bool = False      # parameters changed since then
     visual: dict = field(default_factory=dict)   # the instrument's visual_state(); read only
+    mix_visual: dict = field(default_factory=dict)   # 0.10.50a1: id -> visual_state() of EVERY playing instrument, 5 times a second (the visualiser)
     controllers: tuple = ()            # names of connected controllers
     expected: tuple = ()               # names of the controllers BIOME looks for
     midi_error: str = ""
@@ -1510,12 +1511,43 @@ class ControlThread:
                      tuple(p.labels) if getattr(p, "labels", None) else ())
                      for pid, p in ((pid, self.params[pid]) for pid in self.params.ids()))
 
+    MIX_VISUAL_EVERY_S = 0.2        # 5 a second is plenty for a picture
+    MIX_VISUAL_SKIP_MS = 150        # a control pass this slow: keep the last summary, do no extra work
+
+    def _mix_visual(self, session, front_visual: dict) -> dict:
+        """0.10.50a1 (visualiser): the visual state of every playing instrument, read only, at a low
+        rate and skipped when the control loop is already late. Never raises."""
+        now = time.monotonic()
+        last = getattr(self, "_mixvis", None)
+        if session is None:
+            return {}
+        if last is not None and (now - last[0] < self.MIX_VISUAL_EVERY_S or self._loop_ms > self.MIX_VISUAL_SKIP_MS):
+            # between summaries the front instrument's own state is always fresh (it is built anyway), so a
+            # fast mover like ORBITAL is not stepped at 5 a second when it is in front
+            out = dict(last[1])
+            try:
+                out[type(session.instrument).id] = front_visual
+            except Exception:
+                pass
+            return out
+        out = {}
+        try:
+            front = type(session.instrument).id
+            for inst in session.players():
+                iid = type(inst).id
+                out[iid] = front_visual if iid == front else dict(inst.visual_state())
+        except Exception:
+            out = last[1] if last is not None else {}
+        self._mixvis = (now, out)
+        return out
+
     def _publish(self, session, midi, engine) -> None:
         presets, preset, preset_kind, modified = self._preset_state(session)
         visual = {}
         if session is not None:
             visual = dict(session.instrument.visual_state())
             self._screen_note = bool(visual.get("screen_note"))
+        mix_visual = self._mix_visual(session, visual)
         snap = Snapshot(
             audio=self._audio,
             audio_detail=self._audio_detail,
@@ -1552,6 +1584,7 @@ class ControlThread:
             switching=bool(session.switching) if session else False,
             presets=presets, preset=preset, preset_kind=preset_kind, preset_modified=modified,
             visual=visual,
+            mix_visual=mix_visual,
             controllers=tuple(sorted({c.driver.name for c in midi.connections.values()})),
             expected=tuple(p["name"] for p in midi.profiles if not p.get("optional")),
             midi_error=midi.error or "",

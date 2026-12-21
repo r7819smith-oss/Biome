@@ -655,6 +655,17 @@ with the instrument's state (MYCELIUM shows grain controls only on a species in 
 mode); the window re-places its bars when they do. No groups: one page, as before.
 *Why:* Roy found the Controls page "very messy and hard to navigate" and asked for tabs.
 
+### AD-55 The visualiser is a separate read-only program. Adopted 2026-12-19 (VIS-A, 0.10.41a1).
+`biome/visualiser/` is a separate program (`python -m biome.visualiser`). Since 0.10.41a1 (Roy asked for a button) BIOME may start it, but only on a tap of Show visuals (System page or iPad), never by itself: `launcher.py` uses a non-blocking `Popen`, refuses above 50% DSP, rate-limits, stops only a process it verified is the visualiser, and ends its own child on exit. Before that it was started by hand only. It signs in to
+the phone page (AD-42) and polls `/state`; it sends no commands and has no access to the audio server,
+MIDI or the control thread. A crash or a stop of it cannot touch the sound, and BIOME runs the same
+without it. It gives way to the sound: nice 19, a frame cap, a lower rate around scene changes, and it
+quits when BIOME's average DSP stays above 60% for 5 s or the feed stops (`guard.py`). No new dependency.
+Since 0.10.51a1 the control thread also builds `Snapshot.mix_visual` (every playing instrument's `visual_state()`, at most 5 a second, skipped while a control pass is over 150 ms); the phone page's `/state` exposes it filtered, so the visualiser can draw one combined picture. It is read only.
+*Why:* DESIGN_SPEC R14 and Roy's OK for a first experiment; the feasibility review is
+/mnt/project-files/visualiser/visualiser-feasibility.md. The contract is today's `/state` JSON; a
+versioned events feed would be added only if Roy wants more than this.
+
 ### AD-54 Scenes. Adopted 2026-12-10 (GIG-B).
 A scene is settings, not state: the two instruments' parameter values, sounds and the
 background level (`biome/core/scenes.py`; master volume, Mute and `not_in_presets` are

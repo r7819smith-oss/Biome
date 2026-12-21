@@ -1,0 +1,179 @@
+"""Draws one frame (PySide6). Kept apart from the window so a picture can be made without one."""
+
+from __future__ import annotations
+
+import math
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPen, QRadialGradient
+
+from .tide import ASPECT
+
+
+def draw_prims(p, prims, short, cw, ch, gain: float = 1.0) -> None:
+    """The characters' primitives: a unit square, centred, a little smaller than the picture."""
+    sq = short * 0.92
+    ox, oy = (cw - sq) / 2, (ch - sq) / 2
+    for prim in prims:
+        kind = prim[0]
+        if kind == "glow":
+            _k, x, y, r, rgb, a = prim
+            r *= sq
+            if r < 1.5 or a < 0.01:
+                continue
+            cx, cy = ox + x * sq, oy + y * sq
+            grad = QRadialGradient(cx, cy, r)
+            a = min(1.0, a * gain)
+            grad.setColorAt(0.0, QColor(rgb[0], rgb[1], rgb[2], int(255 * a)))
+            grad.setColorAt(0.5, QColor(rgb[0], rgb[1], rgb[2], int(110 * a)))
+            grad.setColorAt(1.0, QColor(rgb[0], rgb[1], rgb[2], 0))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(grad))
+            p.drawEllipse(int(cx - r), int(cy - r), int(2 * r), int(2 * r))
+        elif kind == "ring":
+            _k, x, y, r, rgb, a, w = prim
+            r *= sq
+            if a < 0.01:
+                continue
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(rgb[0], rgb[1], rgb[2], int(255 * min(1.0, a * gain))), w))
+            p.drawEllipse(int(ox + x * sq - r), int(oy + y * sq - r), int(2 * r), int(2 * r))
+        else:
+            _k, x1, y1, x2, y2, rgb, a, w = prim
+            if a < 0.01:
+                continue
+            p.setPen(QPen(QColor(rgb[0], rgb[1], rgb[2], int(255 * min(1.0, a * gain))), w))
+            p.drawLine(int(ox + x1 * sq), int(oy + y1 * sq), int(ox + x2 * sq), int(oy + y2 * sq))
+
+
+def paint(canvas, model, now: float) -> None:
+    """Draw one frame of the model onto the (960x540) canvas."""
+    if model.active_look == "tide":
+        paint_tide(canvas, model, now)
+        return
+    p = QPainter(canvas)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.fillRect(canvas.rect(), QColor(8, 6, 10))
+    cw, ch = canvas.width(), canvas.height()
+    short = min(cw, ch)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+    for orb in model.orbs.values():
+        r = orb.size * short * model.breath(orb) * 1.6
+        if r < 2 or orb.alpha < 0.01:
+            continue
+        cx, cy = orb.x * cw, orb.y * ch
+        red, green, blue = orb.colour
+        fade = orb.alpha * orb.dim
+        grad = QRadialGradient(cx, cy, r)
+        grad.setColorAt(0.0, QColor(red, green, blue, int(220 * fade)))
+        grad.setColorAt(0.45, QColor(red, green, blue, int(105 * fade)))
+        grad.setColorAt(1.0, QColor(red, green, blue, 0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(grad))
+        p.drawEllipse(int(cx - r), int(cy - r), int(2 * r), int(2 * r))
+    draw_prims(p, model.prims, short, cw, ch)
+    for ring in model.rings:
+        age = (now - ring.born) / 8.0
+        r = (0.1 + 0.8 * age) * short
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(220, 180, 130, int(70 * (1.0 - age))), 3))
+        p.drawEllipse(int(ring.x * cw - r), int(ring.y * ch - r), int(2 * r), int(2 * r))
+    p.end()
+
+
+BG = QColor(6, 5, 9)
+
+
+def paint_tide(canvas, model, now: float) -> None:
+    """The Living tide. Threads leave soft trails by drawing only their newest step onto a picture
+    that is slowly faded; the other layers are drawn fresh over a copy each frame."""
+    tide = model.tide
+    cw, ch = canvas.width(), canvas.height()
+    trail = getattr(model, "_trail", None)
+    if trail is None or trail.size() != canvas.size():
+        trail = model._trail = QImage(canvas.size(), QImage.Format.Format_RGB32)
+        trail.fill(BG)
+    t = QPainter(trail)
+    t.setRenderHint(QPainter.RenderHint.Antialiasing)
+    t.fillRect(trail.rect(), QColor(6, 5, 9, int(14 - 7 * tide.persistence)))      # fades; recording makes trails last
+    t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+    gain = tide.gain
+    swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse())   # breathes with Tempo
+    amber = (255, 205, 150)
+    pens = []                               # [place across the picture][how lit by SEDIMENT's layers: 0..3]
+    for i in range(32):
+        r, g, b = tide.palette(i / 31.0)
+        row = []
+        for lv in range(4):
+            k = 0.7 * lv / 3.0              # lit threads warm toward amber and shine a little more
+            row.append(QPen(QColor(int(r + (amber[0] - r) * k), int(g + (amber[1] - g) * k), int(b + (amber[2] - b) * k),
+                                   min(255, int((200 + 18 * lv) * swell))), 1.3 + 0.25 * lv))
+        pens.append(row)
+    inv = 31.99 / ASPECT
+    for th in tide.threads[:tide.count]:
+        t.setPen(pens[min(31, int(th.x * inv))][min(3, int(th.lit * 3.99))])     # colour follows where the thread is
+        t.drawLine(int(th.px * ch), int(th.py * ch), int(th.x * ch), int(th.y * ch))
+    t.end()
+
+    p = QPainter(canvas)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.drawImage(0, 0, trail)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+    p.setPen(Qt.PenStyle.NoPen)
+    # PRISM: its spectrum, lowest band on the left: a soft haze of the eight band colours behind the
+    # field and a row of small bars along the bottom, each as tall as that band is loud
+    if tide.have_prism:
+        from .tide import BAND_RGB
+        grad = QLinearGradient(0, 0, cw, 0)
+        for c, (r, g, b) in enumerate(BAND_RGB):
+            grad.setColorAt((c + 0.5) / 8.0, QColor(r, g, b, min(255, int(46 * gain * tide.band_shown[c]))))
+        grad.setColorAt(0.0, QColor(*BAND_RGB[0], min(255, int(46 * gain * tide.band_shown[0]))))
+        grad.setColorAt(1.0, QColor(*BAND_RGB[7], min(255, int(46 * gain * tide.band_shown[7]))))
+        p.fillRect(0, 0, cw, ch, QBrush(grad))
+        for c, (r, g, b) in enumerate(BAND_RGB):
+            lv = tide.band_shown[c]
+            h = 3 + 26 * lv
+            p.setBrush(QColor(r, g, b, min(255, int((60 + 120 * lv) * gain))))
+            p.drawRoundedRect(QRectF(cw * (c + 0.15) / 8, ch - 8 - h, cw * 0.7 / 8, h), 2.5, 2.5)
+    # SEDIMENT: each memory row is a slow warm current that meanders across the picture; the threads
+    # ride it (see Tide.step). A very soft wide stroke marks where it runs.
+    if tide.rib_alpha > 0.02 and tide.r_shown:
+        rows = len(tide.r_shown)
+        for r, row in enumerate(tide.r_shown):
+            if not row:
+                continue
+            mean = sum(row) / len(row)
+            a = min(255, int(22 * mean * tide.rib_alpha * gain))
+            if a < 2:
+                continue
+            pts = [QPointF(cw * i / 24, ch * tide.stream(r, rows, i / 24, tide.flow_t)[0]) for i in range(25)]
+            pen = QPen(QColor(255, 195, 140, a))
+            pen.setWidthF(ch * 0.1)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPolyline(pts)
+            p.setPen(Qt.PenStyle.NoPen)
+    # RESONANCE: dots on the nodal lines of the ringing modes
+    if tide.dots:
+        k = tide.res_amount
+        for x, y, v in tide.dots:
+            r, g, b = tide.palette(x / ASPECT)
+            p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(115 * v * k * gain))))
+            rad = 1.0 + 2.2 * v
+            p.drawEllipse(QPointF(x * ch, y * ch), rad, rad)
+    # ORBITAL: a faint glow where each well sits, so you can see what bends the flow
+    for x, y, st in tide.wells:
+        g = QRadialGradient(x * ch, y * ch, 34 * st + 8)
+        g.setColorAt(0, QColor(150, 215, 235, min(255, int(110 * min(1.0, st) * gain))))
+        g.setColorAt(1, QColor(150, 215, 235, 0))
+        p.setBrush(QBrush(g))
+        p.drawEllipse(QPointF(x * ch, y * ch), 34 * st + 8, 34 * st + 8)
+    # MYCELIUM: the spores and filaments, as in the characters look (Roy likes it)
+    draw_prims(p, tide.myc_prims(), min(cw, ch), cw, ch, gain)
+    p.end()
+
+
+def clamp01(v: float) -> float:
+    return 0.0 if v < 0.0 else 1.0 if v > 1.0 else v

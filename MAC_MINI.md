@@ -127,6 +127,9 @@ on the mini's screen**; Screen Sharing shows it. Tests that need audio work the 
 The first time BIOME uses the audio input, macOS asks on the mini's screen whether
 Terminal may use the microphone: click **OK** (via Screen Sharing).
 
+## Visualiser (experiment, 0.10.41a1)
+An optional picture for the HDMI screen, separate from BIOME (ARCHITECTURE.md AD-55). BIOME must be running with the phone page on. From the System page or the iPad page: tap Show visuals / Stop visuals (0.10.41a1). Or from the MacBook: `macmini.sh visuals [--fullscreen] [--screen N]` opens it on the mini's screen, `macmini.sh visuals-stop` ends it (also Esc or Q in the picture). It reads the access code from BIOME's settings on the mini. It quits itself if BIOME's DSP stays above 60% for 5 s. Not auto-started. Log: ~/BIOME/logs/visuals.log.
+
 ## Audio devices on the mini (measured 2026-12-03)
 
 **Do not use HDMI audio.** The mini's default output is the monitor's HDMI audio. With it,
