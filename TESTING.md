@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.66a1: heavy run with the gentler cap (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.66a1. [ ]
+1. Show visuals, Look: Tide. Five instruments, PRISM Freeze on all eight bands, the fast Reverb send and Delay feedback sweeps, 5 scene recalls, about 15 minutes. [ ]
+2. Run `~/Biome-vis/deploy/macmini/macmini.sh diagnostics` and keep the Last 15 min line and any peaks over 100%. [ ]
+3. Run `ssh biome-mini 'tail -20 "$HOME/Library/Application Support/BIOME/visuals.log"'`. Frame spacing should not go beyond 67 ms (15 fps); "frame cap" lines should be fewer than before. [ ]
+4. If it still peaks over 100%, repeat on Look: Light and compare. [ ]
+
 ## 0.10.65a1: lighter visualiser (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.65a1. [ ]
 1. Show visuals with Look: Tide. Does it look much as before, a little softer? [ ]

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.66a1: gentler CPU self-cap (not tested on the mini)
+Roy's 0.10.65a1 log: the cap cut the visualiser from 80-87% to 24-51% of one core with no peaks over 100%, but it stacked with the picture's own self-throttle (cap 10 x scale 0.5 = about 5 fps) and stepped down on two readings of 51%.
+- The frame cap and the self-throttle no longer multiply: the picture uses the lower of the two.
+- Steps down only after two windows in a row above 55%, then waits one window to see the effect.
+- The lowest frame cap is 15 (was 10).
+
 ## 0.10.65a1: lighter visualiser: CPU self-cap, 640x360 picture, Light look (not tested on the mini)
 Roy's mini log (0.10.64a1): the visualiser used 80 to 87% of one core and still only reached about 15 frames a second. Roy chose to build all three lighter settings, and said the picture and sound were running well, so the Tide's look is kept.
 - Self-cap: every 10 s the visualiser measures its own CPU. Above 50% of one core it steps its frame cap down 30, 20, 15, 10. It steps back up only after a minute where the higher rate would still be under 40%. visuals.log says when it steps, and the minute line now ends "look X, frame cap N".
