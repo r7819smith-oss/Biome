@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.65a1: lighter visualiser (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.65a1. [ ]
+1. Show visuals with Look: Tide. Does it look much as before, a little softer? [ ]
+2. Wait 2 minutes with all five instruments. In visuals.log, find "frame cap" lines and the minute "cpu ... of one core" figure (it should settle below about 50%). [ ]
+3. Tap Look until it says Light. Does it still feel like the same picture, calmer and a little plainer? Is the frame rate smoother? [ ]
+4. Run the 15 minute scene sequence with Light, then `~/Biome-vis/deploy/macmini/macmini.sh diagnostics` and compare the Last 15 min with the earlier run. [ ]
+
 ## 0.10.64a1: is the visualiser adding to DSP peaks? (A/B, not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.64a1. [ ]
 Use the same five scenes, the same PRISM Freeze on all eight bands and the same Reverb send and Delay feedback sweeps each time, 15 minutes each.

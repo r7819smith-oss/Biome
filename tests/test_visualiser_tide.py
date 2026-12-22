@@ -512,6 +512,30 @@ class BiomeSide(unittest.TestCase):
             self.assertIn(k, VISUAL_KEYS)
 
 
+class LightLook(unittest.TestCase):
+    def test_light_is_the_tide_drawn_cheaply(self):
+        from biome.visualiser.model import Model
+        m = Model()
+        m.look = "light"
+        self.assertTrue(m.light)
+        self.assertEqual(m.active_look, "tide")
+        m.look = "tide"
+        self.assertFalse(m.light)
+        self.assertEqual(VisualiserLauncher().look, "light")      # the default on the mini
+        self.assertEqual(VisualiserLauncher(look="nonsense").look, "light")
+
+    def test_light_and_full_both_paint(self):
+        from PySide6.QtGui import QImage
+        from biome.visualiser.render import paint
+        from biome.visualiser.model import Model
+        for look in ("light", "tide"):
+            m = Model()
+            m.look = look
+            img = QImage(640, 360, QImage.Format.Format_RGB32)
+            m.step(1.0)
+            paint(img, m, 1.0)
+
+
 class LookButton(unittest.TestCase):
     def test_system_page_look_button(self):
         from PySide6.QtWidgets import QApplication
@@ -526,6 +550,8 @@ class LookButton(unittest.TestCase):
         page._look_tapped()
         self.assertEqual(page.look_button.text, "Visuals look: Characters")
         self.assertEqual(saved, [("look", "characters")])
+        page._look_tapped()
+        self.assertEqual(page.look_button.text, "Visuals look: Light")     # Characters, then round to Light
         bare = SystemPage(c)
         self.assertTrue(bare.look_button.isHidden() and bare.busy_button.isHidden() and bare.intensity_button.isHidden())
 

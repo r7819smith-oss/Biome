@@ -135,7 +135,7 @@ def paint_tide(canvas, model, now: float) -> None:
         for lv in range(4):
             k = 0.7 * lv / 3.0              # lit threads warm toward amber and shine a little more
             row.append(QPen(QColor(int(r + (amber[0] - r) * k), int(g + (amber[1] - g) * k), int(b + (amber[2] - b) * k),
-                                   min(255, int((200 + 18 * lv) * swell))), 1.8 + 0.3 * lv))
+                                   min(255, int((200 + 18 * lv) * swell))), (1.8 + 0.3 * lv) * ch / 540.0))
         pens.append(row)
     inv = 31.99 / ASPECT
     for th in tide.threads[:tide.live_count()]:
@@ -150,6 +150,7 @@ def paint_tide(canvas, model, now: float) -> None:
     p.setPen(Qt.PenStyle.NoPen)
     # PRISM: its spectrum, lowest band on the left: a soft haze of the eight band colours behind the
     # field and a row of small bars along the bottom, each as tall as that band is loud
+    light = model.light                    # the cheap look: no full-picture wash, no soft glows
     if tide.have_prism:
         from .tide import BAND_RGB
         # a whole-field wash of the band colours, then tall soft curtains of light that rise from the bottom,
@@ -159,7 +160,8 @@ def paint_tide(canvas, model, now: float) -> None:
             grad.setColorAt((c + 0.5) / 8.0, QColor(r, g, b, min(255, int(70 * gain * tide.band_shown[c]))))
         grad.setColorAt(0.0, QColor(*BAND_RGB[0], min(255, int(70 * gain * tide.band_shown[0]))))
         grad.setColorAt(1.0, QColor(*BAND_RGB[7], min(255, int(70 * gain * tide.band_shown[7]))))
-        p.fillRect(0, 0, cw, ch, QBrush(grad))
+        if not light:
+            p.fillRect(0, 0, cw, ch, QBrush(grad))
         for c, (r, g, b) in enumerate(BAND_RGB):
             lv = tide.band_shown[c]
             if lv < 0.03:
@@ -228,7 +230,7 @@ def paint_tide(canvas, model, now: float) -> None:
                     p.drawEllipse(QPointF(xc + math.sin(ph * 1.3) * cw * 0.06, ch * (0.9 - 0.7 * lv * ((ph * 0.37) % 1.0))), 3.2, 3.2)
     # SEDIMENT: each memory row is a slow warm current that meanders across the picture; the threads
     # ride it (see Tide.step). A very soft wide stroke marks where it runs.
-    if tide.rib_alpha > 0.02 and tide.r_shown:
+    if tide.rib_alpha > 0.02 and tide.r_shown and not light:
         rows = len(tide.r_shown)
         for r, row in enumerate(tide.r_shown):
             if not row:
@@ -249,7 +251,7 @@ def paint_tide(canvas, model, now: float) -> None:
     # MYCELIUM: each organism sends slow blooms of its own colour that grow towards the whole picture while they
     # fade to almost nothing (about 16 bars of Tempo each)
     pm = tide.pres["mycelium"]
-    if tide.blooms and pm > 0.02:
+    if tide.blooms and pm > 0.02 and not light:
         p.setPen(Qt.PenStyle.NoPen)
         for oid, bx, by, rgb in tide.blooms:
             phase, size, op_ = tide.bloom_state(oid)
@@ -275,11 +277,16 @@ def paint_tide(canvas, model, now: float) -> None:
     # ORBITAL: a faint glow where each well sits, so you can see what bends the flow
     for x, y, st in tide.wells:
         wr, wg, wb = tide.spectrum(x / ASPECT, (150, 215, 235))
-        g = QRadialGradient(x * ch, y * ch, 34 * st + 8)
+        wrad = (34 * st + 8) * ch / 540.0
+        if light:                                   # a flat, faint disc instead of a soft glow
+            p.setBrush(QColor(wr, wg, wb, min(255, int(45 * min(1.0, st) * gain))))
+            p.drawEllipse(QPointF(x * ch, y * ch), wrad * 0.6, wrad * 0.6)
+            continue
+        g = QRadialGradient(x * ch, y * ch, wrad)
         g.setColorAt(0, QColor(wr, wg, wb, min(255, int(110 * min(1.0, st) * gain))))
         g.setColorAt(1, QColor(wr, wg, wb, 0))
         p.setBrush(QBrush(g))
-        p.drawEllipse(QPointF(x * ch, y * ch), 34 * st + 8, 34 * st + 8)
+        p.drawEllipse(QPointF(x * ch, y * ch), wrad, wrad)
     # MYCELIUM: the spores and filaments, as in the characters look (Roy likes it)
     draw_prims(p, tide.myc_prims(), min(cw, ch), cw, ch, gain, tide.spectrum if tide.have_prism else None)
     p.end()

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.65a1: lighter visualiser: CPU self-cap, 640x360 picture, Light look (not tested on the mini)
+Roy's mini log (0.10.64a1): the visualiser used 80 to 87% of one core and still only reached about 15 frames a second. Roy chose to build all three lighter settings, and said the picture and sound were running well, so the Tide's look is kept.
+- Self-cap: every 10 s the visualiser measures its own CPU. Above 50% of one core it steps its frame cap down 30, 20, 15, 10. It steps back up only after a minute where the higher rate would still be under 40%. visuals.log says when it steps, and the minute line now ends "look X, frame cap N".
+- The picture is drawn at 640x360 (was 960x540) and scaled to the screen. Thread widths and orbital glows scale with it, so the look stays the same shape.
+- Light look (Look button now cycles Light, Tide, Characters; web page too): the Tide with 250 threads at most, 20 frames a second at most, and no full-picture PRISM wash, no SEDIMENT wide strokes, no MYCELIUM blooms, and ORBITAL wells as flat faint discs. It is the default for new settings. Roy's saved look is untouched, so he stays on Tide until he taps Look.
+- Idle picture, fades and tempo are unchanged.
+
 ## 0.10.64a1: the visualiser logs its own CPU use (not tested on the mini; includes 0.10.63a1)
 Roy's 1 h 6 min diagnostics of 0.10.63a1: 4 DSP peaks over 100% (worst 110%; 10 readings over), highest average 48%, 7 scene recalls, all with five instruments and PRISM, 47 to 66 synths. Peaks followed PRISM Freeze on all eight bands, a scene recall and fast Reverb send and Delay feedback sweeps.
 - Assessment (see the thread): this alone cannot show the visualiser is to blame. Same-shaped peaks (five instruments, PRISM in front, all eight bands on Freeze, 101 to 112%) were recorded in 0.10.2a1, before any visualiser existed, and led to the Freeze cap in `prism.py`. Three of the four peaks happened at an average DSP of 33 to 40%, below the visualiser's 45% back-off, and the other at 48%.

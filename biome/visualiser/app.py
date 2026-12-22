@@ -17,8 +17,12 @@ from .guard import Guard
 from .model import Model
 
 FPS = 30
+LIGHT_FPS = 20              # the Light look never asks for more
+CPU_CAP = 0.50              # of one core, averaged over CPU_WINDOW_S: above it the frame rate steps down
+CPU_WINDOW_S = 10.0
+FPS_STEPS = (30, 20, 15, 10)
 CALM_FPS = 10               # while a scene change is being made (the heavy moment for the sound)
-CANVAS = (960, 540)         # drawn here, then scaled to the window: cost does not grow with the screen
+CANVAS = (640, 360)         # 0.10.65a1 (was 960x540: the Late 2014 mini could not keep up); drawn here, then scaled to the window: cost does not grow with the screen
 PIDFILE = Path(os.environ.get("BIOME_HOME", Path.home() / "BIOME")) / "run" / "visuals.pid"
 
 
@@ -147,6 +151,28 @@ def main(argv=None) -> int:
     timer.setTimerType(Qt.TimerType.PreciseTimer)      # steady frame spacing: motion looks even
     interval = {"ms": 0}
 
+    gov = {"step": 0, "t": time.monotonic(), "cpu": time.process_time(), "below": 0.0}
+
+    def govern(now: float) -> None:
+        """Keep the visualiser's own CPU under CPU_CAP of one core by stepping the frame rate down; step back up
+        only if that would still be comfortably under the cap (the cost scales with the frame rate)."""
+        if now - gov["t"] < CPU_WINDOW_S:
+            return
+        used = (time.process_time() - gov["cpu"]) / (now - gov["t"])
+        gov.update(t=now, cpu=time.process_time())
+        if used > CPU_CAP and gov["step"] < len(FPS_STEPS) - 1:
+            gov["step"] += 1
+            gov["below"] = 0.0
+            print(f"Visualiser using {used * 100:.0f}% of a core: frame cap now {FPS_STEPS[gov['step']]}", flush=True)
+        elif gov["step"] > 0 and used * FPS_STEPS[gov["step"] - 1] / FPS_STEPS[gov["step"]] < 0.8 * CPU_CAP:
+            gov["below"] += CPU_WINDOW_S
+            if gov["below"] >= 60.0:
+                gov["step"] -= 1
+                gov["below"] = 0.0
+                print(f"Visualiser CPU is low: frame cap now {FPS_STEPS[gov['step']]}", flush=True)
+        else:
+            gov["below"] = 0.0
+
     stats = {"last": None, "gaps": [], "ms": [], "report": time.monotonic(), "cpu": time.process_time()}
 
     def frame():
@@ -157,11 +183,12 @@ def main(argv=None) -> int:
         if now - stats["report"] > 60.0 and stats["gaps"]:         # one line a minute in visuals.log: is it even?
             gaps, ms = sorted(stats["gaps"]), sorted(stats["ms"] or [0.0])
             print("frames %d: spacing median %.0f ms, p95 %.0f ms, max %.0f ms; draw median %.1f ms, p95 %.1f ms; "
-                  "threads %d, fps scale %.2f, BIOME DSP %s, cpu %.0f%% of one core" % (
+                  "threads %d, fps scale %.2f, BIOME DSP %s, cpu %.0f%% of one core, look %s, frame cap %d" % (
                       len(gaps), gaps[len(gaps) // 2], gaps[int(len(gaps) * .95)], gaps[-1],
                       ms[len(ms) // 2], ms[int(len(ms) * .95)], model.tide.live_count(),
                       model.tide.fps_scale, "shed" if model.tide.dsp_shed else "ok",
-                      100.0 * (time.process_time() - stats["cpu"]) / max(1e-3, now - stats["report"])), flush=True)
+                      100.0 * (time.process_time() - stats["cpu"]) / max(1e-3, now - stats["report"]),
+                      "light" if model.light else model.active_look, FPS_STEPS[gov["step"]]), flush=True)
             stats.update(gaps=[], ms=[], report=now, cpu=time.process_time())
         got = box["state"]
         if got is not None:
@@ -179,7 +206,9 @@ def main(argv=None) -> int:
             app.quit()
             return
         slow = model.tide.fps_scale * (0.67 if model.tide.dsp_shed else 1.0) if model.active_look == "tide" else 1.0     # the tide sheds frames if it struggles
-        want = int(1000 / (CALM_FPS if guard.calm(now) else max(1.0, min(60, args.fps) * slow)))
+        govern(now)
+        cap = min(60, args.fps, FPS_STEPS[gov["step"]], LIGHT_FPS if model.light else 60)
+        want = int(1000 / (CALM_FPS if guard.calm(now) else max(1.0, cap * slow)))
         if want != interval["ms"]:
             interval["ms"] = want
             timer.setInterval(want)
