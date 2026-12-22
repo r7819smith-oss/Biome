@@ -346,23 +346,26 @@ class TideJobs(unittest.TestCase):
         t.feed(now, quiet, 0.0)
         self.assertEqual(t.bodies, {})                               # gone once faded
 
-    def test_when_everything_goes_silent_the_picture_dims_and_stills(self):
+    def test_when_everything_goes_silent_the_picture_dims_and_slows_but_stays_ready(self):
+        from biome.visualiser.tide import IDLE_LIFE, IDLE_SPEED
         t = Tide()
         t.feed(0.0, mix(), 0.0)
         now = run(t, 8.0)
         t.feed(now, {}, 0.0)                                         # everything stops
-        speeds = []
-        for k in range(8):
+        fades = []
+        for k in range(9):
             now = run(t, 1.0, start=now, settle=False)
-            speeds.append((t.fade(), sum(abs(x.vx) for x in t.threads[:t.count])))
-        self.assertGreater(speeds[0][0], 0.6)                        # not sudden
-        self.assertLess(speeds[-1][0], 0.05)                         # dark in the end
-        self.assertTrue(all(a[0] >= b[0] - 1e-9 for a, b in zip(speeds, speeds[1:])))   # only ever falls
+            fades.append(t.fade())
+        self.assertGreater(fades[0], 0.6)                            # not sudden
+        self.assertAlmostEqual(fades[-1], IDLE_LIFE, delta=0.04)     # a faint picture stays
+        self.assertTrue(all(a >= b - 1e-9 for a, b in zip(fades, fades[1:])))   # only ever falls
+        self.assertGreater(IDLE_LIFE, 0.1)
         before = [(x.x, x.y) for x in t.threads[:t.count]]
         run(t, 1.0, start=now, settle=False)
         after = [(x.x, x.y) for x in t.threads[:t.count]]
         moves = sorted(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in zip(before, after))
-        self.assertLess(moves[len(moves) // 2], 0.002)      # (a thread that grows old still moves to a new place, unseen)                                 # and it stands still
+        self.assertGreater(moves[len(moves) // 2], 0.0003)          # still drifting
+        self.assertLess(moves[len(moves) // 2], 0.02 + 0.2 * IDLE_SPEED)   # but slowly
 
     def test_busy_and_intensity_settings(self):
         t = Tide()

@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.62a1: faint idle picture (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.62a1. [ ]
+Stop everything with the Tide look showing. Pass: over about 5 to 6 seconds the picture dims to a faint, slowly drifting field, and does not go black; starting an instrument fades it in from there. Tell me if it is too faint or too lively. [ ]
+
 ## 0.10.61a1: gradual fades (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.61a1. [ ]
 1. With the five scenes you built (nothing, then one more instrument each time up to all five), recall them in order with the Tide look. Pass: each added instrument fades in over about 5 seconds, with no sudden change. [ ]

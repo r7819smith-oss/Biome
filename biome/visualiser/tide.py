@@ -31,7 +31,8 @@ MIN_THREADS = 150
 BUSY_COUNTS = {"low": 250, "normal": 600, "high": 900}              # Roy: a setting for how busy it is
 PLAYERS = ("orbital", "resonance", "mycelium", "sediment", "prism")
 FADE_TAU = 1.7                  # seconds: about 5 s for a change to be 95% done (Roy: 4 to 6 s)
-IDLE_LIFE = 0.0                 # how much of the picture stays when nothing plays (0: fades to black and stillness)
+IDLE_LIFE = 0.30                # how bright the picture stays when nothing plays (Roy: faint, not dark)
+IDLE_SPEED = 0.15               # and how fast it keeps moving: slow, ready for new movement
 INTENSITY_GAIN = {"soft": 0.75, "normal": 1.15, "strong": 1.5}       # ... and how intense (brightness)
 BAND_RGB = ((150, 70, 215), (85, 100, 235), (60, 170, 235), (55, 210, 170),
             (160, 220, 70), (240, 195, 60), (240, 125, 70), (245, 150, 195))
@@ -441,7 +442,7 @@ class Tide:
         nrows = len(rows)
         heads = self.playheads
         eros = self.erosion
-        sl = IDLE_LIFE + (1.0 - IDLE_LIFE) * self.life
+        sl = IDLE_SPEED + (1.0 - IDLE_SPEED) * self.life
         rnd = self.rnd.random
         for th in self.threads[:self.live_count()]:
             ax = 0.00016 * math.sin(6.28 * th.y * 1.3 + self.flow_t * 0.15)             # the slow general current

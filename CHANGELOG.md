@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.62a1: a faint, slow idle picture when nothing plays (not tested on the mini; includes 0.10.61a1)
+Roy: not completely dark when nothing plays; keep a faint, slow idle image ready for new movement.
+- When the last instrument fades out, the picture now settles to about 30% brightness (`IDLE_LIFE`) and drifts at about 15% of its normal speed (`IDLE_SPEED`) instead of going dark and still. The first instrument fades in from that idle picture. Both are constants at the top of tide.py.
+- Preview (full picture, then 17 seconds after everything stopped): /mnt/project-files/visualiser/v2-demo/tide-idle-before-after.png.
+- Tests: the fade settles at the idle level and keeps drifting slowly.
+
 ## 0.10.61a1: instruments fade in and out slowly; silence dims and stills the picture (not tested on the mini; includes 0.10.60a1)
 Roy: when instruments are added, changed or removed the visuals should fade gradually (4 to 6 seconds) instead of stepping; when everything goes silent, what remains should fade and its movement slow to nothing.
 - Each instrument now has its own fade (`FADE_TAU` 1.7 s: about 95% of the way in 5 s, in or out). While an instrument is leaving, its last picture is kept and fades; ORBITAL's wells weaken and slow to a stop, RESONANCE's waves and dots fade, MYCELIUM fades through its own presence, SEDIMENT's currents fade, and PRISM's colours cross-fade to the plain warm colours (its tint, mounds and lift fade). An arriving instrument fades in the same way.
