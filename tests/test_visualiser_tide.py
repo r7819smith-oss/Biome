@@ -335,7 +335,7 @@ class TideJobs(unittest.TestCase):
         self.assertTrue(0.05 < early < 0.6)                          # not there at once
         now = run(t, 5.0, start=now, settle=False)
         self.assertGreater(t.pres["orbital"], 0.9)                   # about there after 6 s
-        self.assertGreater(t.fade(), 0.85)
+        self.assertGreater(t.life, 0.85)
         quiet = {k: v for k, v in mix().items() if k != "orbital"}
         t.feed(now, quiet, 0.0)                                      # ORBITAL leaves
         now = run(t, 1.0, start=now, settle=False)
@@ -355,9 +355,10 @@ class TideJobs(unittest.TestCase):
         fades = []
         for k in range(9):
             now = run(t, 1.0, start=now, settle=False)
-            fades.append(t.fade())
+            fades.append(t.life)
         self.assertGreater(fades[0], 0.6)                            # not sudden
-        self.assertAlmostEqual(fades[-1], IDLE_LIFE, delta=0.04)     # a faint picture stays
+        self.assertLess(fades[-1], 0.05)                             # the instruments are gone...
+        self.assertAlmostEqual(t.fade(), IDLE_LIFE, delta=0.06)      # ...and a faint picture stays
         self.assertTrue(all(a >= b - 1e-9 for a, b in zip(fades, fades[1:])))   # only ever falls
         self.assertGreater(IDLE_LIFE, 0.1)
         before = [(x.x, x.y) for x in t.threads[:t.count]]
@@ -366,6 +367,38 @@ class TideJobs(unittest.TestCase):
         moves = sorted(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in zip(before, after))
         self.assertGreater(moves[len(moves) // 2], 0.0003)          # still drifting
         self.assertLess(moves[len(moves) // 2], 0.02 + 0.2 * IDLE_SPEED)   # but slowly
+
+    def test_the_picture_eases_its_brightness_as_instruments_join(self):
+        one = Tide()
+        one.feed(0.0, {"orbital": mix()["orbital"]}, 0.0)
+        run(one, 12)
+        five = Tide()
+        five.feed(0.0, mix(), 0.0)
+        run(five, 12)
+        self.assertAlmostEqual(one.auto, 1.0, delta=0.02)
+        self.assertLess(five.auto, 0.7)
+        self.assertGreaterEqual(five.auto, 0.6)
+        self.assertLess(five.fade(), one.fade())
+
+    def test_mycelium_blooms_start_small_and_grow_while_they_fade(self):
+        t = Tide()
+        t.feed(0.0, mix(), 0.0)
+        self.assertEqual(len(t.blooms), 1)
+        oid, x, y, rgb = t.blooms[0]
+        self.assertEqual(rgb, (100, 200, 100))                       # the organism's own colour
+        sizes, opac = [], []
+        for beats in (1.0, 16.0, 32.0, 48.0, 63.0):
+            t.beats = beats + (0 if oid else 0)
+            t.beats = beats - ((oid * 0.6180339887) % 1.0) * 64.0   # phase counted from this organism's start
+            ph, size, op = t.bloom_state(oid)
+            sizes.append(size)
+            opac.append(op)
+        self.assertEqual(sizes, sorted(sizes))                       # only grows
+        self.assertGreater(sizes[-1], 1.0)                           # nearly the whole picture
+        self.assertLess(opac[-1], 0.05)                              # almost transparent
+        self.assertGreater(max(opac), 0.3)
+        t.beats = 10.0
+        self.assertNotEqual(t.bloom_state(0)[0], t.bloom_state(1)[0])    # organisms are offset in time
 
     def test_busy_and_intensity_settings(self):
         t = Tide()

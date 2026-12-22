@@ -78,6 +78,30 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertIn("2 DSP readings", text)
         self.assertIn("highest average 41%, highest peak 88%", text)
 
+    def test_the_report_looks_back_over_recent_minutes(self):
+        import time
+        d = Diagnostics()
+        d.began = time.monotonic() - 40 * 60                 # running for 40 minutes
+        base = time.monotonic()
+        for minutes_ago, avg, peak in ((35, 70, 99), (20, 50, 95), (12, 30, 40), (8, 40, 60), (2, 25, 35), (1, 20, 30)):
+            d._window.append((base - minutes_ago * 60, avg, peak))
+        d._recall_times.extend([base - 20 * 60, base - 8 * 60, base - 60])
+        lines = d.window_lines(base)
+        five = next(l for l in lines if l.startswith("Last 5 min"))
+        fifteen = next(l for l in lines if l.startswith("Last 15 min"))
+        thirty = next(l for l in lines if l.startswith("Last 30 min"))
+        self.assertIn("highest average 25%", five)
+        self.assertIn("scene recalls 1", five)
+        self.assertIn("highest average 40%", fifteen)       # 12, 8, 2 and 1 minutes ago
+        self.assertIn("highest peak 60%", fifteen)
+        self.assertIn("scene recalls 2", fifteen)
+        self.assertIn("highest average 50%", thirty)
+        self.assertIn("scene recalls 3", thirty)
+        self.assertIn("Last 15 min", d.report())
+        fresh = Diagnostics()
+        self.assertEqual(len(fresh.window_lines()), 1)       # only the 5 minute line on a new run
+        self.assertIn("no DSP readings", fresh.window_lines()[0])
+
     def test_an_unwritable_report_never_raises(self):
         d = Diagnostics(Path("/proc/nonexistent/x/diagnostics.txt"))
         d.error(caught(), "")

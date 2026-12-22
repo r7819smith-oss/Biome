@@ -30,6 +30,8 @@ MAX_THREADS = 900               # the most ever made; "high" busyness uses them 
 MIN_THREADS = 150
 BUSY_COUNTS = {"low": 250, "normal": 600, "high": 900}              # Roy: a setting for how busy it is
 PLAYERS = ("orbital", "resonance", "mycelium", "sediment", "prism")
+BLOOMS_MAX = 8                  # MYCELIUM organisms that send blooms at once
+BLOOM_BEATS = 64.0              # one bloom takes 16 bars (64 beats) to grow and fade
 FADE_TAU = 1.7                  # seconds: about 5 s for a change to be 95% done (Roy: 4 to 6 s)
 IDLE_LIFE = 0.30                # how bright the picture stays when nothing plays (Roy: faint, not dark)
 IDLE_SPEED = 0.15               # and how fast it keeps moving: slow, ready for new movement
@@ -96,6 +98,8 @@ class Tide:
         self.want = {k: False for k in PLAYERS}
         self._ghost: dict = {}               # the last picture state of each instrument, kept while it fades out
         self.life = 0.0                      # 0..1: how much of anything is playing (everything fades and stills as it falls)
+        self.auto = 1.0                      # eases the brightness down as more instruments play (busy pictures wash to white)
+        self.blooms: list = []               # MYCELIUM organisms as (id, x, y, rgb): each sends slow growing blooms
         self.dsp_shed = False                # BIOME's DSP is busy: the picture does less
         self.band_peak = 0.06                # slowly falling loudest band, for auto-scaling
         self.frozen = False
@@ -137,6 +141,8 @@ class Tide:
             self.pres[k] = approach(self.pres[k], 1.0 if self.want[k] else 0.0, dt, FADE_TAU)
         self.life = approach(self.life, max(self.pres.values()), dt, 0.4)      # follows the loudest presence
         self.res_amount = self._res_raw * self.pres["resonance"]
+        crowd = max(0.0, sum(self.pres.values()) - 1.0)
+        self.auto = approach(self.auto, clamp(1.0 - 0.1 * crowd, 0.6, 1.0), dt, 2.0)
         self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
         self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
         self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
@@ -200,6 +206,14 @@ class Tide:
         self._feed_sediment(now, mix.get("sediment"))
         self._feed_prism(now, mix.get("prism"))
 
+    def bloom_state(self, oid: int) -> tuple:
+        """(phase 0..1, size in picture heights, opacity 0..1) of organism oid's current bloom. Starts small,
+        grows towards the whole picture while it fades to almost nothing; organisms are offset in time."""
+        phase = (self.beats / BLOOM_BEATS + (oid * 0.6180339887) % 1.0) % 1.0
+        size = 0.04 + 1.3 * phase ** 0.85
+        opacity = min(1.0, phase / 0.08) * (1.0 - phase) ** 1.6
+        return phase, size, opacity
+
     def settle(self) -> None:
         """Jump every fade to where it is heading (for tests and a first frame)."""
         for k in PLAYERS:
@@ -208,7 +222,7 @@ class Tide:
 
     def fade(self) -> float:
         """Overall brightness of the picture: it dims as instruments leave and is dark when nothing plays."""
-        return IDLE_LIFE + (1.0 - IDLE_LIFE) * self.life
+        return (IDLE_LIFE + (1.0 - IDLE_LIFE) * self.life) * self.auto
 
     def _feed_orbital(self, now, v):
         """Body positions arrive a few times a second; each body keeps a velocity so the well can glide
@@ -307,8 +321,18 @@ class Tide:
         self.myc.wanted = self.pres["mycelium"] if not self.want["mycelium"] else 1.0
         try:
             self.myc.feed(now, v)
+            pal = v.get("palette") or []
+            blooms = []
             for row in v.get("field", [])[:30]:
                 self.nodes.append(pad_to_world(float(row[2]) + 0.5, float(row[3]) + 0.5))
+                if len(blooms) < BLOOMS_MAX:
+                    try:
+                        rgb = tuple(int(c) for c in pal[int(row[1]) % len(pal)][1][:3])
+                    except (TypeError, ValueError, IndexError):
+                        rgb = (150, 215, 140)
+                    x, y = self.nodes[-1]
+                    blooms.append((int(row[0]), x, y, rgb))
+            self.blooms = blooms
         except (TypeError, ValueError, IndexError):
             pass
 

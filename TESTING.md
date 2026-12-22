@@ -1,5 +1,11 @@
 # TESTING
 
+## 0.10.63a1: brightness level, MYCELIUM blooms, diagnostics look-back (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.63a1. [ ]
+1. Build up to all five with PRISM. Pass: fewer near-white threads than before, colours still clear. [ ]
+2. Play MYCELIUM. Pass: slow faint blooms in the organisms' colours grow toward full screen while they fade; they do not flash. [ ]
+3. After about 15 minutes of use with scene recalls, run `~/Biome-vis/deploy/macmini/macmini.sh diagnostics`. Pass: lines "Last 5 min", "Last 15 min" (and 30 later) with highest average, highest peak and scene recalls. Send me those lines. [ ]
+
 ## 0.10.62a1: faint idle picture (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.62a1. [ ]
 Stop everything with the Tide look showing. Pass: over about 5 to 6 seconds the picture dims to a faint, slowly drifting field, and does not go black; starting an instrument fades it in from there. Tell me if it is too faint or too lively. [ ]

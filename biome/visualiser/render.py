@@ -246,6 +246,24 @@ def paint_tide(canvas, model, now: float) -> None:
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawPolyline(pts)
             p.setPen(Qt.PenStyle.NoPen)
+    # MYCELIUM: each organism sends slow blooms of its own colour that grow towards the whole picture while they
+    # fade to almost nothing (about 16 bars of Tempo each)
+    pm = tide.pres["mycelium"]
+    if tide.blooms and pm > 0.02:
+        p.setPen(Qt.PenStyle.NoPen)
+        for oid, bx, by, rgb in tide.blooms:
+            phase, size, op_ = tide.bloom_state(oid)
+            a = 120.0 * op_ * pm * gain
+            if a < 1.0:
+                continue
+            br, bg, bb = tide.spectrum(bx / ASPECT, rgb) if tide.have_prism else rgb
+            rad = size * ch
+            g = QRadialGradient(bx * ch, by * ch, rad)
+            g.setColorAt(0.0, QColor(br, bg, bb, int(min(255, a * 0.35))))
+            g.setColorAt(0.8, QColor(br, bg, bb, int(min(255, a * 0.8))))
+            g.setColorAt(1.0, QColor(br, bg, bb, 0))
+            p.setBrush(QBrush(g))
+            p.drawEllipse(QPointF(bx * ch, by * ch), rad, rad)
     # RESONANCE: dots on the nodal lines of the ringing modes
     if tide.dots:
         k = tide.res_amount

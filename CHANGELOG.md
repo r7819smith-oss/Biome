@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.63a1: automatic brightness level, MYCELIUM growing blooms, diagnostics for the last minutes (not tested on the mini; includes 0.10.62a1)
+Roy (after his 13 screenshots): all five plus PRISM is busy with many near-white threads; seeds could start small and grow into huge faint blooms; and "is there no way to look back at the log over the past 10-15 minutes".
+- **Automatic brightness:** the picture eases its brightness down as more instruments are present (about 10% per extra instrument, never below 60%), glidingly (about 2 s), so busy scenes stop washing to white while one or two instruments look as before.
+- **MYCELIUM blooms:** every MYCELIUM organism (up to 8) sends slow blooms of its own colour. A bloom starts small, grows towards the whole picture, and fades to almost transparent as it grows; each takes 16 bars of Tempo (64 beats) and organisms are offset so there is always one mid-growth. They fade with MYCELIUM, are tinted by PRISM's spectrum, follow the brightness level and are included in the DSP back-off.
+- **Diagnostics look-back:** `diagnostics.txt` now has a line for each of the last 5, 15, 30 and 60 minutes (the longer ones appear once BIOME has run half that long): highest average, typical (median) average, highest peak, readings over 100%, and scene recalls. The file is rewritten every 30 seconds. Command: `~/Biome-vis/deploy/macmini/macmini.sh diagnostics` (or `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`). Nothing like this existed before: `diagnostics` showed totals since the last restart, `perf` samples forward, and `logs` has no DSP readings.
+- Tests: window lines, brightness easing, bloom growth and fade (1324 tests pass). Preview: /mnt/project-files/visualiser/v2-demo/tide-mycelium-blooms.png.
+
 ## 0.10.62a1: a faint, slow idle picture when nothing plays (not tested on the mini; includes 0.10.61a1)
 Roy: not completely dark when nothing plays; keep a faint, slow idle image ready for new movement.
 - When the last instrument fades out, the picture now settles to about 30% brightness (`IDLE_LIFE`) and drifts at about 15% of its normal speed (`IDLE_SPEED`) instead of going dark and still. The first instrument fades in from that idle picture. Both are constants at the top of tide.py.
