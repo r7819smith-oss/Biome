@@ -11,7 +11,7 @@ from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
 from biome.visualiser.launcher import VisualiserLauncher
 from biome.visualiser.model import Model
-from biome.visualiser.tide import ASPECT, BUSY_COUNTS, MAX_THREADS, MIN_THREADS, Tide
+from biome.visualiser.tide import ASPECT, BUSY_COUNTS, INTENSITY_GAIN, MAX_THREADS, MIN_THREADS, Tide
 from biome.web.server import VISUAL_KEYS, WebRemote
 from test_gui import wait_for
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
@@ -258,16 +258,26 @@ class TideJobs(unittest.TestCase):
         self.assertNotEqual(left, right)                            # the colour depends on the place
         self.assertGreater(sum(abs(a - b) for a, b in zip(left, grey)), sum(abs(a - b) for a, b in zip(quiet, grey)))
 
+    def test_quiet_prism_still_shows_its_spectrum(self):
+        t = Tide()
+        t.feed(0.0, {"prism": {"prism": True, "bands": [[i, 0.03, 0.02] for i in range(8)]}}, 0.0)
+        run(t, 5)
+        self.assertGreaterEqual(min(t.band_shown), 0.3)             # a floor, so PRISM never looks switched off
+        t.feed(10.0, {"prism": {"prism": True, "bands": [[i, 0.03 if i else 0.04, 0.02] for i in range(8)]}}, 0.0)
+        t.band_levels[7] = 0.06
+        run(t, 90, start=10.0)
+        self.assertGreater(t.band_shown[7], 0.6)                    # scaled to its own loudest band
+
     def test_busy_and_intensity_settings(self):
         t = Tide()
-        self.assertEqual((t.cap, t.gain), (BUSY_COUNTS["normal"], 1.0))
+        self.assertEqual((t.cap, t.gain), (BUSY_COUNTS["normal"], INTENSITY_GAIN["normal"]))
         t.set_levels("high", "strong")
         self.assertEqual((t.cap, t.count), (BUSY_COUNTS["high"], BUSY_COUNTS["high"]))
-        self.assertGreater(t.gain, 1.0)
+        self.assertGreater(t.gain, INTENSITY_GAIN["normal"])
         self.assertLessEqual(t.cap, MAX_THREADS)
         t.set_levels("low", "soft")
         self.assertEqual(t.count, BUSY_COUNTS["low"])
-        self.assertLess(t.gain, 1.0)
+        self.assertLess(t.gain, INTENSITY_GAIN["normal"])
         t.set_levels("nonsense", "nonsense")              # an unknown word changes nothing
         self.assertEqual(t.cap, BUSY_COUNTS["low"])
         t.feed(0.0, mix(), 0.0)

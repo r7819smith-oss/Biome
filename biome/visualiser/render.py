@@ -106,7 +106,7 @@ def paint_tide(canvas, model, now: float) -> None:
         trail.fill(BG)
     t = QPainter(trail)
     t.setRenderHint(QPainter.RenderHint.Antialiasing)
-    t.fillRect(trail.rect(), QColor(6, 5, 9, int(14 - 7 * tide.persistence)))      # fades; recording makes trails last
+    t.fillRect(trail.rect(), QColor(6, 5, 9, int(10 - 5 * tide.persistence)))      # fades; recording makes trails last
     t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
     gain = tide.gain
     swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse())   # breathes with Tempo
@@ -118,7 +118,7 @@ def paint_tide(canvas, model, now: float) -> None:
         for lv in range(4):
             k = 0.7 * lv / 3.0              # lit threads warm toward amber and shine a little more
             row.append(QPen(QColor(int(r + (amber[0] - r) * k), int(g + (amber[1] - g) * k), int(b + (amber[2] - b) * k),
-                                   min(255, int((200 + 18 * lv) * swell))), 1.6 + 0.25 * lv))
+                                   min(255, int((200 + 18 * lv) * swell))), 1.8 + 0.3 * lv))
         pens.append(row)
     inv = 31.99 / ASPECT
     for th in tide.threads[:tide.count]:
@@ -153,8 +153,8 @@ def paint_tide(canvas, model, now: float) -> None:
             p.translate(xc, ch)
             p.scale(cw / 8.0 * 1.15, ch * (0.35 + 0.65 * lv))
             cg = QRadialGradient(0, 0, 1.0)
-            cg.setColorAt(0.0, QColor(r, g, b, min(255, int(125 * lv * gain))))
-            cg.setColorAt(0.55, QColor(r, g, b, min(255, int(55 * lv * gain))))
+            cg.setColorAt(0.0, QColor(r, g, b, min(255, int(130 * lv * gain))))
+            cg.setColorAt(0.55, QColor(r, g, b, min(255, int(60 * lv * gain))))
             cg.setColorAt(1.0, QColor(r, g, b, 0))
             p.setBrush(QBrush(cg))
             p.drawEllipse(QPointF(0, 0), 1.0, 1.0)

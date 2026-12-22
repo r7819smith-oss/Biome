@@ -1,5 +1,10 @@
 # TESTING
 
+## 0.10.57a1: brighter Tide, PRISM auto-scaled (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.57a1. [ ]
+1. Play ORBITAL, RESONANCE and PRISM again with the Tide look. Pass: the picture is clearly brighter, and PRISM's colour shows across the threads and blobs; changing a band changes the colour in that part of the picture. [ ]
+2. If it is too bright for the room, set Intensity to Soft; if the projector still looks dim, Strong. Tell me which feels right. [ ]
+
 ## 0.10.56a1: ORBITAL smoothness, PRISM tints everything, projector (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.56a1. [ ]
 1. Play ORBITAL (Tide look) with a few moving bodies. Pass: the swirls glide with no stepping. [ ]

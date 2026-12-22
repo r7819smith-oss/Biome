@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.10.57a1: brighter Tide, PRISM scaled to its own loudest band (not tested on the mini; on main 0.10.54a1, includes 0.10.56a1)
+Roy's photos of 0.10.56a1 (ORBITAL, RESONANCE and PRISM playing): the picture was very dark, threads thin, short and dim, and PRISM's colour was not visible at all.
+- **Cause (from the photos and the code):** everything PRISM adds scaled with raw band level, and real band levels are low, so with a normal source the colours, washes and tints stayed near zero. Base brightness was also low for a screen seen at a distance or a projector.
+- **PRISM auto-scaled:** band levels are now scaled to the loudest band of the last few seconds (it falls back slowly), with a floor, so even a quiet source shows its full spectrum and a playing PRISM never looks switched off. Louder bands still glow more and bring up more of their colour.
+- **Stronger PRISM:** tint of the other elements 35% to 80% (was 20% to 85%), whole-field wash and rising mounds of light stronger, threads brighter in quiet bands.
+- **Brighter overall (projector):** the Intensity setting's Normal is 1.15 (was 1.0), Soft 0.75, Strong 1.5; threads 1.8 px and longer-lasting trails. Palette unchanged. Soft is there if it is now too bright for a dark room.
+- Cloud preview with a very quiet PRISM: /mnt/project-files/visualiser/v2-demo/tide-prism-quiet-source.png. Tests: a quiet PRISM still shows (floor), and scales to its loudest band. Not judged on the mini or a projector.
+
 ## 0.10.56a1: smoother ORBITAL, PRISM rethought, projector check (not tested on the mini; on main 0.10.54a1, includes 0.10.55a1)
 Roy: PRISM still not obviously doing much, ORBITAL still a bit jerky, and the picture will probably be on a projector.
 - **ORBITAL, what was wrong:** the wells only moved when a new position arrived (8 a second) and estimated their speed from the gaps between samples, which jitter. BIOME now also sends each body's true velocity (`body_v` in the visual state, read only, separate from `bodies` so nothing that reads `bodies` changes). Each well moves by that real velocity every frame and is nudged gently (0.3 s) toward the latest position, so it never waits for a sample. Also: the frame timer is now a precise timer (even spacing instead of coarse), and the picture is scaled up with smoothing (it was pixel-stepped when scaled). The visualiser logs one line a minute to visuals.log with frame spacing (median, 95th percentile, max), draw time, threads and frame-rate scale, so a stutter on the mini can be measured rather than guessed.

@@ -29,7 +29,7 @@ SQ = 0.92                       # the instruments' 8x8 space, as a square of thi
 MAX_THREADS = 900               # the most ever made; "high" busyness uses them all
 MIN_THREADS = 150
 BUSY_COUNTS = {"low": 250, "normal": 600, "high": 900}              # Roy: a setting for how busy it is
-INTENSITY_GAIN = {"soft": 0.6, "normal": 1.0, "strong": 1.45}       # ... and how intense (brightness)
+INTENSITY_GAIN = {"soft": 0.75, "normal": 1.15, "strong": 1.5}       # ... and how intense (brightness)
 BAND_RGB = ((150, 70, 215), (85, 100, 235), (60, 170, 235), (55, 210, 170),
             (160, 220, 70), (240, 195, 60), (240, 125, 70), (245, 150, 195))
 WARM_RGB = ((235, 170, 110), (225, 130, 120), (200, 120, 170), (150, 130, 210))     # no PRISM: a quiet warm sweep
@@ -63,7 +63,7 @@ class Tide:
         self.rnd = random.Random(seed)
         self.cap = BUSY_COUNTS["normal"]        # how many threads the busyness setting allows
         self.count = self.cap
-        self.gain = 1.0                      # the intensity setting: a brightness factor
+        self.gain = INTENSITY_GAIN["normal"]                     # the intensity setting: a brightness factor
         self.threads = [Thread(self.rnd) for _ in range(MAX_THREADS)]
         self.myc = Mycelium()
         self.myc.zoom = 1.0
@@ -86,6 +86,7 @@ class Tide:
         self.band_levels = [0.0] * 8
         self.band_shown = [0.0] * 8          # eased copy used for drawing
         self.have_prism = False
+        self.band_peak = 0.06                # slowly falling loudest band, for auto-scaling
         self.frozen = False
         self.hue_phase = 0.0
         self.persistence = 0.0               # 0..1: longer trails while SEDIMENT listens
@@ -302,7 +303,7 @@ class Tide:
         f = x - i
         a, b = BAND_RGB[i], BAND_RGB[i + 1]
         lv = self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f
-        k = 0.2 + 0.65 * lv
+        k = 0.35 + 0.45 * lv
         return tuple(int(rgb[c] * (1 - k) + (a[c] + (b[c] - a[c]) * f) * k) for c in range(3))
 
     def palette(self, u: float) -> tuple:
@@ -318,7 +319,7 @@ class Tide:
             f = x - i
             a, b = BAND_RGB[i], BAND_RGB[i + 1]
             r, g, bl = (a[k] + (b[k] - a[k]) * f for k in range(3))
-            lv = 0.4 + 0.6 * (self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f)
+            lv = 0.65 + 0.35 * (self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f)
             return int(r * lv), int(g * lv), int(bl * lv)
         cols = WARM_RGB
         n = len(cols)
@@ -326,7 +327,7 @@ class Tide:
         i = int(x) % n
         f = x - int(x)
         a, b = cols[i], cols[(i + 1) % n]
-        return tuple(int((a[k] + (b[k] - a[k]) * f) * 0.8) for k in range(3))
+        return tuple(int((a[k] + (b[k] - a[k]) * f) * 1.0) for k in range(3))
 
     # Moving -----------------------------------------------------------------
 
@@ -337,7 +338,12 @@ class Tide:
         self.tick(now)
         if not self.have_prism:
             self.hue_phase = (self.hue_phase + dt * 0.012) % 1.0                # no PRISM: a quiet warm drift
-        self.band_shown = [approach(a, b, dt, 0.25) for a, b in zip(self.band_shown, self.band_levels)]
+        # PRISM is scaled to its own loudest band of the last few seconds (a quiet source still shows full
+        # colour), with a floor so that a PRISM that is playing always shows its spectrum
+        loud = max(self.band_levels)
+        self.band_peak = max(0.06, loud, self.band_peak - dt * 0.05 * self.band_peak)
+        want = [clamp(0.3 + 0.55 * b / self.band_peak) for b in self.band_levels]
+        self.band_shown = [approach(a, b, dt, 0.25) for a, b in zip(self.band_shown, want)]
         self._move_wells(now, dt)
         self.persistence = approach(self.persistence, 1.0 if self.recording else 0.0, dt, 1.5)
         self.waves = [w for w in self.waves if now - w.born < 5.0]
