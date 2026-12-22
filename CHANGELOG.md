@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.64a1: the visualiser logs its own CPU use (not tested on the mini; includes 0.10.63a1)
+Roy's 1 h 6 min diagnostics of 0.10.63a1: 4 DSP peaks over 100% (worst 110%; 10 readings over), highest average 48%, 7 scene recalls, all with five instruments and PRISM, 47 to 66 synths. Peaks followed PRISM Freeze on all eight bands, a scene recall and fast Reverb send and Delay feedback sweeps.
+- Assessment (see the thread): this alone cannot show the visualiser is to blame. Same-shaped peaks (five instruments, PRISM in front, all eight bands on Freeze, 101 to 112%) were recorded in 0.10.2a1, before any visualiser existed, and led to the Freeze cap in `prism.py`. Three of the four peaks happened at an average DSP of 33 to 40%, below the visualiser's 45% back-off, and the other at 48%.
+- To measure rather than guess, each minute's `frames ...` line in visuals.log now also says whether the back-off is active and how much CPU the visualiser itself used (percent of one core). Hold the same scene sequence with Show visuals off and on and compare `diagnostics`' Last 15 min lines.
+- No hard cap added: with no evidence the visualiser causes peaks, a cap would only make the picture worse.
+
 ## 0.10.63a1: automatic brightness level, MYCELIUM growing blooms, diagnostics for the last minutes (not tested on the mini; includes 0.10.62a1)
 Roy (after his 13 screenshots): all five plus PRISM is busy with many near-white threads; seeds could start small and grow into huge faint blooms; and "is there no way to look back at the log over the past 10-15 minutes".
 - **Automatic brightness:** the picture eases its brightness down as more instruments are present (about 10% per extra instrument, never below 60%), glidingly (about 2 s), so busy scenes stop washing to white while one or two instruments look as before.

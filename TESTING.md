@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.64a1: is the visualiser adding to DSP peaks? (A/B, not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.64a1. [ ]
+Use the same five scenes, the same PRISM Freeze on all eight bands and the same Reverb send and Delay feedback sweeps each time, 15 minutes each.
+A. Show visuals OFF (stop visuals first). At the end run `~/Biome-vis/deploy/macmini/macmini.sh diagnostics` and keep the "Last 15 min" line and any peaks. [ ]
+B. Show visuals ON, Tide look. At the end run the same command, and also `ssh biome-mini 'tail -20 "$HOME/Library/Application Support/BIOME/visuals.log"'` (visuals.log sits beside settings.json). Keep the "Last 15 min" line, the peaks, and the last `frames ...` lines. [ ]
+Compare the two: similar peaks with and without visuals means the sound engine is the limit; clearly more peaks with visuals means the visualiser adds to it. [ ]
+
 ## 0.10.63a1: brightness level, MYCELIUM blooms, diagnostics look-back (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.63a1. [ ]
 1. Build up to all five with PRISM. Pass: fewer near-white threads than before, colours still clear. [ ]
