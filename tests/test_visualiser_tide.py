@@ -274,6 +274,28 @@ class TideJobs(unittest.TestCase):
         run(t, 90, start=10.0)
         self.assertGreater(t.band_shown[7], 0.6)                    # scaled to its own loudest band
 
+    def test_each_prism_operation_has_its_own_signature(self):
+        def run_op(op, it=1.0):
+            t = Tide()
+            t.feed(0.0, {"prism": {"prism": True, "bands": [[i, 0.5, 0.5, False, False, 0, 0, op, it] for i in range(8)]}}, 0.0)
+            t.band_shown = [0.8] * 8
+            for k in range(120):
+                t.step(k / 30.0)
+            th = t.threads[:t.count]
+            return (sum(abs(x.vx) + abs(x.vy) for x in th) / len(th),
+                    sum(abs(x.vx) for x in th) / len(th), sum(abs(x.vy) for x in th) / len(th),
+                    sum(1 for x in th if x.y > 0.9) / len(th))
+        base = run_op(0)
+        freeze, stretch, pitch = run_op(1), run_op(2), run_op(3)
+        scatter, regen = run_op(6), run_op(7)
+        self.assertLess(freeze[0], base[0] * 0.5)                   # Freeze: held almost still
+        self.assertGreater(stretch[1], base[1] * 1.15)              # Stretch: quicker sideways streaks
+        self.assertGreater(abs(pitch[2] - base[2]), base[2] * 0.05)  # Pitch: a different, vertical motion
+        self.assertGreater(scatter[0], base[0] * 0.95)              # Scatter: not calmer
+        self.assertGreater(regen[3], base[3])                       # Regenerate: threads re-grow from the bottom
+        none = run_op(1, 0.0)                                       # not pressed: no effect
+        self.assertAlmostEqual(none[0], base[0], delta=base[0] * 0.15)
+
     def test_busy_and_intensity_settings(self):
         t = Tide()
         self.assertEqual((t.cap, t.gain), (BUSY_COUNTS["normal"], INTENSITY_GAIN["normal"]))

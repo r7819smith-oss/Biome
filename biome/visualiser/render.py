@@ -149,16 +149,37 @@ def paint_tide(canvas, model, now: float) -> None:
                 continue
             sway = math.sin(tide.flow_t * 0.35 + c * 1.3) * cw * 0.015
             xc = cw * (c + 0.5) / 8.0 + sway
+            op, am = tide.band_op[c], tide.band_it[c]
+            wide, tall, crisp, dy = 1.15, 0.35 + 0.65 * lv, 0.55, 0.0
+            if op == 1:                                             # Freeze: narrow, hard-edged crystal
+                wide, crisp = 0.8, 0.9
+            elif op == 2:                                           # Stretch: very wide and low
+                wide, tall = 1.15 + 0.9 * am, tall * (1.0 - 0.35 * am)
+            elif op == 3:                                           # Pitch: the mound rides up and down
+                dy = math.sin(tide.flow_t * 0.6 + c * 0.8) * ch * 0.12 * am
+            elif op == 4:                                           # Smear: a wide soft ghost beside it
+                wide = 1.15 + 0.5 * am
+            elif op == 5:                                           # Pulse: swells on every beat
+                tall *= 1.0 + 0.35 * am * tide.pulse()
+            elif op == 7:                                           # Regenerate: grows from the bottom, again and again
+                tall *= 0.4 + 0.6 * ((tide.beats / 4.0 + c * 0.125) % 1.0) ** 0.7 if am > 0.05 else 1.0
             p.save()                                                # a soft mound of light rising from the bottom
-            p.translate(xc, ch)
-            p.scale(cw / 8.0 * 1.15, ch * (0.35 + 0.65 * lv))
+            p.translate(xc, ch + dy)
+            p.scale(cw / 8.0 * wide, ch * tall)
             cg = QRadialGradient(0, 0, 1.0)
             cg.setColorAt(0.0, QColor(r, g, b, min(255, int(130 * lv * gain))))
-            cg.setColorAt(0.55, QColor(r, g, b, min(255, int(60 * lv * gain))))
+            cg.setColorAt(crisp, QColor(r, g, b, min(255, int((60 + 40 * (crisp - 0.55)) * lv * gain))))
             cg.setColorAt(1.0, QColor(r, g, b, 0))
             p.setBrush(QBrush(cg))
             p.drawEllipse(QPointF(0, 0), 1.0, 1.0)
+            if op == 4:                                             # the smear's ghost
+                p.drawEllipse(QPointF(0.45 * math.sin(tide.flow_t * 0.3 + c), -0.1), 1.0, 1.0)
             p.restore()
+            if op == 6 and am > 0.05:                               # Scatter: a few dots thrown off the mound
+                for k in range(5):
+                    ph = tide.flow_t * 0.4 + c * 1.7 + k * 1.3
+                    p.setBrush(QColor(r, g, b, min(255, int(150 * lv * gain))))
+                    p.drawEllipse(QPointF(xc + math.sin(ph * 1.3) * cw * 0.06, ch * (0.9 - 0.7 * lv * ((ph * 0.37) % 1.0))), 2.2, 2.2)
     # SEDIMENT: each memory row is a slow warm current that meanders across the picture; the threads
     # ride it (see Tide.step). A very soft wide stroke marks where it runs.
     if tide.rib_alpha > 0.02 and tide.r_shown:

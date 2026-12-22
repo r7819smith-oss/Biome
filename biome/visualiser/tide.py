@@ -86,6 +86,8 @@ class Tide:
         self.band_levels = [0.0] * 8
         self.band_shown = [0.0] * 8          # eased copy used for drawing
         self.have_prism = False
+        self.band_op = [0] * 8               # PRISM operation per band (0 original, 1 Freeze .. 7 Regenerate)
+        self.band_it = [0.0] * 8             # how hard that operation is pressed, 0..1
         self.band_peak = 0.06                # slowly falling loudest band, for auto-scaling
         self.frozen = False
         self.hue_phase = 0.0
@@ -277,10 +279,14 @@ class Tide:
         if not self.have_prism:
             self.band_levels = [approach(b, 0.0, 0.2, 2.0) for b in self.band_levels]
             self.frozen = False
+            self.band_op = [0] * 8
             return
         try:
             for row in v.get("bands", [])[:8]:
                 self.band_levels[int(row[0])] = clamp(max(float(row[1]), float(row[2])))   # what it takes in OR what you hear
+                if len(row) >= 9:
+                    self.band_op[int(row[0])] = max(0, min(7, int(row[7])))
+                    self.band_it[int(row[0])] = clamp(float(row[8]))
             self.frozen = bool(v.get("keep"))
         except (TypeError, ValueError, IndexError):
             pass
@@ -394,6 +400,41 @@ class Tide:
                 if bl > 0.02:
                     ay -= 0.0014 * bl * (1.15 - 0.5 * th.x / ASPECT) * (0.7 + 0.3 * math.sin(6.283 * th.y * 1.5 - self.flow_t * 0.7))
             lit = 0.0
+            cap = 0.0035
+            if self.have_prism and self.band_op[min(7, int(th.x / ASPECT * 8.0))]:
+                c = min(7, int(th.x / ASPECT * 8.0))
+                op = self.band_op[c]
+                am = clamp(self.band_it[c]) * (0.5 + 0.5 * self.band_shown[c])
+                if am > 0.03:
+                    if op == 1:                                   # Freeze: the threads hold still, like crystal
+                        ax *= 1.0 - 0.85 * am                     # the currents lose their grip here
+                        ay *= 1.0 - 0.85 * am
+                        th.vx *= 1.0 - 0.30 * am
+                        th.vy *= 1.0 - 0.30 * am
+                        lit = max(lit, 0.5 * am)
+                    elif op == 2:                                 # Stretch: long, quick, straight streaks
+                        ax += 0.0010 * am * math.cos(self.flow_t * 0.25 + th.y * 3.0)
+                        cap = 0.0035 * (1.0 + 0.9 * am)
+                    elif op == 3:                                 # Pitch: a slow glissando up and down
+                        ay += 0.0012 * am * math.sin(self.flow_t * 0.6 + th.x / ASPECT * 6.283)
+                    elif op == 4:                                 # Smear: a wide lazy sideways wash
+                        ax += 0.0009 * am * math.sin(self.flow_t * 0.35 + th.y * 4.0)
+                        ay += 0.0004 * am * math.cos(self.flow_t * 0.3 + th.x * 5.0)
+                        th.vx *= 1.0 - 0.02 * am
+                    elif op == 5:                                 # Pulse: a swell on every beat (Tempo)
+                        kick = max(0.0, math.cos(6.283 * self.beat)) ** 6
+                        cx = (c + 0.5) / 8.0 * ASPECT
+                        ax += (th.x - cx) * 0.012 * am * kick
+                        lit = max(lit, kick * am)
+                    elif op == 6:                                 # Scatter: gentle random sparkle
+                        ax += (rnd() - 0.5) * 0.0020 * am
+                        ay += (rnd() - 0.5) * 0.0020 * am
+                    elif op == 7 and rnd() < 0.006 * am:          # Regenerate: threads re-grow from the bottom
+                        th.x = (c + rnd()) / 8.0 * ASPECT
+                        th.y = 0.98
+                        th.px, th.py = th.x, th.y
+                        th.vx, th.vy = 0.0, -0.002
+                        th.age = 0
             if nrows:                                        # SEDIMENT: slow meandering currents (below)
                 xn = th.x / ASPECT
                 for r in range(nrows):
@@ -423,9 +464,9 @@ class Tide:
             th.vx = (th.vx + ax) * 0.96
             th.vy = (th.vy + ay) * 0.96
             sp = math.hypot(th.vx, th.vy)
-            if sp > 0.0035:
-                th.vx *= 0.0035 / sp
-                th.vy *= 0.0035 / sp
+            if sp > cap:
+                th.vx *= cap / sp
+                th.vy *= cap / sp
             th.px, th.py = th.x, th.y
             th.x += th.vx
             th.y += th.vy

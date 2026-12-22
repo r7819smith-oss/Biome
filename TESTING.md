@@ -1,5 +1,9 @@
 # TESTING
 
+## 0.10.58a1: PRISM operations show in the Tide (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.58a1. [ ]
+Play PRISM (with ORBITAL or RESONANCE) and press each operation hard on a band or two, one at a time. Pass: Freeze holds the threads in that band still; Stretch makes long quick streaks; Pitch slides them up and down; Smear washes them sideways; Pulse swells with the beat; Scatter sparkles; Regenerate regrows them from the bottom. Tell me which are clear and which are not. [ ]
+
 ## 0.10.57a1: brighter Tide, PRISM auto-scaled (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.57a1. [ ]
 1. Play ORBITAL, RESONANCE and PRISM again with the Tide look. Pass: the picture is clearly brighter, and PRISM's colour shows across the threads and blobs; changing a band changes the colour in that part of the picture. [ ]

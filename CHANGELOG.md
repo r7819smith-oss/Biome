@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.10.58a1: each PRISM operation leaves its own mark in the Tide (not tested on the mini; includes 0.10.57a1)
+Roy's seven photos (PRISM on hard, one operation each): much better, but the seven pictures looked alike, so the colour read but the operation did not.
+- BIOME already sends each band's operation and how hard it is pressed; the Tide now uses both. In each band's column, the threads behave according to that band's operation, scaled by how hard it is pressed and how loud the band is, and the band's light mound is shaped to match:
+  - **Freeze:** the currents lose their grip and the threads hold almost still; the light is a narrow, crisp crystal.
+  - **Stretch:** long quick straight streaks; the light spreads very wide and low.
+  - **Pitch:** a slow glissando, threads sliding up and down; the light mound rides up and down.
+  - **Smear:** a wide lazy sideways wash; a soft ghost of the light drifts beside the mound.
+  - **Pulse:** on every beat (Tempo) the threads swell outward and brighten; the mound swells with the beat.
+  - **Scatter:** gentle random sparkle in the threads; a few dots are thrown off the mound.
+  - **Regenerate:** threads re-grow from the bottom of the column; the mound grows again and again.
+- Unpressed (Original or zero intensity) bands behave as in 0.10.57a1. Brightness unchanged.
+- Cloud contact sheet of all seven: /mnt/project-files/visualiser/v2-demo/prism-operations-sheet.png. Motion cannot be judged from stills; it needs the mini. Tests: each operation changes the threads' motion measurably, and a zero-intensity operation does nothing.
+
 ## 0.10.57a1: brighter Tide, PRISM scaled to its own loudest band (not tested on the mini; on main 0.10.54a1, includes 0.10.56a1)
 Roy's photos of 0.10.56a1 (ORBITAL, RESONANCE and PRISM playing): the picture was very dark, threads thin, short and dim, and PRISM's colour was not visible at all.
 - **Cause (from the photos and the code):** everything PRISM adds scaled with raw band level, and real band levels are low, so with a normal source the colours, washes and tints stayed near zero. Base brightness was also low for a screen seen at a distance or a projector.
