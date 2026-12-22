@@ -284,13 +284,14 @@ class TideJobs(unittest.TestCase):
             th = t.threads[:t.count]
             return (sum(abs(x.vx) + abs(x.vy) for x in th) / len(th),
                     sum(abs(x.vx) for x in th) / len(th), sum(abs(x.vy) for x in th) / len(th),
-                    sum(1 for x in th if x.y > 0.9) / len(th))
+                    sum(1 for x in th if x.y > 0.9) / len(th), sum(x.vy for x in th) / len(th))
         base = run_op(0)
         freeze, stretch, pitch = run_op(1), run_op(2), run_op(3)
         scatter, regen = run_op(6), run_op(7)
         self.assertLess(freeze[0], base[0] * 0.5)                   # Freeze: held almost still
         self.assertGreater(stretch[1], base[1] * 1.15)              # Stretch: quicker sideways streaks
-        self.assertGreater(abs(pitch[2] - base[2]), base[2] * 0.05)  # Pitch: a different, vertical motion
+        down = run_op(3, 0.0)                                        # Pitch below the middle goes down, above goes up
+        self.assertLess(pitch[4], down[4] - 0.0002)
         self.assertGreater(scatter[0], base[0] * 0.95)              # Scatter: not calmer
         self.assertGreater(regen[3], base[3])                       # Regenerate: threads re-grow from the bottom
         none = run_op(1, 0.0)                                       # not pressed: no effect

@@ -1,5 +1,11 @@
 # TESTING
 
+## 0.10.59a1: clearer PRISM operations (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.59a1. [ ]
+1. Press each operation hard on one band, one at a time. Pass: Stretch shows long horizontal streaks, Pitch slides threads up (or down with Shift) with a travelling line, Pulse sends a ring on every beat, Scatter throws dots, Regenerate sends sparks up. [ ]
+2. Watch the left and right edges of the picture for a few minutes. Pass: no dark scratchy texture left behind. [ ]
+3. If Pitch is again labelled wrongly, photograph the PRISM screen at that moment and tell me what you pressed. [ ]
+
 ## 0.10.58a1: PRISM operations show in the Tide (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.58a1. [ ]
 Play PRISM (with ORBITAL or RESONANCE) and press each operation hard on a band or two, one at a time. Pass: Freeze holds the threads in that band still; Stretch makes long quick streaks; Pitch slides them up and down; Smear washes them sideways; Pulse swells with the beat; Scatter sparkles; Regenerate regrows them from the bottom. Tell me which are clear and which are not. [ ]

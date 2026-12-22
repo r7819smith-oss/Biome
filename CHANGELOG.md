@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.10.59a1: clearer PRISM operations, edge texture fixed (not tested on the mini; includes 0.10.58a1)
+Roy's eight photos of 0.10.58a1: better, Freeze and Smear clear, others still subtle; he also noticed Pitch was not always labelled "Pitch". Diagnostics clean, but a DSP peak of 91% (earlier builds 56-58%).
+- **Clearer signatures** (still gentle):
+  - Stretch: faint long horizontal streaks of light across the column, and the threads run faster and flatter.
+  - Pitch: now follows direction (Pitch is centred, up above the middle, down below it, Shift for down): threads slide up or down accordingly and a bright line travels up or down the column.
+  - Pulse: a ring leaves the mound on every beat (Tempo), and the threads swell outward more.
+  - Scatter: more and larger dots thrown off the mound, a few threads spark.
+  - Regenerate: sparks rise from the bottom of the column.
+  - Freeze and Smear unchanged.
+- **Scratchy texture fixed:** the dark scratchy texture at the edges of your photos was a fault of mine: the picture's trails are 8 bit and stopped fading a few levels above black, so old trails stayed as ghost lines (made visible by the longer trails and brighter picture). Every fourth frame two levels are now taken off everything and black put back, so trails clear completely. No measurable cost in the cloud.
+- **Pitch label:** I read the screen drawing and the PRISM code and found no path that labels Pitch differently from the others (the screen shows "Pch" and the shift in semitones). I made every place that shows an operation name round the stored value instead of cutting it (cannot matter if it is exact, but harmless). If it happens again please photograph the PRISM screen at that moment and note what you pressed; that would show whether it is the screen, the pad or the setting.
+- **DSP peak 91%:** the visualiser is a separate low-priority process, but on a shared Mac mini its CPU use can still delay the sound. This build adds no per-frame work worth measuring in the cloud. If peaks persist, set Busy to Low (250 threads), or stop the visuals; I can add a hard CPU cap if wanted.
+- Cloud contact sheet: /mnt/project-files/visualiser/v2-demo/prism-operations-sheet-2.png.
+
 ## 0.10.58a1: each PRISM operation leaves its own mark in the Tide (not tested on the mini; includes 0.10.57a1)
 Roy's seven photos (PRISM on hard, one operation each): much better, but the seven pictures looked alike, so the colour read but the operation did not.
 - BIOME already sends each band's operation and how hard it is pressed; the Tide now uses both. In each band's column, the threads behave according to that band's operation, scaled by how hard it is pressed and how loud the band is, and the band's light mound is shaped to match:

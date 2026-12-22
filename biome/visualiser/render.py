@@ -107,6 +107,14 @@ def paint_tide(canvas, model, now: float) -> None:
     t = QPainter(trail)
     t.setRenderHint(QPainter.RenderHint.Antialiasing)
     t.fillRect(trail.rect(), QColor(6, 5, 9, int(10 - 5 * tide.persistence)))      # fades; recording makes trails last
+    model._trail_n = getattr(model, "_trail_n", 0) + 1
+    if model._trail_n % 4 == 0:
+        # an 8 bit picture stops fading a few levels above black and leaves a faint scratchy texture; every
+        # fourth frame take two levels off everything (Difference) and put the black back (Lighten)
+        t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Difference)
+        t.fillRect(trail.rect(), QColor(2, 2, 2))
+        t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Lighten)
+        t.fillRect(trail.rect(), BG)
     t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
     gain = tide.gain
     swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse())   # breathes with Tempo
@@ -149,14 +157,14 @@ def paint_tide(canvas, model, now: float) -> None:
                 continue
             sway = math.sin(tide.flow_t * 0.35 + c * 1.3) * cw * 0.015
             xc = cw * (c + 0.5) / 8.0 + sway
-            op, am = tide.band_op[c], tide.band_it[c]
+            op, am, way = tide.op_amount(c)
             wide, tall, crisp, dy = 1.15, 0.35 + 0.65 * lv, 0.55, 0.0
             if op == 1:                                             # Freeze: narrow, hard-edged crystal
                 wide, crisp = 0.8, 0.9
             elif op == 2:                                           # Stretch: very wide and low
                 wide, tall = 1.15 + 0.9 * am, tall * (1.0 - 0.35 * am)
             elif op == 3:                                           # Pitch: the mound rides up and down
-                dy = math.sin(tide.flow_t * 0.6 + c * 0.8) * ch * 0.12 * am
+                dy = math.sin(tide.flow_t * 0.6 + c * 0.8) * ch * 0.12 * am - way * ch * 0.15 * am
             elif op == 4:                                           # Smear: a wide soft ghost beside it
                 wide = 1.15 + 0.5 * am
             elif op == 5:                                           # Pulse: swells on every beat
@@ -175,11 +183,37 @@ def paint_tide(canvas, model, now: float) -> None:
             if op == 4:                                             # the smear's ghost
                 p.drawEllipse(QPointF(0.45 * math.sin(tide.flow_t * 0.3 + c), -0.1), 1.0, 1.0)
             p.restore()
+            if am > 0.05 and op in (2, 3, 5, 7):
+                bx = cw * c / 8.0
+                if op == 2:                                         # Stretch: long horizontal streaks of light
+                    for k in range(4):
+                        yy = ch * (0.25 + 0.5 * ((k * 0.27 + tide.flow_t * 0.03 + c * 0.1) % 1.0))
+                        sx = (tide.flow_t * 40.0 + k * 90.0 + c * 30.0) % (cw * 0.25)
+                        p.setPen(QPen(QColor(r, g, b, min(255, int(150 * am * gain))), 1.6))
+                        p.drawLine(QPointF(bx - sx * 0.3, yy), QPointF(bx + cw / 8.0 * 1.6 + sx * 0.3, yy))
+                elif op == 3:                                       # Pitch: a bright line sliding up (or down)
+                    ph = (tide.flow_t * 0.12) % 1.0
+                    yy = ch * (1.0 - ph) if way > 0 else ch * ph
+                    p.setPen(QPen(QColor(r, g, b, min(255, int(190 * am * gain))), 2.2))
+                    p.drawLine(QPointF(bx + cw * 0.01, yy), QPointF(bx + cw / 8.0 * 0.99, yy))
+                elif op == 5:                                       # Pulse: a ring leaves the mound on every beat
+                    grow = tide.beat
+                    p.setBrush(Qt.BrushStyle.NoBrush)
+                    p.setPen(QPen(QColor(r, g, b, min(255, int(200 * am * (1.0 - grow) * gain))), 2.4))
+                    rr = cw / 8.0 * (0.4 + 1.6 * grow)
+                    p.drawEllipse(QPointF(xc, ch * 0.9), rr, rr * 0.7)
+                elif op == 7:                                       # Regenerate: sparks rise from the bottom
+                    for k in range(6):
+                        ph = (tide.beats / 6.0 + k * 0.17 + c * 0.05) % 1.0
+                        p.setPen(Qt.PenStyle.NoPen)
+                        p.setBrush(QColor(r, g, b, min(255, int(200 * am * (1.0 - ph) * gain))))
+                        p.drawEllipse(QPointF(xc + math.sin(k * 2.3 + c) * cw * 0.03, ch * (1.0 - 0.8 * ph)), 2.6, 2.6)
+                p.setPen(Qt.PenStyle.NoPen)
             if op == 6 and am > 0.05:                               # Scatter: a few dots thrown off the mound
-                for k in range(5):
+                for k in range(9):
                     ph = tide.flow_t * 0.4 + c * 1.7 + k * 1.3
                     p.setBrush(QColor(r, g, b, min(255, int(150 * lv * gain))))
-                    p.drawEllipse(QPointF(xc + math.sin(ph * 1.3) * cw * 0.06, ch * (0.9 - 0.7 * lv * ((ph * 0.37) % 1.0))), 2.2, 2.2)
+                    p.drawEllipse(QPointF(xc + math.sin(ph * 1.3) * cw * 0.06, ch * (0.9 - 0.7 * lv * ((ph * 0.37) % 1.0))), 3.2, 3.2)
     # SEDIMENT: each memory row is a slow warm current that meanders across the picture; the threads
     # ride it (see Tide.step). A very soft wide stroke marks where it runs.
     if tide.rib_alpha > 0.02 and tide.r_shown:

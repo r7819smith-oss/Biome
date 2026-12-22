@@ -107,6 +107,15 @@ class Tide:
         self.t = 0.0
         self._phase = {}                     # hue phase per palette (kept when frozen)
 
+    def op_amount(self, c: int) -> tuple:
+        """(operation, how hard 0..1, direction +1/-1) for band column c. Pitch is centred on 0.5 (no shift):
+        up is above it, down below it."""
+        op = self.band_op[c]
+        it = self.band_it[c]
+        if op == 3:
+            return op, clamp(abs(it - 0.5) * 2.0), (1.0 if it >= 0.5 else -1.0)
+        return op, clamp(it), 1.0
+
     def tick(self, now: float) -> None:
         """Advance the Tempo clocks (safe to call more than once per frame, and in either look)."""
         last = self._tick_last
@@ -404,7 +413,8 @@ class Tide:
             if self.have_prism and self.band_op[min(7, int(th.x / ASPECT * 8.0))]:
                 c = min(7, int(th.x / ASPECT * 8.0))
                 op = self.band_op[c]
-                am = clamp(self.band_it[c]) * (0.5 + 0.5 * self.band_shown[c])
+                _op, am, way = self.op_amount(c)
+                am *= 0.5 + 0.5 * self.band_shown[c]
                 if am > 0.03:
                     if op == 1:                                   # Freeze: the threads hold still, like crystal
                         ax *= 1.0 - 0.85 * am                     # the currents lose their grip here
@@ -413,22 +423,27 @@ class Tide:
                         th.vy *= 1.0 - 0.30 * am
                         lit = max(lit, 0.5 * am)
                     elif op == 2:                                 # Stretch: long, quick, straight streaks
-                        ax += 0.0010 * am * math.cos(self.flow_t * 0.25 + th.y * 3.0)
-                        cap = 0.0035 * (1.0 + 0.9 * am)
+                        ax += 0.0016 * am * math.cos(self.flow_t * 0.25 + th.y * 3.0)
+                        ay *= 1.0 - 0.6 * am
+                        th.vy *= 1.0 - 0.08 * am
+                        cap = 0.0035 * (1.0 + 1.4 * am)
                     elif op == 3:                                 # Pitch: a slow glissando up and down
-                        ay += 0.0012 * am * math.sin(self.flow_t * 0.6 + th.x / ASPECT * 6.283)
+                        ay -= 0.0014 * am * way * (0.6 + 0.4 * math.sin(self.flow_t * 0.6 + th.x / ASPECT * 6.283))   # up or down
                     elif op == 4:                                 # Smear: a wide lazy sideways wash
                         ax += 0.0009 * am * math.sin(self.flow_t * 0.35 + th.y * 4.0)
                         ay += 0.0004 * am * math.cos(self.flow_t * 0.3 + th.x * 5.0)
                         th.vx *= 1.0 - 0.02 * am
                     elif op == 5:                                 # Pulse: a swell on every beat (Tempo)
-                        kick = max(0.0, math.cos(6.283 * self.beat)) ** 6
+                        kick = max(0.0, math.cos(6.283 * self.beat)) ** 3
                         cx = (c + 0.5) / 8.0 * ASPECT
                         ax += (th.x - cx) * 0.012 * am * kick
+                        ay += (th.y - 0.5) * 0.008 * am * kick
                         lit = max(lit, kick * am)
                     elif op == 6:                                 # Scatter: gentle random sparkle
-                        ax += (rnd() - 0.5) * 0.0020 * am
-                        ay += (rnd() - 0.5) * 0.0020 * am
+                        ax += (rnd() - 0.5) * 0.0026 * am
+                        ay += (rnd() - 0.5) * 0.0026 * am
+                        if rnd() < 0.04 * am:
+                            lit = max(lit, 0.9)                    # sparks
                     elif op == 7 and rnd() < 0.006 * am:          # Regenerate: threads re-grow from the bottom
                         th.x = (c + rnd()) / 8.0 * ASPECT
                         th.y = 0.98
