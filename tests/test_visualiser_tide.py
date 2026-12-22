@@ -98,10 +98,16 @@ class TideJobs(unittest.TestCase):
         run(t, 30, start=3.0)
         self.assertTrue(all(abs(x - y) <= 2 for x, y in zip(t.palette(0.5), a)))   # fixed by place, not drifting
         v = mix()
-        v["prism"]["bands"][7][1] = 1.0                         # the top band gets loud
+        for row in v["prism"]["bands"]:                         # the top band is quiet next to the others
+            row[1] = row[2] = 0.9
+        v["prism"]["bands"][7][1] = v["prism"]["bands"][7][2] = 0.1
         t.feed(40.0, v, 0.0)
-        run(t, 3, start=40.0)
-        self.assertGreater(sum(t.palette(1.0)), sum(right))     # that column shines brighter
+        run(t, 90, start=40.0)
+        dim = sum(t.palette(1.0))
+        v["prism"]["bands"][7][1] = 0.9                         # the top band gets as loud as the rest
+        t.feed(80.0, v, 0.0)
+        run(t, 90, start=80.0)
+        self.assertGreater(sum(t.palette(1.0)), dim)            # that column shines brighter
         quiet = Tide()
         quiet.feed(0.0, {"orbital": {"bodies": []}}, 0.0)       # no PRISM: a slow warm drift instead
         first = quiet.palette(0.3)
