@@ -10,6 +10,15 @@ from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter, QPe
 from .tide import ASPECT
 
 
+def _faded(x0, x1, r, g, b, a):
+    """A horizontal brush that is clear at both ends and coloured in the middle: lines never end hard."""
+    g_ = QLinearGradient(x0, 0, x1, 0)
+    g_.setColorAt(0.0, QColor(r, g, b, 0))
+    g_.setColorAt(0.5, QColor(r, g, b, min(255, max(0, a))))
+    g_.setColorAt(1.0, QColor(r, g, b, 0))
+    return g_
+
+
 def _tinted(prim, spectrum, ox, sq, cw):
     kind = prim[0]
     if kind == "line":
@@ -116,7 +125,7 @@ def paint_tide(canvas, model, now: float) -> None:
         t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Lighten)
         t.fillRect(trail.rect(), BG)
     t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-    gain = tide.gain
+    gain = tide.gain * tide.fade()                 # fades as instruments leave, dark when nothing plays
     swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse())   # breathes with Tempo
     amber = (255, 205, 150)
     pens = []                               # [place across the picture][how lit by SEDIMENT's layers: 0..3]
@@ -129,7 +138,7 @@ def paint_tide(canvas, model, now: float) -> None:
                                    min(255, int((200 + 18 * lv) * swell))), 1.8 + 0.3 * lv))
         pens.append(row)
     inv = 31.99 / ASPECT
-    for th in tide.threads[:tide.count]:
+    for th in tide.threads[:tide.live_count()]:
         t.setPen(pens[min(31, int(th.x * inv))][min(3, int(th.lit * 3.99))])     # colour follows where the thread is
         t.drawLine(int(th.px * ch), int(th.py * ch), int(th.x * ch), int(th.y * ch))
     t.end()
@@ -189,13 +198,16 @@ def paint_tide(canvas, model, now: float) -> None:
                     for k in range(4):
                         yy = ch * (0.25 + 0.5 * ((k * 0.27 + tide.flow_t * 0.03 + c * 0.1) % 1.0))
                         sx = (tide.flow_t * 40.0 + k * 90.0 + c * 30.0) % (cw * 0.25)
-                        p.setPen(QPen(QColor(r, g, b, min(255, int(150 * am * gain))), 1.6))
-                        p.drawLine(QPointF(bx - sx * 0.3, yy), QPointF(bx + cw / 8.0 * 1.6 + sx * 0.3, yy))
+                        x0, x1 = bx - sx * 0.3, bx + cw / 8.0 * 1.6 + sx * 0.3
+                        p.setPen(QPen(QBrush(_faded(x0, x1, r, g, b, int(130 * am * gain))), 1.4))
+                        p.drawLine(QPointF(x0, yy), QPointF(x1, yy + math.sin(tide.flow_t * 0.3 + k) * ch * 0.01))
                 elif op == 3:                                       # Pitch: a bright line sliding up (or down)
                     ph = (tide.flow_t * 0.12) % 1.0
                     yy = ch * (1.0 - ph) if way > 0 else ch * ph
-                    p.setPen(QPen(QColor(r, g, b, min(255, int(190 * am * gain))), 2.2))
-                    p.drawLine(QPointF(bx + cw * 0.01, yy), QPointF(bx + cw / 8.0 * 0.99, yy))
+                    for back in (0, 1, 2):                          # the line and two fainter ghosts behind it
+                        yb = yy + (back * ch * 0.025 * (1 if way > 0 else -1))
+                        p.setPen(QPen(QBrush(_faded(bx, bx + cw / 8.0, r, g, b, int((190 - 60 * back) * am * gain))), 2.6 - 0.6 * back))
+                        p.drawLine(QPointF(bx, yb), QPointF(bx + cw / 8.0, yb))
                 elif op == 5:                                       # Pulse: a ring leaves the mound on every beat
                     grow = tide.beat
                     p.setBrush(Qt.BrushStyle.NoBrush)

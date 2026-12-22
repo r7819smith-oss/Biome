@@ -35,7 +35,9 @@ def mix(hot=(), bodies=True):
     }
 
 
-def run(t, seconds, start=0.0, fps=30):
+def run(t, seconds, start=0.0, fps=30, settle=True):
+    if settle:
+        t.settle()
     now = start
     for _ in range(int(seconds * fps)):
         now += 1.0 / fps
@@ -258,6 +260,7 @@ class TideJobs(unittest.TestCase):
         grey = (200, 200, 200)
         self.assertEqual(t.spectrum(0.1, grey), grey)               # no PRISM: untouched
         t.feed(0.0, {"prism": {"prism": True, "bands": [[i, 0.0, 0.0] for i in range(8)]}}, 0.0)
+        t.settle()
         quiet = t.spectrum(0.0, grey)
         t.band_shown = [1.0] * 8
         left, right = t.spectrum(0.0, grey), t.spectrum(1.0, grey)
@@ -296,6 +299,70 @@ class TideJobs(unittest.TestCase):
         self.assertGreater(regen[3], base[3])                       # Regenerate: threads re-grow from the bottom
         none = run_op(1, 0.0)                                       # not pressed: no effect
         self.assertAlmostEqual(none[0], base[0], delta=base[0] * 0.15)
+
+    def test_sediment_shows_even_with_an_empty_memory(self):
+        t = Tide()
+        empty = {"sediment": {"wave": [[0.0] * 16 for _ in range(8)], "memory_filled": 0.0, "memory_length": 120.0,
+                              "listening": False, "marks": []}}
+        t.feed(0.0, empty, 0.0)
+        run(t, 90)
+        self.assertGreater(t.rib_alpha, 0.9)                        # on, as after a scene load
+        self.assertGreater(min(min(r) for r in t.ribbons), 0.15)
+        t2 = Tide()
+        t2.feed(0.0, {"sediment": {"memory_filled": 0.0}}, 0.0)    # no wave at all
+        self.assertEqual(len(t2.ribbons), 8)
+        t3 = Tide()
+        t3.feed(0.0, {"orbital": {"bodies": []}}, 0.0)             # SEDIMENT not playing: nothing of it
+        self.assertEqual(t3.ribbons, [])
+
+    def test_a_busy_dsp_makes_the_picture_do_less(self):
+        t = Tide()
+        full = t.live_count()
+        t.set_dsp(50)
+        self.assertEqual(t.live_count(), 250)
+        t.set_dsp(42)                                               # between the limits: stays shed
+        self.assertEqual(t.live_count(), 250)
+        t.set_dsp(30)
+        self.assertEqual(t.live_count(), full)
+        t.set_dsp("junk")
+        self.assertEqual(t.live_count(), full)
+
+    def test_instruments_fade_in_and_out_over_about_five_seconds(self):
+        t = Tide()
+        t.feed(0.0, mix(), 0.0)
+        now = run(t, 1.0, settle=False)
+        early = t.pres["orbital"]
+        self.assertTrue(0.05 < early < 0.6)                          # not there at once
+        now = run(t, 5.0, start=now, settle=False)
+        self.assertGreater(t.pres["orbital"], 0.9)                   # about there after 6 s
+        self.assertGreater(t.fade(), 0.85)
+        quiet = {k: v for k, v in mix().items() if k != "orbital"}
+        t.feed(now, quiet, 0.0)                                      # ORBITAL leaves
+        now = run(t, 1.0, start=now, settle=False)
+        self.assertGreater(t.wells[0][2], 0.2) if t.wells else None  # still there, fading
+        self.assertTrue(0.1 < t.pres["orbital"] < 0.95)
+        now = run(t, 6.0, start=now, settle=False)
+        self.assertLess(t.pres["orbital"], 0.05)
+        t.feed(now, quiet, 0.0)
+        self.assertEqual(t.bodies, {})                               # gone once faded
+
+    def test_when_everything_goes_silent_the_picture_dims_and_stills(self):
+        t = Tide()
+        t.feed(0.0, mix(), 0.0)
+        now = run(t, 8.0)
+        t.feed(now, {}, 0.0)                                         # everything stops
+        speeds = []
+        for k in range(8):
+            now = run(t, 1.0, start=now, settle=False)
+            speeds.append((t.fade(), sum(abs(x.vx) for x in t.threads[:t.count])))
+        self.assertGreater(speeds[0][0], 0.6)                        # not sudden
+        self.assertLess(speeds[-1][0], 0.05)                         # dark in the end
+        self.assertTrue(all(a[0] >= b[0] - 1e-9 for a, b in zip(speeds, speeds[1:])))   # only ever falls
+        before = [(x.x, x.y) for x in t.threads[:t.count]]
+        run(t, 1.0, start=now, settle=False)
+        after = [(x.x, x.y) for x in t.threads[:t.count]]
+        moves = sorted(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in zip(before, after))
+        self.assertLess(moves[len(moves) // 2], 0.002)      # (a thread that grows old still moves to a new place, unseen)                                 # and it stands still
 
     def test_busy_and_intensity_settings(self):
         t = Tide()

@@ -1,5 +1,18 @@
 # TESTING
 
+## 0.10.61a1: gradual fades (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.61a1. [ ]
+1. With the five scenes you built (nothing, then one more instrument each time up to all five), recall them in order with the Tide look. Pass: each added instrument fades in over about 5 seconds, with no sudden change. [ ]
+2. Recall them back down, removing instruments. Pass: each one fades away over about 5 seconds. [ ]
+3. Stop everything. Pass: the remaining picture dims and its movement slows to nothing over about 5 to 6 seconds, ending dark and still. [ ]
+4. Is the dark, still picture when nothing plays what you want, or should a faint slow one stay? [ ]
+
+## 0.10.60a1: SEDIMENT after a scene load, CPU back-off (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.60a1. [ ]
+1. Load a scene that includes SEDIMENT (no recording yet) with the Tide look. Pass: SEDIMENT's warm currents show at once, gently. Then record into it: they get richer. [ ]
+2. Recall scenes five or six times while the visuals run, then read diagnostics. Pass: no DSP peaks over 100%, and ideally a lower highest peak than 95%. Tell me the numbers. [ ]
+3. Look at Stretch and Pitch. Pass: their lines fade at the ends. [ ]
+
 ## 0.10.59a1: clearer PRISM operations (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.59a1. [ ]
 1. Press each operation hard on one band, one at a time. Pass: Stretch shows long horizontal streaks, Pitch slides threads up (or down with Shift) with a travelling line, Pulse sends a ring on every beat, Scatter throws dots, Regenerate sends sparks up. [ ]

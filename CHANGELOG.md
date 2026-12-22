@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.10.61a1: instruments fade in and out slowly; silence dims and stills the picture (not tested on the mini; includes 0.10.60a1)
+Roy: when instruments are added, changed or removed the visuals should fade gradually (4 to 6 seconds) instead of stepping; when everything goes silent, what remains should fade and its movement slow to nothing.
+- Each instrument now has its own fade (`FADE_TAU` 1.7 s: about 95% of the way in 5 s, in or out). While an instrument is leaving, its last picture is kept and fades; ORBITAL's wells weaken and slow to a stop, RESONANCE's waves and dots fade, MYCELIUM fades through its own presence, SEDIMENT's currents fade, and PRISM's colours cross-fade to the plain warm colours (its tint, mounds and lift fade). An arriving instrument fades in the same way.
+- **Silence:** the whole picture's brightness follows the most present instrument, so when the last one goes the picture dims to dark over about 5 to 6 seconds, and the threads' motion slows in step to a stop (nothing moves in the dark). `IDLE_LIFE` in tide.py sets how much stays when nothing plays (0 now); say if you want a faint, slow idle picture instead.
+- Hence at the start, with nothing playing, the Tide is dark until the first instrument starts and fades in.
+- Tests: fade in over about 5 s, an instrument leaving fades and is then cleared, silence dims monotonically to dark and the flow stands still. 1321 tests pass.
+
+## 0.10.60a1: SEDIMENT shows after a scene load, the visualiser backs off when BIOME is busy (not tested on the mini; includes 0.10.59a1)
+Roy's tests of 0.10.59a1: much clearer; SEDIMENT did not show after a scene load but did when built from scratch. Diagnostics clean but a DSP peak of 95% (average 52%) with 5 scene recalls.
+- **SEDIMENT after a scene load, cause:** the Tide drew SEDIMENT only from what its memory holds (the cross-section of recorded sound). A scene brings SEDIMENT back with an empty memory (it has to listen again), and a silent input also leaves it empty, so there was nothing to draw even though SEDIMENT was playing (your photo shows "0 layers sounding" and an empty grid). Built from scratch you had recorded sound into it. Not a feed or start-order fault. **Fix:** while SEDIMENT is playing its currents always show at a gentle floor (a little brighter as its memory fills); recorded sound and loops add to it as before.
+- **CPU back-off:** the visualiser now reads BIOME's average DSP; above 45% it sheds to 250 threads and two thirds of the frame rate, and returns below 38%. (It already quit above 60% for 5 s and refused to start above 50%.) The `frames ...` line in visuals.log now shows the thread count in use.
+- **Softer lines:** Stretch's streaks and Pitch's travelling line now fade out at both ends instead of ending hard; Pitch adds two fainter ghosts behind its line.
+- Tests: an empty or missing memory still shows SEDIMENT (and a missing instrument shows nothing); DSP shedding with hysteresis.
+
 ## 0.10.59a1: clearer PRISM operations, edge texture fixed (not tested on the mini; includes 0.10.58a1)
 Roy's eight photos of 0.10.58a1: better, Freeze and Smear clear, others still subtle; he also noticed Pitch was not always labelled "Pitch". Diagnostics clean, but a DSP peak of 91% (earlier builds 56-58%).
 - **Clearer signatures** (still gentle):

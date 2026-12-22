@@ -158,7 +158,7 @@ def main(argv=None) -> int:
             gaps, ms = sorted(stats["gaps"]), sorted(stats["ms"] or [0.0])
             print("frames %d: spacing median %.0f ms, p95 %.0f ms, max %.0f ms; draw median %.1f ms, p95 %.1f ms; "
                   "threads %d, fps scale %.2f" % (len(gaps), gaps[len(gaps) // 2], gaps[int(len(gaps) * .95)], gaps[-1],
-                                                  ms[len(ms) // 2], ms[int(len(ms) * .95)], model.tide.count,
+                                                  ms[len(ms) // 2], ms[int(len(ms) * .95)], model.tide.live_count(),
                                                   model.tide.fps_scale), flush=True)
             stats.update(gaps=[], ms=[], report=now)
         got = box["state"]
@@ -176,7 +176,7 @@ def main(argv=None) -> int:
             timer.stop()
             app.quit()
             return
-        slow = model.tide.fps_scale if model.active_look == "tide" else 1.0     # the tide sheds frames if it struggles
+        slow = model.tide.fps_scale * (0.67 if model.tide.dsp_shed else 1.0) if model.active_look == "tide" else 1.0     # the tide sheds frames if it struggles
         want = int(1000 / (CALM_FPS if guard.calm(now) else max(1.0, min(60, args.fps) * slow)))
         if want != interval["ms"]:
             interval["ms"] = want

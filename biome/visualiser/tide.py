@@ -29,6 +29,9 @@ SQ = 0.92                       # the instruments' 8x8 space, as a square of thi
 MAX_THREADS = 900               # the most ever made; "high" busyness uses them all
 MIN_THREADS = 150
 BUSY_COUNTS = {"low": 250, "normal": 600, "high": 900}              # Roy: a setting for how busy it is
+PLAYERS = ("orbital", "resonance", "mycelium", "sediment", "prism")
+FADE_TAU = 1.7                  # seconds: about 5 s for a change to be 95% done (Roy: 4 to 6 s)
+IDLE_LIFE = 0.0                 # how much of the picture stays when nothing plays (0: fades to black and stillness)
 INTENSITY_GAIN = {"soft": 0.75, "normal": 1.15, "strong": 1.5}       # ... and how intense (brightness)
 BAND_RGB = ((150, 70, 215), (85, 100, 235), (60, 170, 235), (55, 210, 170),
             (160, 220, 70), (240, 195, 60), (240, 125, 70), (245, 150, 195))
@@ -88,6 +91,11 @@ class Tide:
         self.have_prism = False
         self.band_op = [0] * 8               # PRISM operation per band (0 original, 1 Freeze .. 7 Regenerate)
         self.band_it = [0.0] * 8             # how hard that operation is pressed, 0..1
+        self.pres = {k: 0.0 for k in PLAYERS}        # each instrument's fade (0 gone .. 1 fully there), about 5 s either way
+        self.want = {k: False for k in PLAYERS}
+        self._ghost: dict = {}               # the last picture state of each instrument, kept while it fades out
+        self.life = 0.0                      # 0..1: how much of anything is playing (everything fades and stills as it falls)
+        self.dsp_shed = False                # BIOME's DSP is busy: the picture does less
         self.band_peak = 0.06                # slowly falling loudest band, for auto-scaling
         self.frozen = False
         self.hue_phase = 0.0
@@ -95,6 +103,7 @@ class Tide:
         self.level = 0.0
         self.res_energy: dict = {}
         self.modes = [(3, 5, 1.0), (4, 7, 0.7), (2, 6, 0.5)]
+        self._res_raw = 0.0
         self.res_amount = 0.0                # how much RESONANCE is ringing (0..1)
         self.dots: list = []                 # cached standing-wave dots (x, y, strength)
         self._dots_at = -1.0
@@ -123,10 +132,31 @@ class Tide:
         dt = 0.033 if last is None else clamp(now - last, 0.0, 0.2)
         if dt <= 0.0:
             return
+        for k in PLAYERS:
+            self.pres[k] = approach(self.pres[k], 1.0 if self.want[k] else 0.0, dt, FADE_TAU)
+        self.life = approach(self.life, max(self.pres.values()), dt, 0.4)      # follows the loudest presence
+        self.res_amount = self._res_raw * self.pres["resonance"]
         self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
         self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
         self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
         self.beats += dt * self.bpm / 60.0                                     # beats since start (never wraps)
+
+    DSP_SHED_ON, DSP_SHED_OFF, DSP_SHED_THREADS = 45.0, 38.0, 250
+
+    def set_dsp(self, avg) -> None:
+        """BIOME's average DSP load (%). Above 45% the picture sheds to 250 threads and a lower frame rate (back
+        below 38%): the sound always comes first on a busy mini."""
+        try:
+            avg = float(avg)
+        except (TypeError, ValueError):
+            return
+        if avg > self.DSP_SHED_ON:
+            self.dsp_shed = True
+        elif avg < self.DSP_SHED_OFF:
+            self.dsp_shed = False
+
+    def live_count(self) -> int:
+        return min(self.count, self.DSP_SHED_THREADS) if self.dsp_shed else self.count
 
     def set_tempo(self, bpm) -> None:
         try:
@@ -150,12 +180,34 @@ class Tide:
 
     def feed(self, now: float, mix: dict, level: float, master_out: float = 0.0) -> None:
         self.level = clamp(level)
-        self.playing = set(mix)
+        eff = {}
+        for k in PLAYERS:
+            v = mix.get(k)
+            self.want[k] = isinstance(v, dict)
+            if self.want[k]:
+                self._ghost[k] = v
+                eff[k] = v
+            elif self.pres[k] > 0.04 and k in self._ghost:       # gone from the mix: keep drawing it while it fades
+                eff[k] = self._ghost[k]
+            else:
+                self._ghost.pop(k, None)
+        self.playing = set(eff)
+        mix = eff
         self._feed_orbital(now, mix.get("orbital"))
         self._feed_resonance(now, mix.get("resonance"))
         self._feed_mycelium(now, mix.get("mycelium"))
         self._feed_sediment(now, mix.get("sediment"))
         self._feed_prism(now, mix.get("prism"))
+
+    def settle(self) -> None:
+        """Jump every fade to where it is heading (for tests and a first frame)."""
+        for k in PLAYERS:
+            self.pres[k] = 1.0 if self.want[k] else 0.0
+        self.life = max(self.pres.values())
+
+    def fade(self) -> float:
+        """Overall brightness of the picture: it dims as instruments leave and is dark when nothing plays."""
+        return IDLE_LIFE + (1.0 - IDLE_LIFE) * self.life
 
     def _feed_orbital(self, now, v):
         """Body positions arrive a few times a second; each body keeps a velocity so the well can glide
@@ -199,7 +251,8 @@ class Tide:
             self.bodies = {}
 
     def _move_wells(self, now: float, dt: float) -> None:
-        wells = [(*pad_to_world(4.0, 4.0), 0.5)] if "orbital" in self.playing else []      # the sun
+        po = self.pres["orbital"]
+        wells = [(*pad_to_world(4.0, 4.0), 0.5 * po)] if "orbital" in self.playing else []      # the sun
         for b in self.bodies.values():
             # every frame the well moves by its own velocity (so it never waits for the next sample), and is
             # nudged gently toward where the last sample says it should be by now
@@ -208,12 +261,12 @@ class Tide:
             if math.hypot(tx - b["dx"], ty - b["dy"]) > 0.25:      # a jump (throw, restore): follow at once
                 b["dx"], b["dy"] = tx, ty
             else:
-                b["dx"] += b["vx"] * dt
-                b["dy"] += b["vy"] * dt
+                b["dx"] += b["vx"] * dt * po                   # a leaving instrument slows to a stop
+                b["dy"] += b["vy"] * dt * po
                 k = 1.0 - math.exp(-dt / 0.3)
                 b["dx"] += (tx - b["dx"]) * k
                 b["dy"] += (ty - b["dy"]) * k
-            wells.append((b["dx"], b["dy"], b["st"]))
+            wells.append((b["dx"], b["dy"], b["st"] * po))
         self.wells = wells
 
     def _add_wave(self, x, y, now, power):
@@ -225,7 +278,7 @@ class Tide:
 
     def _feed_resonance(self, now, v):
         if not isinstance(v, dict):
-            self.res_amount = approach(self.res_amount, 0.0, 0.2, 2.0)
+            self._res_raw = approach(self._res_raw, 0.0, 0.2, 2.0)
             return
         try:
             total = 0.0
@@ -240,7 +293,7 @@ class Tide:
                     self._add_wave(x, y, now, 0.5 + 0.5 * energy)
                     self.modes = [(2 + (o % 4), 3 + (o // 4) * 2, 1.0)] + [(n, m, a * 0.75) for n, m, a in self.modes[:2]]
                 self.res_energy[o] = energy
-            self.res_amount = clamp(total / 3.0)
+            self._res_raw = clamp(total / 3.0)
         except (TypeError, ValueError, IndexError):
             pass
 
@@ -250,7 +303,7 @@ class Tide:
         if not self._myc_playing:
             self.myc.wanted = 0.0
             return
-        self.myc.wanted = 1.0
+        self.myc.wanted = self.pres["mycelium"] if not self.want["mycelium"] else 1.0
         try:
             self.myc.feed(now, v)
             for row in v.get("field", [])[:30]:
@@ -275,7 +328,12 @@ class Tide:
             return
         try:
             wave = v.get("wave") or []
-            self.ribbons = [[clamp(float(c)) for c in row] for row in wave[:8]]
+            # SEDIMENT is on even when its memory holds nothing yet (after a scene load the memory starts empty,
+            # or the input was silent): a gentle floor keeps its currents visible, recorded sound adds to it
+            floor = 0.38 + 0.2 * clamp(float(v.get("memory_filled") or 0.0) / max(1.0, float(v.get("memory_length") or 120.0)))
+            rows = [[clamp(float(c)) for c in row] for row in wave[:8]]
+            rows += [[0.0] * 16 for _ in range(8 - len(rows))]
+            self.ribbons = [[max(c, floor) for c in row] for row in rows]
             self.recording = bool(v.get("listening"))
             self.erosion = clamp(float(v.get("erosion") or 0.0))
             self.playheads = [(int(m[1]), (float(m[2]) + float(m[3])) / 2, float(m[5]))
@@ -318,16 +376,23 @@ class Tide:
         f = x - i
         a, b = BAND_RGB[i], BAND_RGB[i + 1]
         lv = self.band_shown[i] * (1 - f) + self.band_shown[i + 1] * f
-        k = 0.35 + 0.45 * lv
+        k = (0.35 + 0.45 * lv) * self.pres["prism"]
         return tuple(int(rgb[c] * (1 - k) + (a[c] + (b[c] - a[c]) * f) * k) for c in range(3))
 
     def palette(self, u: float) -> tuple:
+        pp = self.pres["prism"] if self.have_prism else 0.0
+        if 0.0 < pp < 1.0:                              # PRISM arriving or leaving: the colours cross-fade
+            a, b = self._palette(u, True), self._palette(u, False)
+            return tuple(int(b[i] + (a[i] - b[i]) * pp) for i in range(3))
+        return self._palette(u, pp >= 1.0)
+
+    def _palette(self, u: float, prism: bool) -> tuple:
         """The colour at a place across the picture (u: 0 left .. 1 right).
 
         With PRISM playing, the picture IS its spectrum: eight fixed columns, lowest band on the left,
         each in its band colour and as bright as that band is loud right now. Without PRISM it is a
         quiet warm sweep that drifts slowly."""
-        if self.have_prism:
+        if prism:
             n = len(BAND_RGB)
             x = clamp(u) * (n - 1)
             i = min(n - 2, int(x))
@@ -357,7 +422,8 @@ class Tide:
         # colour), with a floor so that a PRISM that is playing always shows its spectrum
         loud = max(self.band_levels)
         self.band_peak = max(0.06, loud, self.band_peak - dt * 0.05 * self.band_peak)
-        want = [clamp(0.3 + 0.55 * b / self.band_peak) for b in self.band_levels]
+        pp = self.pres["prism"]
+        want = [clamp(0.3 + 0.55 * b / self.band_peak) * pp for b in self.band_levels]
         self.band_shown = [approach(a, b, dt, 0.25) for a, b in zip(self.band_shown, want)]
         self._move_wells(now, dt)
         self.persistence = approach(self.persistence, 1.0 if self.recording else 0.0, dt, 1.5)
@@ -369,14 +435,15 @@ class Tide:
         for shown, row in zip(self.r_shown, want):
             for k in range(min(len(shown), len(row))):
                 shown[k] = approach(shown[k], row[k], dt, 0.5)
-        self.rib_alpha = approach(self.rib_alpha, 1.0 if want else 0.0, dt, 1.5)
+        self.rib_alpha = approach(self.rib_alpha, self.pres["sediment"] if want else 0.0, dt, 0.5)
         wells, waves, nodes = self.wells, self.waves, self.nodes[:12]
         rows = self.r_shown if self.rib_alpha > 0.02 else []
         nrows = len(rows)
         heads = self.playheads
         eros = self.erosion
+        sl = IDLE_LIFE + (1.0 - IDLE_LIFE) * self.life
         rnd = self.rnd.random
-        for th in self.threads[:self.count]:
+        for th in self.threads[:self.live_count()]:
             ax = 0.00016 * math.sin(6.28 * th.y * 1.3 + self.flow_t * 0.15)             # the slow general current
             ay = 0.00016 * math.cos(6.28 * th.x * 0.62 + self.flow_t * 0.11)
             for wx, wy, st in wells:
@@ -399,7 +466,7 @@ class Tide:
             for nx, ny in nodes:
                 dx, dy = nx - th.x, ny - th.y
                 if dx * dx + dy * dy < 0.03:
-                    ax += dx * 0.0025
+                    ax += dx * 0.0025 * self.pres["mycelium"]
                     ay += dy * 0.0025
             if self.have_prism:                              # each band lifts the threads in its column
                 u = th.x / ASPECT * 7.0
@@ -483,8 +550,8 @@ class Tide:
                 th.vx *= cap / sp
                 th.vy *= cap / sp
             th.px, th.py = th.x, th.y
-            th.x += th.vx
-            th.y += th.vy
+            th.x += th.vx * sl                              # as the last instrument fades, the flow slows to a stop
+            th.y += th.vy * sl
             th.age += 1
             if not (0 < th.x < ASPECT and 0 < th.y < 1) or th.age > 500:
                 th.x, th.y = self.rnd.random() * ASPECT, self.rnd.random()
