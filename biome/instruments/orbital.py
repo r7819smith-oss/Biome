@@ -1543,6 +1543,8 @@ class Orbital(Instrument):
             "bodies": tuple((b.slot, b.family, round(b.x, 3), round(b.y, 3),
                              round(min(1.0, b.speed() / 3.0), 3), b.slot == self.selected)
                             for b in sorted(self.bodies.values(), key=lambda b: b.slot)),
+            # 0.10.56a1: each body's velocity in pads/s (slot, vx, vy), so the visualiser can glide between samples
+            "body_v": tuple((b.slot, round(b.vx, 3), round(b.vy, 3)) for b in sorted(self.bodies.values(), key=lambda b: b.slot)),
             "trails": tuple((b.family, tuple((round(x, 2), round(y, 2), round(now - t, 2))
                                              for x, y, t in b.trail if now - t < TRAIL_S))
                             for b in self.bodies.values()),

@@ -59,7 +59,7 @@ VISUAL_KEYS = ("palette", "field", "residues", "relations", "links", "space", "g
                "resources", "paused", "fights", "held", "roots", "placeholder", "stage",
                "cursor",
                # ORBITAL (GIG-D): the second player draws the space and its objects too
-               "sun", "bodies", "trails", "family_colours", "clearing", "forces", "locked",
+               "sun", "bodies", "body_v", "trails", "family_colours", "clearing", "forces", "locked",
                "frozen", "passes", "armed", "duplicating", "flashes", "calm", "touch", "link_armed",
                # RESONANCE (RS-C): the sculpture of sixteen objects
                "sculpt", "nodes", "colours", "muted", "damp", "material", "pulses", "rhythm",
@@ -335,7 +335,7 @@ class WebRemote:
             "visual": visual,
             "mix_visual": mix_visual,
             "tempo": self._tempo(),
-            "visuals_look": self.visuals.look if self.visuals is not None else "tide",
+            "visuals_look": self.visuals.look if self.visuals is not None else "light",
             "visuals_busy": self.visuals.busy if self.visuals is not None else "normal",
             "visuals_intensity": self.visuals.intensity if self.visuals is not None else "normal",
             "adjusting": _plain(snap.adjusting),
@@ -392,7 +392,7 @@ class WebRemote:
         elif name in ("visuals_start", "visuals_stop") and not args and self.visuals is not None:
             # 0.10.40a2: the visualiser button; the launcher never blocks and starts nothing by itself
             (self.visuals.start if name == "visuals_start" else self.visuals.stop)()
-        elif name == "visuals_look" and len(args) == 1 and args[0] in ("tide", "characters") \
+        elif name == "visuals_look" and len(args) == 1 and args[0] in ("light", "tide", "characters") \
                 and self.visuals is not None:
             self.visuals.set_look(args[0])
         elif name == "visuals_busy" and len(args) == 1 and args[0] in ("low", "normal", "high") \

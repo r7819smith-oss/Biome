@@ -730,7 +730,7 @@ class Prism(Instrument):
             self._refreeze.pop(band, None)
             self.host.set_from_screen(f"prism.op_{n}", 0)
             return
-        again = int(self.params.value(f"prism.op_{n}")) == 1 and op == 1
+        again = round(self.params.value(f"prism.op_{n}")) == 1 and op == 1
         self.host.set_from_screen(f"prism.it_{n}", self.intensity_for(op, amount))
         if again:                                   # Freeze on a frozen band: take a new picture
             self.host.set_from_screen(f"prism.op_{n}", 0)
@@ -903,7 +903,7 @@ class Prism(Instrument):
         elif name == "operation":                   # a tap under a band: its next operation
             band = int(value)
             n = band + 1
-            nxt = (int(self.params.value(f"prism.op_{n}")) + 1) % OPERATIONS_BUILT
+            nxt = (round(self.params.value(f"prism.op_{n}")) + 1) % OPERATIONS_BUILT
             self.apply_operation(band, nxt, 0.7)
         elif name == "solo":
             self.solo_armed = not self.solo_armed
@@ -963,7 +963,7 @@ class Prism(Instrument):
             colour = BAND_COLOURS[band]
             audible = self.band_audible(band)
             energy = self.visible(self.meters[8 + band]) if audible else 0.0
-            chosen = int(self.params.value(f"prism.op_{band + 1}"))
+            chosen = round(self.params.value(f"prism.op_{band + 1}"))
             for x in range(SIZE):
                 if x >= OPERATIONS_BUILT:
                     k = 0.03
@@ -998,8 +998,8 @@ class Prism(Instrument):
             lines.append("Muted: " + ", ".join(str(b + 1) for b in sorted(self.muted)))
         if self.solos():
             lines.append("Solo: " + ", ".join(str(b + 1) for b in sorted(self.solos())))
-        ops = [f"{i + 1} {OPERATIONS[int(self.params.value(f'prism.op_{i + 1}'))]}" for i in range(BANDS)
-               if int(self.params.value(f"prism.op_{i + 1}"))]
+        ops = [f"{i + 1} {OPERATIONS[round(self.params.value(f'prism.op_{i + 1}'))]}" for i in range(BANDS)
+               if round(self.params.value(f"prism.op_{i + 1}"))]
         if ops:
             lines.append("Operations: " + ", ".join(ops))
         if self.second_layer and KNOB_LAYER:
@@ -1026,7 +1026,7 @@ class Prism(Instrument):
             "prism": True,
             "bands": tuple((i, round(self.visible(self.meters[i]), 2), round(self.visible(self.meters[8 + i]), 2),
                             i in self.muted, i in solos, round(v(f"prism.pos_{i + 1}"), 2),
-                            round(v(f"prism.band_{i + 1}"), 2), int(v(f"prism.op_{i + 1}")),
+                            round(v(f"prism.band_{i + 1}"), 2), round(v(f"prism.op_{i + 1}")),
                             round(v(f"prism.it_{i + 1}"), 2)) for i in range(BANDS)),
             "ops": OP_SHORT,
             "colours": BAND_COLOURS,

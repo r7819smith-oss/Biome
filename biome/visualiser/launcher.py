@@ -25,7 +25,7 @@ from .app import PIDFILE
 
 START_DSP_LIMIT = 50.0
 COOLDOWN_S = 5.0
-LOOKS = ("tide", "characters")
+LOOKS = ("light", "tide", "characters")   # 0.10.65a1: Light is the cheap Tide, the default
 BUSY_LEVELS = ("low", "normal", "high")
 INTENSITY_LEVELS = ("soft", "normal", "strong")
 STATUS_CACHE_S = 1.5
@@ -52,7 +52,7 @@ def running_pid(pidfile: Path = PIDFILE) -> int | None:
 class VisualiserLauncher:
     def __init__(self, dsp=lambda: 0.0, log_path: Path | None = None, log=print,
                  clock=time.monotonic, spawn=subprocess.Popen, pidfile: Path = PIDFILE,
-                 code_dir: Path | None = None, look: str = "tide", save=None,
+                 code_dir: Path | None = None, look: str = "light", save=None,
                  busy: str = "normal", intensity: str = "normal"):
         self.dsp = dsp                      # returns BIOME's average DSP percent
         self.log_path = log_path
@@ -61,7 +61,7 @@ class VisualiserLauncher:
         self.spawn = spawn
         self.pidfile = pidfile
         self.code_dir = Path(code_dir) if code_dir else Path(__file__).resolve().parents[2]
-        self.look = look if look in LOOKS else "tide"     # which picture: the combined "tide" or per-instrument "characters"
+        self.look = look if look in LOOKS else "light"     # which picture: the combined "tide" or per-instrument "characters"
         self.busy = busy if busy in BUSY_LEVELS else "normal"             # how many threads: low, normal or high
         self.intensity = intensity if intensity in INTENSITY_LEVELS else "normal"   # how bright: soft, normal or strong
         self.save = save                    # save(key, value): remembers a choice in the settings
@@ -150,7 +150,7 @@ class VisualiserLauncher:
         return self._say(f"Visuals look: {look}.")
 
     def toggle_look(self) -> str:
-        return self.set_look("characters" if self.look == "tide" else "tide")
+        return self.set_look(LOOKS[(LOOKS.index(self.look) + 1) % len(LOOKS)])
 
     def set_busy(self, level: str) -> str:
         if level not in BUSY_LEVELS:

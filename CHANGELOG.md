@@ -1,5 +1,102 @@
 # CHANGELOG
 
+## 0.10.67a1: hands-off heavy run for the visualiser (includes 0.10.66a1; not tested on the mini)
+Roy wants to start the heavy visualiser test and leave. New `scripts/heavy_run.py` drives the RUNNING BIOME through the phone-page commands the iPad already uses (no engine access, no new install): switches Look, starts the visualiser, recalls scenes about every 3 min, makes sure all instruments play, puts PRISM on Freeze on all eight bands, and sweeps Reverb send and Delay feedback fast. Tide for 15 min, then Light for 15 min. It records the diagnostics "Last 15 min" lines, peaks and the visuals.log tail in ~/BIOME/logs/heavy-run.txt, stops early if the DSP average stays above 90% for 30 s, and puts Look, Reverb, Delay feedback and PRISM settings back (scene recalls stay). `macmini.sh heavy [MIN]` starts it in the background on the mini; `macmini.sh heavy-report` shows the results.
+
+## 0.10.66a1: gentler CPU self-cap (not tested on the mini)
+Roy's 0.10.65a1 log: the cap cut the visualiser from 80-87% to 24-51% of one core with no peaks over 100%, but it stacked with the picture's own self-throttle (cap 10 x scale 0.5 = about 5 fps) and stepped down on two readings of 51%.
+- The frame cap and the self-throttle no longer multiply: the picture uses the lower of the two.
+- Steps down only after two windows in a row above 55%, then waits one window to see the effect.
+- The lowest frame cap is 15 (was 10).
+
+## 0.10.65a1: lighter visualiser: CPU self-cap, 640x360 picture, Light look (not tested on the mini)
+Roy's mini log (0.10.64a1): the visualiser used 80 to 87% of one core and still only reached about 15 frames a second. Roy chose to build all three lighter settings, and said the picture and sound were running well, so the Tide's look is kept.
+- Self-cap: every 10 s the visualiser measures its own CPU. Above 50% of one core it steps its frame cap down 30, 20, 15, 10. It steps back up only after a minute where the higher rate would still be under 40%. visuals.log says when it steps, and the minute line now ends "look X, frame cap N".
+- The picture is drawn at 640x360 (was 960x540) and scaled to the screen. Thread widths and orbital glows scale with it, so the look stays the same shape.
+- Light look (Look button now cycles Light, Tide, Characters; web page too): the Tide with 250 threads at most, 20 frames a second at most, and no full-picture PRISM wash, no SEDIMENT wide strokes, no MYCELIUM blooms, and ORBITAL wells as flat faint discs. It is the default for new settings. Roy's saved look is untouched, so he stays on Tide until he taps Look.
+- Idle picture, fades and tempo are unchanged.
+
+## 0.10.64a1: the visualiser logs its own CPU use (not tested on the mini; includes 0.10.63a1)
+Roy's 1 h 6 min diagnostics of 0.10.63a1: 4 DSP peaks over 100% (worst 110%; 10 readings over), highest average 48%, 7 scene recalls, all with five instruments and PRISM, 47 to 66 synths. Peaks followed PRISM Freeze on all eight bands, a scene recall and fast Reverb send and Delay feedback sweeps.
+- Assessment (see the thread): this alone cannot show the visualiser is to blame. Same-shaped peaks (five instruments, PRISM in front, all eight bands on Freeze, 101 to 112%) were recorded in 0.10.2a1, before any visualiser existed, and led to the Freeze cap in `prism.py`. Three of the four peaks happened at an average DSP of 33 to 40%, below the visualiser's 45% back-off, and the other at 48%.
+- To measure rather than guess, each minute's `frames ...` line in visuals.log now also says whether the back-off is active and how much CPU the visualiser itself used (percent of one core). Hold the same scene sequence with Show visuals off and on and compare `diagnostics`' Last 15 min lines.
+- No hard cap added: with no evidence the visualiser causes peaks, a cap would only make the picture worse.
+
+## 0.10.63a1: automatic brightness level, MYCELIUM growing blooms, diagnostics for the last minutes (not tested on the mini; includes 0.10.62a1)
+Roy (after his 13 screenshots): all five plus PRISM is busy with many near-white threads; seeds could start small and grow into huge faint blooms; and "is there no way to look back at the log over the past 10-15 minutes".
+- **Automatic brightness:** the picture eases its brightness down as more instruments are present (about 10% per extra instrument, never below 60%), glidingly (about 2 s), so busy scenes stop washing to white while one or two instruments look as before.
+- **MYCELIUM blooms:** every MYCELIUM organism (up to 8) sends slow blooms of its own colour. A bloom starts small, grows towards the whole picture, and fades to almost transparent as it grows; each takes 16 bars of Tempo (64 beats) and organisms are offset so there is always one mid-growth. They fade with MYCELIUM, are tinted by PRISM's spectrum, follow the brightness level and are included in the DSP back-off.
+- **Diagnostics look-back:** `diagnostics.txt` now has a line for each of the last 5, 15, 30 and 60 minutes (the longer ones appear once BIOME has run half that long): highest average, typical (median) average, highest peak, readings over 100%, and scene recalls. The file is rewritten every 30 seconds. Command: `~/Biome-vis/deploy/macmini/macmini.sh diagnostics` (or `ssh biome-mini cat ~/BIOME/logs/diagnostics.txt`). Nothing like this existed before: `diagnostics` showed totals since the last restart, `perf` samples forward, and `logs` has no DSP readings.
+- Tests: window lines, brightness easing, bloom growth and fade (1324 tests pass). Preview: /mnt/project-files/visualiser/v2-demo/tide-mycelium-blooms.png.
+
+## 0.10.62a1: a faint, slow idle picture when nothing plays (not tested on the mini; includes 0.10.61a1)
+Roy: not completely dark when nothing plays; keep a faint, slow idle image ready for new movement.
+- When the last instrument fades out, the picture now settles to about 30% brightness (`IDLE_LIFE`) and drifts at about 15% of its normal speed (`IDLE_SPEED`) instead of going dark and still. The first instrument fades in from that idle picture. Both are constants at the top of tide.py.
+- Preview (full picture, then 17 seconds after everything stopped): /mnt/project-files/visualiser/v2-demo/tide-idle-before-after.png.
+- Tests: the fade settles at the idle level and keeps drifting slowly.
+
+## 0.10.61a1: instruments fade in and out slowly; silence dims and stills the picture (not tested on the mini; includes 0.10.60a1)
+Roy: when instruments are added, changed or removed the visuals should fade gradually (4 to 6 seconds) instead of stepping; when everything goes silent, what remains should fade and its movement slow to nothing.
+- Each instrument now has its own fade (`FADE_TAU` 1.7 s: about 95% of the way in 5 s, in or out). While an instrument is leaving, its last picture is kept and fades; ORBITAL's wells weaken and slow to a stop, RESONANCE's waves and dots fade, MYCELIUM fades through its own presence, SEDIMENT's currents fade, and PRISM's colours cross-fade to the plain warm colours (its tint, mounds and lift fade). An arriving instrument fades in the same way.
+- **Silence:** the whole picture's brightness follows the most present instrument, so when the last one goes the picture dims to dark over about 5 to 6 seconds, and the threads' motion slows in step to a stop (nothing moves in the dark). `IDLE_LIFE` in tide.py sets how much stays when nothing plays (0 now); say if you want a faint, slow idle picture instead.
+- Hence at the start, with nothing playing, the Tide is dark until the first instrument starts and fades in.
+- Tests: fade in over about 5 s, an instrument leaving fades and is then cleared, silence dims monotonically to dark and the flow stands still. 1321 tests pass.
+
+## 0.10.60a1: SEDIMENT shows after a scene load, the visualiser backs off when BIOME is busy (not tested on the mini; includes 0.10.59a1)
+Roy's tests of 0.10.59a1: much clearer; SEDIMENT did not show after a scene load but did when built from scratch. Diagnostics clean but a DSP peak of 95% (average 52%) with 5 scene recalls.
+- **SEDIMENT after a scene load, cause:** the Tide drew SEDIMENT only from what its memory holds (the cross-section of recorded sound). A scene brings SEDIMENT back with an empty memory (it has to listen again), and a silent input also leaves it empty, so there was nothing to draw even though SEDIMENT was playing (your photo shows "0 layers sounding" and an empty grid). Built from scratch you had recorded sound into it. Not a feed or start-order fault. **Fix:** while SEDIMENT is playing its currents always show at a gentle floor (a little brighter as its memory fills); recorded sound and loops add to it as before.
+- **CPU back-off:** the visualiser now reads BIOME's average DSP; above 45% it sheds to 250 threads and two thirds of the frame rate, and returns below 38%. (It already quit above 60% for 5 s and refused to start above 50%.) The `frames ...` line in visuals.log now shows the thread count in use.
+- **Softer lines:** Stretch's streaks and Pitch's travelling line now fade out at both ends instead of ending hard; Pitch adds two fainter ghosts behind its line.
+- Tests: an empty or missing memory still shows SEDIMENT (and a missing instrument shows nothing); DSP shedding with hysteresis.
+
+## 0.10.59a1: clearer PRISM operations, edge texture fixed (not tested on the mini; includes 0.10.58a1)
+Roy's eight photos of 0.10.58a1: better, Freeze and Smear clear, others still subtle; he also noticed Pitch was not always labelled "Pitch". Diagnostics clean, but a DSP peak of 91% (earlier builds 56-58%).
+- **Clearer signatures** (still gentle):
+  - Stretch: faint long horizontal streaks of light across the column, and the threads run faster and flatter.
+  - Pitch: now follows direction (Pitch is centred, up above the middle, down below it, Shift for down): threads slide up or down accordingly and a bright line travels up or down the column.
+  - Pulse: a ring leaves the mound on every beat (Tempo), and the threads swell outward more.
+  - Scatter: more and larger dots thrown off the mound, a few threads spark.
+  - Regenerate: sparks rise from the bottom of the column.
+  - Freeze and Smear unchanged.
+- **Scratchy texture fixed:** the dark scratchy texture at the edges of your photos was a fault of mine: the picture's trails are 8 bit and stopped fading a few levels above black, so old trails stayed as ghost lines (made visible by the longer trails and brighter picture). Every fourth frame two levels are now taken off everything and black put back, so trails clear completely. No measurable cost in the cloud.
+- **Pitch label:** I read the screen drawing and the PRISM code and found no path that labels Pitch differently from the others (the screen shows "Pch" and the shift in semitones). I made every place that shows an operation name round the stored value instead of cutting it (cannot matter if it is exact, but harmless). If it happens again please photograph the PRISM screen at that moment and note what you pressed; that would show whether it is the screen, the pad or the setting.
+- **DSP peak 91%:** the visualiser is a separate low-priority process, but on a shared Mac mini its CPU use can still delay the sound. This build adds no per-frame work worth measuring in the cloud. If peaks persist, set Busy to Low (250 threads), or stop the visuals; I can add a hard CPU cap if wanted.
+- Cloud contact sheet: /mnt/project-files/visualiser/v2-demo/prism-operations-sheet-2.png.
+
+## 0.10.58a1: each PRISM operation leaves its own mark in the Tide (not tested on the mini; includes 0.10.57a1)
+Roy's seven photos (PRISM on hard, one operation each): much better, but the seven pictures looked alike, so the colour read but the operation did not.
+- BIOME already sends each band's operation and how hard it is pressed; the Tide now uses both. In each band's column, the threads behave according to that band's operation, scaled by how hard it is pressed and how loud the band is, and the band's light mound is shaped to match:
+  - **Freeze:** the currents lose their grip and the threads hold almost still; the light is a narrow, crisp crystal.
+  - **Stretch:** long quick straight streaks; the light spreads very wide and low.
+  - **Pitch:** a slow glissando, threads sliding up and down; the light mound rides up and down.
+  - **Smear:** a wide lazy sideways wash; a soft ghost of the light drifts beside the mound.
+  - **Pulse:** on every beat (Tempo) the threads swell outward and brighten; the mound swells with the beat.
+  - **Scatter:** gentle random sparkle in the threads; a few dots are thrown off the mound.
+  - **Regenerate:** threads re-grow from the bottom of the column; the mound grows again and again.
+- Unpressed (Original or zero intensity) bands behave as in 0.10.57a1. Brightness unchanged.
+- Cloud contact sheet of all seven: /mnt/project-files/visualiser/v2-demo/prism-operations-sheet.png. Motion cannot be judged from stills; it needs the mini. Tests: each operation changes the threads' motion measurably, and a zero-intensity operation does nothing.
+
+## 0.10.57a1: brighter Tide, PRISM scaled to its own loudest band (not tested on the mini; on main 0.10.54a1, includes 0.10.56a1)
+Roy's photos of 0.10.56a1 (ORBITAL, RESONANCE and PRISM playing): the picture was very dark, threads thin, short and dim, and PRISM's colour was not visible at all.
+- **Cause (from the photos and the code):** everything PRISM adds scaled with raw band level, and real band levels are low, so with a normal source the colours, washes and tints stayed near zero. Base brightness was also low for a screen seen at a distance or a projector.
+- **PRISM auto-scaled:** band levels are now scaled to the loudest band of the last few seconds (it falls back slowly), with a floor, so even a quiet source shows its full spectrum and a playing PRISM never looks switched off. Louder bands still glow more and bring up more of their colour.
+- **Stronger PRISM:** tint of the other elements 35% to 80% (was 20% to 85%), whole-field wash and rising mounds of light stronger, threads brighter in quiet bands.
+- **Brighter overall (projector):** the Intensity setting's Normal is 1.15 (was 1.0), Soft 0.75, Strong 1.5; threads 1.8 px and longer-lasting trails. Palette unchanged. Soft is there if it is now too bright for a dark room.
+- Cloud preview with a very quiet PRISM: /mnt/project-files/visualiser/v2-demo/tide-prism-quiet-source.png. Tests: a quiet PRISM still shows (floor), and scales to its loudest band. Not judged on the mini or a projector.
+
+## 0.10.56a1: smoother ORBITAL, PRISM rethought, projector check (not tested on the mini; on main 0.10.54a1, includes 0.10.55a1)
+Roy: PRISM still not obviously doing much, ORBITAL still a bit jerky, and the picture will probably be on a projector.
+- **ORBITAL, what was wrong:** the wells only moved when a new position arrived (8 a second) and estimated their speed from the gaps between samples, which jitter. BIOME now also sends each body's true velocity (`body_v` in the visual state, read only, separate from `bodies` so nothing that reads `bodies` changes). Each well moves by that real velocity every frame and is nudged gently (0.3 s) toward the latest position, so it never waits for a sample. Also: the frame timer is now a precise timer (even spacing instead of coarse), and the picture is scaled up with smoothing (it was pixel-stepped when scaled). The visualiser logs one line a minute to visuals.log with frame spacing (median, 95th percentile, max), draw time, threads and frame-rate scale, so a stutter on the mini can be measured rather than guessed.
+- **PRISM, rethought:** the bottom bars are gone. Previously PRISM only coloured the threads (dimly) by position. Now the spectrum tints the other instruments' own elements: MYCELIUM's spores and filaments and ORBITAL's well glows take the colour of the band where they sit, more strongly as that band gets louder (about 20% at silence up to about 85% at full). Threads are brighter in quiet bands (floor 0.4 instead of 0.25). On top of that: a whole-field wash and soft mounds of light rising from the bottom, one per band, as high as the band is loud, and each band lifts the threads in its column (twice as strongly as 0.10.55a1). PRISM also follows the louder of input and output.
+- **Projector:** projectors lift black and lose dim detail, so faint layers were made stronger and threads a touch bolder: threads 1.6 px (was 1.3), SEDIMENT current strokes alpha 34 (was 22), RESONANCE dots 140 (was 115). Palette unchanged. If it still looks dim in a bright room, set Intensity to Strong.
+- Tests: true-velocity wells step evenly, PRISM tints by place and loudness, orbital `body_v`, PRISM lift. 1315 tests pass.
+
+## 0.10.55a1: PRISM in the Tide made visible (not tested on the mini; on main 0.10.54a1)
+Roy: PRISM still wasn't clearly doing much, only flat coloured bars at the bottom.
+- **Level fixed:** the Tide used only each band's input (source) level, so a quiet source or a lowered band left the picture dark and the bars flat. It now follows the louder of input and output, i.e. what you hear.
+- **Currents:** each band gently lifts the threads in its column (stronger for lower bands, with a slow wave along the height so it flows rather than drains). A loud band is visible as a rising current, not just a tint. Smooth: band levels already ease over about half a second.
+- Tests: output level counts; a loud band lifts threads more than a quiet one. 1313 tests pass.
+
 ## 0.10.54a1: the Tide follows the global Tempo (not tested on the mini; includes 0.10.53a1)
 Roy: better tempo matching with the background visuals. The sound is unchanged.
 - `/state` now reports `tempo` (the global Tempo in bpm, read only; 90 if unreadable). The visualiser eases it (changes glide over about 1.5 s).

@@ -1,5 +1,82 @@
 # TESTING
 
+## 0.10.67a1: hands-off heavy run (not tested on the mini)
+Deploy as in 0.10.51a1 below, restart BIOME, make sure at least two scenes are saved and Show visuals can start. Pass: release name ends 0.10.67a1. [ ]
+1. `~/Biome-vis/deploy/macmini/macmini.sh heavy` starts it and returns. You can close Terminal and leave for about 35 minutes. [ ]
+2. `~/Biome-vis/deploy/macmini/macmini.sh heavy-report` shows progress and results (Tide, then Light). [ ]
+3. At the end your Look, Reverb, Delay feedback and PRISM bands are as before. [ ]
+
+## 0.10.66a1: heavy run with the gentler cap (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.66a1. [ ]
+1. Show visuals, Look: Tide. Five instruments, PRISM Freeze on all eight bands, the fast Reverb send and Delay feedback sweeps, 5 scene recalls, about 15 minutes. [ ]
+2. Run `~/Biome-vis/deploy/macmini/macmini.sh diagnostics` and keep the Last 15 min line and any peaks over 100%. [ ]
+3. Run `ssh biome-mini 'tail -20 "$HOME/Library/Application Support/BIOME/visuals.log"'`. Frame spacing should not go beyond 67 ms (15 fps); "frame cap" lines should be fewer than before. [ ]
+4. If it still peaks over 100%, repeat on Look: Light and compare. [ ]
+
+## 0.10.65a1: lighter visualiser (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.65a1. [ ]
+1. Show visuals with Look: Tide. Does it look much as before, a little softer? [ ]
+2. Wait 2 minutes with all five instruments. In visuals.log, find "frame cap" lines and the minute "cpu ... of one core" figure (it should settle below about 50%). [ ]
+3. Tap Look until it says Light. Does it still feel like the same picture, calmer and a little plainer? Is the frame rate smoother? [ ]
+4. Run the 15 minute scene sequence with Light, then `~/Biome-vis/deploy/macmini/macmini.sh diagnostics` and compare the Last 15 min with the earlier run. [ ]
+
+## 0.10.64a1: is the visualiser adding to DSP peaks? (A/B, not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.64a1. [ ]
+Use the same five scenes, the same PRISM Freeze on all eight bands and the same Reverb send and Delay feedback sweeps each time, 15 minutes each.
+A. Show visuals OFF (stop visuals first). At the end run `~/Biome-vis/deploy/macmini/macmini.sh diagnostics` and keep the "Last 15 min" line and any peaks. [ ]
+B. Show visuals ON, Tide look. At the end run the same command, and also `ssh biome-mini 'tail -20 "$HOME/Library/Application Support/BIOME/visuals.log"'` (visuals.log sits beside settings.json). Keep the "Last 15 min" line, the peaks, and the last `frames ...` lines. [ ]
+Compare the two: similar peaks with and without visuals means the sound engine is the limit; clearly more peaks with visuals means the visualiser adds to it. [ ]
+
+## 0.10.63a1: brightness level, MYCELIUM blooms, diagnostics look-back (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.63a1. [ ]
+1. Build up to all five with PRISM. Pass: fewer near-white threads than before, colours still clear. [ ]
+2. Play MYCELIUM. Pass: slow faint blooms in the organisms' colours grow toward full screen while they fade; they do not flash. [ ]
+3. After about 15 minutes of use with scene recalls, run `~/Biome-vis/deploy/macmini/macmini.sh diagnostics`. Pass: lines "Last 5 min", "Last 15 min" (and 30 later) with highest average, highest peak and scene recalls. Send me those lines. [ ]
+
+## 0.10.62a1: faint idle picture (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.62a1. [ ]
+Stop everything with the Tide look showing. Pass: over about 5 to 6 seconds the picture dims to a faint, slowly drifting field, and does not go black; starting an instrument fades it in from there. Tell me if it is too faint or too lively. [ ]
+
+## 0.10.61a1: gradual fades (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.61a1. [ ]
+1. With the five scenes you built (nothing, then one more instrument each time up to all five), recall them in order with the Tide look. Pass: each added instrument fades in over about 5 seconds, with no sudden change. [ ]
+2. Recall them back down, removing instruments. Pass: each one fades away over about 5 seconds. [ ]
+3. Stop everything. Pass: the remaining picture dims and its movement slows to nothing over about 5 to 6 seconds, ending dark and still. [ ]
+4. Is the dark, still picture when nothing plays what you want, or should a faint slow one stay? [ ]
+
+## 0.10.60a1: SEDIMENT after a scene load, CPU back-off (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.60a1. [ ]
+1. Load a scene that includes SEDIMENT (no recording yet) with the Tide look. Pass: SEDIMENT's warm currents show at once, gently. Then record into it: they get richer. [ ]
+2. Recall scenes five or six times while the visuals run, then read diagnostics. Pass: no DSP peaks over 100%, and ideally a lower highest peak than 95%. Tell me the numbers. [ ]
+3. Look at Stretch and Pitch. Pass: their lines fade at the ends. [ ]
+
+## 0.10.59a1: clearer PRISM operations (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.59a1. [ ]
+1. Press each operation hard on one band, one at a time. Pass: Stretch shows long horizontal streaks, Pitch slides threads up (or down with Shift) with a travelling line, Pulse sends a ring on every beat, Scatter throws dots, Regenerate sends sparks up. [ ]
+2. Watch the left and right edges of the picture for a few minutes. Pass: no dark scratchy texture left behind. [ ]
+3. If Pitch is again labelled wrongly, photograph the PRISM screen at that moment and tell me what you pressed. [ ]
+
+## 0.10.58a1: PRISM operations show in the Tide (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.58a1. [ ]
+Play PRISM (with ORBITAL or RESONANCE) and press each operation hard on a band or two, one at a time. Pass: Freeze holds the threads in that band still; Stretch makes long quick streaks; Pitch slides them up and down; Smear washes them sideways; Pulse swells with the beat; Scatter sparkles; Regenerate regrows them from the bottom. Tell me which are clear and which are not. [ ]
+
+## 0.10.57a1: brighter Tide, PRISM auto-scaled (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.57a1. [ ]
+1. Play ORBITAL, RESONANCE and PRISM again with the Tide look. Pass: the picture is clearly brighter, and PRISM's colour shows across the threads and blobs; changing a band changes the colour in that part of the picture. [ ]
+2. If it is too bright for the room, set Intensity to Soft; if the projector still looks dim, Strong. Tell me which feels right. [ ]
+
+## 0.10.56a1: ORBITAL smoothness, PRISM tints everything, projector (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.56a1. [ ]
+1. Play ORBITAL (Tide look) with a few moving bodies. Pass: the swirls glide with no stepping. [ ]
+2. Play PRISM with ORBITAL, MYCELIUM and RESONANCE. Pass: the colours of the spores, filaments, orbital glows and threads change with the spectrum; raising or lowering a band changes the colours in that part of the picture. [ ]
+3. On the projector, in the room you will use. Pass: faint parts still read; if not, set Intensity to Strong and tell me. [ ]
+4. After a few minutes, read the visuals log: `ssh biome-mini tail -5 ~/BIOME/visuals.log` (beside settings.json; the path may differ). Send me the "frames ..." lines. [ ]
+
+## 0.10.55a1: PRISM in the Tide (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.55a1. [ ]
+Play PRISM with a source, with the Tide look. Pass: the bars at the bottom move even with a quiet source; threads in the columns of loud bands drift upward in a gentle current and the colours glow with the bands. [ ]
+Lower one band's level. Pass: its column's current and glow fall and the others stay. [ ]
+
 ## 0.10.54a1: Tide follows Tempo (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.54a1. [ ] This build also has 0.10.53a1 (SEDIMENT flows; see below).
 Show visuals with nothing playing (the quiet background), then change Tempo on the Instruments page between about 60 and 140. Pass: the background drift and the soft breath speed up and slow down with Tempo, glide rather than jump, and the look is the same as before. [ ]

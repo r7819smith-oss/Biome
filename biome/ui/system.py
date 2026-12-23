@@ -78,13 +78,15 @@ class SystemPage(QWidget):
         # 0.10.40a2 (Roy): a button instead of Terminal. One tap starts or stops the separate visualiser.
         self.visuals_button = TouchButton("Show visuals", theme.ACCENT)
         self.visuals_button.clicked.connect(self._visuals_tapped)
-        self.look_button = TouchButton("Visuals look: Tide", theme.ACCENT)     # 0.10.50a1: Tide or Characters
+        self.look_button = TouchButton("Visuals look: Light", theme.ACCENT)     # 0.10.65a1: Light, Tide or Characters
         self.look_button.clicked.connect(self._look_tapped)
         # 0.10.52a1 (Roy: a setting for how busy and how intense the Tide is)
         self.busy_button = TouchButton("Busy: Normal", theme.ACCENT)
         self.busy_button.clicked.connect(self._busy_tapped)
         self.intensity_button = TouchButton("Intensity: Normal", theme.ACCENT)
         self.intensity_button.clicked.connect(self._intensity_tapped)
+        if visuals is not None:
+            self.look_button.text = "Visuals look: " + {"tide": "Tide", "light": "Light"}.get(visuals.look, "Characters")
         if visuals is None:
             self.visuals_button.hide()
             self.look_button.hide()
@@ -433,7 +435,7 @@ class SystemPage(QWidget):
     def _show_visuals(self) -> None:
         if self.visuals is None:
             return
-        look = "Visuals look: Tide" if self.visuals.look == "tide" else "Visuals look: Characters"
+        look = "Visuals look: " + {"tide": "Tide", "light": "Light"}.get(self.visuals.look, "Characters")
         if self.look_button.text != look:
             self.look_button.text = look
             self.look_button.update()

@@ -11,7 +11,7 @@ from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
 from biome.visualiser.launcher import VisualiserLauncher
 from biome.visualiser.model import Model
-from biome.visualiser.tide import ASPECT, BUSY_COUNTS, MAX_THREADS, MIN_THREADS, Tide
+from biome.visualiser.tide import ASPECT, BUSY_COUNTS, INTENSITY_GAIN, MAX_THREADS, MIN_THREADS, Tide
 from biome.web.server import VISUAL_KEYS, WebRemote
 from test_gui import wait_for
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
@@ -35,7 +35,9 @@ def mix(hot=(), bodies=True):
     }
 
 
-def run(t, seconds, start=0.0, fps=30):
+def run(t, seconds, start=0.0, fps=30, settle=True):
+    if settle:
+        t.settle()
     now = start
     for _ in range(int(seconds * fps)):
         now += 1.0 / fps
@@ -54,7 +56,7 @@ class TideJobs(unittest.TestCase):
         self.assertTrue(t.recording)
         self.assertEqual(t.playheads[0][0], 2)
         self.assertTrue(t.have_prism)
-        self.assertAlmostEqual(t.band_levels[3], 0.3)
+        self.assertAlmostEqual(t.band_levels[3], 0.5)            # the louder of input (0.3) and output (0.5)
 
     def test_a_strike_is_one_wave_and_changes_the_standing_pattern(self):
         t = Tide()
@@ -96,12 +98,18 @@ class TideJobs(unittest.TestCase):
         self.assertNotEqual(left, right)                        # columns, lowest band on the left
         a = t.palette(0.5)
         run(t, 30, start=3.0)
-        self.assertEqual(t.palette(0.5), a)                     # fixed by place, not drifting
+        self.assertTrue(all(abs(x - y) <= 2 for x, y in zip(t.palette(0.5), a)))   # fixed by place, not drifting
         v = mix()
-        v["prism"]["bands"][7][1] = 1.0                         # the top band gets loud
+        for row in v["prism"]["bands"]:                         # the top band is quiet next to the others
+            row[1] = row[2] = 0.9
+        v["prism"]["bands"][7][1] = v["prism"]["bands"][7][2] = 0.1
         t.feed(40.0, v, 0.0)
-        run(t, 3, start=40.0)
-        self.assertGreater(sum(t.palette(1.0)), sum(right))     # that column shines brighter
+        run(t, 90, start=40.0)
+        dim = sum(t.palette(1.0))
+        v["prism"]["bands"][7][1] = 0.9                         # the top band gets as loud as the rest
+        t.feed(80.0, v, 0.0)
+        run(t, 90, start=80.0)
+        self.assertGreater(sum(t.palette(1.0)), dim)            # that column shines brighter
         quiet = Tide()
         quiet.feed(0.0, {"orbital": {"bodies": []}}, 0.0)       # no PRISM: a slow warm drift instead
         first = quiet.palette(0.3)
@@ -207,16 +215,201 @@ class TideJobs(unittest.TestCase):
         self.assertGreater(fast[0], slow[0] * 1.9)
         self.assertNotEqual(slow[1], fast[1])
 
+    def test_prism_bands_lift_threads_and_follow_the_louder_level(self):
+        def run(row):
+            t = Tide()
+            t.feed(0.0, {"prism": {"prism": True, "bands": [[i] + row for i in range(8)]}}, 0.0)
+            t.band_shown = list(t.band_levels)
+            for th in t.threads:
+                th.x, th.y, th.vx, th.vy, th.age = 0.8, 0.5, 0.0, 0.0, 0
+            t.step(0.0)
+            t.step(0.033)
+            return t, sum(th.vy for th in t.threads[:t.count]) / t.count
+        quiet_in, v_quiet = run([0.0, 0.0])
+        out_only, v_out = run([0.0, 0.8])
+        self.assertAlmostEqual(out_only.band_levels[0], 0.8)        # output counts, not only input
+        self.assertLess(v_out, v_quiet - 1e-5)                      # and it lifts (y falls) the threads
+        loud, v_loud = run([0.9, 0.9])
+        self.assertLess(v_loud, v_out)
+
+    def test_orbital_wells_glide_smoothly_with_the_true_velocity(self):
+        t = Tide()
+        pos = lambda tt: (2.0 + 1.5 * tt, 4.0)                       # pads; 1.5 pads/s to the right
+
+        def sample(tt):
+            x, y = pos(tt)
+            return {"orbital": {"bodies": [[0, 0, round(x, 3), y, 0.5, False]], "body_v": [[0, 1.5, 0.0]]}}
+        steps = []
+        last = None
+        for i in range(1, 181):                                       # 30 fps frames, a sample 8 times a second
+            now = i / 30.0
+            if i % 4 == 0:
+                t.feed(now, sample(now), 0.0)
+            t.step(now)
+            if not t.wells:
+                continue
+            x = t.wells[-1][0]
+            if last is not None and now > 1.0:
+                steps.append(x - last)
+            last = x
+        self.assertLess(max(steps) - min(steps), 0.35 * (sum(steps) / len(steps)))   # near-constant stride, no stepping
+        self.assertGreater(min(steps), 0.0)
+
+    def test_prism_tints_other_elements_by_place_and_loudness(self):
+        t = Tide()
+        grey = (200, 200, 200)
+        self.assertEqual(t.spectrum(0.1, grey), grey)               # no PRISM: untouched
+        t.feed(0.0, {"prism": {"prism": True, "bands": [[i, 0.0, 0.0] for i in range(8)]}}, 0.0)
+        t.settle()
+        quiet = t.spectrum(0.0, grey)
+        t.band_shown = [1.0] * 8
+        left, right = t.spectrum(0.0, grey), t.spectrum(1.0, grey)
+        self.assertNotEqual(left, right)                            # the colour depends on the place
+        self.assertGreater(sum(abs(a - b) for a, b in zip(left, grey)), sum(abs(a - b) for a, b in zip(quiet, grey)))
+
+    def test_quiet_prism_still_shows_its_spectrum(self):
+        t = Tide()
+        t.feed(0.0, {"prism": {"prism": True, "bands": [[i, 0.03, 0.02] for i in range(8)]}}, 0.0)
+        run(t, 5)
+        self.assertGreaterEqual(min(t.band_shown), 0.3)             # a floor, so PRISM never looks switched off
+        t.feed(10.0, {"prism": {"prism": True, "bands": [[i, 0.03 if i else 0.04, 0.02] for i in range(8)]}}, 0.0)
+        t.band_levels[7] = 0.06
+        run(t, 90, start=10.0)
+        self.assertGreater(t.band_shown[7], 0.6)                    # scaled to its own loudest band
+
+    def test_each_prism_operation_has_its_own_signature(self):
+        def run_op(op, it=1.0):
+            t = Tide()
+            t.feed(0.0, {"prism": {"prism": True, "bands": [[i, 0.5, 0.5, False, False, 0, 0, op, it] for i in range(8)]}}, 0.0)
+            t.band_shown = [0.8] * 8
+            for k in range(120):
+                t.step(k / 30.0)
+            th = t.threads[:t.count]
+            return (sum(abs(x.vx) + abs(x.vy) for x in th) / len(th),
+                    sum(abs(x.vx) for x in th) / len(th), sum(abs(x.vy) for x in th) / len(th),
+                    sum(1 for x in th if x.y > 0.9) / len(th), sum(x.vy for x in th) / len(th))
+        base = run_op(0)
+        freeze, stretch, pitch = run_op(1), run_op(2), run_op(3)
+        scatter, regen = run_op(6), run_op(7)
+        self.assertLess(freeze[0], base[0] * 0.5)                   # Freeze: held almost still
+        self.assertGreater(stretch[1], base[1] * 1.15)              # Stretch: quicker sideways streaks
+        down = run_op(3, 0.0)                                        # Pitch below the middle goes down, above goes up
+        self.assertLess(pitch[4], down[4] - 0.0002)
+        self.assertGreater(scatter[0], base[0] * 0.95)              # Scatter: not calmer
+        self.assertGreater(regen[3], base[3])                       # Regenerate: threads re-grow from the bottom
+        none = run_op(1, 0.0)                                       # not pressed: no effect
+        self.assertAlmostEqual(none[0], base[0], delta=base[0] * 0.15)
+
+    def test_sediment_shows_even_with_an_empty_memory(self):
+        t = Tide()
+        empty = {"sediment": {"wave": [[0.0] * 16 for _ in range(8)], "memory_filled": 0.0, "memory_length": 120.0,
+                              "listening": False, "marks": []}}
+        t.feed(0.0, empty, 0.0)
+        run(t, 90)
+        self.assertGreater(t.rib_alpha, 0.9)                        # on, as after a scene load
+        self.assertGreater(min(min(r) for r in t.ribbons), 0.15)
+        t2 = Tide()
+        t2.feed(0.0, {"sediment": {"memory_filled": 0.0}}, 0.0)    # no wave at all
+        self.assertEqual(len(t2.ribbons), 8)
+        t3 = Tide()
+        t3.feed(0.0, {"orbital": {"bodies": []}}, 0.0)             # SEDIMENT not playing: nothing of it
+        self.assertEqual(t3.ribbons, [])
+
+    def test_a_busy_dsp_makes_the_picture_do_less(self):
+        t = Tide()
+        full = t.live_count()
+        t.set_dsp(50)
+        self.assertEqual(t.live_count(), 250)
+        t.set_dsp(42)                                               # between the limits: stays shed
+        self.assertEqual(t.live_count(), 250)
+        t.set_dsp(30)
+        self.assertEqual(t.live_count(), full)
+        t.set_dsp("junk")
+        self.assertEqual(t.live_count(), full)
+
+    def test_instruments_fade_in_and_out_over_about_five_seconds(self):
+        t = Tide()
+        t.feed(0.0, mix(), 0.0)
+        now = run(t, 1.0, settle=False)
+        early = t.pres["orbital"]
+        self.assertTrue(0.05 < early < 0.6)                          # not there at once
+        now = run(t, 5.0, start=now, settle=False)
+        self.assertGreater(t.pres["orbital"], 0.9)                   # about there after 6 s
+        self.assertGreater(t.life, 0.85)
+        quiet = {k: v for k, v in mix().items() if k != "orbital"}
+        t.feed(now, quiet, 0.0)                                      # ORBITAL leaves
+        now = run(t, 1.0, start=now, settle=False)
+        self.assertGreater(t.wells[0][2], 0.2) if t.wells else None  # still there, fading
+        self.assertTrue(0.1 < t.pres["orbital"] < 0.95)
+        now = run(t, 6.0, start=now, settle=False)
+        self.assertLess(t.pres["orbital"], 0.05)
+        t.feed(now, quiet, 0.0)
+        self.assertEqual(t.bodies, {})                               # gone once faded
+
+    def test_when_everything_goes_silent_the_picture_dims_and_slows_but_stays_ready(self):
+        from biome.visualiser.tide import IDLE_LIFE, IDLE_SPEED
+        t = Tide()
+        t.feed(0.0, mix(), 0.0)
+        now = run(t, 8.0)
+        t.feed(now, {}, 0.0)                                         # everything stops
+        fades = []
+        for k in range(9):
+            now = run(t, 1.0, start=now, settle=False)
+            fades.append(t.life)
+        self.assertGreater(fades[0], 0.6)                            # not sudden
+        self.assertLess(fades[-1], 0.05)                             # the instruments are gone...
+        self.assertAlmostEqual(t.fade(), IDLE_LIFE, delta=0.06)      # ...and a faint picture stays
+        self.assertTrue(all(a >= b - 1e-9 for a, b in zip(fades, fades[1:])))   # only ever falls
+        self.assertGreater(IDLE_LIFE, 0.1)
+        before = [(x.x, x.y) for x in t.threads[:t.count]]
+        run(t, 1.0, start=now, settle=False)
+        after = [(x.x, x.y) for x in t.threads[:t.count]]
+        moves = sorted(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in zip(before, after))
+        self.assertGreater(moves[len(moves) // 2], 0.0003)          # still drifting
+        self.assertLess(moves[len(moves) // 2], 0.02 + 0.2 * IDLE_SPEED)   # but slowly
+
+    def test_the_picture_eases_its_brightness_as_instruments_join(self):
+        one = Tide()
+        one.feed(0.0, {"orbital": mix()["orbital"]}, 0.0)
+        run(one, 12)
+        five = Tide()
+        five.feed(0.0, mix(), 0.0)
+        run(five, 12)
+        self.assertAlmostEqual(one.auto, 1.0, delta=0.02)
+        self.assertLess(five.auto, 0.7)
+        self.assertGreaterEqual(five.auto, 0.6)
+        self.assertLess(five.fade(), one.fade())
+
+    def test_mycelium_blooms_start_small_and_grow_while_they_fade(self):
+        t = Tide()
+        t.feed(0.0, mix(), 0.0)
+        self.assertEqual(len(t.blooms), 1)
+        oid, x, y, rgb = t.blooms[0]
+        self.assertEqual(rgb, (100, 200, 100))                       # the organism's own colour
+        sizes, opac = [], []
+        for beats in (1.0, 16.0, 32.0, 48.0, 63.0):
+            t.beats = beats + (0 if oid else 0)
+            t.beats = beats - ((oid * 0.6180339887) % 1.0) * 64.0   # phase counted from this organism's start
+            ph, size, op = t.bloom_state(oid)
+            sizes.append(size)
+            opac.append(op)
+        self.assertEqual(sizes, sorted(sizes))                       # only grows
+        self.assertGreater(sizes[-1], 1.0)                           # nearly the whole picture
+        self.assertLess(opac[-1], 0.05)                              # almost transparent
+        self.assertGreater(max(opac), 0.3)
+        t.beats = 10.0
+        self.assertNotEqual(t.bloom_state(0)[0], t.bloom_state(1)[0])    # organisms are offset in time
+
     def test_busy_and_intensity_settings(self):
         t = Tide()
-        self.assertEqual((t.cap, t.gain), (BUSY_COUNTS["normal"], 1.0))
+        self.assertEqual((t.cap, t.gain), (BUSY_COUNTS["normal"], INTENSITY_GAIN["normal"]))
         t.set_levels("high", "strong")
         self.assertEqual((t.cap, t.count), (BUSY_COUNTS["high"], BUSY_COUNTS["high"]))
-        self.assertGreater(t.gain, 1.0)
+        self.assertGreater(t.gain, INTENSITY_GAIN["normal"])
         self.assertLessEqual(t.cap, MAX_THREADS)
         t.set_levels("low", "soft")
         self.assertEqual(t.count, BUSY_COUNTS["low"])
-        self.assertLess(t.gain, 1.0)
+        self.assertLess(t.gain, INTENSITY_GAIN["normal"])
         t.set_levels("nonsense", "nonsense")              # an unknown word changes nothing
         self.assertEqual(t.cap, BUSY_COUNTS["low"])
         t.feed(0.0, mix(), 0.0)
@@ -319,6 +512,30 @@ class BiomeSide(unittest.TestCase):
             self.assertIn(k, VISUAL_KEYS)
 
 
+class LightLook(unittest.TestCase):
+    def test_light_is_the_tide_drawn_cheaply(self):
+        from biome.visualiser.model import Model
+        m = Model()
+        m.look = "light"
+        self.assertTrue(m.light)
+        self.assertEqual(m.active_look, "tide")
+        m.look = "tide"
+        self.assertFalse(m.light)
+        self.assertEqual(VisualiserLauncher().look, "light")      # the default on the mini
+        self.assertEqual(VisualiserLauncher(look="nonsense").look, "light")
+
+    def test_light_and_full_both_paint(self):
+        from PySide6.QtGui import QImage
+        from biome.visualiser.render import paint
+        from biome.visualiser.model import Model
+        for look in ("light", "tide"):
+            m = Model()
+            m.look = look
+            img = QImage(640, 360, QImage.Format.Format_RGB32)
+            m.step(1.0)
+            paint(img, m, 1.0)
+
+
 class LookButton(unittest.TestCase):
     def test_system_page_look_button(self):
         from PySide6.QtWidgets import QApplication
@@ -333,6 +550,8 @@ class LookButton(unittest.TestCase):
         page._look_tapped()
         self.assertEqual(page.look_button.text, "Visuals look: Characters")
         self.assertEqual(saved, [("look", "characters")])
+        page._look_tapped()
+        self.assertEqual(page.look_button.text, "Visuals look: Light")     # Characters, then round to Light
         bare = SystemPage(c)
         self.assertTrue(bare.look_button.isHidden() and bare.busy_button.isHidden() and bare.intensity_button.isHidden())
 

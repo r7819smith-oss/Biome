@@ -27,6 +27,8 @@ MAX_GROUPS = 40
 MAX_PEAKS = 30
 RECENT = 14                 # log lines kept as "just before"
 WRITE_GAP_S = 5.0           # the report is written at most this often after a new problem
+WINDOWS_MIN = (5, 15, 30, 60)    # 0.10.63a1 (Roy: look back over the last 10-15 minutes): windows shown in the report
+WINDOW_KEEP = 7200          # DSP readings kept (about an hour at two a second)
 REFRESH_S = 30.0            # 0.10.1a10: and rewritten this often anyway, so a clean run shows it is alive
 
 
@@ -54,6 +56,8 @@ class Diagnostics:
         self.max_avg = 0.0                  # highest average and peak seen at all (not only over 100%)
         self.max_peak = 0.0
         self.last_reading = ""              # clock time of the latest DSP reading
+        self._window: deque = deque(maxlen=WINDOW_KEEP)     # (monotonic time, average, peak) of recent readings
+        self._recall_times: deque = deque(maxlen=500)
         self.reopens: list = []             # 0.10.1a20: (time, why) of every audio reopen, latest last
         self.reopen_count = 0
         self.info = ""                      # audio buffer, rate and devices, set by the control thread
@@ -92,6 +96,7 @@ class Diagnostics:
         self.max_avg = max(self.max_avg, avg)
         self.max_peak = max(self.max_peak, peak)
         self.last_reading = _clock()
+        self._window.append((time.monotonic(), avg, peak))
 
     def reopen(self, why: str) -> None:
         self.reopen_count += 1
@@ -101,6 +106,7 @@ class Diagnostics:
 
     def recall(self) -> None:
         self.recalls += 1
+        self._recall_times.append(time.monotonic())
 
     def peak(self, avg: float, peak: float, now: float, context: str) -> bool:
         """A DSP reading. Returns True when it is a new peak over the limit worth noting."""
@@ -143,11 +149,33 @@ class Diagnostics:
                    else "no DSP readings yet (no audio?)")
         return f"Running {up}. Scene recalls: {self.recalls}. {reading}."
 
+    def window_lines(self, now: float | None = None) -> list[str]:
+        """The last 5, 15, 30 and 60 minutes: DSP readings, highest average and peak, how many peaks over the
+        limit, and scene recalls. Only what has been running that long is shown."""
+        now = time.monotonic() if now is None else now
+        up_min = (now - self.began) / 60.0
+        lines = []
+        for minutes in WINDOWS_MIN:
+            if minutes > 5 and up_min < minutes * 0.5:           # not enough run time to say anything new
+                continue
+            since = now - minutes * 60.0
+            vals = [(a, p) for t, a, p in self._window if t >= since]
+            recalls = sum(1 for t in self._recall_times if t >= since)
+            if not vals:
+                lines.append(f"Last {minutes} min: no DSP readings (no audio?). Scene recalls {recalls}.")
+                continue
+            over = sum(1 for _a, p in vals if p > PEAK_LIMIT)
+            avgs = sorted(a for a, _p in vals)
+            lines.append(f"Last {minutes} min: highest average {max(avgs):.0f}%, typical average {avgs[len(avgs) // 2]:.0f}%, "
+                         f"highest peak {max(p for _a, p in vals):.0f}%, readings over {PEAK_LIMIT:.0f}%: {over}, "
+                         f"scene recalls {recalls} ({len(vals)} readings).")
+        return lines
+
     def report(self) -> str:
         out = [f"BIOME diagnostics {self.version}, started {self.started}, written {_clock()}",
                f"Internal errors: {self.error_total} in {len(self.groups)} kinds. "
                f"DSP peaks over {PEAK_LIMIT:.0f}%: {self.peak_count} (worst {self.worst_peak:.0f}%).",
-               self.running_line()] + ([self.info] if self.info else []) + \
+               self.running_line()] + self.window_lines() + ([self.info] if self.info else []) + \
               [f"Audio reopens: {self.reopen_count}" + (" (latest last)" if self.reopens else "")] + \
               [f"   {t}  {w}" for t, w in self.reopens[-12:]] + [""]
         for g in sorted(self.groups.values(), key=lambda g: -g["count"]):

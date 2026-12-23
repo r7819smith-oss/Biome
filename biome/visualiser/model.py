@@ -80,10 +80,12 @@ class Model:
         except (ValueError, TypeError):
             out = 0.0
         self._out = _clamp(out)
-        self.look = state.get("visuals_look") if state.get("visuals_look") in ("tide", "characters") else "characters"
+        self.look = state.get("visuals_look") if state.get("visuals_look") in ("light", "tide", "characters") else "characters"
         mix = state.get("mix_visual")
         self.tide.set_tempo(state.get("tempo"))
-        self.tide.set_levels(str(state.get("visuals_busy") or "normal"), str(state.get("visuals_intensity") or "normal"))
+        dsp = state.get("dsp")
+        self.tide.set_dsp(dsp[0] if isinstance(dsp, (list, tuple)) and dsp else None)
+        self.tide.set_levels("low" if self.light else str(state.get("visuals_busy") or "normal"), str(state.get("visuals_intensity") or "normal"))
         if self.active_look == "tide":
             try:
                 self.tide.feed(now, mix if isinstance(mix, dict) else {}, self._out)
@@ -114,7 +116,13 @@ class Model:
 
     @property
     def active_look(self) -> str:
-        return self.local_look or self.look
+        look = self.local_look or self.look
+        return "tide" if look == "light" else look          # Light is the Tide, drawn more cheaply (see light)
+
+    @property
+    def light(self) -> bool:
+        """0.10.65a1: the cheap Tide (Roy's Late 2014 mini): fewer threads, no glows or washes, 20 frames a second."""
+        return (self.local_look or self.look) == "light"
 
     def step(self, now: float) -> None:
         """Move everything a little towards its target. Call every frame."""

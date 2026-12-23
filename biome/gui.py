@@ -36,7 +36,7 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
     visuals = VisualiserLauncher(dsp=lambda: control.snapshot().dsp_avg,          # Show visuals button
                                  log_path=user_settings_path(detect_platform()).parent / "visuals.log",
                                  log=lambda text: print(text, flush=True),
-                                 look=str(config.get("visuals", {}).get("look", "tide")),
+                                 look=str(config.get("visuals", {}).get("look", "light")),
                                  busy=str(config.get("visuals", {}).get("busy", "normal")),
                                  intensity=str(config.get("visuals", {}).get("intensity", "normal")),
                                  save=lambda key, value: control.command("save_settings", {"visuals": {key: value}}))

@@ -574,7 +574,7 @@ function render() {
     v.textContent = s.visuals === "on" ? "Stop visuals" : "Show visuals";
     const l = $("vlook");
     l.classList.toggle("hidden", v.classList.contains("hidden"));
-    l.textContent = s.visuals_look === "characters" ? "Look: Characters" : "Look: Tide";
+    l.textContent = s.visuals_look === "characters" ? "Look: Characters" : (s.visuals_look === "tide" ? "Look: Tide" : "Look: Light");
     const cap = (w) => (w || "normal").charAt(0).toUpperCase() + (w || "normal").slice(1);
     $("vbusy").classList.toggle("hidden", v.classList.contains("hidden"));
     $("vint").classList.toggle("hidden", v.classList.contains("hidden"));
@@ -631,7 +631,7 @@ $("title").onclick = () => showView("mixer");
   b.addEventListener("contextmenu", (e) => e.preventDefault());
 })();
 
-$("vlook").onclick = () => send("visuals_look", state && state.visuals_look === "characters" ? "tide" : "characters");
+$("vlook").onclick = () => send("visuals_look", state && state.visuals_look === "light" ? "tide" : (state && state.visuals_look === "tide" ? "characters" : "light"));
 $("vbusy").onclick = () => send("visuals_busy", ({ low: "normal", normal: "high", high: "low" })[(state && state.visuals_busy) || "normal"]);
 $("vint").onclick = () => send("visuals_intensity", ({ soft: "normal", normal: "strong", strong: "soft" })[(state && state.visuals_intensity) || "normal"]);
 $("visuals").onclick = () => send(state && state.visuals === "on" ? "visuals_stop" : "visuals_start");

@@ -274,6 +274,30 @@ cmd_soak() {  # soak MINUTES [extra soak_test.py options]
   run_task ".venv/bin/python scripts/soak_test.py --minutes $mins $*" $(( mins * 60 + 600 ))
 }
 
+cmd_heavy() {   # 0.10.67a1: a hands-off heavy run of the visualiser: heavy [MINUTES per look] [--looks tide,light]
+  [[ -L "$B/current" ]] || die "Nothing deployed yet. Run: macmini.sh deploy"
+  biome_pid >/dev/null || [[ -n "$(python_pids)" ]] || die "BIOME is not running. Start it first: macmini.sh start"
+  local pf="$B/run/heavy.pid"
+  if [[ -s "$pf" ]] && ps -p "$(cat "$pf")" -o command= 2>/dev/null | grep -q heavy_run; then
+    die "A heavy run is already going (PID $(cat "$pf")). Its progress: macmini.sh heavy-report"; fi
+  local mins="${1:-15}"; shift || true
+  : > "$B/logs/heavy-run.txt"
+  cd "$B/current"
+  local keep=""; command -v caffeinate >/dev/null && keep="caffeinate -i"
+  nohup $keep .venv/bin/python scripts/heavy_run.py --minutes "$mins" "$@" >> "$B/logs/heavy-run.log" 2>&1 &
+  echo $! > "$pf"
+  echo "Heavy run started (PID $!): $mins minutes per look. You can close the Terminal and leave it."
+  echo "It takes about $(( 2 * mins + 3 )) minutes for Tide and Light. Results: macmini.sh heavy-report"
+}
+
+cmd_heavy_report() {
+  local f="$B/logs/heavy-run.txt" pf="$B/run/heavy.pid"
+  if [[ -s "$pf" ]] && ps -p "$(cat "$pf")" -o command= 2>/dev/null | grep -q heavy_run; then
+    echo "(the heavy run is still going)"; fi
+  [[ -s "$f" ]] && cat "$f" || echo "No heavy run results yet."
+  [[ -s "$B/logs/heavy-run.log" ]] && grep -i "error\|traceback\|could not" "$B/logs/heavy-run.log" | tail -5 || true
+}
+
 cmd_visuals() {   # 0.10.41a1: the optional visualiser, opened on the mini's screen like BIOME itself
   [[ -L "$B/current" ]] || die "Nothing deployed yet. Run: macmini.sh deploy"
   who | grep -q console || die "Nobody is logged in on the mini's screen. Log in (Screen Sharing) and try again."
@@ -294,6 +318,7 @@ biomectl.sh: start | stop [--force] | restart | status | list | logs [lines] | p
              diag | diagnostics | use <release|stable|previous> | rollback | mark-stable
              test [--scsynth] | soak [minutes] [soak options] | audio-device [NAME] | watch
              visuals [options] | visuals-stop   (optional visualiser, 0.10.41a1)
+             heavy [minutes] [--looks tide,light] | heavy-report   (hands-off visualiser heavy run, 0.10.67a1)
              autostart on|off|status   (login agent, off unless you turn it on; 0.10.16a1)
 EOF
 }
@@ -307,6 +332,8 @@ case "$c" in
   list)        cmd_list ;;
   logs)        cmd_logs "$@" ;;
   perf)        cmd_perf "$@" ;;
+  heavy)       cmd_heavy "$@" ;;
+  heavy-report) cmd_heavy_report ;;
   visuals)     cmd_visuals "$@" ;;
   visuals-stop) cmd_visuals_stop ;;
   diag)        cmd_diag ;;
