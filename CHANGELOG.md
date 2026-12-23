@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.80a1: the visualiser says when it is out of date (not tested on the mini)
+Roy (after 0.10.79a1): not sure the MYCELIUM Reverb and Delay do anything. Checked the chain in the cloud with a real control thread and web page: the effect values do reach the visualiser (`/state` carries `fx`, and the picture's model reads them). The likely cause is the visualiser itself: since 0.10.74a1 it survives a BIOME stop and restart, so a visualiser left open across a deploy keeps showing the OLD code until you tap Stop visuals and then Show visuals.
+- The visualiser compares its own version with BIOME's (`/state` has `version`). If they differ it prints a line to visuals.log and shows a small amber note at the bottom of the picture: "old picture (X), BIOME is Y: tap Stop visuals, then Show visuals".
+- visuals.log: the start line and the per-minute line now give the visualiser's own version.
+- Light look: the Reverb aura is brighter (flat disc alpha 110, was 70).
+- Check from the MacBook which release the open visualiser runs: `ssh biome-mini 'lsof -a -d cwd -p $(cat ~/BIOME/run/visuals.pid) | tail -1'` (the release folder name ends in the version).
+
 ## 0.10.79a1: MYCELIUM Reverb and Delay: always-on looks (not tested on the mini)
 Roy tested 0.10.78a1: it looks cool, but is hard to tell when Reverb and Delay are on or off. The tails only appeared when an organism was planted, so turning a knob showed nothing until the next planting.
 - Reverb now always puts a soft aura round every organism (it grows with Reverb send and size and fades in about 1 s, out in about 5 s).

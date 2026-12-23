@@ -342,7 +342,7 @@ def paint_tide(canvas, model, now: float) -> None:
             if tide.haze > 0.03:                                              # Reverb: a soft aura, no edges
                 arad = ch * (0.07 + 0.11 * tide.haze)
                 if light:
-                    p.setBrush(QColor(br, bg, bb, min(255, int(70 * tide.haze * pm * gain))))
+                    p.setBrush(QColor(br, bg, bb, min(255, int(110 * tide.haze * pm * gain))))
                 else:
                     ag = QRadialGradient(bx * ch, by * ch, arad)
                     ag.setColorAt(0.0, QColor(br, bg, bb, min(255, int(190 * tide.haze * pm * gain))))

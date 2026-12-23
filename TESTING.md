@@ -1,5 +1,10 @@
 # TESTING
 
+## 0.10.80a1: out-of-date note, then the MYCELIUM effects again (not tested on the mini)
+1. Before deploying, find which release your open visualiser runs: `ssh biome-mini 'lsof -a -d cwd -p $(cat ~/BIOME/run/visuals.pid) | tail -1'` and send me the line. [ ]
+2. Deploy (lines in the message). The open visualiser should now show a small amber "old picture ... tap Stop visuals, then Show visuals" note only if it is an 0.10.80a1-or-newer visualiser; older ones do not know how to, so tap Stop visuals, then Show visuals once now. [ ]
+3. Then repeat the 0.10.79a1 test (Reverb aura and Delay ghost copies on MYCELIUM organisms). [ ]
+
 ## 0.10.79a1: MYCELIUM Reverb and Delay, always visible (not tested on the mini)
 Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.79a1. [ ]
 1. MYCELIUM with a few organisms. Reverb send from zero up to full, slowly: each organism gets a soft glowing aura that grows. Back to zero: it fades over a few seconds. [ ]
