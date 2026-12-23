@@ -1,5 +1,11 @@
 # TESTING
 
+## 0.10.78a1: MYCELIUM Reverb and Delay, stronger (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.78a1. [ ]
+1. MYCELIUM, Reverb send at about half or more. Plant an organism: a clearly visible colour bleed around it for several seconds. [ ]
+2. Delay send about half, any time, feedback up: a ring-shaped cluster of spores should repeat at the Delay time, and you should see it without looking hard. [ ]
+3. Too much anywhere? Say which. [ ]
+
 ## 0.10.77a1: Reverb and Delay on MYCELIUM (not tested on the mini)
 Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.77a1. [ ]
 1. MYCELIUM playing, Reverb send high. Plant a new organism (press a pad): a soft bleed in its colour should spread from its place and hang for several seconds. With Reverb at zero there is none. [ ]

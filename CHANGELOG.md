@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.78a1: MYCELIUM Reverb and Delay clearly visible (not tested on the mini)
+Roy tested 0.10.77a1: very subtle. MYCELIUM's picture is big and soft, so its tails now have their own scale (`Hit.size` 1.7).
+- Reverb bleed: 70% wider and a little brighter. Delay echoes: a bigger, two-ring cluster of 19 spore dots (was 7 small ones), 1.7 times bigger dots, further offset, a little softer in colour so they do not flash.
+- Same cost as before (at most 6 plantings, flat discs).
+
 ## 0.10.77a1: Reverb and Delay on MYCELIUM (not tested on the mini)
 Roy's order for the visualiser: (1) Reverb and Delay on MYCELIUM and SEDIMENT, one build each, then background-instrument detail, a Gig preset, a projector brightness setting. This is MYCELIUM; SEDIMENT is next.
 - A new organism is MYCELIUM's event (the first look at a field, and a whole field arriving with a scene recall, are not). Like a RESONANCE hit it keeps tails fixed from the settings at that moment, in its own colour.

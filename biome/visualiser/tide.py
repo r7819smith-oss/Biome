@@ -57,7 +57,7 @@ class Hit:
     """One RESONANCE strike and the tails the effects give it (0.10.72a1, Roy): Reverb leaves a slow colour bleed
     that hangs for a few seconds; Delay repeats a faint, slightly offset copy of the hit's dots at the real Delay time,
     as many times as the feedback allows. Both are fixed when the hit happens, from the settings then."""
-    __slots__ = ("x", "y", "born", "power", "bleed", "bleed_dur", "echo_gap", "echo_amps", "snap", "life", "rgb")
+    __slots__ = ("x", "y", "born", "power", "bleed", "bleed_dur", "echo_gap", "echo_amps", "snap", "life", "rgb", "size")
 
     def __init__(self, x, y, born, power, rev, send, gap, fb):
         self.x, self.y, self.born, self.power = x, y, born, power
@@ -69,6 +69,7 @@ class Hit:
             amps.append(a)
             a *= fb
         self.echo_amps = amps
+        self.size = 1.0                                        # bigger tails for MYCELIUM, whose picture is large and soft
         self.rgb = None                                        # a colour of its own (MYCELIUM plantings); None = by position
         self.snap = None                                       # the hit's picture: nearby dots, filled in with the next pattern
         self.life = max(self.bleed_dur if self.bleed else 0.0, (len(amps) * gap + 0.8) if amps else 0.0)
@@ -387,9 +388,12 @@ class Tide:
             return
         w = self.fx_want
         for _oid, x, y, rgb in new[:2]:
-            h = Hit(x, y, now, 0.8, w["reverb"] * (0.5 + 0.5 * w["size"]), w["delay"], 0.05 * 40.0 ** w["time"], 0.85 * w["feedback"])
+            h = Hit(x, y, now, 1.1, w["reverb"] * (0.5 + 0.5 * w["size"]), w["delay"], 0.05 * 40.0 ** w["time"], 0.85 * w["feedback"])
             h.rgb = rgb
-            h.snap = [(0.035 * math.cos(a), 0.035 * math.sin(a), 0.5) for a in (0.0, 1.05, 2.09, 3.14, 4.19, 5.24)] + [(0.0, 0.0, 0.9)]
+            h.size = 1.7
+            h.snap = ([(0.07 * math.cos(a * 0.5236), 0.07 * math.sin(a * 0.5236), 0.55) for a in range(12)]      # an outer ring of spores,
+                      + [(0.035 * math.cos(a * 1.0472 + 0.5), 0.035 * math.sin(a * 1.0472 + 0.5), 0.8) for a in range(6)]   # an inner ring
+                      + [(0.0, 0.0, 1.0)])
             self.myc_hits.append(h)
         del self.myc_hits[:-6]
 

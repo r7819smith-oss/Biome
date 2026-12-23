@@ -116,7 +116,7 @@ def _paint_hits(p, tide, hits, pr, gain, light, ch, rgb_of) -> None:
             if h.bleed and 0.0 <= age < h.bleed_dur:
                 u = age / h.bleed_dur
                 a = h.bleed * min(1.0, u / 0.12) * (1.0 - u) ** 1.5 * h.power * pr * gain      # rises fast, hangs, then thins out
-                rad = ch * (0.10 + 0.32 * u)
+                rad = ch * (0.10 + 0.32 * u) * h.size
                 if a > 0.01:
                     if light:
                         p.setBrush(QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(60 * a))))
@@ -133,10 +133,10 @@ def _paint_hits(p, tide, hits, pr, gain, light, ch, rgb_of) -> None:
                     if not 0.0 <= d < 0.9:
                         continue
                     ea = amp * min(1.0, d / 0.06) * (1.0 - d / 0.9) * h.power * pr * gain       # a quick appearance, then it thins out
-                    ox, oy = kk * ch * 0.022, kk * ch * 0.009                    # each echo sits a little further along
-                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(230 * ea))))
+                    ox, oy = kk * ch * 0.022 * h.size, kk * ch * 0.009 * h.size                    # each echo sits a little further along
+                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(230 * ea / h.size ** 0.7))))     # big tails a little softer
                     for dx, dy, dv in h.snap:
-                        er = 1.4 + 3.2 * dv
+                        er = (1.4 + 3.2 * dv) * h.size
                         p.drawEllipse(QPointF((h.x + dx) * ch + ox, (h.y + dy) * ch + oy), er, er)
                     drawn += len(h.snap)
 
