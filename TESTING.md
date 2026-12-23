@@ -1,5 +1,14 @@
 # TESTING
 
+## 0.10.72a1: RESONANCE tails per hit, and Squiggles on/off (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.72a1. [ ]
+1. RESONANCE, Reverb send high: strike one pad. A soft colour bleed should spread from it and hang for several seconds. With Reverb at zero there is none. [ ]
+2. Delay send up, Delay time long, feedback high: one hit should leave repeated faint offset copies, one per delay time, fading over several seconds. [ ]
+3. Delay time short, feedback low: just a brief slightly offset copy. [ ]
+4. ORBITAL should look as in 0.10.69a1. [ ]
+5. Squiggles: System page button "Squiggles: On/Off" (and on the iPad page) fades the thin wavy lines out and in; T key in the window. [ ]
+6. After about 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
 ## 0.10.71a1: Squiggles on or off (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.71a1. [ ]
 1. Show visuals (Tide). System page: tap "Squiggles: On". The thin wavy lines should fade out over a few seconds and the rest (PRISM, ORBITAL, RESONANCE, blooms) stays. [ ]

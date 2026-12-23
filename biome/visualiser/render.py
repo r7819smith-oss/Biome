@@ -279,21 +279,42 @@ def paint_tide(canvas, model, now: float) -> None:
         for x, y, v in tide.dots:
             r, g, b = tide.palette(x / ASPECT)
             p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(140 * v * k * gain))))
-            rad = (1.0 + 2.2 * v) * (1.0 + 1.1 * tide.haze)                 # Reverb: softer, larger dots
-            if tide.haze > 0.03 and v > 0.3 and n_halo < 90:                # Reverb: a soft halo round the brighter dots
-                n_halo += 1
-                for hr, ha in ((2.6 + 3.6 * tide.haze, 26), (1.7 + 1.9 * tide.haze, 46)):
-                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40),
-                                      min(255, int(ha * tide.haze * v * k * gain))))
-                    p.drawEllipse(QPointF(x * ch, y * ch), rad * hr, rad * hr)
-                p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(140 * v * k * gain))))
+            rad = (1.0 + 2.2 * v) * (1.0 + 0.5 * tide.haze)                 # Reverb: dots a little larger
             p.drawEllipse(QPointF(x * ch, y * ch), rad, rad)
-            if echoes and v > 0.15:                                         # Delay: bigger, fainter copies trailing behind
-                for e in range(1, echoes + 1):
-                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40),
-                                      min(255, int(230 * v * k * gain * echo_a ** e))))
-                    er = rad * (1.0 + 0.4 * e)
-                    p.drawEllipse(QPointF(x * ch + e * echo_dx * 1.8, y * ch + e * echo_dx * 0.7), er, er)
+    # RESONANCE hits (0.10.72a1, Roy): each strike keeps its own tails. Reverb: a slow colour bleed that hangs for a
+    # few seconds. Delay: faint, slightly offset copies of the hit's dots at the real Delay time, as many as feedback allows.
+    pr = tide.pres["resonance"]
+    if tide.hits and pr > 0.02:
+        drawn = 0
+        for h in tide.hits:
+            age = tide.clock - h.born
+            r, g, b = tide.palette(h.x / ASPECT)
+            if h.bleed and 0.0 <= age < h.bleed_dur:
+                u = age / h.bleed_dur
+                a = h.bleed * min(1.0, u / 0.12) * (1.0 - u) ** 1.5 * h.power * pr * gain      # rises fast, hangs, then thins out
+                rad = ch * (0.10 + 0.32 * u)
+                if a > 0.01:
+                    if light:
+                        p.setBrush(QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(60 * a))))
+                    else:
+                        g2 = QRadialGradient(h.x * ch, h.y * ch, rad)
+                        g2.setColorAt(0.0, QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(210 * a))))
+                        g2.setColorAt(0.6, QColor(r, g, b, min(255, int(110 * a))))
+                        g2.setColorAt(1.0, QColor(r, g, b, 0))
+                        p.setBrush(QBrush(g2))
+                    p.drawEllipse(QPointF(h.x * ch, h.y * ch), rad, rad)
+            if h.snap and h.echo_amps and drawn < 300:
+                for kk, amp in enumerate(h.echo_amps, 1):
+                    d = age - kk * h.echo_gap
+                    if not 0.0 <= d < 0.9:
+                        continue
+                    ea = amp * min(1.0, d / 0.06) * (1.0 - d / 0.9) * h.power * pr * gain       # a quick appearance, then it thins out
+                    ox, oy = kk * ch * 0.022, kk * ch * 0.009                    # each echo sits a little further along
+                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(230 * ea))))
+                    for dx, dy, dv in h.snap:
+                        er = 1.4 + 3.2 * dv
+                        p.drawEllipse(QPointF((h.x + dx) * ch + ox, (h.y + dy) * ch + oy), er, er)
+                    drawn += len(h.snap)
     # ORBITAL: a faint glow where each well sits, so you can see what bends the flow
     for x, y, st in tide.wells:
         wr, wg, wb = tide.spectrum(x / ASPECT, (150, 215, 235))

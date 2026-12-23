@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.10.72a1: RESONANCE keeps a tail for every hit (includes 0.10.71a1 Squiggles on/off; not tested on the mini)
+Roy tested 0.10.70a1: the effect happens but too quickly. He wants Reverb to be a slow colour bleed hanging after a hit for a few seconds, and Delay to follow the real Delay time and feedback (slow delay + high feedback = a long trail; short delay + low feedback = a brief, slightly offset copy).
+- Each RESONANCE strike is now a Hit that fixes its tails from the settings at that moment.
+- Reverb: a soft coloured bleed from the hit that swells quickly, grows and thins over 2 to 7 s (more Reverb and size = longer). Light look: a flat faint disc.
+- Delay: echoes of the dots round the hit (24 nearest), each a little further offset, at the real Delay time (0.05 to 2 s) and Delay send, fading by the feedback each time (up to 8 echoes, up to 14 s). A slow delay with high feedback leaves a long trail; a short delay with low feedback only a brief copy.
+- Removed for RESONANCE: the 0.10.70a1 instant halos and global dot echoes (ORBITAL is unchanged).
+- Cost: at most 6 hits at once, at most about 300 flat dots plus up to 6 soft discs per frame.
+
 ## 0.10.71a1: Squiggles on or off (not tested on the mini)
 Roy: a way to switch the permanent squiggles on and off. Reading used: the Tide's ever-present thin wavy lines (the threads that drift along the currents and leave trails). If he meant something else, say so.
 - New setting `visuals.threads` (on by default), button "Squiggles: On/Off" on the System page, the iPad/phone page, and the T key in the visualiser window (this window only).

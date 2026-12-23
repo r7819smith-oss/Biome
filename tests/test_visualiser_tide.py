@@ -552,6 +552,43 @@ class EffectsShow(unittest.TestCase):
             paint(img, m, 3.0)
 
 
+class HitTails(unittest.TestCase):
+    def test_delay_echoes_follow_the_delay_time_and_feedback(self):
+        t = Tide()
+        t.set_fx({"reverb": 0.0, "delay": 0.7, "time": 0.9, "feedback": 0.95, "size": 0.5})     # slow, high feedback
+        t._add_hit(1.0, 0.5, 10.0, 1.0)
+        slow = t.hits[-1]
+        t.set_fx({"time": 0.1, "feedback": 0.2})                                                 # short, low feedback
+        t._add_hit(1.0, 0.5, 10.0, 1.0)
+        short = t.hits[-1]
+        self.assertGreater(slow.echo_gap, 1.0)
+        self.assertLess(short.echo_gap, 0.2)
+        self.assertGreater(len(slow.echo_amps), 5)                 # a long trail
+        self.assertLessEqual(len(short.echo_amps), 2)              # a brief copy
+        self.assertGreater(slow.life, 5.0)
+        self.assertLess(short.life, 3.0)
+
+    def test_reverb_bleed_hangs_for_seconds_and_none_without_reverb(self):
+        t = Tide()
+        t.set_fx({"reverb": 0.9, "size": 0.9, "delay": 0.0})
+        t._add_hit(1.0, 0.5, 0.0, 1.0)
+        self.assertGreater(t.hits[-1].bleed_dur, 4.0)
+        self.assertEqual(t.hits[-1].echo_amps, [])                 # no Delay send, no echoes
+        t.set_fx({"reverb": 0.0})
+        t._add_hit(1.0, 0.5, 0.0, 1.0)
+        self.assertEqual(t.hits[-1].bleed, 0.0)
+        t.tick(0.0)
+        t.step(30.0) if hasattr(t, "step") else None
+        self.assertLessEqual(len(t.hits), 6)
+
+    def test_a_strike_in_the_state_makes_a_hit(self):
+        t = Tide()
+        t.set_fx({"reverb": 0.8, "delay": 0.5})
+        state = {"resonance": {"nodes": [[0, 1, 1, 0, 0.9]]}}
+        t._feed_resonance(1.0, state["resonance"])
+        self.assertEqual(len(t.hits), 1)
+
+
 class Squiggles(unittest.TestCase):
     def test_threads_fade_out_and_cost_nothing_when_off(self):
         t = Tide()

@@ -53,6 +53,26 @@ class Wave:
         self.x, self.y, self.born, self.power = x, y, born, power
 
 
+class Hit:
+    """One RESONANCE strike and the tails the effects give it (0.10.72a1, Roy): Reverb leaves a slow colour bleed
+    that hangs for a few seconds; Delay repeats a faint, slightly offset copy of the hit's dots at the real Delay time,
+    as many times as the feedback allows. Both are fixed when the hit happens, from the settings then."""
+    __slots__ = ("x", "y", "born", "power", "bleed", "bleed_dur", "echo_gap", "echo_amps", "snap", "life")
+
+    def __init__(self, x, y, born, power, rev, send, gap, fb):
+        self.x, self.y, self.born, self.power = x, y, born, power
+        self.bleed = rev if rev > 0.05 else 0.0
+        self.bleed_dur = 2.0 + 5.0 * rev                       # a few seconds, longer for more Reverb
+        self.echo_gap = gap                                    # seconds between echoes: the Delay time setting
+        amps, a = [], send                                     # the first echo is the send; each next is times feedback
+        while send > 0.04 and a > 0.06 and len(amps) < 8 and (len(amps) + 1) * gap < 14.0:
+            amps.append(a)
+            a *= fb
+        self.echo_amps = amps
+        self.snap = None                                       # the hit's picture: nearby dots, filled in with the next pattern
+        self.life = max(self.bleed_dur if self.bleed else 0.0, (len(amps) * gap + 0.8) if amps else 0.0)
+
+
 class Thread:
     __slots__ = ("x", "y", "vx", "vy", "px", "py", "u", "age", "lit")
 
@@ -78,6 +98,7 @@ class Tide:
         self.bodies: dict = {}               # ORBITAL slot -> {x, y, vx, vy, t, dx, dy, st} (dead-reckoned, eased)
         self.nodes: list = []                # mycelium (x, y)
         self.waves: list[Wave] = []
+        self.hits: list[Hit] = []            # RESONANCE strikes with their Reverb bleed and Delay echoes (see Hit)
         self.ribbons: list = []              # per row of SEDIMENT's memory: list of 0..1 heights
         self.playheads: list = []            # (row, 0..1 along)
         self.r_shown: list = []              # the ribbons as drawn (eased)
@@ -111,6 +132,7 @@ class Tide:
         self.modes = [(3, 5, 1.0), (4, 7, 0.7), (2, 6, 0.5)]
         self._res_raw = 0.0
         self.fx_want = {"reverb": 0.0, "delay": 0.0, "size": 0.75, "time": 0.4, "feedback": 0.4}   # BIOME's effect settings (0..1)
+        self.clock = 0.0                     # the last tick's time (hits are aged against it)
         self.threads_on = True               # Roy (0.10.71a1): the squiggles (threads) can be switched off
         self.threads_vis = 1.0               # eased 0..1: they fade in and out, and cost nothing at 0
         self.haze = 0.0                      # eased Reverb: a softer, deeper picture (0..1)
@@ -155,6 +177,7 @@ class Tide:
         w = self.fx_want
         # they rise in about a second and linger when turned down, like a real tail (Roy, 0.10.69a1)
         want_haze = w["reverb"] * (0.6 + 0.4 * w["size"])
+        self.clock = now
         self.haze = approach(self.haze, want_haze, dt, FX_RISE if want_haze > self.haze else FX_FALL_HAZE)
         self.echo = approach(self.echo, w["delay"], dt, FX_RISE if w["delay"] > self.echo else FX_FALL_ECHO)
         self.echo_fb = approach(self.echo_fb, w["feedback"], dt, FX_RISE if w["feedback"] > self.echo_fb else FX_FALL_ECHO)
@@ -318,6 +341,12 @@ class Tide:
         self.waves.append(Wave(x, y, now, power))
         del self.waves[:-10]
 
+    def _add_hit(self, x: float, y: float, now: float, power: float) -> None:
+        w = self.fx_want
+        gap = 0.05 * 40.0 ** w["time"]                         # Delay time: 0.05 to 2 s, the setting's own scale
+        self.hits.append(Hit(x, y, now, power, w["reverb"] * (0.5 + 0.5 * w["size"]), w["delay"], gap, 0.85 * w["feedback"]))
+        del self.hits[:-6]
+
     def _feed_resonance(self, now, v):
         if not isinstance(v, dict):
             self._res_raw = approach(self._res_raw, 0.0, 0.2, 2.0)
@@ -333,6 +362,7 @@ class Tide:
                     x = (ASPECT - SQ) / 2 + SQ * (int(col) + 0.5) / 4
                     y = (1.0 - SQ) / 2 + SQ * (int(rw) + 0.5) / 4
                     self._add_wave(x, y, now, 0.5 + 0.5 * energy)
+                    self._add_hit(x, y, now, 0.5 + 0.5 * energy)
                     self.modes = [(2 + (o % 4), 3 + (o // 4) * 2, 1.0)] + [(n, m, a * 0.75) for n, m, a in self.modes[:2]]
                 self.res_energy[o] = energy
             self._res_raw = clamp(total / 3.0)
@@ -480,6 +510,7 @@ class Tide:
         self._move_wells(now, dt)
         self.persistence = approach(self.persistence, 1.0 if self.recording else 0.0, dt, 1.5)
         self.waves = [w for w in self.waves if now - w.born < 5.0]
+        self.hits = [h for h in self.hits if now - h.born < h.life]
         self._myc_prims = self.myc.step(now) if self._myc_playing or self.myc.presence > 0.01 else []
         want = self.ribbons
         if len(self.r_shown) != len(want):
@@ -637,6 +668,10 @@ class Tide:
                 if v > 0.2:
                     dots.append(((i + 0.5) / cols * ASPECT, (j + 0.5) / rows, v))
         self.dots = dots
+        for h in self.hits:                                       # a new hit keeps a copy of the dots round it
+            if h.snap is None and h.echo_amps:
+                near = sorted(dots, key=lambda d: (d[0] - h.x) ** 2 + (d[1] - h.y) ** 2)[:24]
+                h.snap = [(d[0] - h.x, d[1] - h.y, d[2]) for d in near]
 
     # Keeping up ---------------------------------------------------------------
 
