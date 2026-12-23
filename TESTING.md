@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.75a1: the visualiser stays in front (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.75a1. [ ]
+1. Show visuals. Restart BIOME with `~/Biome-vis/deploy/macmini/macmini.sh restart`. When BIOME's window comes back it should not cover the visualiser. [ ]
+2. Click BIOME's window or the Terminal: the visualiser stays in front (on its screen). [ ]
+3. Typing in BIOME or Terminal still works (the visualiser should not take the keyboard). [ ]
+4. Esc or Q after clicking the visualiser still closes it. [ ]
+
 ## 0.10.74a1: the visualiser stays up through a BIOME restart (not tested on the mini)
 Deploy as in 0.10.51a1 below (deploy stops and restarts BIOME; if a visualiser is still open from before, tap Stop visuals, then Show visuals once the new BIOME is up). Pass: release name ends 0.10.74a1. [ ]
 1. Show visuals with something playing (use the Show visuals button, as before). [ ]

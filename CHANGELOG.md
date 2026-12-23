@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.75a1: the visualiser window stays in front (not tested on the mini)
+Roy tested 0.10.74a1: the restart works, but BIOME's own window coming up after a restart partly covered the visualiser.
+- The window has Qt's stay-on-top flag, and is raised every 3 s. It only raises; it never activates itself, so keyboard focus stays where it was (Esc and Q still work when you click the visualiser). `--no-top` turns it off.
+- Cloud tests can't show window stacking on macOS; this is for Roy's mini test.
+
 ## 0.10.74a1: the visualiser survives a BIOME stop and restart (not tested on the mini)
 Roy tested 0.10.73a1: it closed when he restarted BIOME. Cause: when BIOME quits, its launcher ended the visualiser it had started (`VisualiserLauncher.close`), and `macmini.sh stop --force` ended BIOME's child processes, which included it. The waiting and reconnecting from 0.10.73a1 therefore never got to run.
 - BIOME quitting no longer ends the visualiser, and the visualiser is started in its own session so it is not tied to BIOME's process group.

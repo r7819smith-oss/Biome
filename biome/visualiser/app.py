@@ -37,6 +37,7 @@ def parse(argv=None) -> argparse.Namespace:
     p.add_argument("--fullscreen", action="store_true", help="fill the screen (Esc or Q quits)")
     p.add_argument("--auto", action="store_true",
                    help="used by BIOME's Show visuals button: full screen on a second screen if there is one, else a window")
+    p.add_argument("--no-top", action="store_true", help="do not keep the window above other windows")
     p.add_argument("--screen", type=int, default=-1, help="screen number for --fullscreen (default: the last one)")
     p.add_argument("--fps", type=int, default=FPS, help=f"frame cap (default {FPS})")
     p.add_argument("--dsp-limit", type=float, default=60.0, help="quit when BIOME's DSP stays above this %% for 5 s")
@@ -263,6 +264,14 @@ def main(argv=None) -> int:
             keep_awake = None
     PIDFILE.write_text(str(os.getpid()))
 
+    if not args.no_top:
+        # 0.10.75a1 (Roy): always the front window, so BIOME's own window coming up after a restart never covers it.
+        # "Stays on top" lifts it above other programs' windows without taking the keyboard from them.
+        view.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        lift = QTimer()
+        lift.setInterval(3000)
+        lift.timeout.connect(view.raise_)             # raise only: it never calls activateWindow, so no focus is taken
+        lift.start()
     screens = app.screens()
     if args.auto and len(screens) > 1:
         args.fullscreen = True
