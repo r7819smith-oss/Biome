@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from .feed import DEFAULT_PORT, Feed
+from .characters import approach
 from .guard import Guard
 from .model import Model
 
@@ -96,7 +97,7 @@ def main(argv=None) -> int:
         pass
 
     from PySide6.QtCore import Qt, QTimer
-    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtGui import QColor, QImage, QPainter
     from .render import paint
     from PySide6.QtWidgets import QApplication, QWidget
 
@@ -147,6 +148,13 @@ def main(argv=None) -> int:
                 scale = min(w / CANVAS[0], h / CANVAS[1])
                 tw, th = int(CANVAS[0] * scale), int(CANVAS[1] * scale)
                 p.drawImage(self.rect().adjusted((w - tw) // 2, (h - th) // 2, -(w - tw) // 2, -(h - th) // 2), canvas)
+            if guard.waiting:                       # 0.10.73a1: BIOME went quiet (a restart?): say so, small and quiet
+                p.setPen(QColor(150, 150, 160))
+                f = p.font()
+                f.setPixelSize(max(12, self.height() // 40))
+                p.setFont(f)
+                p.drawText(self.rect().adjusted(0, 0, 0, -self.height() // 20), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
+                           "waiting for BIOME")
             p.end()
 
     view = View()
@@ -184,6 +192,7 @@ def main(argv=None) -> int:
             gov["over"] = 0
             gov["below"] = 0.0
 
+    dim = {"v": 1.0}
     stats = {"last": None, "gaps": [], "ms": [], "report": time.monotonic(), "cpu": time.process_time()}
 
     def frame():
@@ -227,6 +236,12 @@ def main(argv=None) -> int:
             timer.setInterval(want)
         model.step(now)
         paint(canvas, model, now)
+        dim["v"] = approach(dim["v"], 0.3 if guard.waiting else 1.0, 1.0 / max(1.0, 1000.0 / max(1, interval["ms"])),
+                            4.0 if guard.waiting else 1.5)         # fades down slowly while BIOME is away, back up when it returns
+        if dim["v"] < 0.995:
+            dp = QPainter(canvas)
+            dp.fillRect(canvas.rect(), QColor(0, 0, 0, int(255 * (1.0 - dim["v"]))))
+            dp.end()
         if model.active_look == "tide":
             model.tide.timed((time.monotonic() - now) * 1000.0)
             stats["ms"].append((time.monotonic() - now) * 1000.0)
@@ -239,6 +254,13 @@ def main(argv=None) -> int:
     signal.signal(signal.SIGINT, lambda *_: request_stop("Ctrl-C"))
     signal.signal(signal.SIGTERM, lambda *_: request_stop("asked to stop"))
     PIDFILE.parent.mkdir(parents=True, exist_ok=True)
+    keep_awake = None
+    if sys.platform == "darwin":                      # 0.10.73a1 (gig): the screen must not sleep while the picture runs
+        try:
+            keep_awake = subprocess.Popen(["caffeinate", "-d", "-i", "-w", str(os.getpid())],
+                                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            keep_awake = None
     PIDFILE.write_text(str(os.getpid()))
 
     screens = app.screens()
@@ -259,6 +281,8 @@ def main(argv=None) -> int:
         app.exec()
     finally:
         feed.stop()
+        if keep_awake is not None:
+            keep_awake.terminate()
         try:
             if PIDFILE.read_text().strip() == str(os.getpid()):
                 PIDFILE.unlink()
