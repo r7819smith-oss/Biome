@@ -111,6 +111,8 @@ class Tide:
         self.modes = [(3, 5, 1.0), (4, 7, 0.7), (2, 6, 0.5)]
         self._res_raw = 0.0
         self.fx_want = {"reverb": 0.0, "delay": 0.0, "size": 0.75, "time": 0.4, "feedback": 0.4}   # BIOME's effect settings (0..1)
+        self.threads_on = True               # Roy (0.10.71a1): the squiggles (threads) can be switched off
+        self.threads_vis = 1.0               # eased 0..1: they fade in and out, and cost nothing at 0
         self.haze = 0.0                      # eased Reverb: a softer, deeper picture (0..1)
         self.echo = 0.0                      # eased Delay send (0..1)
         self.echo_fb = 0.0                   # eased Delay feedback (0..1): how many echoes
@@ -149,6 +151,7 @@ class Tide:
         self.res_amount = self._res_raw * self.pres["resonance"]
         crowd = max(0.0, sum(self.pres.values()) - 1.0)
         self.auto = approach(self.auto, clamp(1.0 - 0.1 * crowd, 0.6, 1.0), dt, 2.0)
+        self.threads_vis = approach(self.threads_vis, 1.0 if self.threads_on else 0.0, dt, 1.5)
         w = self.fx_want
         # they rise in about a second and linger when turned down, like a real tail (Roy, 0.10.69a1)
         want_haze = w["reverb"] * (0.6 + 0.4 * w["size"])
@@ -176,6 +179,8 @@ class Tide:
             self.dsp_shed = False
 
     def live_count(self) -> int:
+        if self.threads_vis < 0.02:
+            return 0                                  # squiggles off: nothing to move or draw
         return min(self.count, self.DSP_SHED_THREADS) if self.dsp_shed else self.count
 
     def set_fx(self, fx) -> None:

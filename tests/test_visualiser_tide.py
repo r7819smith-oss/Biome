@@ -552,6 +552,37 @@ class EffectsShow(unittest.TestCase):
             paint(img, m, 3.0)
 
 
+class Squiggles(unittest.TestCase):
+    def test_threads_fade_out_and_cost_nothing_when_off(self):
+        t = Tide()
+        t.tick(0.0)
+        self.assertGreater(t.live_count(), 0)
+        t.threads_on = False
+        for i in range(1, 80):
+            t.tick(i * 0.1)
+        self.assertEqual(t.live_count(), 0)           # nothing to move or draw
+        t.threads_on = True
+        for i in range(80, 120):
+            t.tick(i * 0.1)
+        self.assertGreater(t.live_count(), 0)
+
+    def test_setting_reaches_the_launcher_and_the_picture(self):
+        from biome.visualiser.model import Model
+        saved = []
+        launcher = VisualiserLauncher(save=lambda k, v: saved.append((k, v)), log=lambda t: None)
+        self.assertEqual(launcher.threads, "on")
+        launcher.toggle_threads()
+        self.assertEqual((launcher.threads, saved), ("off", [("threads", "off")]))
+        launcher.set_threads("nonsense")
+        self.assertEqual(launcher.threads, "off")
+        m = Model()
+        m.feed(1.0, {"visuals_threads": "off"})
+        self.assertFalse(m.tide.threads_on)
+        m.local_threads = "on"
+        m.feed(2.0, {"visuals_threads": "off"})
+        self.assertTrue(m.tide.threads_on)
+
+
 class LightLook(unittest.TestCase):
     def test_light_is_the_tide_drawn_cheaply(self):
         from biome.visualiser.model import Model

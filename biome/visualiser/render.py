@@ -126,7 +126,7 @@ def paint_tide(canvas, model, now: float) -> None:
         t.fillRect(trail.rect(), BG)
     t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
     gain = tide.gain * tide.fade()                 # fades as instruments leave, dark when nothing plays
-    swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse())   # breathes with Tempo
+    swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse()) * tide.threads_vis   # breathes with Tempo
     amber = (255, 205, 150)
     pens = []                               # [place across the picture][how lit by SEDIMENT's layers: 0..3]
     for i in range(32):

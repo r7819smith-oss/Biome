@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.71a1: Squiggles on or off (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.71a1. [ ]
+1. Show visuals (Tide). System page: tap "Squiggles: On". The thin wavy lines should fade out over a few seconds and the rest (PRISM, ORBITAL, RESONANCE, blooms) stays. [ ]
+2. Tap again: they fade back in. [ ]
+3. The same button on the iPad/phone page works, and the setting is still there after restarting BIOME. [ ]
+4. In the visualiser window, the T key switches them for that window only. [ ]
+5. Is "squiggles" the thing you meant? [ ]
+
 ## 0.10.70a1: Reverb and Delay on RESONANCE (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.70a1. [ ]
 1. Play RESONANCE (strike a few pads). Raise Reverb send to half, then full: the dots should gain soft halos and grow. Turn it down: they fade slowly. [ ]

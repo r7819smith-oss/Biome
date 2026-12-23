@@ -135,6 +135,7 @@ class OnTheSystemPage(unittest.TestCase):
             look = "tide"
             busy = "normal"
             intensity = "normal"
+            threads = "on"
 
             def status(self):
                 return "on" if self.on else "off"
@@ -172,6 +173,7 @@ class OnThePage(unittest.TestCase):
             look = "tide"
             busy = "normal"
             intensity = "normal"
+            threads = "on"
 
             def __init__(self):
                 self.calls = []

@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.71a1: Squiggles on or off (not tested on the mini)
+Roy: a way to switch the permanent squiggles on and off. Reading used: the Tide's ever-present thin wavy lines (the threads that drift along the currents and leave trails). If he meant something else, say so.
+- New setting `visuals.threads` (on by default), button "Squiggles: On/Off" on the System page, the iPad/phone page, and the T key in the visualiser window (this window only).
+- Off fades them out over about 5 s and then they cost nothing (no moving, no drawing). Everything else stays: PRISM, ORBITAL, RESONANCE, MYCELIUM blooms, Reverb and Delay, the faint idle picture (without squiggles the idle picture is only a few soft glows and dots).
+- `/state` carries `visuals_threads`; the command is `visuals_threads` on/off.
+
 ## 0.10.70a1: Reverb and Delay clearer on RESONANCE (not tested on the mini)
 Roy tested 0.10.69a1: good on ORBITAL, not so obvious on RESONANCE. ORBITAL is unchanged.
 - Reverb: the brighter RESONANCE dots (up to 90 of them) get two soft halo discs that grow with Reverb (up to about 6 times the dot radius).
