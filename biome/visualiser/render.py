@@ -275,16 +275,25 @@ def paint_tide(canvas, model, now: float) -> None:
     # RESONANCE: dots on the nodal lines of the ringing modes
     if tide.dots:
         k = tide.res_amount
+        n_halo = 0
         for x, y, v in tide.dots:
             r, g, b = tide.palette(x / ASPECT)
             p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(140 * v * k * gain))))
             rad = (1.0 + 2.2 * v) * (1.0 + 1.1 * tide.haze)                 # Reverb: softer, larger dots
+            if tide.haze > 0.03 and v > 0.3 and n_halo < 90:                # Reverb: a soft halo round the brighter dots
+                n_halo += 1
+                for hr, ha in ((2.6 + 3.6 * tide.haze, 26), (1.7 + 1.9 * tide.haze, 46)):
+                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40),
+                                      min(255, int(ha * tide.haze * v * k * gain))))
+                    p.drawEllipse(QPointF(x * ch, y * ch), rad * hr, rad * hr)
+                p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(140 * v * k * gain))))
             p.drawEllipse(QPointF(x * ch, y * ch), rad, rad)
-            if echoes and v > 0.15:                                          # Delay: faint copies trailing behind
+            if echoes and v > 0.15:                                         # Delay: bigger, fainter copies trailing behind
                 for e in range(1, echoes + 1):
                     p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40),
-                                      min(255, int(190 * v * k * gain * echo_a ** e))))
-                    p.drawEllipse(QPointF(x * ch + e * echo_dx, y * ch + e * echo_dx * 0.4), rad, rad)
+                                      min(255, int(230 * v * k * gain * echo_a ** e))))
+                    er = rad * (1.0 + 0.4 * e)
+                    p.drawEllipse(QPointF(x * ch + e * echo_dx * 1.8, y * ch + e * echo_dx * 0.7), er, er)
     # ORBITAL: a faint glow where each well sits, so you can see what bends the flow
     for x, y, st in tide.wells:
         wr, wg, wb = tide.spectrum(x / ASPECT, (150, 215, 235))

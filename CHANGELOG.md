@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.70a1: Reverb and Delay clearer on RESONANCE (not tested on the mini)
+Roy tested 0.10.69a1: good on ORBITAL, not so obvious on RESONANCE. ORBITAL is unchanged.
+- Reverb: the brighter RESONANCE dots (up to 90 of them) get two soft halo discs that grow with Reverb (up to about 6 times the dot radius).
+- Delay: the echoes of dots are bigger (growing with each echo), brighter (alpha 230 vs 190) and further apart. Flat discs only, no gradients, so the cost stays low.
+
 ## 0.10.69a1: Reverb and Delay show more and linger (not tested on the mini)
 Roy tested 0.10.68a1: works, but very subtle, and these effects should linger for a little while.
 - Tails: they rise in about 0.8 s and fade out slowly after you turn them down, Reverb haze with a 5 s time constant (mostly gone in about 15 s), Delay echoes 3.5 s.

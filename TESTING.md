@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.70a1: Reverb and Delay on RESONANCE (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.70a1. [ ]
+1. Play RESONANCE (strike a few pads). Raise Reverb send to half, then full: the dots should gain soft halos and grow. Turn it down: they fade slowly. [ ]
+2. Raise Delay send and feedback: bigger, fainter copies should trail behind the dots. [ ]
+3. ORBITAL should look as it did in 0.10.69a1. [ ]
+4. Too strong or still too subtle on RESONANCE? Say which. After 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
 ## 0.10.69a1: stronger, lingering Reverb and Delay in the picture (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.69a1. [ ]
 1. Show visuals (Tide), ORBITAL and RESONANCE playing. Raise Reverb send to about half, then full: the glow growth should be clearly visible. [ ]
