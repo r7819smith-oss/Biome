@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.69a1: Reverb and Delay show more and linger (not tested on the mini)
+Roy tested 0.10.68a1: works, but very subtle, and these effects should linger for a little while.
+- Tails: they rise in about 0.8 s and fade out slowly after you turn them down, Reverb haze with a 5 s time constant (mostly gone in about 15 s), Delay echoes 3.5 s.
+- Stronger: ORBITAL glows widen up to 130% (was 70%) and brighten 50%, RESONANCE dots grow up to 110% (was 60%), trails last longer, echoes are brighter (alpha 190 vs 140 on dots, 130 vs 90 on glows), sit further apart, and appear on dimmer dots too. Same cost as before: no new passes.
+
 ## 0.10.68a1: Reverb and Delay show in the visualiser (not tested on the mini)
 Roy: what should the Reverb and Delay settings contribute to the visuals? He approved the proposal.
 - `/state` carries `fx` (reverb, delay, size, time, feedback as 0..1 positions); the visualiser reads it and eases it over about a second.

@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.69a1: stronger, lingering Reverb and Delay in the picture (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.69a1. [ ]
+1. Show visuals (Tide), ORBITAL and RESONANCE playing. Raise Reverb send to about half, then full: the glow growth should be clearly visible. [ ]
+2. Turn Reverb to zero: the glows should shrink back slowly over about 10 to 15 seconds, not at once. [ ]
+3. Raise Delay send and Delay feedback: the echoes are clearly visible. Turn the send to zero: they fade over a few seconds. [ ]
+4. Is it too strong anywhere, or still too subtle? Say which. [ ]
+5. After about 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
 ## 0.10.68a1: Reverb and Delay in the picture (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.68a1. [ ]
 1. Show visuals (Tide), play ORBITAL with a few objects. Raise Reverb send slowly: the glows should widen and soften over about a second; lower it and they return. [ ]

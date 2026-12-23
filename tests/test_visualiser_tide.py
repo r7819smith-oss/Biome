@@ -524,9 +524,14 @@ class EffectsShow(unittest.TestCase):
         self.assertGreater(t.haze, 0.95)
         self.assertGreater(t.echo, 0.95)
         t.set_fx({"reverb": 0.0, "delay": 0.0})
-        for i in range(80, 160):
+        for i in range(80, 110):                      # 3 s after turning down it still lingers
+            t.tick(0.1 + i * 0.1)
+        self.assertGreater(t.haze, 0.4)
+        self.assertGreater(t.echo, 0.3)
+        for i in range(110, 500):                     # and is gone well within a minute
             t.tick(0.1 + i * 0.1)
         self.assertLess(t.haze, 0.02)
+        self.assertLess(t.echo, 0.02)
         t.set_fx("junk")                              # odd data never breaks it
         t.set_fx({"reverb": "x"})
 

@@ -30,6 +30,7 @@ MAX_THREADS = 900               # the most ever made; "high" busyness uses them 
 MIN_THREADS = 150
 BUSY_COUNTS = {"low": 250, "normal": 600, "high": 900}              # Roy: a setting for how busy it is
 PLAYERS = ("orbital", "resonance", "mycelium", "sediment", "prism")
+FX_RISE, FX_FALL_HAZE, FX_FALL_ECHO = 0.8, 5.0, 3.5     # seconds: Reverb and Delay show quickly and fade slowly
 BLOOMS_MAX = 8                  # MYCELIUM organisms that send blooms at once
 BLOOM_BEATS = 64.0              # one bloom takes 16 bars (64 beats) to grow and fade
 FADE_TAU = 1.7                  # seconds: about 5 s for a change to be 95% done (Roy: 4 to 6 s)
@@ -149,9 +150,11 @@ class Tide:
         crowd = max(0.0, sum(self.pres.values()) - 1.0)
         self.auto = approach(self.auto, clamp(1.0 - 0.1 * crowd, 0.6, 1.0), dt, 2.0)
         w = self.fx_want
-        self.haze = approach(self.haze, w["reverb"] * (0.6 + 0.4 * w["size"]), dt, 1.0)      # about a second
-        self.echo = approach(self.echo, w["delay"], dt, 1.0)
-        self.echo_fb = approach(self.echo_fb, w["feedback"], dt, 1.0)
+        # they rise in about a second and linger when turned down, like a real tail (Roy, 0.10.69a1)
+        want_haze = w["reverb"] * (0.6 + 0.4 * w["size"])
+        self.haze = approach(self.haze, want_haze, dt, FX_RISE if want_haze > self.haze else FX_FALL_HAZE)
+        self.echo = approach(self.echo, w["delay"], dt, FX_RISE if w["delay"] > self.echo else FX_FALL_ECHO)
+        self.echo_fb = approach(self.echo_fb, w["feedback"], dt, FX_RISE if w["feedback"] > self.echo_fb else FX_FALL_ECHO)
         self.echo_time = approach(self.echo_time, w["time"], dt, 1.0)
         self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
         self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
