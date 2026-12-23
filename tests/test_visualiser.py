@@ -51,13 +51,31 @@ class GuardRules(unittest.TestCase):
         g.update(7.0, state(70)); g.tick(7.0)
         self.assertEqual(g.reason, "")
 
-    def test_lost_feed_stops_it(self):
+    def test_lost_feed_waits_and_reconnects(self):
         g = Guard()
         g.update(0.0, state()); g.tick(0.0)
         g.update(2.0, None); g.tick(2.0)
-        self.assertEqual(g.reason, "")
+        self.assertFalse(g.waiting)
         g.update(6.0, None); g.tick(6.0)
-        self.assertIn("stopped answering", g.reason)
+        self.assertEqual(g.reason, "")                 # no longer quits after 5 s
+        self.assertTrue(g.waiting)                     # it waits, dims and says so
+        g.update(60.0, None); g.tick(60.0)
+        self.assertEqual(g.reason, "")
+        g.update(61.0, state()); g.tick(61.0)          # BIOME is back
+        self.assertFalse(g.waiting)
+
+    def test_gives_up_after_a_long_absence(self):
+        g = Guard()
+        g.update(0.0, state()); g.tick(0.0)
+        g.tick(700.0)
+        self.assertIn("did not come back", g.reason)
+
+    def test_old_high_load_does_not_stop_it_while_waiting(self):
+        g = Guard()
+        g.update(0.0, state(dsp=90)); g.tick(0.0)
+        g.tick(3.0)
+        g.tick(30.0)
+        self.assertEqual(g.reason, "")
 
     def test_never_heard_from_stops_after_the_limit(self):
         g = Guard()

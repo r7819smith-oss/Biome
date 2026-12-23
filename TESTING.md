@@ -1,5 +1,28 @@
 # TESTING
 
+## 0.10.75a1: the visualiser stays in front (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.75a1. [ ]
+1. Show visuals. Restart BIOME with `~/Biome-vis/deploy/macmini/macmini.sh restart`. When BIOME's window comes back it should not cover the visualiser. [ ]
+2. Click BIOME's window or the Terminal: the visualiser stays in front (on its screen). [ ]
+3. Typing in BIOME or Terminal still works (the visualiser should not take the keyboard). [ ]
+4. Esc or Q after clicking the visualiser still closes it. [ ]
+
+## 0.10.74a1: the visualiser stays up through a BIOME restart (not tested on the mini)
+Deploy as in 0.10.51a1 below (deploy stops and restarts BIOME; if a visualiser is still open from before, tap Stop visuals, then Show visuals once the new BIOME is up). Pass: release name ends 0.10.74a1. [ ]
+1. Show visuals with something playing (use the Show visuals button, as before). [ ]
+2. `~/Biome-vis/deploy/macmini/macmini.sh restart`. The picture should stay up, dim and say "waiting for BIOME". [ ]
+3. When BIOME is back it brightens by itself. [ ]
+4. Also try `~/Biome-vis/deploy/macmini/macmini.sh stop --force` and `~/Biome-vis/deploy/macmini/macmini.sh start`: same result. [ ]
+5. Stop visuals (button), Esc/Q and `macmini.sh visuals-stop` still close it. [ ]
+
+## 0.10.73a1: reconnect after a BIOME restart (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.73a1. [ ]
+1. Show visuals with something playing. In Terminal: `~/Biome-vis/deploy/macmini/macmini.sh restart`. [ ]
+2. The picture should stay up, dim slowly and show "waiting for BIOME" in small grey text at the bottom, never go black or close. [ ]
+3. When BIOME is back (30 to 60 s), the note goes and it brightens by itself. You may need to tap Show visuals only if it was closed before. [ ]
+4. Esc or Q still closes it at once, also while waiting. [ ]
+5. The mini's screen does not go to sleep while the visualiser is up (`pmset -g assertions` on the mini lists caffeinate). [ ]
+
 ## 0.10.72a1: RESONANCE tails per hit, and Squiggles on/off (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.72a1. [ ]
 1. RESONANCE, Reverb send high: strike one pad. A soft colour bleed should spread from it and hang for several seconds. With Reverb at zero there is none. [ ]

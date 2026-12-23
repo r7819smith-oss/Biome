@@ -111,7 +111,8 @@ class VisualiserLauncher:
                 out = open(self.log_path, "a")
             self._proc = self.spawn([sys.executable, "-m", "biome.visualiser", "--auto"],
                                     cwd=str(self.code_dir), stdin=subprocess.DEVNULL,
-                                    stdout=out, stderr=subprocess.STDOUT)
+                                    stdout=out, stderr=subprocess.STDOUT,
+                                    start_new_session=True)         # not tied to BIOME's terminal or process group
         except OSError as exc:
             return self._say(f"Visuals could not start: {exc.strerror or exc}.")
         finally:
@@ -194,11 +195,11 @@ class VisualiserLauncher:
         return self.stop() if self.status() == "on" else self.start()
 
     def close(self) -> None:
-        """When BIOME quits: end the visualiser BIOME started (if any)."""
+        """When BIOME quits: 0.10.74a1 (gig): leave the visualiser running. It waits for BIOME and reconnects when it
+        is back (0.10.73a1), so a BIOME restart no longer blacks out the projector. Stop it with its own buttons,
+        Esc or Q, `--stop` or `macmini.sh visuals-stop`."""
         with self._lock:
-            proc, self._proc = self._proc, None
-        if proc is not None and proc.poll() is None:
-            proc.terminate()
+            self._proc = None
 
     def _say(self, text: str) -> str:
         self.message = text

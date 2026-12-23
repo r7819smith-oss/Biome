@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.10.75a1: the visualiser window stays in front (not tested on the mini)
+Roy tested 0.10.74a1: the restart works, but BIOME's own window coming up after a restart partly covered the visualiser.
+- The window has Qt's stay-on-top flag, and is raised every 3 s. It only raises; it never activates itself, so keyboard focus stays where it was (Esc and Q still work when you click the visualiser). `--no-top` turns it off.
+- Cloud tests can't show window stacking on macOS; this is for Roy's mini test.
+
+## 0.10.74a1: the visualiser survives a BIOME stop and restart (not tested on the mini)
+Roy tested 0.10.73a1: it closed when he restarted BIOME. Cause: when BIOME quits, its launcher ended the visualiser it had started (`VisualiserLauncher.close`), and `macmini.sh stop --force` ended BIOME's child processes, which included it. The waiting and reconnecting from 0.10.73a1 therefore never got to run.
+- BIOME quitting no longer ends the visualiser, and the visualiser is started in its own session so it is not tied to BIOME's process group.
+- `macmini.sh stop --force` (used between deploys) now skips the visualiser.
+- Explicit stops still work: Stop visuals, Esc or Q, Ctrl-C, `--stop`, `macmini.sh visuals-stop`, and SIGTERM.
+- Note: a visualiser left running keeps the code of the release it started from; stop and show it again after a deploy to get the new picture.
+
+## 0.10.73a1: the visualiser rides out a BIOME restart (gig reliability; not tested on the mini)
+Roy chose "Reconnect, then PRISM". Before, the visualiser quit 5 s after BIOME stopped answering, leaving a black window on a gig projector.
+- If BIOME goes quiet for 2.5 s after it had answered, the picture keeps its last state, dims slowly to about 30% and shows a small "waiting for BIOME" note; it reconnects by itself and brightens again. It gives up only after 10 minutes. A first start with no BIOME still quits after 5 s.
+- While waiting, old DSP readings can no longer stop it.
+- Kill switches (Esc/Q, Ctrl-C, SIGTERM, --stop, the buttons), a wrong access code, and BIOME's DSP above 60% for 5 s still quit it as before.
+- On macOS it runs `caffeinate -d -i` for as long as it lives, so the screen does not sleep during a gig.
+- Checked with a stand-in BIOME that went away for 10 s and came back: the visualiser stayed up.
+
 ## 0.10.72a1: RESONANCE keeps a tail for every hit (includes 0.10.71a1 Squiggles on/off; not tested on the mini)
 Roy tested 0.10.70a1: the effect happens but too quickly. He wants Reverb to be a slow colour bleed hanging after a hit for a few seconds, and Delay to follow the real Delay time and feedback (slow delay + high feedback = a long trail; short delay + low feedback = a brief, slightly offset copy).
 - Each RESONANCE strike is now a Hit that fixes its tails from the settings at that moment.

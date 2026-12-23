@@ -87,8 +87,10 @@ class Launcher(unittest.TestCase):
         self.now[0] += COOLDOWN_S + 1
         self.l.toggle()                                      # off: starts again
         self.assertEqual(len(self.calls), 2)
-        self.l.close()
-        self.assertEqual(self.procs[1].terminated, 1)
+        self.l.close()                                       # BIOME quitting leaves it running (it waits and reconnects)
+        self.assertEqual(self.procs[1].terminated, 0)
+        self.assertTrue(self.procs[1].alive)
+        self.assertTrue(self.calls[1][1].get("start_new_session"))
 
     def test_a_dead_visualiser_just_reads_off(self):
         self.l.start()
