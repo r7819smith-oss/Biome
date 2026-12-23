@@ -552,6 +552,46 @@ class EffectsShow(unittest.TestCase):
             paint(img, m, 3.0)
 
 
+class PrismEffects(unittest.TestCase):
+    def _run(self, fx):
+        t = Tide()
+        t.set_fx(fx)
+        t.have_prism = True
+        t.pres["prism"] = 1.0
+        t.want["prism"] = True
+        now = 10.0
+        t.step(now)
+        t.band_levels = [0, 0, 0.9, 0, 0, 0, 0, 0]
+        for i in range(1, 11):
+            now += 0.05
+            t.step(now)
+        t.band_levels = [0.0] * 8                              # the sound stops
+        for i in range(1, 41):                                 # two seconds later
+            now += 0.05
+            t.step(now)
+        return t
+
+    def test_reverb_makes_a_band_hang_after_the_sound_stops(self):
+        dry = self._run({"reverb": 0.0, "delay": 0.0})
+        wet = self._run({"reverb": 0.9, "size": 0.9, "delay": 0.0})
+        self.assertGreater(wet.band_shown[2], dry.band_shown[2] + 0.15)
+
+    def test_delay_gives_a_coming_in_band_echoes(self):
+        none = self._run({"reverb": 0.0, "delay": 0.0})
+        self.assertEqual(none.band_hits, [])
+        t = Tide()
+        t.set_fx({"delay": 0.7, "time": 0.5, "feedback": 0.8})
+        t.have_prism = True
+        t.pres["prism"] = 1.0
+        t.want["prism"] = True
+        t.step(10.0)
+        t.band_levels = [0, 0, 0.9, 0, 0, 0, 0, 0]
+        t.step(10.05)
+        self.assertEqual(len(t.band_hits), 1)
+        self.assertEqual(int(t.band_hits[0].x), 2)
+        self.assertGreater(len(t.band_hits[0].echo_amps), 1)
+
+
 class HitTails(unittest.TestCase):
     def test_delay_echoes_follow_the_delay_time_and_feedback(self):
         t = Tide()
