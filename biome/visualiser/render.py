@@ -104,6 +104,43 @@ def paint(canvas, model, now: float) -> None:
 BG = QColor(6, 5, 9)
 
 
+def _paint_hits(p, tide, hits, pr, gain, light, ch, rgb_of) -> None:
+    """Per-event tails (RESONANCE strikes, MYCELIUM plantings): Reverb is a slow colour bleed that hangs for a few
+    seconds; Delay is faint, slightly offset copies of the event's dots at the real Delay time, as many as
+    feedback allows (see tide.Hit)."""
+    if hits and pr > 0.02:
+        drawn = 0
+        for h in hits:
+            age = tide.clock - h.born
+            r, g, b = rgb_of(h)
+            if h.bleed and 0.0 <= age < h.bleed_dur:
+                u = age / h.bleed_dur
+                a = h.bleed * min(1.0, u / 0.12) * (1.0 - u) ** 1.5 * h.power * pr * gain      # rises fast, hangs, then thins out
+                rad = ch * (0.10 + 0.32 * u)
+                if a > 0.01:
+                    if light:
+                        p.setBrush(QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(60 * a))))
+                    else:
+                        g2 = QRadialGradient(h.x * ch, h.y * ch, rad)
+                        g2.setColorAt(0.0, QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(210 * a))))
+                        g2.setColorAt(0.6, QColor(r, g, b, min(255, int(110 * a))))
+                        g2.setColorAt(1.0, QColor(r, g, b, 0))
+                        p.setBrush(QBrush(g2))
+                    p.drawEllipse(QPointF(h.x * ch, h.y * ch), rad, rad)
+            if h.snap and h.echo_amps and drawn < 300:
+                for kk, amp in enumerate(h.echo_amps, 1):
+                    d = age - kk * h.echo_gap
+                    if not 0.0 <= d < 0.9:
+                        continue
+                    ea = amp * min(1.0, d / 0.06) * (1.0 - d / 0.9) * h.power * pr * gain       # a quick appearance, then it thins out
+                    ox, oy = kk * ch * 0.022, kk * ch * 0.009                    # each echo sits a little further along
+                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(230 * ea))))
+                    for dx, dy, dv in h.snap:
+                        er = 1.4 + 3.2 * dv
+                        p.drawEllipse(QPointF((h.x + dx) * ch + ox, (h.y + dy) * ch + oy), er, er)
+                    drawn += len(h.snap)
+
+
 def paint_tide(canvas, model, now: float) -> None:
     """The Living tide. Threads leave soft trails by drawing only their newest step onto a picture
     that is slowly faded; the other layers are drawn fresh over a copy each frame."""
@@ -279,11 +316,11 @@ def paint_tide(canvas, model, now: float) -> None:
         p.setPen(Qt.PenStyle.NoPen)
         for oid, bx, by, rgb in tide.blooms:
             phase, size, op_ = tide.bloom_state(oid)
-            a = 120.0 * op_ * pm * gain
+            a = 120.0 * op_ * pm * gain * (1.0 + 0.5 * tide.haze)
             if a < 1.0:
                 continue
             br, bg, bb = tide.spectrum(bx / ASPECT, rgb) if tide.have_prism else rgb
-            rad = size * ch
+            rad = size * ch * (1.0 + 0.4 * tide.haze)                       # Reverb: softer, larger blooms
             g = QRadialGradient(bx * ch, by * ch, rad)
             g.setColorAt(0.0, QColor(br, bg, bb, int(min(255, a * 0.35))))
             g.setColorAt(0.8, QColor(br, bg, bb, int(min(255, a * 0.8))))
@@ -305,40 +342,9 @@ def paint_tide(canvas, model, now: float) -> None:
             p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(140 * v * k * gain))))
             rad = (1.0 + 2.2 * v) * (1.0 + 0.5 * tide.haze)                 # Reverb: dots a little larger
             p.drawEllipse(QPointF(x * ch, y * ch), rad, rad)
-    # RESONANCE hits (0.10.72a1, Roy): each strike keeps its own tails. Reverb: a slow colour bleed that hangs for a
-    # few seconds. Delay: faint, slightly offset copies of the hit's dots at the real Delay time, as many as feedback allows.
-    pr = tide.pres["resonance"]
-    if tide.hits and pr > 0.02:
-        drawn = 0
-        for h in tide.hits:
-            age = tide.clock - h.born
-            r, g, b = tide.palette(h.x / ASPECT)
-            if h.bleed and 0.0 <= age < h.bleed_dur:
-                u = age / h.bleed_dur
-                a = h.bleed * min(1.0, u / 0.12) * (1.0 - u) ** 1.5 * h.power * pr * gain      # rises fast, hangs, then thins out
-                rad = ch * (0.10 + 0.32 * u)
-                if a > 0.01:
-                    if light:
-                        p.setBrush(QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(60 * a))))
-                    else:
-                        g2 = QRadialGradient(h.x * ch, h.y * ch, rad)
-                        g2.setColorAt(0.0, QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(210 * a))))
-                        g2.setColorAt(0.6, QColor(r, g, b, min(255, int(110 * a))))
-                        g2.setColorAt(1.0, QColor(r, g, b, 0))
-                        p.setBrush(QBrush(g2))
-                    p.drawEllipse(QPointF(h.x * ch, h.y * ch), rad, rad)
-            if h.snap and h.echo_amps and drawn < 300:
-                for kk, amp in enumerate(h.echo_amps, 1):
-                    d = age - kk * h.echo_gap
-                    if not 0.0 <= d < 0.9:
-                        continue
-                    ea = amp * min(1.0, d / 0.06) * (1.0 - d / 0.9) * h.power * pr * gain       # a quick appearance, then it thins out
-                    ox, oy = kk * ch * 0.022, kk * ch * 0.009                    # each echo sits a little further along
-                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(230 * ea))))
-                    for dx, dy, dv in h.snap:
-                        er = 1.4 + 3.2 * dv
-                        p.drawEllipse(QPointF((h.x + dx) * ch + ox, (h.y + dy) * ch + oy), er, er)
-                    drawn += len(h.snap)
+    # RESONANCE hits (0.10.72a1, Roy): each strike keeps its own tails; MYCELIUM plantings do too (0.10.77a1)
+    _paint_hits(p, tide, tide.hits, tide.pres["resonance"], gain, light, ch, lambda h: tide.palette(h.x / ASPECT))
+    _paint_hits(p, tide, tide.myc_hits, tide.pres["mycelium"], gain, light, ch, lambda h: tide.spectrum(h.x / ASPECT, h.rgb) if tide.have_prism else h.rgb)
     # ORBITAL: a faint glow where each well sits, so you can see what bends the flow
     for x, y, st in tide.wells:
         wr, wg, wb = tide.spectrum(x / ASPECT, (150, 215, 235))

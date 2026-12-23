@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.77a1: Reverb and Delay on MYCELIUM (not tested on the mini)
+Roy's order for the visualiser: (1) Reverb and Delay on MYCELIUM and SEDIMENT, one build each, then background-instrument detail, a Gig preset, a projector brightness setting. This is MYCELIUM; SEDIMENT is next.
+- A new organism is MYCELIUM's event (the first look at a field, and a whole field arriving with a scene recall, are not). Like a RESONANCE hit it keeps tails fixed from the settings at that moment, in its own colour.
+- Reverb: a soft bleed in the organism's colour that hangs for several seconds; the existing slow blooms are also up to 40% larger and 50% brighter with Reverb.
+- Delay: a faint cluster of spore-dots repeats at its place at the real Delay time, as many times as feedback allows, each a little offset.
+- The tail drawing is now one shared function for RESONANCE and MYCELIUM. Cost as for RESONANCE: at most 6 plantings at once; Light draws flat discs and one echo.
+
 ## 0.10.76a1: Reverb and Delay on PRISM (not tested on the mini)
 Roy approved the order "Reconnect, then PRISM" (reconnect, restart and stay-in-front are in main as 0.10.75a1).
 - Reverb: a band's curtain of light hangs after its sound stops (the release time grows from 0.25 s up to about 3.5 s with Reverb and Reverb size), the mounds widen up to 50%, and each band bleeds into its neighbours. It still rises as fast as before.

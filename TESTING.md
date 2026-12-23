@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.77a1: Reverb and Delay on MYCELIUM (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.77a1. [ ]
+1. MYCELIUM playing, Reverb send high. Plant a new organism (press a pad): a soft bleed in its colour should spread from its place and hang for several seconds. With Reverb at zero there is none. [ ]
+2. The slow blooms look larger and softer with Reverb up. [ ]
+3. Delay send up, long Delay time, high feedback: planting should repeat a faint cluster of dots at the Delay time. Short time, low feedback: one brief copy. [ ]
+4. Recalling a scene with MYCELIUM in it should not set off a burst of tails. [ ]
+5. After about 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
 ## 0.10.76a1: Reverb and Delay on PRISM (not tested on the mini)
 Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.76a1. [ ]
 1. PRISM with a steady sound in. Raise Reverb send and Reverb size, then stop the sound or mute the input: the coloured curtains should hang and fade over a few seconds. With Reverb at zero they go quickly. [ ]
