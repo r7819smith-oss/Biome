@@ -57,6 +57,7 @@ class Model:
         self.front = ""
         self.prims: list = []           # this frame's character primitives, in the unit square
         self.look = "characters"        # what BIOME says: "tide" or "characters"
+        self.local_threads = ""         # the T key in the window overrides BIOME's squiggles setting
         self.local_look = ""            # the L key in the window overrides it
         self.tide = Tide()
 
@@ -83,6 +84,8 @@ class Model:
         self.look = state.get("visuals_look") if state.get("visuals_look") in ("light", "tide", "characters") else "characters"
         mix = state.get("mix_visual")
         self.tide.set_tempo(state.get("tempo"))
+        self.tide.set_fx(state.get("fx"))
+        self.tide.threads_on = (self.local_threads or str(state.get("visuals_threads") or "on")) != "off"
         dsp = state.get("dsp")
         self.tide.set_dsp(dsp[0] if isinstance(dsp, (list, tuple)) and dsp else None)
         self.tide.set_levels("low" if self.light else str(state.get("visuals_busy") or "normal"), str(state.get("visuals_intensity") or "normal"))

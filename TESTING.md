@@ -1,5 +1,45 @@
 # TESTING
 
+## 0.10.72a1: RESONANCE tails per hit, and Squiggles on/off (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.72a1. [ ]
+1. RESONANCE, Reverb send high: strike one pad. A soft colour bleed should spread from it and hang for several seconds. With Reverb at zero there is none. [ ]
+2. Delay send up, Delay time long, feedback high: one hit should leave repeated faint offset copies, one per delay time, fading over several seconds. [ ]
+3. Delay time short, feedback low: just a brief slightly offset copy. [ ]
+4. ORBITAL should look as in 0.10.69a1. [ ]
+5. Squiggles: System page button "Squiggles: On/Off" (and on the iPad page) fades the thin wavy lines out and in; T key in the window. [ ]
+6. After about 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
+## 0.10.71a1: Squiggles on or off (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.71a1. [ ]
+1. Show visuals (Tide). System page: tap "Squiggles: On". The thin wavy lines should fade out over a few seconds and the rest (PRISM, ORBITAL, RESONANCE, blooms) stays. [ ]
+2. Tap again: they fade back in. [ ]
+3. The same button on the iPad/phone page works, and the setting is still there after restarting BIOME. [ ]
+4. In the visualiser window, the T key switches them for that window only. [ ]
+5. Is "squiggles" the thing you meant? [ ]
+
+## 0.10.70a1: Reverb and Delay on RESONANCE (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.70a1. [ ]
+1. Play RESONANCE (strike a few pads). Raise Reverb send to half, then full: the dots should gain soft halos and grow. Turn it down: they fade slowly. [ ]
+2. Raise Delay send and feedback: bigger, fainter copies should trail behind the dots. [ ]
+3. ORBITAL should look as it did in 0.10.69a1. [ ]
+4. Too strong or still too subtle on RESONANCE? Say which. After 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
+## 0.10.69a1: stronger, lingering Reverb and Delay in the picture (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.69a1. [ ]
+1. Show visuals (Tide), ORBITAL and RESONANCE playing. Raise Reverb send to about half, then full: the glow growth should be clearly visible. [ ]
+2. Turn Reverb to zero: the glows should shrink back slowly over about 10 to 15 seconds, not at once. [ ]
+3. Raise Delay send and Delay feedback: the echoes are clearly visible. Turn the send to zero: they fade over a few seconds. [ ]
+4. Is it too strong anywhere, or still too subtle? Say which. [ ]
+5. After about 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
+## 0.10.68a1: Reverb and Delay in the picture (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.68a1. [ ]
+1. Show visuals (Tide), play ORBITAL with a few objects. Raise Reverb send slowly: the glows should widen and soften over about a second; lower it and they return. [ ]
+2. Raise Delay send, then Delay feedback: faint copies should trail behind the glows, more of them with more feedback. Delay time changes how far apart. [ ]
+3. Play RESONANCE: brighter dots get faint copies with Delay on. [ ]
+4. Sweep both quickly: no flicker or jumps. [ ]
+5. `macmini.sh diagnostics` after 10 minutes of this: any peaks over 100%? [ ]
+
 ## 0.10.67a1: hands-off heavy run (not tested on the mini)
 Deploy as in 0.10.51a1 below, restart BIOME, make sure at least two scenes are saved and Show visuals can start. Pass: release name ends 0.10.67a1. [ ]
 1. `~/Biome-vis/deploy/macmini/macmini.sh heavy` starts it and returns. You can close Terminal and leave for about 35 minutes. [ ]

@@ -30,6 +30,7 @@ MAX_THREADS = 900               # the most ever made; "high" busyness uses them 
 MIN_THREADS = 150
 BUSY_COUNTS = {"low": 250, "normal": 600, "high": 900}              # Roy: a setting for how busy it is
 PLAYERS = ("orbital", "resonance", "mycelium", "sediment", "prism")
+FX_RISE, FX_FALL_HAZE, FX_FALL_ECHO = 0.8, 5.0, 3.5     # seconds: Reverb and Delay show quickly and fade slowly
 BLOOMS_MAX = 8                  # MYCELIUM organisms that send blooms at once
 BLOOM_BEATS = 64.0              # one bloom takes 16 bars (64 beats) to grow and fade
 FADE_TAU = 1.7                  # seconds: about 5 s for a change to be 95% done (Roy: 4 to 6 s)
@@ -50,6 +51,26 @@ class Wave:
 
     def __init__(self, x, y, born, power):
         self.x, self.y, self.born, self.power = x, y, born, power
+
+
+class Hit:
+    """One RESONANCE strike and the tails the effects give it (0.10.72a1, Roy): Reverb leaves a slow colour bleed
+    that hangs for a few seconds; Delay repeats a faint, slightly offset copy of the hit's dots at the real Delay time,
+    as many times as the feedback allows. Both are fixed when the hit happens, from the settings then."""
+    __slots__ = ("x", "y", "born", "power", "bleed", "bleed_dur", "echo_gap", "echo_amps", "snap", "life")
+
+    def __init__(self, x, y, born, power, rev, send, gap, fb):
+        self.x, self.y, self.born, self.power = x, y, born, power
+        self.bleed = rev if rev > 0.05 else 0.0
+        self.bleed_dur = 2.0 + 5.0 * rev                       # a few seconds, longer for more Reverb
+        self.echo_gap = gap                                    # seconds between echoes: the Delay time setting
+        amps, a = [], send                                     # the first echo is the send; each next is times feedback
+        while send > 0.04 and a > 0.06 and len(amps) < 8 and (len(amps) + 1) * gap < 14.0:
+            amps.append(a)
+            a *= fb
+        self.echo_amps = amps
+        self.snap = None                                       # the hit's picture: nearby dots, filled in with the next pattern
+        self.life = max(self.bleed_dur if self.bleed else 0.0, (len(amps) * gap + 0.8) if amps else 0.0)
 
 
 class Thread:
@@ -77,6 +98,7 @@ class Tide:
         self.bodies: dict = {}               # ORBITAL slot -> {x, y, vx, vy, t, dx, dy, st} (dead-reckoned, eased)
         self.nodes: list = []                # mycelium (x, y)
         self.waves: list[Wave] = []
+        self.hits: list[Hit] = []            # RESONANCE strikes with their Reverb bleed and Delay echoes (see Hit)
         self.ribbons: list = []              # per row of SEDIMENT's memory: list of 0..1 heights
         self.playheads: list = []            # (row, 0..1 along)
         self.r_shown: list = []              # the ribbons as drawn (eased)
@@ -109,6 +131,14 @@ class Tide:
         self.res_energy: dict = {}
         self.modes = [(3, 5, 1.0), (4, 7, 0.7), (2, 6, 0.5)]
         self._res_raw = 0.0
+        self.fx_want = {"reverb": 0.0, "delay": 0.0, "size": 0.75, "time": 0.4, "feedback": 0.4}   # BIOME's effect settings (0..1)
+        self.clock = 0.0                     # the last tick's time (hits are aged against it)
+        self.threads_on = True               # Roy (0.10.71a1): the squiggles (threads) can be switched off
+        self.threads_vis = 1.0               # eased 0..1: they fade in and out, and cost nothing at 0
+        self.haze = 0.0                      # eased Reverb: a softer, deeper picture (0..1)
+        self.echo = 0.0                      # eased Delay send (0..1)
+        self.echo_fb = 0.0                   # eased Delay feedback (0..1): how many echoes
+        self.echo_time = 0.4                 # eased Delay time (0..1): how far apart they sit
         self.res_amount = 0.0                # how much RESONANCE is ringing (0..1)
         self.dots: list = []                 # cached standing-wave dots (x, y, strength)
         self._dots_at = -1.0
@@ -143,6 +173,15 @@ class Tide:
         self.res_amount = self._res_raw * self.pres["resonance"]
         crowd = max(0.0, sum(self.pres.values()) - 1.0)
         self.auto = approach(self.auto, clamp(1.0 - 0.1 * crowd, 0.6, 1.0), dt, 2.0)
+        self.threads_vis = approach(self.threads_vis, 1.0 if self.threads_on else 0.0, dt, 1.5)
+        w = self.fx_want
+        # they rise in about a second and linger when turned down, like a real tail (Roy, 0.10.69a1)
+        want_haze = w["reverb"] * (0.6 + 0.4 * w["size"])
+        self.clock = now
+        self.haze = approach(self.haze, want_haze, dt, FX_RISE if want_haze > self.haze else FX_FALL_HAZE)
+        self.echo = approach(self.echo, w["delay"], dt, FX_RISE if w["delay"] > self.echo else FX_FALL_ECHO)
+        self.echo_fb = approach(self.echo_fb, w["feedback"], dt, FX_RISE if w["feedback"] > self.echo_fb else FX_FALL_ECHO)
+        self.echo_time = approach(self.echo_time, w["time"], dt, 1.0)
         self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
         self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
         self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
@@ -163,7 +202,18 @@ class Tide:
             self.dsp_shed = False
 
     def live_count(self) -> int:
+        if self.threads_vis < 0.02:
+            return 0                                  # squiggles off: nothing to move or draw
         return min(self.count, self.DSP_SHED_THREADS) if self.dsp_shed else self.count
+
+    def set_fx(self, fx) -> None:
+        """0.10.68a1 (Roy): Reverb and Delay settings, as BIOME's positions 0..1. Eased in tick(), so sweeps never flicker."""
+        if isinstance(fx, dict):
+            for k in self.fx_want:
+                try:
+                    self.fx_want[k] = clamp(float(fx[k]), 0.0, 1.0)
+                except (KeyError, TypeError, ValueError):
+                    pass
 
     def set_tempo(self, bpm) -> None:
         try:
@@ -291,6 +341,12 @@ class Tide:
         self.waves.append(Wave(x, y, now, power))
         del self.waves[:-10]
 
+    def _add_hit(self, x: float, y: float, now: float, power: float) -> None:
+        w = self.fx_want
+        gap = 0.05 * 40.0 ** w["time"]                         # Delay time: 0.05 to 2 s, the setting's own scale
+        self.hits.append(Hit(x, y, now, power, w["reverb"] * (0.5 + 0.5 * w["size"]), w["delay"], gap, 0.85 * w["feedback"]))
+        del self.hits[:-6]
+
     def _feed_resonance(self, now, v):
         if not isinstance(v, dict):
             self._res_raw = approach(self._res_raw, 0.0, 0.2, 2.0)
@@ -306,6 +362,7 @@ class Tide:
                     x = (ASPECT - SQ) / 2 + SQ * (int(col) + 0.5) / 4
                     y = (1.0 - SQ) / 2 + SQ * (int(rw) + 0.5) / 4
                     self._add_wave(x, y, now, 0.5 + 0.5 * energy)
+                    self._add_hit(x, y, now, 0.5 + 0.5 * energy)
                     self.modes = [(2 + (o % 4), 3 + (o // 4) * 2, 1.0)] + [(n, m, a * 0.75) for n, m, a in self.modes[:2]]
                 self.res_energy[o] = energy
             self._res_raw = clamp(total / 3.0)
@@ -453,6 +510,7 @@ class Tide:
         self._move_wells(now, dt)
         self.persistence = approach(self.persistence, 1.0 if self.recording else 0.0, dt, 1.5)
         self.waves = [w for w in self.waves if now - w.born < 5.0]
+        self.hits = [h for h in self.hits if now - h.born < h.life]
         self._myc_prims = self.myc.step(now) if self._myc_playing or self.myc.presence > 0.01 else []
         want = self.ribbons
         if len(self.r_shown) != len(want):
@@ -610,6 +668,10 @@ class Tide:
                 if v > 0.2:
                     dots.append(((i + 0.5) / cols * ASPECT, (j + 0.5) / rows, v))
         self.dots = dots
+        for h in self.hits:                                       # a new hit keeps a copy of the dots round it
+            if h.snap is None and h.echo_amps:
+                near = sorted(dots, key=lambda d: (d[0] - h.x) ** 2 + (d[1] - h.y) ** 2)[:24]
+                h.snap = [(d[0] - h.x, d[1] - h.y, d[2]) for d in near]
 
     # Keeping up ---------------------------------------------------------------
 

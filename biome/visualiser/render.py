@@ -115,7 +115,7 @@ def paint_tide(canvas, model, now: float) -> None:
         trail.fill(BG)
     t = QPainter(trail)
     t.setRenderHint(QPainter.RenderHint.Antialiasing)
-    t.fillRect(trail.rect(), QColor(6, 5, 9, int(10 - 5 * tide.persistence)))      # fades; recording makes trails last
+    t.fillRect(trail.rect(), QColor(6, 5, 9, max(3, int(10 - 5 * tide.persistence - 5 * tide.haze))))      # fades; recording makes trails last
     model._trail_n = getattr(model, "_trail_n", 0) + 1
     if model._trail_n % 4 == 0:
         # an 8 bit picture stops fading a few levels above black and leaves a faint scratchy texture; every
@@ -126,7 +126,7 @@ def paint_tide(canvas, model, now: float) -> None:
         t.fillRect(trail.rect(), BG)
     t.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
     gain = tide.gain * tide.fade()                 # fades as instruments leave, dark when nothing plays
-    swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse())   # breathes with Tempo
+    swell = (0.75 + 0.25 * tide.level) * gain * (0.93 + 0.07 * tide.pulse()) * tide.threads_vis   # breathes with Tempo
     amber = (255, 205, 150)
     pens = []                               # [place across the picture][how lit by SEDIMENT's layers: 0..3]
     for i in range(32):
@@ -266,27 +266,75 @@ def paint_tide(canvas, model, now: float) -> None:
             g.setColorAt(1.0, QColor(br, bg, bb, 0))
             p.setBrush(QBrush(g))
             p.drawEllipse(QPointF(bx * ch, by * ch), rad, rad)
+    # Delay (0.10.68a1): up to three faint echoes, as many as Delay feedback allows; none while the send is off
+    echoes = 0 if tide.echo < 0.04 else 1 + int(2.0 * tide.echo_fb + 0.5)
+    if light:
+        echoes = min(echoes, 1)
+    echo_a = 0.4 + 0.45 * tide.echo_fb * min(1.0, tide.echo * 1.5)
+    echo_dx = ch * (0.012 + 0.04 * tide.echo_time)                      # further apart for a longer Delay time
     # RESONANCE: dots on the nodal lines of the ringing modes
     if tide.dots:
         k = tide.res_amount
+        n_halo = 0
         for x, y, v in tide.dots:
             r, g, b = tide.palette(x / ASPECT)
             p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(140 * v * k * gain))))
-            rad = 1.0 + 2.2 * v
+            rad = (1.0 + 2.2 * v) * (1.0 + 0.5 * tide.haze)                 # Reverb: dots a little larger
             p.drawEllipse(QPointF(x * ch, y * ch), rad, rad)
+    # RESONANCE hits (0.10.72a1, Roy): each strike keeps its own tails. Reverb: a slow colour bleed that hangs for a
+    # few seconds. Delay: faint, slightly offset copies of the hit's dots at the real Delay time, as many as feedback allows.
+    pr = tide.pres["resonance"]
+    if tide.hits and pr > 0.02:
+        drawn = 0
+        for h in tide.hits:
+            age = tide.clock - h.born
+            r, g, b = tide.palette(h.x / ASPECT)
+            if h.bleed and 0.0 <= age < h.bleed_dur:
+                u = age / h.bleed_dur
+                a = h.bleed * min(1.0, u / 0.12) * (1.0 - u) ** 1.5 * h.power * pr * gain      # rises fast, hangs, then thins out
+                rad = ch * (0.10 + 0.32 * u)
+                if a > 0.01:
+                    if light:
+                        p.setBrush(QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(60 * a))))
+                    else:
+                        g2 = QRadialGradient(h.x * ch, h.y * ch, rad)
+                        g2.setColorAt(0.0, QColor(min(255, r + 40), min(255, g + 30), min(255, b + 30), min(255, int(210 * a))))
+                        g2.setColorAt(0.6, QColor(r, g, b, min(255, int(110 * a))))
+                        g2.setColorAt(1.0, QColor(r, g, b, 0))
+                        p.setBrush(QBrush(g2))
+                    p.drawEllipse(QPointF(h.x * ch, h.y * ch), rad, rad)
+            if h.snap and h.echo_amps and drawn < 300:
+                for kk, amp in enumerate(h.echo_amps, 1):
+                    d = age - kk * h.echo_gap
+                    if not 0.0 <= d < 0.9:
+                        continue
+                    ea = amp * min(1.0, d / 0.06) * (1.0 - d / 0.9) * h.power * pr * gain       # a quick appearance, then it thins out
+                    ox, oy = kk * ch * 0.022, kk * ch * 0.009                    # each echo sits a little further along
+                    p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(230 * ea))))
+                    for dx, dy, dv in h.snap:
+                        er = 1.4 + 3.2 * dv
+                        p.drawEllipse(QPointF((h.x + dx) * ch + ox, (h.y + dy) * ch + oy), er, er)
+                    drawn += len(h.snap)
     # ORBITAL: a faint glow where each well sits, so you can see what bends the flow
     for x, y, st in tide.wells:
         wr, wg, wb = tide.spectrum(x / ASPECT, (150, 215, 235))
-        wrad = (34 * st + 8) * ch / 540.0
+        wrad = (34 * st + 8) * ch / 540.0 * (1.0 + 1.3 * tide.haze)       # Reverb: wider, softer glows
         if light:                                   # a flat, faint disc instead of a soft glow
             p.setBrush(QColor(wr, wg, wb, min(255, int(45 * min(1.0, st) * gain))))
             p.drawEllipse(QPointF(x * ch, y * ch), wrad * 0.6, wrad * 0.6)
             continue
         g = QRadialGradient(x * ch, y * ch, wrad)
-        g.setColorAt(0, QColor(wr, wg, wb, min(255, int(110 * min(1.0, st) * gain))))
+        g.setColorAt(0, QColor(wr, wg, wb, min(255, int(110 * (1.0 + 0.5 * tide.haze) * min(1.0, st) * gain))))
         g.setColorAt(1, QColor(wr, wg, wb, 0))
         p.setBrush(QBrush(g))
         p.drawEllipse(QPointF(x * ch, y * ch), wrad, wrad)
+        for e in range(1, echoes + 1):                                     # Delay: fainter, smaller copies trail behind
+            ea = echo_a ** e * min(1.0, st)
+            g = QRadialGradient(x * ch + e * echo_dx * 3.0, y * ch + e * echo_dx * 1.2, wrad * (1.0 - 0.15 * e))
+            g.setColorAt(0, QColor(wr, wg, wb, min(255, int(130 * ea * gain))))
+            g.setColorAt(1, QColor(wr, wg, wb, 0))
+            p.setBrush(QBrush(g))
+            p.drawEllipse(QPointF(x * ch + e * echo_dx * 3.0, y * ch + e * echo_dx * 1.2), wrad * (1.0 - 0.15 * e), wrad * (1.0 - 0.15 * e))
     # MYCELIUM: the spores and filaments, as in the characters look (Roy likes it)
     draw_prims(p, tide.myc_prims(), min(cw, ch), cw, ch, gain, tide.spectrum if tide.have_prism else None)
     p.end()

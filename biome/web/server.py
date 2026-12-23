@@ -42,6 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .. import __version__
+from ..core.parameters import EFFECT_IDS
 
 PAGE = Path(__file__).with_name("page.html")
 DEFAULT_PORT = 8765
@@ -335,9 +336,11 @@ class WebRemote:
             "visual": visual,
             "mix_visual": mix_visual,
             "tempo": self._tempo(),
+            "fx": {EFFECT_IDS[v.id]: round(v.position, 3) for v in snap.params if v.id in EFFECT_IDS},   # 0.10.68a1: for the visualiser
             "visuals_look": self.visuals.look if self.visuals is not None else "light",
             "visuals_busy": self.visuals.busy if self.visuals is not None else "normal",
             "visuals_intensity": self.visuals.intensity if self.visuals is not None else "normal",
+            "visuals_threads": self.visuals.threads if self.visuals is not None else "on",
             "adjusting": _plain(snap.adjusting),
             "voices": snap.voices, "voices_word": snap.voices_word,
             "messages": list(snap.messages[-3:]),
@@ -398,6 +401,9 @@ class WebRemote:
         elif name == "visuals_busy" and len(args) == 1 and args[0] in ("low", "normal", "high") \
                 and self.visuals is not None:
             self.visuals.set_busy(args[0])
+        elif name == "visuals_threads" and len(args) == 1 and args[0] in ("on", "off") \
+                and self.visuals is not None:
+            self.visuals.set_threads(args[0])
         elif name == "visuals_intensity" and len(args) == 1 and args[0] in ("soft", "normal", "strong") \
                 and self.visuals is not None:
             self.visuals.set_intensity(args[0])

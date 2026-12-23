@@ -128,6 +128,9 @@ def main(argv=None) -> int:
         def keyPressEvent(self, event):
             if event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Q):
                 request_stop("closed from the keyboard")
+            elif event.key() == Qt.Key.Key_T:           # squiggles on or off, this window only
+                model.local_threads = "off" if model.tide.threads_on else "on"
+                print(f"Squiggles (this window only): {model.local_threads}", flush=True)
             elif event.key() == Qt.Key.Key_L:          # a local look change; BIOME's buttons set the shared one
                 model.local_look = "characters" if model.active_look == "tide" else "tide"
                 print(f"Look (this window only): {model.local_look}", flush=True)

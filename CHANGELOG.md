@@ -1,5 +1,36 @@
 # CHANGELOG
 
+## 0.10.72a1: RESONANCE keeps a tail for every hit (includes 0.10.71a1 Squiggles on/off; not tested on the mini)
+Roy tested 0.10.70a1: the effect happens but too quickly. He wants Reverb to be a slow colour bleed hanging after a hit for a few seconds, and Delay to follow the real Delay time and feedback (slow delay + high feedback = a long trail; short delay + low feedback = a brief, slightly offset copy).
+- Each RESONANCE strike is now a Hit that fixes its tails from the settings at that moment.
+- Reverb: a soft coloured bleed from the hit that swells quickly, grows and thins over 2 to 7 s (more Reverb and size = longer). Light look: a flat faint disc.
+- Delay: echoes of the dots round the hit (24 nearest), each a little further offset, at the real Delay time (0.05 to 2 s) and Delay send, fading by the feedback each time (up to 8 echoes, up to 14 s). A slow delay with high feedback leaves a long trail; a short delay with low feedback only a brief copy.
+- Removed for RESONANCE: the 0.10.70a1 instant halos and global dot echoes (ORBITAL is unchanged).
+- Cost: at most 6 hits at once, at most about 300 flat dots plus up to 6 soft discs per frame.
+
+## 0.10.71a1: Squiggles on or off (not tested on the mini)
+Roy: a way to switch the permanent squiggles on and off. Reading used: the Tide's ever-present thin wavy lines (the threads that drift along the currents and leave trails). If he meant something else, say so.
+- New setting `visuals.threads` (on by default), button "Squiggles: On/Off" on the System page, the iPad/phone page, and the T key in the visualiser window (this window only).
+- Off fades them out over about 5 s and then they cost nothing (no moving, no drawing). Everything else stays: PRISM, ORBITAL, RESONANCE, MYCELIUM blooms, Reverb and Delay, the faint idle picture (without squiggles the idle picture is only a few soft glows and dots).
+- `/state` carries `visuals_threads`; the command is `visuals_threads` on/off.
+
+## 0.10.70a1: Reverb and Delay clearer on RESONANCE (not tested on the mini)
+Roy tested 0.10.69a1: good on ORBITAL, not so obvious on RESONANCE. ORBITAL is unchanged.
+- Reverb: the brighter RESONANCE dots (up to 90 of them) get two soft halo discs that grow with Reverb (up to about 6 times the dot radius).
+- Delay: the echoes of dots are bigger (growing with each echo), brighter (alpha 230 vs 190) and further apart. Flat discs only, no gradients, so the cost stays low.
+
+## 0.10.69a1: Reverb and Delay show more and linger (not tested on the mini)
+Roy tested 0.10.68a1: works, but very subtle, and these effects should linger for a little while.
+- Tails: they rise in about 0.8 s and fade out slowly after you turn them down, Reverb haze with a 5 s time constant (mostly gone in about 15 s), Delay echoes 3.5 s.
+- Stronger: ORBITAL glows widen up to 130% (was 70%) and brighten 50%, RESONANCE dots grow up to 110% (was 60%), trails last longer, echoes are brighter (alpha 190 vs 140 on dots, 130 vs 90 on glows), sit further apart, and appear on dimmer dots too. Same cost as before: no new passes.
+
+## 0.10.68a1: Reverb and Delay show in the visualiser (not tested on the mini)
+Roy: what should the Reverb and Delay settings contribute to the visuals? He approved the proposal.
+- `/state` carries `fx` (reverb, delay, size, time, feedback as 0..1 positions); the visualiser reads it and eases it over about a second.
+- Reverb send (scaled a little by Reverb size): ORBITAL's glows grow up to 70% wider, RESONANCE's dots up to 60% larger, and the trails last a little longer. No new full-picture pass.
+- Delay send and feedback: up to three faint echoes trail behind ORBITAL's glows and RESONANCE's brighter dots; feedback sets how many and how strong, Delay time how far apart. None while the send is off. Light look: one echo, on dots only.
+- Only ORBITAL and RESONANCE for now; the other instruments are unchanged.
+
 ## 0.10.67a1: hands-off heavy run for the visualiser (includes 0.10.66a1; not tested on the mini)
 Roy wants to start the heavy visualiser test and leave. New `scripts/heavy_run.py` drives the RUNNING BIOME through the phone-page commands the iPad already uses (no engine access, no new install): switches Look, starts the visualiser, recalls scenes about every 3 min, makes sure all instruments play, puts PRISM on Freeze on all eight bands, and sweeps Reverb send and Delay feedback fast. Tide for 15 min, then Light for 15 min. It records the diagnostics "Last 15 min" lines, peaks and the visuals.log tail in ~/BIOME/logs/heavy-run.txt, stops early if the DSP average stays above 90% for 30 s, and puts Look, Reverb, Delay feedback and PRISM settings back (scene recalls stay). `macmini.sh heavy [MIN]` starts it in the background on the mini; `macmini.sh heavy-report` shows the results.
 

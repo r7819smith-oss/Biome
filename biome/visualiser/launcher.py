@@ -53,7 +53,7 @@ class VisualiserLauncher:
     def __init__(self, dsp=lambda: 0.0, log_path: Path | None = None, log=print,
                  clock=time.monotonic, spawn=subprocess.Popen, pidfile: Path = PIDFILE,
                  code_dir: Path | None = None, look: str = "light", save=None,
-                 busy: str = "normal", intensity: str = "normal"):
+                 busy: str = "normal", intensity: str = "normal", threads: str = "on"):
         self.dsp = dsp                      # returns BIOME's average DSP percent
         self.log_path = log_path
         self.log = log
@@ -64,6 +64,7 @@ class VisualiserLauncher:
         self.look = look if look in LOOKS else "light"     # which picture: the combined "tide" or per-instrument "characters"
         self.busy = busy if busy in BUSY_LEVELS else "normal"             # how many threads: low, normal or high
         self.intensity = intensity if intensity in INTENSITY_LEVELS else "normal"   # how bright: soft, normal or strong
+        self.threads = threads if threads in ("on", "off") else "on"   # 0.10.71a1 (Roy): the squiggles on or off
         self.save = save                    # save(key, value): remembers a choice in the settings
         self._proc = None
         self._last_start = -1e9
@@ -165,6 +166,16 @@ class VisualiserLauncher:
         self.intensity = level
         self._remember("intensity", level)
         return self._say(f"Visuals intensity: {level}.")
+
+    def set_threads(self, value: str) -> str:
+        if value not in ("on", "off"):
+            return self._say("Unknown squiggles setting.")
+        self.threads = value
+        self._remember("threads", value)
+        return self._say(f"Visuals squiggles: {value}.")
+
+    def toggle_threads(self) -> str:
+        return self.set_threads("off" if self.threads == "on" else "on")
 
     def step_busy(self) -> str:
         return self.set_busy(BUSY_LEVELS[(BUSY_LEVELS.index(self.busy) + 1) % 3])

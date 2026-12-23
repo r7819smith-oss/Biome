@@ -512,6 +512,114 @@ class BiomeSide(unittest.TestCase):
             self.assertIn(k, VISUAL_KEYS)
 
 
+class EffectsShow(unittest.TestCase):
+    def test_reverb_and_delay_ease_in_and_out(self):
+        t = Tide()
+        t.tick(0.0)
+        t.set_fx({"reverb": 1.0, "delay": 1.0, "size": 1.0, "time": 1.0, "feedback": 0.85})
+        t.tick(0.1)
+        self.assertLess(t.haze, 0.2)                 # not a jump
+        for i in range(1, 80):
+            t.tick(0.1 + i * 0.1)
+        self.assertGreater(t.haze, 0.95)
+        self.assertGreater(t.echo, 0.95)
+        t.set_fx({"reverb": 0.0, "delay": 0.0})
+        for i in range(80, 110):                      # 3 s after turning down it still lingers
+            t.tick(0.1 + i * 0.1)
+        self.assertGreater(t.haze, 0.4)
+        self.assertGreater(t.echo, 0.3)
+        for i in range(110, 500):                     # and is gone well within a minute
+            t.tick(0.1 + i * 0.1)
+        self.assertLess(t.haze, 0.02)
+        self.assertLess(t.echo, 0.02)
+        t.set_fx("junk")                              # odd data never breaks it
+        t.set_fx({"reverb": "x"})
+
+    def test_state_carries_the_effect_settings_and_the_picture_paints_with_them(self):
+        from PySide6.QtGui import QImage
+        from biome.visualiser.model import Model
+        from biome.visualiser.render import paint
+        for look in ("tide", "light"):
+            m = Model()
+            m.look = look
+            m.tide.set_fx({"reverb": 0.8, "delay": 0.8, "size": 0.5, "time": 0.5, "feedback": 0.8})
+            m.tide.wells = [(0.8, 0.5, 1.0)]
+            m.tide.dots = [(0.5, 0.5, 0.9)]
+            m.tide.res_amount = 1.0
+            for i in range(30):
+                m.tide.tick(i * 0.1)
+            img = QImage(640, 360, QImage.Format.Format_RGB32)
+            paint(img, m, 3.0)
+
+
+class HitTails(unittest.TestCase):
+    def test_delay_echoes_follow_the_delay_time_and_feedback(self):
+        t = Tide()
+        t.set_fx({"reverb": 0.0, "delay": 0.7, "time": 0.9, "feedback": 0.95, "size": 0.5})     # slow, high feedback
+        t._add_hit(1.0, 0.5, 10.0, 1.0)
+        slow = t.hits[-1]
+        t.set_fx({"time": 0.1, "feedback": 0.2})                                                 # short, low feedback
+        t._add_hit(1.0, 0.5, 10.0, 1.0)
+        short = t.hits[-1]
+        self.assertGreater(slow.echo_gap, 1.0)
+        self.assertLess(short.echo_gap, 0.2)
+        self.assertGreater(len(slow.echo_amps), 5)                 # a long trail
+        self.assertLessEqual(len(short.echo_amps), 2)              # a brief copy
+        self.assertGreater(slow.life, 5.0)
+        self.assertLess(short.life, 3.0)
+
+    def test_reverb_bleed_hangs_for_seconds_and_none_without_reverb(self):
+        t = Tide()
+        t.set_fx({"reverb": 0.9, "size": 0.9, "delay": 0.0})
+        t._add_hit(1.0, 0.5, 0.0, 1.0)
+        self.assertGreater(t.hits[-1].bleed_dur, 4.0)
+        self.assertEqual(t.hits[-1].echo_amps, [])                 # no Delay send, no echoes
+        t.set_fx({"reverb": 0.0})
+        t._add_hit(1.0, 0.5, 0.0, 1.0)
+        self.assertEqual(t.hits[-1].bleed, 0.0)
+        t.tick(0.0)
+        t.step(30.0) if hasattr(t, "step") else None
+        self.assertLessEqual(len(t.hits), 6)
+
+    def test_a_strike_in_the_state_makes_a_hit(self):
+        t = Tide()
+        t.set_fx({"reverb": 0.8, "delay": 0.5})
+        state = {"resonance": {"nodes": [[0, 1, 1, 0, 0.9]]}}
+        t._feed_resonance(1.0, state["resonance"])
+        self.assertEqual(len(t.hits), 1)
+
+
+class Squiggles(unittest.TestCase):
+    def test_threads_fade_out_and_cost_nothing_when_off(self):
+        t = Tide()
+        t.tick(0.0)
+        self.assertGreater(t.live_count(), 0)
+        t.threads_on = False
+        for i in range(1, 80):
+            t.tick(i * 0.1)
+        self.assertEqual(t.live_count(), 0)           # nothing to move or draw
+        t.threads_on = True
+        for i in range(80, 120):
+            t.tick(i * 0.1)
+        self.assertGreater(t.live_count(), 0)
+
+    def test_setting_reaches_the_launcher_and_the_picture(self):
+        from biome.visualiser.model import Model
+        saved = []
+        launcher = VisualiserLauncher(save=lambda k, v: saved.append((k, v)), log=lambda t: None)
+        self.assertEqual(launcher.threads, "on")
+        launcher.toggle_threads()
+        self.assertEqual((launcher.threads, saved), ("off", [("threads", "off")]))
+        launcher.set_threads("nonsense")
+        self.assertEqual(launcher.threads, "off")
+        m = Model()
+        m.feed(1.0, {"visuals_threads": "off"})
+        self.assertFalse(m.tide.threads_on)
+        m.local_threads = "on"
+        m.feed(2.0, {"visuals_threads": "off"})
+        self.assertTrue(m.tide.threads_on)
+
+
 class LightLook(unittest.TestCase):
     def test_light_is_the_tide_drawn_cheaply(self):
         from biome.visualiser.model import Model

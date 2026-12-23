@@ -124,7 +124,7 @@
   .sound .play { flex: none; width: 48px; min-height: 40px; padding: 0; }
   .sound .play.on { background: var(--warn); border-color: var(--warn); color: var(--bg); }
   #panic { font-size: 11px; color: var(--dim); background: none; border: 1px solid var(--dim); border-radius: 6px; padding: 4px 8px; flex: none; margin-top: 4px; touch-action: manipulation; }
-  #vlook, #vbusy, #vint, #visuals { font-size: 11px; color: var(--dim); background: none; border: 1px solid var(--dim); border-radius: 6px; padding: 4px 8px; flex: none; margin-top: 4px; touch-action: manipulation; }
+  #vlook, #vbusy, #vint, #vthr, #visuals { font-size: 11px; color: var(--dim); background: none; border: 1px solid var(--dim); border-radius: 6px; padding: 4px 8px; flex: none; margin-top: 4px; touch-action: manipulation; }
   #panic.holding { color: #fff; border-color: #e55; }
   #messages { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
   #offline { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px; padding-bottom: calc(env(safe-area-inset-bottom) + 10px);
@@ -201,6 +201,7 @@
       <button id="vlook" type="button" class="hidden">Look: Tide</button>
       <button id="vbusy" type="button" class="hidden">Busy: Normal</button>
       <button id="vint" type="button" class="hidden">Intensity: Normal</button>
+      <button id="vthr" type="button" class="hidden">Squiggles: On</button>
     </div>
   </main>
 </section>
@@ -578,6 +579,8 @@ function render() {
     const cap = (w) => (w || "normal").charAt(0).toUpperCase() + (w || "normal").slice(1);
     $("vbusy").classList.toggle("hidden", v.classList.contains("hidden"));
     $("vint").classList.toggle("hidden", v.classList.contains("hidden"));
+    $("vthr").classList.toggle("hidden", v.classList.contains("hidden"));
+    $("vthr").textContent = "Squiggles: " + (s.visuals_threads === "off" ? "Off" : "On");
     $("vbusy").textContent = "Busy: " + cap(s.visuals_busy);
     $("vint").textContent = "Intensity: " + cap(s.visuals_intensity);
   }
@@ -633,6 +636,7 @@ $("title").onclick = () => showView("mixer");
 
 $("vlook").onclick = () => send("visuals_look", state && state.visuals_look === "light" ? "tide" : (state && state.visuals_look === "tide" ? "characters" : "light"));
 $("vbusy").onclick = () => send("visuals_busy", ({ low: "normal", normal: "high", high: "low" })[(state && state.visuals_busy) || "normal"]);
+$("vthr").onclick = () => send("visuals_threads", state && state.visuals_threads === "off" ? "on" : "off");
 $("vint").onclick = () => send("visuals_intensity", ({ soft: "normal", normal: "strong", strong: "soft" })[(state && state.visuals_intensity) || "normal"]);
 $("visuals").onclick = () => send(state && state.visuals === "on" ? "visuals_stop" : "visuals_start");
 
