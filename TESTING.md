@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.74a1: the visualiser stays up through a BIOME restart (not tested on the mini)
+Deploy as in 0.10.51a1 below (deploy stops and restarts BIOME; if a visualiser is still open from before, tap Stop visuals, then Show visuals once the new BIOME is up). Pass: release name ends 0.10.74a1. [ ]
+1. Show visuals with something playing (use the Show visuals button, as before). [ ]
+2. `~/Biome-vis/deploy/macmini/macmini.sh restart`. The picture should stay up, dim and say "waiting for BIOME". [ ]
+3. When BIOME is back it brightens by itself. [ ]
+4. Also try `~/Biome-vis/deploy/macmini/macmini.sh stop --force` and `~/Biome-vis/deploy/macmini/macmini.sh start`: same result. [ ]
+5. Stop visuals (button), Esc/Q and `macmini.sh visuals-stop` still close it. [ ]
+
 ## 0.10.73a1: reconnect after a BIOME restart (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.73a1. [ ]
 1. Show visuals with something playing. In Terminal: `~/Biome-vis/deploy/macmini/macmini.sh restart`. [ ]

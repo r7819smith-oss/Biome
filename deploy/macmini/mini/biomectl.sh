@@ -117,6 +117,7 @@ cmd_force_stop() {
   done
   for p in $(echo "$pids" | tr ' ' '\n' | sort -un); do
     ps -p "$p" >/dev/null 2>&1 || continue
+    ps -p "$p" -o command= 2>/dev/null | grep -q "biome.visualiser" && continue    # 0.10.74a1: the visualiser waits for BIOME
     echo "Ending PID $p"; kill -KILL "$p" 2>/dev/null || true
   done
   for i in 1 2 3 4 5; do [[ -z "$(python_pids)$(scsynth_pids)" ]] && break; sleep 1; done

@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.74a1: the visualiser survives a BIOME stop and restart (not tested on the mini)
+Roy tested 0.10.73a1: it closed when he restarted BIOME. Cause: when BIOME quits, its launcher ended the visualiser it had started (`VisualiserLauncher.close`), and `macmini.sh stop --force` ended BIOME's child processes, which included it. The waiting and reconnecting from 0.10.73a1 therefore never got to run.
+- BIOME quitting no longer ends the visualiser, and the visualiser is started in its own session so it is not tied to BIOME's process group.
+- `macmini.sh stop --force` (used between deploys) now skips the visualiser.
+- Explicit stops still work: Stop visuals, Esc or Q, Ctrl-C, `--stop`, `macmini.sh visuals-stop`, and SIGTERM.
+- Note: a visualiser left running keeps the code of the release it started from; stop and show it again after a deploy to get the new picture.
+
 ## 0.10.73a1: the visualiser rides out a BIOME restart (gig reliability; not tested on the mini)
 Roy chose "Reconnect, then PRISM". Before, the visualiser quit 5 s after BIOME stopped answering, leaving a black window on a gig projector.
 - If BIOME goes quiet for 2.5 s after it had answered, the picture keeps its last state, dims slowly to about 30% and shows a small "waiting for BIOME" note; it reconnects by itself and brightens again. It gives up only after 10 minutes. A first start with no BIOME still quits after 5 s.
