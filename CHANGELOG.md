@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.79a1: MYCELIUM Reverb and Delay: always-on looks (not tested on the mini)
+Roy tested 0.10.78a1: it looks cool, but is hard to tell when Reverb and Delay are on or off. The tails only appeared when an organism was planted, so turning a knob showed nothing until the next planting.
+- Reverb now always puts a soft aura round every organism (it grows with Reverb send and size and fades in about 1 s, out in about 5 s).
+- Delay now always shows crisp ghost copies of each organism's spore ring, up to three, offset down and to the right, shimmering at the Delay time; feedback sets how many and how strong.
+- Distinct looks: Reverb is soft and edgeless, Delay is dots with edges. The 0.10.78a1 planting tails stay on top of these.
+- Cost: at most 8 organisms, each up to 3 x 7 small discs and one soft glow. Light look: a flat disc for Reverb and one ghost copy.
+
 ## 0.10.78a1: MYCELIUM Reverb and Delay clearly visible (not tested on the mini)
 Roy tested 0.10.77a1: very subtle. MYCELIUM's picture is big and soft, so its tails now have their own scale (`Hit.size` 1.7).
 - Reverb bleed: 70% wider and a little brighter. Delay echoes: a bigger, two-ring cluster of 19 spore dots (was 7 small ones), 1.7 times bigger dots, further offset, a little softer in colour so they do not flash.

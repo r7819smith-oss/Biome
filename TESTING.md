@@ -1,5 +1,11 @@
 # TESTING
 
+## 0.10.79a1: MYCELIUM Reverb and Delay, always visible (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.79a1. [ ]
+1. MYCELIUM with a few organisms. Reverb send from zero up to full, slowly: each organism gets a soft glowing aura that grows. Back to zero: it fades over a few seconds. [ ]
+2. Delay send up (Reverb at zero), feedback up: crisp ghost copies of each organism's spore ring appear down and to the right, more of them with more feedback. Send to zero: they go. [ ]
+3. Both on together: both looks can be seen and told apart. [ ]
+
 ## 0.10.78a1: MYCELIUM Reverb and Delay, stronger (not tested on the mini)
 Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.78a1. [ ]
 1. MYCELIUM, Reverb send at about half or more. Plant an organism: a clearly visible colour bleed around it for several seconds. [ ]

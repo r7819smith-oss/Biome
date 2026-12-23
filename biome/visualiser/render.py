@@ -333,6 +333,31 @@ def paint_tide(canvas, model, now: float) -> None:
         echoes = min(echoes, 1)
     echo_a = 0.4 + 0.45 * tide.echo_fb * min(1.0, tide.echo * 1.5)
     echo_dx = ch * (0.012 + 0.04 * tide.echo_time)                      # further apart for a longer Delay time
+    # MYCELIUM and the effects, always visible while they are on (0.10.79a1, Roy: hard to tell on from off): Reverb puts a
+    # soft aura round every organism, Delay a few crisp ghost copies of its spore ring that shimmer at the Delay time.
+    if tide.blooms and pm > 0.02:
+        gap = 0.05 * 40.0 ** tide.echo_time
+        for _oid, bx, by, rgb in tide.blooms:
+            br, bg, bb = tide.spectrum(bx / ASPECT, rgb) if tide.have_prism else rgb
+            if tide.haze > 0.03:                                              # Reverb: a soft aura, no edges
+                arad = ch * (0.07 + 0.11 * tide.haze)
+                if light:
+                    p.setBrush(QColor(br, bg, bb, min(255, int(70 * tide.haze * pm * gain))))
+                else:
+                    ag = QRadialGradient(bx * ch, by * ch, arad)
+                    ag.setColorAt(0.0, QColor(br, bg, bb, min(255, int(190 * tide.haze * pm * gain))))
+                    ag.setColorAt(0.55, QColor(br, bg, bb, min(255, int(90 * tide.haze * pm * gain))))
+                    ag.setColorAt(1.0, QColor(br, bg, bb, 0))
+                    p.setBrush(QBrush(ag))
+                p.drawEllipse(QPointF(bx * ch, by * ch), arad, arad)
+            for kk in range(1, echoes + 1):                                   # Delay: ghost copies of the spore ring
+                shimmer = 0.65 + 0.35 * math.sin(6.283 * tide.clock / gap - kk)
+                p.setBrush(QColor(min(255, br + 60), min(255, bg + 50), min(255, bb + 40),
+                                  min(255, int(210 * echo_a ** kk * shimmer * pm * gain))))
+                ox, oy = bx * ch + kk * echo_dx * 2.6, by * ch + kk * echo_dx * 1.0
+                for a in range(6):
+                    p.drawEllipse(QPointF(ox + 0.04 * ch * math.cos(a * 1.0472), oy + 0.04 * ch * math.sin(a * 1.0472)), 3.2, 3.2)
+                p.drawEllipse(QPointF(ox, oy), 4.2, 4.2)
     # RESONANCE: dots on the nodal lines of the ringing modes
     if tide.dots:
         k = tide.res_amount
