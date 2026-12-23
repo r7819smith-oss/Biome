@@ -98,6 +98,8 @@ class Tide:
         self.bodies: dict = {}               # ORBITAL slot -> {x, y, vx, vy, t, dx, dy, st} (dead-reckoned, eased)
         self.nodes: list = []                # mycelium (x, y)
         self.waves: list[Wave] = []
+        self.band_hits: list[Hit] = []       # PRISM band onsets with their Delay echoes (x = the band, power = its level)
+        self._band_onset = [-9.0] * 8
         self.hits: list[Hit] = []            # RESONANCE strikes with their Reverb bleed and Delay echoes (see Hit)
         self.ribbons: list = []              # per row of SEDIMENT's memory: list of 0..1 heights
         self.playheads: list = []            # (row, 0..1 along)
@@ -506,7 +508,18 @@ class Tide:
         self.band_peak = max(0.06, loud, self.band_peak - dt * 0.05 * self.band_peak)
         pp = self.pres["prism"]
         want = [clamp(0.3 + 0.55 * b / self.band_peak) * pp for b in self.band_levels]
-        self.band_shown = [approach(a, b, dt, 0.25) for a, b in zip(self.band_shown, want)]
+        w = self.fx_want
+        rev = w["reverb"] * (0.5 + 0.5 * w["size"])
+        for c in range(8):                                  # Delay: a band that comes in leaves echoes at the Delay time
+            if want[c] > self.band_shown[c] + 0.2 and want[c] > 0.35 and now - self._band_onset[c] > 0.4 and w["delay"] > 0.04:
+                self._band_onset[c] = now
+                h = Hit(float(c), want[c], now, want[c], 0.0, w["delay"], 0.05 * 40.0 ** w["time"], 0.85 * w["feedback"])
+                if h.echo_amps:
+                    self.band_hits.append(h)
+        del self.band_hits[:-8]
+        self.band_hits = [h for h in self.band_hits if now - h.born < h.life]
+        # Reverb: a band's light hangs after the sound stops (a few seconds for a lot of Reverb), rises as quickly as before
+        self.band_shown = [approach(a, b, dt, 0.25 if b >= a else 0.25 + 3.5 * rev) for a, b in zip(self.band_shown, want)]
         self._move_wells(now, dt)
         self.persistence = approach(self.persistence, 1.0 if self.recording else 0.0, dt, 1.5)
         self.waves = [w for w in self.waves if now - w.born < 5.0]

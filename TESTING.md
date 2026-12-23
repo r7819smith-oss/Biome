@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.76a1: Reverb and Delay on PRISM (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.76a1. [ ]
+1. PRISM with a steady sound in. Raise Reverb send and Reverb size, then stop the sound or mute the input: the coloured curtains should hang and fade over a few seconds. With Reverb at zero they go quickly. [ ]
+2. With Reverb up the curtains should also be a little wider and bleed into their neighbours. [ ]
+3. Raise Delay send with a long Delay time and high feedback, and play a short sound in: each band that comes in should repeat as fainter curtains, to the right, at the Delay time. [ ]
+4. A short Delay time and low feedback: just one brief extra copy. [ ]
+5. After about 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
 ## 0.10.75a1: the visualiser stays in front (not tested on the mini)
 Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.75a1. [ ]
 1. Show visuals. Restart BIOME with `~/Biome-vis/deploy/macmini/macmini.sh restart`. When BIOME's window comes back it should not cover the visualiser. [ ]

@@ -162,14 +162,17 @@ def paint_tide(canvas, model, now: float) -> None:
         grad.setColorAt(1.0, QColor(*BAND_RGB[7], min(255, int(70 * gain * tide.band_shown[7]))))
         if not light:
             p.fillRect(0, 0, cw, ch, QBrush(grad))
+        spread = 0.55 * tide.haze                                   # Reverb: each band bleeds into its neighbours
+        bs = [max(v, spread * max(tide.band_shown[max(0, c - 1)], tide.band_shown[min(7, c + 1)]))
+              for c, v in enumerate(tide.band_shown)]
         for c, (r, g, b) in enumerate(BAND_RGB):
-            lv = tide.band_shown[c]
+            lv = bs[c]
             if lv < 0.03:
                 continue
             sway = math.sin(tide.flow_t * 0.35 + c * 1.3) * cw * 0.015
             xc = cw * (c + 0.5) / 8.0 + sway
             op, am, way = tide.op_amount(c)
-            wide, tall, crisp, dy = 1.15, 0.35 + 0.65 * lv, 0.55, 0.0
+            wide, tall, crisp, dy = 1.15 * (1.0 + 0.5 * tide.haze), 0.35 + 0.65 * lv, 0.55, 0.0
             if op == 1:                                             # Freeze: narrow, hard-edged crystal
                 wide, crisp = 0.8, 0.9
             elif op == 2:                                           # Stretch: very wide and low
@@ -228,6 +231,27 @@ def paint_tide(canvas, model, now: float) -> None:
                     ph = tide.flow_t * 0.4 + c * 1.7 + k * 1.3
                     p.setBrush(QColor(r, g, b, min(255, int(150 * lv * gain))))
                     p.drawEllipse(QPointF(xc + math.sin(ph * 1.3) * cw * 0.06, ch * (0.9 - 0.7 * lv * ((ph * 0.37) % 1.0))), 3.2, 3.2)
+        for h in tide.band_hits:                                    # Delay: faint copies of a band's light, at the Delay time
+            c = int(h.x)
+            r, g, b = BAND_RGB[c]
+            age = tide.clock - h.born
+            for kk, amp in enumerate(h.echo_amps, 1):
+                if light and kk > 1:
+                    break
+                d = age - kk * h.echo_gap
+                if not 0.0 <= d < 0.9:
+                    continue
+                ea = amp * min(1.0, d / 0.06) * (1.0 - d / 0.9) * h.power * gain
+                p.save()
+                p.translate(cw * (c + 0.5) / 8.0 + kk * cw * 0.016, ch)
+                p.scale(cw / 8.0 * 0.9, ch * (0.3 + 0.55 * h.power))
+                eg = QRadialGradient(0, 0, 1.0)
+                eg.setColorAt(0.0, QColor(r, g, b, min(255, int(190 * ea))))
+                eg.setColorAt(0.6, QColor(r, g, b, min(255, int(80 * ea))))
+                eg.setColorAt(1.0, QColor(r, g, b, 0))
+                p.setBrush(QBrush(eg))
+                p.drawEllipse(QPointF(0, 0), 1.0, 1.0)
+                p.restore()
     # SEDIMENT: each memory row is a slow warm current that meanders across the picture; the threads
     # ride it (see Tide.step). A very soft wide stroke marks where it runs.
     if tide.rib_alpha > 0.02 and tide.r_shown and not light:

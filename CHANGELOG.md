@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.76a1: Reverb and Delay on PRISM (not tested on the mini)
+Roy approved the order "Reconnect, then PRISM" (reconnect, restart and stay-in-front are in main as 0.10.75a1).
+- Reverb: a band's curtain of light hangs after its sound stops (the release time grows from 0.25 s up to about 3.5 s with Reverb and Reverb size), the mounds widen up to 50%, and each band bleeds into its neighbours. It still rises as fast as before.
+- Delay: when a band comes in loudly, it leaves up to 8 fainter copies of its curtain, one every Delay time (0.05 to 2 s), each a little to the right and fainter by the feedback, as with RESONANCE hits. No echoes with the Delay send off. Light look: one echo.
+- Cost: no new passes; at most 8 band hits at once, each at most a couple of soft mounds on screen.
+
 ## 0.10.75a1: the visualiser window stays in front (not tested on the mini)
 Roy tested 0.10.74a1: the restart works, but BIOME's own window coming up after a restart partly covered the visualiser.
 - The window has Qt's stay-on-top flag, and is raised every 3 s. It only raises; it never activates itself, so keyboard focus stays where it was (Esc and Q still work when you click the visualiser). `--no-top` turns it off.
