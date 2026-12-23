@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.10.67a1: hands-off heavy run for the visualiser (includes 0.10.66a1; not tested on the mini)
+Roy wants to start the heavy visualiser test and leave. New `scripts/heavy_run.py` drives the RUNNING BIOME through the phone-page commands the iPad already uses (no engine access, no new install): switches Look, starts the visualiser, recalls scenes about every 3 min, makes sure all instruments play, puts PRISM on Freeze on all eight bands, and sweeps Reverb send and Delay feedback fast. Tide for 15 min, then Light for 15 min. It records the diagnostics "Last 15 min" lines, peaks and the visuals.log tail in ~/BIOME/logs/heavy-run.txt, stops early if the DSP average stays above 90% for 30 s, and puts Look, Reverb, Delay feedback and PRISM settings back (scene recalls stay). `macmini.sh heavy [MIN]` starts it in the background on the mini; `macmini.sh heavy-report` shows the results.
+
 ## 0.10.66a1: gentler CPU self-cap (not tested on the mini)
 Roy's 0.10.65a1 log: the cap cut the visualiser from 80-87% to 24-51% of one core with no peaks over 100%, but it stacked with the picture's own self-throttle (cap 10 x scale 0.5 = about 5 fps) and stepped down on two readings of 51%.
 - The frame cap and the self-throttle no longer multiply: the picture uses the lower of the two.

@@ -1,5 +1,11 @@
 # TESTING
 
+## 0.10.67a1: hands-off heavy run (not tested on the mini)
+Deploy as in 0.10.51a1 below, restart BIOME, make sure at least two scenes are saved and Show visuals can start. Pass: release name ends 0.10.67a1. [ ]
+1. `~/Biome-vis/deploy/macmini/macmini.sh heavy` starts it and returns. You can close Terminal and leave for about 35 minutes. [ ]
+2. `~/Biome-vis/deploy/macmini/macmini.sh heavy-report` shows progress and results (Tide, then Light). [ ]
+3. At the end your Look, Reverb, Delay feedback and PRISM bands are as before. [ ]
+
 ## 0.10.66a1: heavy run with the gentler cap (not tested on the mini)
 Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.66a1. [ ]
 1. Show visuals, Look: Tide. Five instruments, PRISM Freeze on all eight bands, the fast Reverb send and Delay feedback sweeps, 5 scene recalls, about 15 minutes. [ ]

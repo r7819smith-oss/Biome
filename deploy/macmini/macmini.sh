@@ -17,6 +17,7 @@
 #   deploy/macmini/macmini.sh use stable|NAME    switch to the stable or a named release
 #   deploy/macmini/macmini.sh mark-stable        remember the current release as known good
 #   deploy/macmini/macmini.sh test [--scsynth]   run BIOME's tests on the mini
+#   deploy/macmini/macmini.sh heavy [MIN]        hands-off heavy visualiser run (Tide, then Light); heavy-report shows it
 #   deploy/macmini/macmini.sh soak [MIN] [OPTS]  run scripts/soak_test.py on the mini
 #   deploy/macmini/macmini.sh audio-device [NAME] list audio devices, or save the one BIOME uses
 #   deploy/macmini/macmini.sh push-samples       copy the MacBook's BIOME Samples folder to the mini
@@ -93,7 +94,7 @@ case "$c" in
              "$src" "$HOST:Music/BIOME\ Samples/"
            echo "Done. BIOME looks through the folder again when you open the Samples or System page." ;;
   watch)   sync_tools; exec ssh -t -o LogLevel=ERROR "$HOST" '~/BIOME/bin/biomectl.sh watch' ;;
-  start|stop|restart|status|list|logs|perf|diag|diagnostics|use|rollback|mark-stable|test|soak|audio-device|visuals|visuals-stop|autostart)
+  start|stop|restart|status|list|logs|perf|diag|diagnostics|heavy|heavy-report|use|rollback|mark-stable|test|soak|audio-device|visuals|visuals-stop|autostart)
            sync_tools; remote "$c" "$@" ;;
   -h|--help|help) sed -n "2,24p" "$0" | sed 's/^# \{0,1\}//' ;;
   *)       # not a command this (possibly older) script knows: let the mini's own, freshly synced
