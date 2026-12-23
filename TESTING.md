@@ -1,5 +1,11 @@
 # TESTING
 
+## 0.10.81a1: MYCELIUM Delay as mist (not tested on the mini)
+Deploy as in 0.10.51a1 below, then tap Stop visuals and Show visuals. Pass: release name ends 0.10.81a1. [ ]
+1. MYCELIUM, Delay send up, feedback up: the ghost copies should look like soft drifting mist, irregular, no hard round dots. [ ]
+2. Plant an organism with Delay on: the echo should also be mist-like. [ ]
+3. Is it now subtle enough, or still too strong or too faint? [ ]
+
 ## 0.10.80a1: out-of-date note, then the MYCELIUM effects again (not tested on the mini)
 1. Before deploying, find which release your open visualiser runs: `ssh biome-mini 'lsof -a -d cwd -p $(cat ~/BIOME/run/visuals.pid) | tail -1'` and send me the line. [ ]
 2. Deploy (lines in the message). The open visualiser should now show a small amber "old picture ... tap Stop visuals, then Show visuals" note only if it is an 0.10.80a1-or-newer visualiser; older ones do not know how to, so tap Stop visuals, then Show visuals once now. [ ]

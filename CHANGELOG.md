@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.81a1: MYCELIUM Delay as mist, not balls (not tested on the mini; not to be merged until Roy OKs it)
+Roy tested 0.10.80a1 (the effects work now) and asked for the Delay artifacts to be more subtle and irregular, like mist rather than balls.
+- Delay ghost copies of each organism are now a few soft, edgeless wisps (radial clouds with no hard edge) at uneven distances, sizes and brightness that drift slowly and shimmer at the Delay time, instead of a ring of hard dots. Light look: two faint wisps.
+- The planting echoes (0.10.78a1) are mist too: a third of the old cluster's points as larger soft clouds with a slow wobble.
+- RESONANCE and PRISM Delay looks are unchanged.
+
 ## 0.10.80a1: the visualiser says when it is out of date (not tested on the mini)
 Roy (after 0.10.79a1): not sure the MYCELIUM Reverb and Delay do anything. Checked the chain in the cloud with a real control thread and web page: the effect values do reach the visualiser (`/state` carries `fx`, and the picture's model reads them). The likely cause is the visualiser itself: since 0.10.74a1 it survives a BIOME stop and restart, so a visualiser left open across a deploy keeps showing the OLD code until you tap Stop visuals and then Show visuals.
 - The visualiser compares its own version with BIOME's (`/state` has `version`). If they differ it prints a line to visuals.log and shows a small amber note at the bottom of the picture: "old picture (X), BIOME is Y: tap Stop visuals, then Show visuals".

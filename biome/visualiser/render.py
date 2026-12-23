@@ -104,6 +104,22 @@ def paint(canvas, model, now: float) -> None:
 BG = QColor(6, 5, 9)
 
 
+def oid_phase(oid) -> float:
+    return (oid * 2.399) % 6.283
+
+
+def _puff(p, x, y, rad, rgb, alpha) -> None:
+    """One soft wisp: a faint cloud with no edge (0.10.81a1, Roy: Delay as mist, not balls)."""
+    if alpha < 1.0:
+        return
+    g = QRadialGradient(x, y, rad)
+    g.setColorAt(0.0, QColor(rgb[0], rgb[1], rgb[2], min(255, int(alpha))))
+    g.setColorAt(0.5, QColor(rgb[0], rgb[1], rgb[2], min(255, int(alpha * 0.4))))
+    g.setColorAt(1.0, QColor(rgb[0], rgb[1], rgb[2], 0))
+    p.setBrush(QBrush(g))
+    p.drawEllipse(QPointF(x, y), rad, rad)
+
+
 def _paint_hits(p, tide, hits, pr, gain, light, ch, rgb_of) -> None:
     """Per-event tails (RESONANCE strikes, MYCELIUM plantings): Reverb is a slow colour bleed that hangs for a few
     seconds; Delay is faint, slightly offset copies of the event's dots at the real Delay time, as many as
@@ -135,6 +151,16 @@ def _paint_hits(p, tide, hits, pr, gain, light, ch, rgb_of) -> None:
                     ea = amp * min(1.0, d / 0.06) * (1.0 - d / 0.9) * h.power * pr * gain       # a quick appearance, then it thins out
                     ox, oy = kk * ch * 0.022 * h.size, kk * ch * 0.009 * h.size                    # each echo sits a little further along
                     p.setBrush(QColor(min(255, r + 70), min(255, g + 50), min(255, b + 40), min(255, int(230 * ea / h.size ** 0.7))))     # big tails a little softer
+                    if h.size > 1.0:                                              # MYCELIUM: irregular mist, not dots
+                        for j, (dx, dy, dv) in enumerate(h.snap):
+                            if j % 3:
+                                continue
+                            jx = math.sin(j * 12.9 + kk * 4.1 + tide.clock * 0.35) * ch * 0.012
+                            jy = math.cos(j * 7.7 + kk * 2.3 + tide.clock * 0.27) * ch * 0.012
+                            _puff(p, (h.x + dx) * ch + ox + jx, (h.y + dy) * ch + oy + jy,
+                                  ch * (0.028 + 0.016 * ((j * 7) % 5) / 4.0) * h.size, (r, g, b), 150 * ea / h.size ** 0.7 * (0.6 + 0.4 * dv))
+                        drawn += 10
+                        continue
                     for dx, dy, dv in h.snap:
                         er = (1.4 + 3.2 * dv) * h.size
                         p.drawEllipse(QPointF((h.x + dx) * ch + ox, (h.y + dy) * ch + oy), er, er)
@@ -350,14 +376,17 @@ def paint_tide(canvas, model, now: float) -> None:
                     ag.setColorAt(1.0, QColor(br, bg, bb, 0))
                     p.setBrush(QBrush(ag))
                 p.drawEllipse(QPointF(bx * ch, by * ch), arad, arad)
-            for kk in range(1, echoes + 1):                                   # Delay: ghost copies of the spore ring
+            for kk in range(1, echoes + 1):                                   # Delay: ghost copies of the spore ring, as mist
                 shimmer = 0.65 + 0.35 * math.sin(6.283 * tide.clock / gap - kk)
-                p.setBrush(QColor(min(255, br + 60), min(255, bg + 50), min(255, bb + 40),
-                                  min(255, int(210 * echo_a ** kk * shimmer * pm * gain))))
                 ox, oy = bx * ch + kk * echo_dx * 2.6, by * ch + kk * echo_dx * 1.0
-                for a in range(6):
-                    p.drawEllipse(QPointF(ox + 0.04 * ch * math.cos(a * 1.0472), oy + 0.04 * ch * math.sin(a * 1.0472)), 3.2, 3.2)
-                p.drawEllipse(QPointF(ox, oy), 4.2, 4.2)
+                ca = 120 * echo_a ** kk * shimmer * pm * gain
+                mr, mg, mb = min(255, br + 40), min(255, bg + 35), min(255, bb + 30)
+                n_puffs = 2 if light else 5
+                for a in range(n_puffs):
+                    ang = a * 6.283 / n_puffs + oid_phase(_oid) + tide.clock * 0.05 * (1 if a % 2 else -1)
+                    rr = 0.045 * ch * (0.7 + 0.6 * ((a * 5 + _oid) % 3) / 2.0)
+                    _puff(p, ox + rr * math.cos(ang) * 1.3, oy + rr * math.sin(ang),
+                          ch * (0.03 + 0.02 * ((a * 3 + kk) % 3) / 2.0), (mr, mg, mb), ca * (0.7 + 0.3 * math.sin(a * 2.1 + tide.clock * 0.4)))
     # RESONANCE: dots on the nodal lines of the ringing modes
     if tide.dots:
         k = tide.res_amount
