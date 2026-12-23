@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.68a1: Reverb and Delay in the picture (not tested on the mini)
+Deploy as in 0.10.51a1 below. Pass: release name ends 0.10.68a1. [ ]
+1. Show visuals (Tide), play ORBITAL with a few objects. Raise Reverb send slowly: the glows should widen and soften over about a second; lower it and they return. [ ]
+2. Raise Delay send, then Delay feedback: faint copies should trail behind the glows, more of them with more feedback. Delay time changes how far apart. [ ]
+3. Play RESONANCE: brighter dots get faint copies with Delay on. [ ]
+4. Sweep both quickly: no flicker or jumps. [ ]
+5. `macmini.sh diagnostics` after 10 minutes of this: any peaks over 100%? [ ]
+
 ## 0.10.67a1: hands-off heavy run (not tested on the mini)
 Deploy as in 0.10.51a1 below, restart BIOME, make sure at least two scenes are saved and Show visuals can start. Pass: release name ends 0.10.67a1. [ ]
 1. `~/Biome-vis/deploy/macmini/macmini.sh heavy` starts it and returns. You can close Terminal and leave for about 35 minutes. [ ]

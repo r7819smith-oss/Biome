@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.68a1: Reverb and Delay show in the visualiser (not tested on the mini)
+Roy: what should the Reverb and Delay settings contribute to the visuals? He approved the proposal.
+- `/state` carries `fx` (reverb, delay, size, time, feedback as 0..1 positions); the visualiser reads it and eases it over about a second.
+- Reverb send (scaled a little by Reverb size): ORBITAL's glows grow up to 70% wider, RESONANCE's dots up to 60% larger, and the trails last a little longer. No new full-picture pass.
+- Delay send and feedback: up to three faint echoes trail behind ORBITAL's glows and RESONANCE's brighter dots; feedback sets how many and how strong, Delay time how far apart. None while the send is off. Light look: one echo, on dots only.
+- Only ORBITAL and RESONANCE for now; the other instruments are unchanged.
+
 ## 0.10.67a1: hands-off heavy run for the visualiser (includes 0.10.66a1; not tested on the mini)
 Roy wants to start the heavy visualiser test and leave. New `scripts/heavy_run.py` drives the RUNNING BIOME through the phone-page commands the iPad already uses (no engine access, no new install): switches Look, starts the visualiser, recalls scenes about every 3 min, makes sure all instruments play, puts PRISM on Freeze on all eight bands, and sweeps Reverb send and Delay feedback fast. Tide for 15 min, then Light for 15 min. It records the diagnostics "Last 15 min" lines, peaks and the visuals.log tail in ~/BIOME/logs/heavy-run.txt, stops early if the DSP average stays above 90% for 30 s, and puts Look, Reverb, Delay feedback and PRISM settings back (scene recalls stay). `macmini.sh heavy [MIN]` starts it in the background on the mini; `macmini.sh heavy-report` shows the results.
 

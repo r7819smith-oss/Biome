@@ -109,6 +109,11 @@ class Tide:
         self.res_energy: dict = {}
         self.modes = [(3, 5, 1.0), (4, 7, 0.7), (2, 6, 0.5)]
         self._res_raw = 0.0
+        self.fx_want = {"reverb": 0.0, "delay": 0.0, "size": 0.75, "time": 0.4, "feedback": 0.4}   # BIOME's effect settings (0..1)
+        self.haze = 0.0                      # eased Reverb: a softer, deeper picture (0..1)
+        self.echo = 0.0                      # eased Delay send (0..1)
+        self.echo_fb = 0.0                   # eased Delay feedback (0..1): how many echoes
+        self.echo_time = 0.4                 # eased Delay time (0..1): how far apart they sit
         self.res_amount = 0.0                # how much RESONANCE is ringing (0..1)
         self.dots: list = []                 # cached standing-wave dots (x, y, strength)
         self._dots_at = -1.0
@@ -143,6 +148,11 @@ class Tide:
         self.res_amount = self._res_raw * self.pres["resonance"]
         crowd = max(0.0, sum(self.pres.values()) - 1.0)
         self.auto = approach(self.auto, clamp(1.0 - 0.1 * crowd, 0.6, 1.0), dt, 2.0)
+        w = self.fx_want
+        self.haze = approach(self.haze, w["reverb"] * (0.6 + 0.4 * w["size"]), dt, 1.0)      # about a second
+        self.echo = approach(self.echo, w["delay"], dt, 1.0)
+        self.echo_fb = approach(self.echo_fb, w["feedback"], dt, 1.0)
+        self.echo_time = approach(self.echo_time, w["time"], dt, 1.0)
         self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
         self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
         self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
@@ -164,6 +174,15 @@ class Tide:
 
     def live_count(self) -> int:
         return min(self.count, self.DSP_SHED_THREADS) if self.dsp_shed else self.count
+
+    def set_fx(self, fx) -> None:
+        """0.10.68a1 (Roy): Reverb and Delay settings, as BIOME's positions 0..1. Eased in tick(), so sweeps never flicker."""
+        if isinstance(fx, dict):
+            for k in self.fx_want:
+                try:
+                    self.fx_want[k] = clamp(float(fx[k]), 0.0, 1.0)
+                except (KeyError, TypeError, ValueError):
+                    pass
 
     def set_tempo(self, bpm) -> None:
         try:

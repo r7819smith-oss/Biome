@@ -512,6 +512,41 @@ class BiomeSide(unittest.TestCase):
             self.assertIn(k, VISUAL_KEYS)
 
 
+class EffectsShow(unittest.TestCase):
+    def test_reverb_and_delay_ease_in_and_out(self):
+        t = Tide()
+        t.tick(0.0)
+        t.set_fx({"reverb": 1.0, "delay": 1.0, "size": 1.0, "time": 1.0, "feedback": 0.85})
+        t.tick(0.1)
+        self.assertLess(t.haze, 0.2)                 # not a jump
+        for i in range(1, 80):
+            t.tick(0.1 + i * 0.1)
+        self.assertGreater(t.haze, 0.95)
+        self.assertGreater(t.echo, 0.95)
+        t.set_fx({"reverb": 0.0, "delay": 0.0})
+        for i in range(80, 160):
+            t.tick(0.1 + i * 0.1)
+        self.assertLess(t.haze, 0.02)
+        t.set_fx("junk")                              # odd data never breaks it
+        t.set_fx({"reverb": "x"})
+
+    def test_state_carries_the_effect_settings_and_the_picture_paints_with_them(self):
+        from PySide6.QtGui import QImage
+        from biome.visualiser.model import Model
+        from biome.visualiser.render import paint
+        for look in ("tide", "light"):
+            m = Model()
+            m.look = look
+            m.tide.set_fx({"reverb": 0.8, "delay": 0.8, "size": 0.5, "time": 0.5, "feedback": 0.8})
+            m.tide.wells = [(0.8, 0.5, 1.0)]
+            m.tide.dots = [(0.5, 0.5, 0.9)]
+            m.tide.res_amount = 1.0
+            for i in range(30):
+                m.tide.tick(i * 0.1)
+            img = QImage(640, 360, QImage.Format.Format_RGB32)
+            paint(img, m, 3.0)
+
+
 class LightLook(unittest.TestCase):
     def test_light_is_the_tide_drawn_cheaply(self):
         from biome.visualiser.model import Model

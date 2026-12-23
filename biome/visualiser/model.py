@@ -83,6 +83,7 @@ class Model:
         self.look = state.get("visuals_look") if state.get("visuals_look") in ("light", "tide", "characters") else "characters"
         mix = state.get("mix_visual")
         self.tide.set_tempo(state.get("tempo"))
+        self.tide.set_fx(state.get("fx"))
         dsp = state.get("dsp")
         self.tide.set_dsp(dsp[0] if isinstance(dsp, (list, tuple)) and dsp else None)
         self.tide.set_levels("low" if self.light else str(state.get("visuals_busy") or "normal"), str(state.get("visuals_intensity") or "normal"))

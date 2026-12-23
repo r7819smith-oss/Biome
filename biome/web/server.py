@@ -42,6 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .. import __version__
+from ..core.parameters import EFFECT_IDS
 
 PAGE = Path(__file__).with_name("page.html")
 DEFAULT_PORT = 8765
@@ -335,6 +336,7 @@ class WebRemote:
             "visual": visual,
             "mix_visual": mix_visual,
             "tempo": self._tempo(),
+            "fx": {EFFECT_IDS[v.id]: round(v.position, 3) for v in snap.params if v.id in EFFECT_IDS},   # 0.10.68a1: for the visualiser
             "visuals_look": self.visuals.look if self.visuals is not None else "light",
             "visuals_busy": self.visuals.busy if self.visuals is not None else "normal",
             "visuals_intensity": self.visuals.intensity if self.visuals is not None else "normal",
