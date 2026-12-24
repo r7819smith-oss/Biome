@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.83a1: Reverb and Delay on SEDIMENT (not tested on the mini)
+0.10.82a1 (MYCELIUM misty Delay waves) was approved and merged (PR 35, main = 0.10.82a1). Now SEDIMENT, the next of Roy's four visualiser items.
+- Reverb: each current is wider and a little brighter, with a much wider, softer halo round it, growing with Reverb send and size (fades in about 1 s, out in about 5 s).
+- Delay: soft mist leaves each current's playhead (or its middle when nothing loops), travels both ways along the current and fades, as a small uneven clump. Timing as for MYCELIUM: a wave every Delay time (0.5 to 2 s apart), a run of up to four fainter by the feedback, then a rest; higher feedback travels longer (3 to 7 s).
+- Cost: soft clouds are the shared pre-drawn sprite; at most 70 per frame (24 in Light), only while Delay is up and SEDIMENT is on. Light look has no currents, so shows only the mist.
+
 ## 0.10.82a1: MYCELIUM Delay as a misty wave spreading from each seed (not tested on the mini; not to be merged until Roy OKs it)
 Roy (0.10.81a1): Reverb is great; Delay still looks like a bunch of grapes trailing diagonally from the seed. He wants irregular mist that scatters in all directions and gradually moves outwards across the whole picture until it meets the edge and fades, like a secondary wave, following the Delay time and feedback.
 - Each organism now sends Delay waves in all directions: a loose, uneven ring of large soft mist clouds that expands from the seed to the edge of the picture while fading. No more offset copies, no single direction.

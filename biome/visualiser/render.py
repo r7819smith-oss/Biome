@@ -347,18 +347,67 @@ def paint_tide(canvas, model, now: float) -> None:
             if not row:
                 continue
             mean = sum(row) / len(row)
-            a = min(255, int(34 * mean * tide.rib_alpha * gain))
+            a = min(255, int(34 * mean * tide.rib_alpha * gain * (1.0 + 0.4 * tide.haze)))     # Reverb: a little brighter
             if a < 2:
                 continue
             pts = [QPointF(cw * i / 24, ch * tide.stream(r, rows, i / 24, tide.flow_t)[0]) for i in range(25)]
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            if tide.haze > 0.05:                                       # Reverb (0.10.83a1): a much wider, softer halo round each current
+                halo = QPen(QColor(255, 195, 140, min(255, int(a * 0.3 * tide.haze))))
+                halo.setWidthF(ch * (0.16 + 0.12 * tide.haze))
+                halo.setCapStyle(Qt.PenCapStyle.RoundCap)
+                halo.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                p.setPen(halo)
+                p.drawPolyline(pts)
             pen = QPen(QColor(255, 195, 140, a))
-            pen.setWidthF(ch * 0.1)
+            pen.setWidthF(ch * 0.1 * (1.0 + 0.5 * tide.haze))
             pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(pen)
-            p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawPolyline(pts)
             p.setPen(Qt.PenStyle.NoPen)
+    # SEDIMENT and Delay (0.10.83a1, Roy: like the MYCELIUM mist): soft mist leaves each current's playhead (or its middle),
+    # travels both ways along the current and fades. Same timing as MYCELIUM: a wave every Delay time (0.5 to 2 s), a run
+    # of up to four fainter by the feedback, then a rest; more feedback travels longer.
+    if tide.rib_alpha > 0.02 and tide.r_shown and tide.echo >= 0.04:
+        rows = len(tide.r_shown)
+        spacing = min(2.0, max(0.5, 0.05 * 40.0 ** tide.echo_time))
+        runlen = 1 + int(3.0 * tide.echo_fb)
+        life = 3.0 + 4.0 * tide.echo_fb
+        fb = 0.85 * tide.echo_fb
+        heads = {}
+        for hr, along, _amt in tide.playheads:
+            heads.setdefault(hr, along)
+        sprite = _mist_sprite((255, 195, 140))
+        budget = 24 if light else 70
+        p.setPen(Qt.PenStyle.NoPen)
+        for r, row in enumerate(tide.r_shown[:6]):
+            if not row:
+                continue
+            mean = sum(row) / len(row)
+            x0 = clamp01(heads.get(r, 0.5))
+            newest = int((tide.clock - r * 0.37) / spacing)
+            for n in range(newest, newest - int(life / spacing) - 1, -1):
+                rank = n % (runlen + 1)
+                if rank == 0:
+                    continue
+                age = tide.clock - (r * 0.37 + n * spacing)
+                if not 0.0 <= age < life or budget <= 0:
+                    continue
+                amp = tide.echo * (fb ** (rank - 1) if rank > 1 else 1.0)
+                u = age / life
+                env = min(1.0, u / 0.08) * (1.0 - u) ** 1.3
+                if amp * env < 0.02:
+                    continue
+                for side in (-1, 1):
+                    for j in range(3):                                   # a small uneven clump, not one ball
+                        xn = clamp01(x0 + side * u * 0.7 * (1.0 + 0.1 * math.sin(j * 2.3 + n)) + 0.015 * math.sin(j * 5.1 + n * 1.7))
+                        yc = tide.stream(r, rows, xn, tide.flow_t)[0] + 0.02 * math.sin(j * 3.7 + n * 2.1 + tide.clock * 0.3)
+                        sz = ch * (0.09 + 0.12 * u) * (0.8 + 0.4 * math.sin(j * 1.9 + n + r))
+                        p.setOpacity(min(1.0, 0.85 * amp * env * mean * tide.rib_alpha * gain * (0.7 + 0.3 * math.sin(j * 2.1 + tide.clock * 0.4))))
+                        p.drawImage(QRectF(xn * cw - sz, yc * ch - sz, 2 * sz, 2 * sz), sprite)
+                        budget -= 1
+        p.setOpacity(1.0)
     # MYCELIUM: each organism sends slow blooms of its own colour that grow towards the whole picture while they
     # fade to almost nothing (about 16 bars of Tempo each)
     pm = tide.pres["mycelium"]

@@ -552,6 +552,29 @@ class EffectsShow(unittest.TestCase):
             paint(img, m, 3.0)
 
 
+class SedimentEffects(unittest.TestCase):
+    def test_it_paints_with_reverb_and_delay_in_both_looks(self):
+        import math
+        from PySide6.QtGui import QImage
+        from biome.visualiser.model import Model
+        from biome.visualiser.render import paint
+        state = {"wave": [[0.4 + 0.3 * math.sin(i + r) for i in range(16)] for r in range(4)], "memory_filled": 60,
+                 "memory_length": 120, "marks": [[0, 1, 0.3, 0.4, 0, 1.0]], "listening": False, "erosion": 0.1}
+        for look in ("tide", "light"):
+            m = Model()
+            m.look = look
+            m.tide.set_fx({"reverb": 0.8, "size": 0.8, "delay": 0.7, "time": 0.5, "feedback": 0.8})
+            m.tide.pres["sediment"] = 1.0
+            m.tide.want["sediment"] = True
+            for i in range(60):
+                m.tide._feed_sediment(i * 0.1, state)
+                m.tide.tick(i * 0.1)
+                m.tide.step(i * 0.1)
+            img = QImage(640, 360, QImage.Format.Format_RGB32)
+            paint(img, m, 6.0)
+            self.assertGreater(m.tide.haze, 0.3)
+
+
 class MyceliumEffects(unittest.TestCase):
     def _field(self, ids):
         return {"palette": [["a", [200, 150, 90]]], "field": [[i, 0, i, i] for i in ids]}
