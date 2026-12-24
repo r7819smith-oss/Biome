@@ -396,12 +396,13 @@ def paint_tide(canvas, model, now: float) -> None:
             x0 = heads.get(r)
             dirn = 1 if r % 2 == 0 else -1                                # neighbours run opposite ways
             start_x = clamp01(x0) if x0 is not None else (0.0 if dirn > 0 else 1.0)
-            newest = int((tide.clock - r * 0.23) / spacing)
+            ph = tide.echo_phase - r * 0.29                          # waves counted, not clock time: Delay time turns bend it, no jumps
+            newest = int(ph)
             for n in range(newest, newest - int(life / spacing) - 1, -1):
                 rank = n % (runlen + 1)
                 if rank == 0:
                     continue
-                age = tide.clock - (r * 0.23 + n * spacing)
+                age = (ph - n) * spacing
                 if not 0.0 <= age < life or budget <= 0:
                     continue
                 amp = tide.echo * (fb ** (rank - 1) if rank > 1 else 1.0)

@@ -1,5 +1,10 @@
 # TESTING
 
+## 0.10.85a1: SEDIMENT Delay glows smooth after turning Delay time (not tested on the mini)
+Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.85a1. [ ]
+1. SEDIMENT layers playing, Delay up. Turn the Delay time knob back and forth: glows should speed and slow, still a little lively, but less jumpy than 0.10.84a1. [ ]
+2. Stop turning: within a few seconds everything should be smooth and steady again. [ ]
+
 ## 0.10.84a1: SEDIMENT Delay comets (not tested on the mini)
 Deploy as for 0.10.83a1, then Stop visuals and Show visuals. Pass: release name ends 0.10.84a1. [ ]
 1. SEDIMENT with several layers playing, Delay send up: each ribbon should carry its own coloured streak, not ball shapes. [ ]

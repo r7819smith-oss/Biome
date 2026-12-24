@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.85a1: SEDIMENT Delay glows stay smooth when the Delay time knob turns (not tested on the mini)
+Roy: 0.10.84a1 works well, but turning Delay time made the glows jump around (he liked the liveliness) and he wanted them smooth again after he stops.
+- Cause: glow positions were worked out from the clock divided by the Delay time, so any change of time re-dated every glow in flight by a large amount. The eased time settles within a few seconds, so it did calm down, but with big jumps on the way.
+- Fix: the visualiser now counts Delay waves as it goes (`Tide.echo_phase`), so turning the knob speeds up or slows the waves smoothly instead of re-dating them. Some liveliness remains while turning; once still it is steady. New test checks the wave count never runs backwards or too fast and settles to a constant rate.
+
 ## 0.10.84a1: SEDIMENT Delay as coloured comets on every ribbon (not tested on the mini)
 Roy tested 0.10.83a1: Reverb works well; Delay still looked like orbs and only rode two or three ribbons.
 - Delay: every SEDIMENT layer (up to 8 ribbons) now sends its own differently coloured soft comet (a streak of fading glow, not a ball) along its own current. Neighbouring ribbons run opposite ways. A glow leaves the layer's playhead (or an edge) every Delay time, a run of up to four fainter by the feedback, then a rest; more feedback means a longer trip (4 to 8 s).
