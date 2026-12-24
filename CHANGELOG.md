@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## 0.10.86a1: MYCELIUM Delay mist smooth when Delay time turns (not tested on the mini)
+0.10.85a1 (SEDIMENT Reverb, Delay comets, smooth Delay time) was approved and merged (PR 36, main = 0.10.85a1).
+- MYCELIUM's Delay mist waves now use the same counted wave phase (`Tide.echo_phase`) as SEDIMENT, so turning Delay time bends them smoothly instead of re-dating every cloud. The uneven clump jitter is unchanged, so a little liveliness remains while the knob turns.
+
 ## 0.10.85a1: SEDIMENT Delay glows stay smooth when the Delay time knob turns (not tested on the mini)
 Roy: 0.10.84a1 works well, but turning Delay time made the glows jump around (he liked the liveliness) and he wanted them smooth again after he stops.
 - Cause: glow positions were worked out from the clock divided by the Delay time, so any change of time re-dated every glow in flight by a large amount. The eased time settles within a few seconds, so it did calm down, but with big jumps on the way.

@@ -1,5 +1,10 @@
 # TESTING
 
+## 0.10.86a1: MYCELIUM Delay mist smooth after turning Delay time (not tested on the mini)
+Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.86a1. [ ]
+1. MYCELIUM organisms planted, Delay up. Turn Delay time back and forth: the mist waves speed and slow, a little lively but without big jumps. [ ]
+2. Stop turning: smooth and steady within a few seconds. [ ]
+
 ## 0.10.85a1: SEDIMENT Delay glows smooth after turning Delay time (not tested on the mini)
 Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.85a1. [ ]
 1. SEDIMENT layers playing, Delay up. Turn the Delay time knob back and forth: glows should speed and slow, still a little lively, but less jumpy than 0.10.84a1. [ ]

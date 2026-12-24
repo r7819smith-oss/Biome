@@ -481,12 +481,13 @@ def paint_tide(canvas, model, now: float) -> None:
                 br, bg, bb = tide.spectrum(bx / ASPECT, rgb) if tide.have_prism else rgb
                 sprite = _mist_sprite((min(255, br + 40), min(255, bg + 35), min(255, bb + 30)))
                 phase = oid_phase(oid)
-                newest = int((tide.clock - phase) / spacing)
+                ph = tide.echo_phase - phase / 2.0                           # waves counted, not clock time (0.10.86a1): Delay time turns bend it smoothly
+                newest = int(ph)
                 for n in range(newest, newest - int(life / spacing) - 1, -1):
                     rank = n % (runlen + 1)
                     if rank == 0:
                         continue                                              # the rest between runs
-                    age = tide.clock - (phase + n * spacing)
+                    age = (ph - n) * spacing
                     if not 0.0 <= age < life or budget <= 0:
                         continue
                     amp = tide.echo * fb ** (rank - 1) if rank > 1 else tide.echo
