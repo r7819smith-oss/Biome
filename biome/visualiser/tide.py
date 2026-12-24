@@ -144,6 +144,7 @@ class Tide:
         self.haze = 0.0                      # eased Reverb: a softer, deeper picture (0..1)
         self.echo = 0.0                      # eased Delay send (0..1)
         self.echo_fb = 0.0                   # eased Delay feedback (0..1): how many echoes
+        self.echo_phase = 0.0                # Delay waves counted so far (integrated, so turning Delay time bends it smoothly)
         self.echo_time = 0.4                 # eased Delay time (0..1): how far apart they sit
         self.res_amount = 0.0                # how much RESONANCE is ringing (0..1)
         self.dots: list = []                 # cached standing-wave dots (x, y, strength)
@@ -188,6 +189,7 @@ class Tide:
         self.echo = approach(self.echo, w["delay"], dt, FX_RISE if w["delay"] > self.echo else FX_FALL_ECHO)
         self.echo_fb = approach(self.echo_fb, w["feedback"], dt, FX_RISE if w["feedback"] > self.echo_fb else FX_FALL_ECHO)
         self.echo_time = approach(self.echo_time, w["time"], dt, 1.0)
+        self.echo_phase += dt / min(2.0, max(0.5, 0.05 * 40.0 ** self.echo_time))
         self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
         self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
         self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase

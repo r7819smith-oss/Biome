@@ -552,6 +552,48 @@ class EffectsShow(unittest.TestCase):
             paint(img, m, 3.0)
 
 
+class SedimentEffects(unittest.TestCase):
+    def test_it_paints_with_reverb_and_delay_in_both_looks(self):
+        import math
+        from PySide6.QtGui import QImage
+        from biome.visualiser.model import Model
+        from biome.visualiser.render import paint
+        state = {"wave": [[0.4 + 0.3 * math.sin(i + r) for i in range(16)] for r in range(4)], "memory_filled": 60,
+                 "memory_length": 120, "marks": [[0, 1, 0.3, 0.4, 0, 1.0]], "listening": False, "erosion": 0.1}
+        for look in ("tide", "light"):
+            m = Model()
+            m.look = look
+            m.tide.set_fx({"reverb": 0.8, "size": 0.8, "delay": 0.7, "time": 0.5, "feedback": 0.8})
+            m.tide.pres["sediment"] = 1.0
+            m.tide.want["sediment"] = True
+            for i in range(60):
+                m.tide._feed_sediment(i * 0.1, state)
+                m.tide.tick(i * 0.1)
+                m.tide.step(i * 0.1)
+            img = QImage(640, 360, QImage.Format.Format_RGB32)
+            paint(img, m, 6.0)
+            self.assertGreater(m.tide.haze, 0.3)
+
+
+class DelayTimeTurn(unittest.TestCase):
+    def test_delay_wave_phase_is_smooth_and_settles_after_turning_time(self):
+        from biome.visualiser.model import Model
+        m = Model()
+        T = m.tide
+        t = 0.0
+        steps = []
+        for i in range(400):                                  # 40 s: time knob swept in the first 5 s, then held
+            t += 0.1
+            T.set_fx({"delay": 0.7, "time": 0.2 + 0.7 * min(1.0, i / 50.0) * (1 + 0.3 * (i % 7 == 0)) if i < 50 else 0.9,
+                      "feedback": 0.5})
+            before = T.echo_phase
+            T.tick(t)
+            steps.append(T.echo_phase - before)
+        self.assertTrue(all(0 <= d <= 0.1 / 0.5 + 1e-9 for d in steps))     # never faster than the shortest spacing
+        tail = steps[-100:]
+        self.assertLess(max(tail) - min(tail), 1e-3)                        # settled: constant rate, nothing jumps
+
+
 class MyceliumEffects(unittest.TestCase):
     def _field(self, ids):
         return {"palette": [["a", [200, 150, 90]]], "field": [[i, 0, i, i] for i in ids]}
