@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.10.84a1: SEDIMENT Delay as coloured comets on every ribbon (not tested on the mini)
+Roy tested 0.10.83a1: Reverb works well; Delay still looked like orbs and only rode two or three ribbons.
+- Delay: every SEDIMENT layer (up to 8 ribbons) now sends its own differently coloured soft comet (a streak of fading glow, not a ball) along its own current. Neighbouring ribbons run opposite ways. A glow leaves the layer's playhead (or an edge) every Delay time, a run of up to four fainter by the feedback, then a rest; more feedback means a longer trip (4 to 8 s).
+- Reverb unchanged. Cost: at most 190 small sprites a frame (40 in Light).
+
 ## 0.10.83a1: Reverb and Delay on SEDIMENT (not tested on the mini)
 0.10.82a1 (MYCELIUM misty Delay waves) was approved and merged (PR 35, main = 0.10.82a1). Now SEDIMENT, the next of Roy's four visualiser items.
 - Reverb: each current is wider and a little brighter, with a much wider, softer halo round it, growing with Reverb send and size (fades in about 1 s, out in about 5 s).

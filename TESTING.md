@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.84a1: SEDIMENT Delay comets (not tested on the mini)
+Deploy as for 0.10.83a1, then Stop visuals and Show visuals. Pass: release name ends 0.10.84a1. [ ]
+1. SEDIMENT with several layers playing, Delay send up: each ribbon should carry its own coloured streak, not ball shapes. [ ]
+2. Shorter Delay time: more often. More feedback: more fading repeats and longer trips. [ ]
+3. Colours distinct enough but still soft and warm? Too strong or faint? [ ]
+4. Reverb as before. 10 minutes later `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
 ## 0.10.83a1: Reverb and Delay on SEDIMENT (not tested on the mini)
 Deploy as in 0.10.51a1 below, then tap Stop visuals and Show visuals. Pass: release name ends 0.10.83a1. [ ]
 1. SEDIMENT playing (record something so its currents are bright). Raise Reverb send and size: the currents widen and a soft halo spreads round each; down to zero and it fades over a few seconds. [ ]

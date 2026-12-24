@@ -107,6 +107,11 @@ BG = QColor(6, 5, 9)
 _MIST = {}
 
 
+# one colour per SEDIMENT layer (row), warm to cool, kept distinct but soft
+_LAYER_RGB = ((255, 170, 110), (120, 210, 255), (255, 120, 170), (150, 255, 170),
+              (255, 225, 120), (170, 140, 255), (120, 255, 230), (255, 150, 90))
+
+
 def _mist_sprite(rgb):
     """A soft cloud, drawn once per colour (quantised) and then only scaled: cheaper than a gradient per puff."""
     key = (rgb[0] >> 4, rgb[1] >> 4, rgb[2] >> 4)
@@ -366,47 +371,57 @@ def paint_tide(canvas, model, now: float) -> None:
             p.setPen(pen)
             p.drawPolyline(pts)
             p.setPen(Qt.PenStyle.NoPen)
-    # SEDIMENT and Delay (0.10.83a1, Roy: like the MYCELIUM mist): soft mist leaves each current's playhead (or its middle),
-    # travels both ways along the current and fades. Same timing as MYCELIUM: a wave every Delay time (0.5 to 2 s), a run
-    # of up to four fainter by the feedback, then a rest; more feedback travels longer.
+    # SEDIMENT and Delay (0.10.84a1, Roy: one differently coloured glow on EVERY ribbon, one per sound layer, not orbs):
+    # each layer's ribbon sends a soft comet (a streak of fading glow, not a ball) along its own current in its own colour.
+    # A glow leaves the layer's playhead (or the left edge) every Delay time (0.5 to 2 s), a run of up to four fainter by
+    # the feedback, then a rest; more feedback means a longer, slower trip (4 to 8 s).
     if tide.rib_alpha > 0.02 and tide.r_shown and tide.echo >= 0.04:
         rows = len(tide.r_shown)
         spacing = min(2.0, max(0.5, 0.05 * 40.0 ** tide.echo_time))
         runlen = 1 + int(3.0 * tide.echo_fb)
-        life = 3.0 + 4.0 * tide.echo_fb
+        life = 4.0 + 4.0 * tide.echo_fb
         fb = 0.85 * tide.echo_fb
         heads = {}
         for hr, along, _amt in tide.playheads:
             heads.setdefault(hr, along)
-        sprite = _mist_sprite((255, 195, 140))
-        budget = 24 if light else 70
+        tail = 3 if light else 7                                          # pieces in a comet's streak
+        budget = 40 if light else 190
         p.setPen(Qt.PenStyle.NoPen)
-        for r, row in enumerate(tide.r_shown[:6]):
+        for r, row in enumerate(tide.r_shown[:8]):
             if not row:
                 continue
             mean = sum(row) / len(row)
-            x0 = clamp01(heads.get(r, 0.5))
-            newest = int((tide.clock - r * 0.37) / spacing)
+            rgb = _LAYER_RGB[r % len(_LAYER_RGB)]
+            sprite = _mist_sprite(rgb)
+            x0 = heads.get(r)
+            dirn = 1 if r % 2 == 0 else -1                                # neighbours run opposite ways
+            start_x = clamp01(x0) if x0 is not None else (0.0 if dirn > 0 else 1.0)
+            newest = int((tide.clock - r * 0.23) / spacing)
             for n in range(newest, newest - int(life / spacing) - 1, -1):
                 rank = n % (runlen + 1)
                 if rank == 0:
                     continue
-                age = tide.clock - (r * 0.37 + n * spacing)
+                age = tide.clock - (r * 0.23 + n * spacing)
                 if not 0.0 <= age < life or budget <= 0:
                     continue
                 amp = tide.echo * (fb ** (rank - 1) if rank > 1 else 1.0)
                 u = age / life
-                env = min(1.0, u / 0.08) * (1.0 - u) ** 1.3
+                env = min(1.0, u / 0.1) * (1.0 - u) ** 1.2
                 if amp * env < 0.02:
                     continue
-                for side in (-1, 1):
-                    for j in range(3):                                   # a small uneven clump, not one ball
-                        xn = clamp01(x0 + side * u * 0.7 * (1.0 + 0.1 * math.sin(j * 2.3 + n)) + 0.015 * math.sin(j * 5.1 + n * 1.7))
-                        yc = tide.stream(r, rows, xn, tide.flow_t)[0] + 0.02 * math.sin(j * 3.7 + n * 2.1 + tide.clock * 0.3)
-                        sz = ch * (0.09 + 0.12 * u) * (0.8 + 0.4 * math.sin(j * 1.9 + n + r))
-                        p.setOpacity(min(1.0, 0.85 * amp * env * mean * tide.rib_alpha * gain * (0.7 + 0.3 * math.sin(j * 2.1 + tide.clock * 0.4))))
-                        p.drawImage(QRectF(xn * cw - sz, yc * ch - sz, 2 * sz, 2 * sz), sprite)
-                        budget -= 1
+                for k in range(tail):                                     # head first, then fainter, smaller pieces behind it
+                    uk = u - k * 0.022
+                    if uk < 0:
+                        break
+                    xn = start_x + dirn * uk * 1.1
+                    if not 0.0 <= xn <= 1.0:
+                        continue
+                    yc = tide.stream(r, rows, xn, tide.flow_t)[0]
+                    f = 1.0 - k / tail
+                    sz = ch * (0.05 + 0.05 * u) * (0.55 + 0.45 * f)
+                    p.setOpacity(min(1.0, 0.9 * amp * env * f * (0.5 + mean) * tide.rib_alpha * gain))
+                    p.drawImage(QRectF(xn * cw - sz * 1.5, yc * ch - sz, 3 * sz, 2 * sz), sprite)
+                    budget -= 1
         p.setOpacity(1.0)
     # MYCELIUM: each organism sends slow blooms of its own colour that grow towards the whole picture while they
     # fade to almost nothing (about 16 bars of Tempo each)
