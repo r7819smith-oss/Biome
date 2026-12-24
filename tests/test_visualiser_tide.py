@@ -552,6 +552,40 @@ class EffectsShow(unittest.TestCase):
             paint(img, m, 3.0)
 
 
+class MyceliumEffects(unittest.TestCase):
+    def _field(self, ids):
+        return {"palette": [["a", [200, 150, 90]]], "field": [[i, 0, i, i] for i in ids]}
+
+    def test_a_planting_keeps_reverb_and_delay_tails_but_a_whole_field_does_not(self):
+        t = Tide()
+        t.set_fx({"reverb": 0.8, "size": 0.8, "delay": 0.6, "time": 0.4, "feedback": 0.7})
+        t._feed_mycelium(1.0, self._field([1, 2, 3, 4, 5]))        # first look: not events
+        self.assertEqual(t.myc_hits, [])
+        t._feed_mycelium(2.0, self._field([1, 2, 3, 4, 5, 6]))     # one new organism
+        self.assertEqual(len(t.myc_hits), 1)
+        h = t.myc_hits[0]
+        self.assertEqual(h.rgb, (200, 150, 90))
+        self.assertGreater(h.bleed_dur, 3.0)
+        self.assertTrue(h.echo_amps)
+        t._feed_mycelium(3.0, self._field(range(10, 20)))          # a whole new field (a scene recall)
+        self.assertEqual(len(t.myc_hits), 1)
+
+    def test_it_paints(self):
+        from PySide6.QtGui import QImage
+        from biome.visualiser.model import Model
+        from biome.visualiser.render import paint
+        for look in ("tide", "light"):
+            m = Model()
+            m.look = look
+            m.tide.set_fx({"reverb": 0.8, "size": 0.8, "delay": 0.6, "time": 0.4, "feedback": 0.7})
+            m.tide.pres["mycelium"] = 1.0
+            m.tide._feed_mycelium(1.0, self._field([1]))
+            m.tide._feed_mycelium(2.0, self._field([1, 2]))
+            m.tide.tick(2.1)
+            img = QImage(640, 360, QImage.Format.Format_RGB32)
+            paint(img, m, 2.2)
+
+
 class PrismEffects(unittest.TestCase):
     def _run(self, fx):
         t = Tide()

@@ -57,7 +57,7 @@ class Hit:
     """One RESONANCE strike and the tails the effects give it (0.10.72a1, Roy): Reverb leaves a slow colour bleed
     that hangs for a few seconds; Delay repeats a faint, slightly offset copy of the hit's dots at the real Delay time,
     as many times as the feedback allows. Both are fixed when the hit happens, from the settings then."""
-    __slots__ = ("x", "y", "born", "power", "bleed", "bleed_dur", "echo_gap", "echo_amps", "snap", "life")
+    __slots__ = ("x", "y", "born", "power", "bleed", "bleed_dur", "echo_gap", "echo_amps", "snap", "life", "rgb", "size")
 
     def __init__(self, x, y, born, power, rev, send, gap, fb):
         self.x, self.y, self.born, self.power = x, y, born, power
@@ -69,6 +69,8 @@ class Hit:
             amps.append(a)
             a *= fb
         self.echo_amps = amps
+        self.size = 1.0                                        # bigger tails for MYCELIUM, whose picture is large and soft
+        self.rgb = None                                        # a colour of its own (MYCELIUM plantings); None = by position
         self.snap = None                                       # the hit's picture: nearby dots, filled in with the next pattern
         self.life = max(self.bleed_dur if self.bleed else 0.0, (len(amps) * gap + 0.8) if amps else 0.0)
 
@@ -98,6 +100,8 @@ class Tide:
         self.bodies: dict = {}               # ORBITAL slot -> {x, y, vx, vy, t, dx, dy, st} (dead-reckoned, eased)
         self.nodes: list = []                # mycelium (x, y)
         self.waves: list[Wave] = []
+        self.myc_hits: list[Hit] = []        # MYCELIUM plantings with their Reverb bleed and Delay echoes
+        self._myc_ids = None                 # organism ids seen last time (None before the first look)
         self.band_hits: list[Hit] = []       # PRISM band onsets with their Delay echoes (x = the band, power = its level)
         self._band_onset = [-9.0] * 8
         self.hits: list[Hit] = []            # RESONANCE strikes with their Reverb bleed and Delay echoes (see Hit)
@@ -371,11 +375,34 @@ class Tide:
         except (TypeError, ValueError, IndexError):
             pass
 
+    def _myc_planted(self, now: float, blooms: list) -> None:
+        """0.10.77a1: a new organism is MYCELIUM's event. It keeps its own Reverb bleed and Delay echoes, like a RESONANCE hit.
+        The first look, and a whole field arriving at once (a scene recall), are not events."""
+        ids = {b[0] for b in blooms}
+        known = self._myc_ids
+        self._myc_ids = ids
+        if known is None or not known and len(ids) > 2:
+            return
+        new = [b for b in blooms if b[0] not in known]
+        if len(new) > 3:
+            return
+        w = self.fx_want
+        for _oid, x, y, rgb in new[:2]:
+            h = Hit(x, y, now, 1.1, w["reverb"] * (0.5 + 0.5 * w["size"]), w["delay"], 0.05 * 40.0 ** w["time"], 0.85 * w["feedback"])
+            h.rgb = rgb
+            h.size = 1.7
+            h.snap = ([(0.07 * math.cos(a * 0.5236), 0.07 * math.sin(a * 0.5236), 0.55) for a in range(12)]      # an outer ring of spores,
+                      + [(0.035 * math.cos(a * 1.0472 + 0.5), 0.035 * math.sin(a * 1.0472 + 0.5), 0.8) for a in range(6)]   # an inner ring
+                      + [(0.0, 0.0, 1.0)])
+            self.myc_hits.append(h)
+        del self.myc_hits[:-6]
+
     def _feed_mycelium(self, now, v):
         self._myc_playing = isinstance(v, dict)
         self.nodes = []
         if not self._myc_playing:
             self.myc.wanted = 0.0
+            self._myc_ids = None
             return
         self.myc.wanted = self.pres["mycelium"] if not self.want["mycelium"] else 1.0
         try:
@@ -392,6 +419,7 @@ class Tide:
                     x, y = self.nodes[-1]
                     blooms.append((int(row[0]), x, y, rgb))
             self.blooms = blooms
+            self._myc_planted(now, blooms)
         except (TypeError, ValueError, IndexError):
             pass
 
@@ -524,6 +552,7 @@ class Tide:
         self.persistence = approach(self.persistence, 1.0 if self.recording else 0.0, dt, 1.5)
         self.waves = [w for w in self.waves if now - w.born < 5.0]
         self.hits = [h for h in self.hits if now - h.born < h.life]
+        self.myc_hits = [h for h in self.myc_hits if now - h.born < h.life]
         self._myc_prims = self.myc.step(now) if self._myc_playing or self.myc.presence > 0.01 else []
         want = self.ribbons
         if len(self.r_shown) != len(want):

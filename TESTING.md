@@ -1,5 +1,44 @@
 # TESTING
 
+## 0.10.82a1: MYCELIUM Delay as a misty wave (not tested on the mini)
+Deploy as in 0.10.51a1 below, then tap Stop visuals and Show visuals. Pass: release name ends 0.10.82a1. [ ]
+1. MYCELIUM with a few organisms. Raise Delay send and feedback: soft mist should spread outwards from each seed in all directions, across the picture to the edge, and fade. [ ]
+2. Longer Delay time: waves further apart in time. Higher feedback: more waves in a run, and they travel longer. [ ]
+3. Delay send to zero: the waves stop. [ ]
+4. Is the mist the right strength and shape (not blobs, not one direction)? [ ]
+5. After about 10 minutes of this, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
+## 0.10.81a1: MYCELIUM Delay as mist (not tested on the mini)
+Deploy as in 0.10.51a1 below, then tap Stop visuals and Show visuals. Pass: release name ends 0.10.81a1. [ ]
+1. MYCELIUM, Delay send up, feedback up: the ghost copies should look like soft drifting mist, irregular, no hard round dots. [ ]
+2. Plant an organism with Delay on: the echo should also be mist-like. [ ]
+3. Is it now subtle enough, or still too strong or too faint? [ ]
+
+## 0.10.80a1: out-of-date note, then the MYCELIUM effects again (not tested on the mini)
+1. Before deploying, find which release your open visualiser runs: `ssh biome-mini 'lsof -a -d cwd -p $(cat ~/BIOME/run/visuals.pid) | tail -1'` and send me the line. [ ]
+2. Deploy (lines in the message). The open visualiser should now show a small amber "old picture ... tap Stop visuals, then Show visuals" note only if it is an 0.10.80a1-or-newer visualiser; older ones do not know how to, so tap Stop visuals, then Show visuals once now. [ ]
+3. Then repeat the 0.10.79a1 test (Reverb aura and Delay ghost copies on MYCELIUM organisms). [ ]
+
+## 0.10.79a1: MYCELIUM Reverb and Delay, always visible (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.79a1. [ ]
+1. MYCELIUM with a few organisms. Reverb send from zero up to full, slowly: each organism gets a soft glowing aura that grows. Back to zero: it fades over a few seconds. [ ]
+2. Delay send up (Reverb at zero), feedback up: crisp ghost copies of each organism's spore ring appear down and to the right, more of them with more feedback. Send to zero: they go. [ ]
+3. Both on together: both looks can be seen and told apart. [ ]
+
+## 0.10.78a1: MYCELIUM Reverb and Delay, stronger (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.78a1. [ ]
+1. MYCELIUM, Reverb send at about half or more. Plant an organism: a clearly visible colour bleed around it for several seconds. [ ]
+2. Delay send about half, any time, feedback up: a ring-shaped cluster of spores should repeat at the Delay time, and you should see it without looking hard. [ ]
+3. Too much anywhere? Say which. [ ]
+
+## 0.10.77a1: Reverb and Delay on MYCELIUM (not tested on the mini)
+Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.77a1. [ ]
+1. MYCELIUM playing, Reverb send high. Plant a new organism (press a pad): a soft bleed in its colour should spread from its place and hang for several seconds. With Reverb at zero there is none. [ ]
+2. The slow blooms look larger and softer with Reverb up. [ ]
+3. Delay send up, long Delay time, high feedback: planting should repeat a faint cluster of dots at the Delay time. Short time, low feedback: one brief copy. [ ]
+4. Recalling a scene with MYCELIUM in it should not set off a burst of tails. [ ]
+5. After about 10 minutes, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
 ## 0.10.76a1: Reverb and Delay on PRISM (not tested on the mini)
 Deploy as in 0.10.51a1 below (tap Stop visuals, then Show visuals after the new BIOME is up). Pass: release name ends 0.10.76a1. [ ]
 1. PRISM with a steady sound in. Raise Reverb send and Reverb size, then stop the sound or mute the input: the coloured curtains should hang and fade over a few seconds. With Reverb at zero they go quickly. [ ]

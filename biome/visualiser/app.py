@@ -12,6 +12,7 @@ import sys
 import time
 from pathlib import Path
 
+from .. import __version__
 from .feed import DEFAULT_PORT, Feed
 from .characters import approach
 from .guard import Guard
@@ -149,6 +150,13 @@ def main(argv=None) -> int:
                 scale = min(w / CANVAS[0], h / CANVAS[1])
                 tw, th = int(CANVAS[0] * scale), int(CANVAS[1] * scale)
                 p.drawImage(self.rect().adjusted((w - tw) // 2, (h - th) // 2, -(w - tw) // 2, -(h - th) // 2), canvas)
+            if seen["stale"] and not guard.waiting:             # BIOME was updated: say so, small, until it is restarted
+                p.setPen(QColor(200, 170, 110))
+                f = p.font()
+                f.setPixelSize(max(12, self.height() // 45))
+                p.setFont(f)
+                p.drawText(self.rect().adjusted(0, 0, 0, -self.height() // 20), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom,
+                           f"old picture ({__version__}), BIOME is {seen['version']}: tap Stop visuals, then Show visuals")
             if guard.waiting:                       # 0.10.73a1: BIOME went quiet (a restart?): say so, small and quiet
                 p.setPen(QColor(150, 150, 160))
                 f = p.font()
@@ -194,6 +202,7 @@ def main(argv=None) -> int:
             gov["below"] = 0.0
 
     dim = {"v": 1.0}
+    seen = {"version": "", "stale": False}      # 0.10.79a1: a visualiser left open across a deploy keeps its old code
     stats = {"last": None, "gaps": [], "ms": [], "report": time.monotonic(), "cpu": time.process_time()}
 
     def frame():
@@ -204,12 +213,12 @@ def main(argv=None) -> int:
         if now - stats["report"] > 60.0 and stats["gaps"]:         # one line a minute in visuals.log: is it even?
             gaps, ms = sorted(stats["gaps"]), sorted(stats["ms"] or [0.0])
             print("frames %d: spacing median %.0f ms, p95 %.0f ms, max %.0f ms; draw median %.1f ms, p95 %.1f ms; "
-                  "threads %d, fps scale %.2f, BIOME DSP %s, cpu %.0f%% of one core, look %s, frame cap %d" % (
+                  "threads %d, fps scale %.2f, BIOME DSP %s, cpu %.0f%% of one core, look %s, frame cap %d, visualiser %s" % (
                       len(gaps), gaps[len(gaps) // 2], gaps[int(len(gaps) * .95)], gaps[-1],
                       ms[len(ms) // 2], ms[int(len(ms) * .95)], model.tide.live_count(),
                       model.tide.fps_scale, "shed" if model.tide.dsp_shed else "ok",
                       100.0 * (time.process_time() - stats["cpu"]) / max(1e-3, now - stats["report"]),
-                      "light" if model.light else model.active_look, FPS_STEPS[gov["step"]]), flush=True)
+                      "light" if model.light else model.active_look, FPS_STEPS[gov["step"]], __version__), flush=True)
             stats.update(gaps=[], ms=[], report=now, cpu=time.process_time())
         got = box["state"]
         if got is not None:
@@ -217,6 +226,13 @@ def main(argv=None) -> int:
             guard.update(got[0], got[1])
             if got[1] is not None:
                 model.feed(now, got[1])
+                theirs = str(got[1].get("version") or "")
+                if theirs and theirs != seen["version"]:
+                    seen["version"] = theirs
+                    seen["stale"] = theirs != __version__
+                    if seen["stale"]:
+                        print(f"This visualiser is {__version__} but BIOME is {theirs}: tap Stop visuals, then Show visuals "
+                              "to get the new picture.", flush=True)
         if feed.problem:
             request_stop(feed.problem)
         guard.tick(now)
@@ -285,7 +301,7 @@ def main(argv=None) -> int:
         view.show()
     frame()
     timer.start()
-    print("BIOME visualiser running. Esc or Q in its window, Ctrl-C here, or `python -m biome.visualiser --stop` quits it.")
+    print(f"BIOME visualiser {__version__} running. Esc or Q in its window, Ctrl-C here, or `python -m biome.visualiser --stop` quits it.")
     try:
         app.exec()
     finally:

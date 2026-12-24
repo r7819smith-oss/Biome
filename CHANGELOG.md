@@ -1,5 +1,44 @@
 # CHANGELOG
 
+## 0.10.82a1: MYCELIUM Delay as a misty wave spreading from each seed (not tested on the mini; not to be merged until Roy OKs it)
+Roy (0.10.81a1): Reverb is great; Delay still looks like a bunch of grapes trailing diagonally from the seed. He wants irregular mist that scatters in all directions and gradually moves outwards across the whole picture until it meets the edge and fades, like a secondary wave, following the Delay time and feedback.
+- Each organism now sends Delay waves in all directions: a loose, uneven ring of large soft mist clouds that expands from the seed to the edge of the picture while fading. No more offset copies, no single direction.
+- Time: a wave leaves every Delay time (never closer than 0.5 s, so they stay distinct, and never wider apart than 2 s). Feedback: a run of up to four waves, each fainter by the feedback, then a rest; a higher feedback also lets each wave travel for longer (3 to 8 s to the edge).
+- The planting echoes for MYCELIUM are removed (the Reverb bleed at planting stays); RESONANCE and PRISM Delay looks are unchanged.
+- Cost: soft clouds are one pre-drawn sprite per colour, drawn scaled; at most 130 clouds per frame (40 in Light, with 4 organisms and 7 clouds a wave), and only while Delay is up.
+
+## 0.10.81a1: MYCELIUM Delay as mist, not balls (not tested on the mini; not to be merged until Roy OKs it)
+Roy tested 0.10.80a1 (the effects work now) and asked for the Delay artifacts to be more subtle and irregular, like mist rather than balls.
+- Delay ghost copies of each organism are now a few soft, edgeless wisps (radial clouds with no hard edge) at uneven distances, sizes and brightness that drift slowly and shimmer at the Delay time, instead of a ring of hard dots. Light look: two faint wisps.
+- The planting echoes (0.10.78a1) are mist too: a third of the old cluster's points as larger soft clouds with a slow wobble.
+- RESONANCE and PRISM Delay looks are unchanged.
+
+## 0.10.80a1: the visualiser says when it is out of date (not tested on the mini)
+Roy (after 0.10.79a1): not sure the MYCELIUM Reverb and Delay do anything. Checked the chain in the cloud with a real control thread and web page: the effect values do reach the visualiser (`/state` carries `fx`, and the picture's model reads them). The likely cause is the visualiser itself: since 0.10.74a1 it survives a BIOME stop and restart, so a visualiser left open across a deploy keeps showing the OLD code until you tap Stop visuals and then Show visuals.
+- The visualiser compares its own version with BIOME's (`/state` has `version`). If they differ it prints a line to visuals.log and shows a small amber note at the bottom of the picture: "old picture (X), BIOME is Y: tap Stop visuals, then Show visuals".
+- visuals.log: the start line and the per-minute line now give the visualiser's own version.
+- Light look: the Reverb aura is brighter (flat disc alpha 110, was 70).
+- Check from the MacBook which release the open visualiser runs: `ssh biome-mini 'lsof -a -d cwd -p $(cat ~/BIOME/run/visuals.pid) | tail -1'` (the release folder name ends in the version).
+
+## 0.10.79a1: MYCELIUM Reverb and Delay: always-on looks (not tested on the mini)
+Roy tested 0.10.78a1: it looks cool, but is hard to tell when Reverb and Delay are on or off. The tails only appeared when an organism was planted, so turning a knob showed nothing until the next planting.
+- Reverb now always puts a soft aura round every organism (it grows with Reverb send and size and fades in about 1 s, out in about 5 s).
+- Delay now always shows crisp ghost copies of each organism's spore ring, up to three, offset down and to the right, shimmering at the Delay time; feedback sets how many and how strong.
+- Distinct looks: Reverb is soft and edgeless, Delay is dots with edges. The 0.10.78a1 planting tails stay on top of these.
+- Cost: at most 8 organisms, each up to 3 x 7 small discs and one soft glow. Light look: a flat disc for Reverb and one ghost copy.
+
+## 0.10.78a1: MYCELIUM Reverb and Delay clearly visible (not tested on the mini)
+Roy tested 0.10.77a1: very subtle. MYCELIUM's picture is big and soft, so its tails now have their own scale (`Hit.size` 1.7).
+- Reverb bleed: 70% wider and a little brighter. Delay echoes: a bigger, two-ring cluster of 19 spore dots (was 7 small ones), 1.7 times bigger dots, further offset, a little softer in colour so they do not flash.
+- Same cost as before (at most 6 plantings, flat discs).
+
+## 0.10.77a1: Reverb and Delay on MYCELIUM (not tested on the mini)
+Roy's order for the visualiser: (1) Reverb and Delay on MYCELIUM and SEDIMENT, one build each, then background-instrument detail, a Gig preset, a projector brightness setting. This is MYCELIUM; SEDIMENT is next.
+- A new organism is MYCELIUM's event (the first look at a field, and a whole field arriving with a scene recall, are not). Like a RESONANCE hit it keeps tails fixed from the settings at that moment, in its own colour.
+- Reverb: a soft bleed in the organism's colour that hangs for several seconds; the existing slow blooms are also up to 40% larger and 50% brighter with Reverb.
+- Delay: a faint cluster of spore-dots repeats at its place at the real Delay time, as many times as feedback allows, each a little offset.
+- The tail drawing is now one shared function for RESONANCE and MYCELIUM. Cost as for RESONANCE: at most 6 plantings at once; Light draws flat discs and one echo.
+
 ## 0.10.76a1: Reverb and Delay on PRISM (not tested on the mini)
 Roy approved the order "Reconnect, then PRISM" (reconnect, restart and stay-in-front are in main as 0.10.75a1).
 - Reverb: a band's curtain of light hangs after its sound stops (the release time grows from 0.25 s up to about 3.5 s with Reverb and Reverb size), the mounds widen up to 50%, and each band bleeds into its neighbours. It still rises as fast as before.
