@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.82a1: MYCELIUM Delay as a misty wave (not tested on the mini)
+Deploy as in 0.10.51a1 below, then tap Stop visuals and Show visuals. Pass: release name ends 0.10.82a1. [ ]
+1. MYCELIUM with a few organisms. Raise Delay send and feedback: soft mist should spread outwards from each seed in all directions, across the picture to the edge, and fade. [ ]
+2. Longer Delay time: waves further apart in time. Higher feedback: more waves in a run, and they travel longer. [ ]
+3. Delay send to zero: the waves stop. [ ]
+4. Is the mist the right strength and shape (not blobs, not one direction)? [ ]
+5. After about 10 minutes of this, `macmini.sh diagnostics`: any peaks over 100%? [ ]
+
 ## 0.10.81a1: MYCELIUM Delay as mist (not tested on the mini)
 Deploy as in 0.10.51a1 below, then tap Stop visuals and Show visuals. Pass: release name ends 0.10.81a1. [ ]
 1. MYCELIUM, Delay send up, feedback up: the ghost copies should look like soft drifting mist, irregular, no hard round dots. [ ]

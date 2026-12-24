@@ -104,6 +104,30 @@ def paint(canvas, model, now: float) -> None:
 BG = QColor(6, 5, 9)
 
 
+_MIST = {}
+
+
+def _mist_sprite(rgb):
+    """A soft cloud, drawn once per colour (quantised) and then only scaled: cheaper than a gradient per puff."""
+    key = (rgb[0] >> 4, rgb[1] >> 4, rgb[2] >> 4)
+    img = _MIST.get(key)
+    if img is None:
+        img = QImage(48, 48, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(0)
+        q = QPainter(img)
+        g = QRadialGradient(24, 24, 24)
+        c = QColor(key[0] * 16 + 8, key[1] * 16 + 8, key[2] * 16 + 8)
+        g.setColorAt(0.0, QColor(c.red(), c.green(), c.blue(), 230))
+        g.setColorAt(0.4, QColor(c.red(), c.green(), c.blue(), 80))
+        g.setColorAt(1.0, QColor(c.red(), c.green(), c.blue(), 0))
+        q.setPen(Qt.PenStyle.NoPen)
+        q.setBrush(QBrush(g))
+        q.drawEllipse(QPointF(24, 24), 24, 24)
+        q.end()
+        _MIST[key] = img
+    return img
+
+
 def oid_phase(oid) -> float:
     return (oid * 2.399) % 6.283
 
@@ -143,7 +167,7 @@ def _paint_hits(p, tide, hits, pr, gain, light, ch, rgb_of) -> None:
                         g2.setColorAt(1.0, QColor(r, g, b, 0))
                         p.setBrush(QBrush(g2))
                     p.drawEllipse(QPointF(h.x * ch, h.y * ch), rad, rad)
-            if h.snap and h.echo_amps and drawn < 300:
+            if h.snap and h.echo_amps and drawn < 300 and h.size <= 1.0:    # MYCELIUM's Delay is the seed wave (see paint_tide)
                 for kk, amp in enumerate(h.echo_amps, 1):
                     d = age - kk * h.echo_gap
                     if not 0.0 <= d < 0.9:
@@ -376,17 +400,46 @@ def paint_tide(canvas, model, now: float) -> None:
                     ag.setColorAt(1.0, QColor(br, bg, bb, 0))
                     p.setBrush(QBrush(ag))
                 p.drawEllipse(QPointF(bx * ch, by * ch), arad, arad)
-            for kk in range(1, echoes + 1):                                   # Delay: ghost copies of the spore ring, as mist
-                shimmer = 0.65 + 0.35 * math.sin(6.283 * tide.clock / gap - kk)
-                ox, oy = bx * ch + kk * echo_dx * 2.6, by * ch + kk * echo_dx * 1.0
-                ca = 120 * echo_a ** kk * shimmer * pm * gain
-                mr, mg, mb = min(255, br + 40), min(255, bg + 35), min(255, bb + 30)
-                n_puffs = 2 if light else 5
-                for a in range(n_puffs):
-                    ang = a * 6.283 / n_puffs + oid_phase(_oid) + tide.clock * 0.05 * (1 if a % 2 else -1)
-                    rr = 0.045 * ch * (0.7 + 0.6 * ((a * 5 + _oid) % 3) / 2.0)
-                    _puff(p, ox + rr * math.cos(ang) * 1.3, oy + rr * math.sin(ang),
-                          ch * (0.03 + 0.02 * ((a * 3 + kk) % 3) / 2.0), (mr, mg, mb), ca * (0.7 + 0.3 * math.sin(a * 2.1 + tide.clock * 0.4)))
+        # Delay (0.10.82a1, Roy): a second, misty wave leaves every seed in all directions and spreads across the whole
+        # picture until it meets the edge and fades. Waves leave every Delay time (at least half a second apart so they stay
+        # distinct), a run of as many as Delay feedback allows, each fainter by the feedback, then a rest; higher
+        # feedback also lets them travel longer.
+        if tide.echo >= 0.04:
+            fb = 0.85 * tide.echo_fb
+            spacing = min(2.0, max(0.5, gap))
+            runlen = 1 + int(3.0 * tide.echo_fb)
+            life = 3.0 + 5.0 * tide.echo_fb
+            edge = math.hypot(ASPECT, 1.0) * ch
+            budget = 40 if light else 130
+            p.setPen(Qt.PenStyle.NoPen)
+            for oid, bx, by, rgb in tide.blooms[:4 if light else 6]:
+                br, bg, bb = tide.spectrum(bx / ASPECT, rgb) if tide.have_prism else rgb
+                sprite = _mist_sprite((min(255, br + 40), min(255, bg + 35), min(255, bb + 30)))
+                phase = oid_phase(oid)
+                newest = int((tide.clock - phase) / spacing)
+                for n in range(newest, newest - int(life / spacing) - 1, -1):
+                    rank = n % (runlen + 1)
+                    if rank == 0:
+                        continue                                              # the rest between runs
+                    age = tide.clock - (phase + n * spacing)
+                    if not 0.0 <= age < life or budget <= 0:
+                        continue
+                    amp = tide.echo * fb ** (rank - 1) if rank > 1 else tide.echo
+                    u = age / life
+                    env = min(1.0, u / 0.08) * (1.0 - u) ** 1.4
+                    if amp * env < 0.02:
+                        continue
+                    m = 7 if light else 14
+                    for i in range(m):
+                        if math.sin(i * 5.3 + n * 2.9 + oid) > 0.5:          # gaps: never a tidy ring
+                            continue
+                        ang = i * 6.283 / m + math.sin(n * 1.7 + oid) * 0.6 + math.sin(i * 2.3 + n) * 0.18
+                        rad = edge * u ** 0.85 * (1.0 + 0.12 * math.sin(i * 3.1 + n * 1.3 + tide.clock * 0.3))
+                        sz = ch * (0.09 + 0.17 * u) * (0.8 + 0.4 * math.sin(i * 1.9 + n))
+                        p.setOpacity(min(1.0, 0.30 * amp * env * pm * gain * (0.7 + 0.3 * math.sin(i * 2.1 + tide.clock * 0.4))))
+                        p.drawImage(QRectF(bx * ch + rad * math.cos(ang) - sz, by * ch + rad * math.sin(ang) - sz, 2 * sz, 2 * sz), sprite)
+                        budget -= 1
+            p.setOpacity(1.0)
     # RESONANCE: dots on the nodal lines of the ringing modes
     if tide.dots:
         k = tide.res_amount

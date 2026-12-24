@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.82a1: MYCELIUM Delay as a misty wave spreading from each seed (not tested on the mini; not to be merged until Roy OKs it)
+Roy (0.10.81a1): Reverb is great; Delay still looks like a bunch of grapes trailing diagonally from the seed. He wants irregular mist that scatters in all directions and gradually moves outwards across the whole picture until it meets the edge and fades, like a secondary wave, following the Delay time and feedback.
+- Each organism now sends Delay waves in all directions: a loose, uneven ring of large soft mist clouds that expands from the seed to the edge of the picture while fading. No more offset copies, no single direction.
+- Time: a wave leaves every Delay time (never closer than 0.5 s, so they stay distinct, and never wider apart than 2 s). Feedback: a run of up to four waves, each fainter by the feedback, then a rest; a higher feedback also lets each wave travel for longer (3 to 8 s to the edge).
+- The planting echoes for MYCELIUM are removed (the Reverb bleed at planting stays); RESONANCE and PRISM Delay looks are unchanged.
+- Cost: soft clouds are one pre-drawn sprite per colour, drawn scaled; at most 130 clouds per frame (40 in Light, with 4 organisms and 7 clouds a wave), and only while Delay is up.
+
 ## 0.10.81a1: MYCELIUM Delay as mist, not balls (not tested on the mini; not to be merged until Roy OKs it)
 Roy tested 0.10.80a1 (the effects work now) and asked for the Delay artifacts to be more subtle and irregular, like mist rather than balls.
 - Delay ghost copies of each organism are now a few soft, edgeless wisps (radial clouds with no hard edge) at uneven distances, sizes and brightness that drift slowly and shimmer at the Delay time, instead of a ring of hard dots. Light look: two faint wisps.
