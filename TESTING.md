@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.87a1: quieter instruments draw a smaller picture (not tested on the mini)
+Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.87a1. [ ]
+1. Two instruments playing (e.g. MYCELIUM front, SEDIMENT behind). Pull the background instrument's mixer level well down (about -30 dB): its picture should shrink and fade but keep its character, over a few seconds. Raise it again: it returns. [ ]
+2. Mute it on the mixer: it fades out. Unmute: it fades back. [ ]
+3. At normal levels (about -12 dB or louder) nothing should look different from 0.10.86a1. [ ]
+4. Light look: no change with level. [ ]
+
 ## 0.10.86a1: MYCELIUM Delay mist smooth after turning Delay time (not tested on the mini)
 Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.86a1. [ ]
 1. MYCELIUM organisms planted, Delay up. Turn Delay time back and forth: the mist waves speed and slow, a little lively but without big jumps. [ ]

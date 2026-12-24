@@ -594,6 +594,36 @@ class DelayTimeTurn(unittest.TestCase):
         self.assertLess(max(tail) - min(tail), 1e-3)                        # settled: constant rate, nothing jumps
 
 
+class MixerWeight(unittest.TestCase):
+    def test_quiet_instruments_get_a_smaller_picture_and_muted_ones_fade(self):
+        from biome.visualiser.model import Model
+        m = Model()
+        T = m.tide
+        T.set_mix([["mycelium", "MYCELIUM", "front", -6.0, False, False],
+                   ["sediment", "SEDIMENT", "bed", -30.0, False, False],
+                   ["orbital", "ORBITAL", "bed", -12.0, False, False],
+                   ["prism", "PRISM", "bed", -20.0, True, False]])
+        self.assertEqual(T.weight["mycelium"], 1.0)
+        self.assertEqual(T.weight["orbital"], 1.0)           # typical levels keep the full picture
+        self.assertAlmostEqual(T.weight["sediment"], 0.55, places=2)
+        self.assertEqual(T.weight["prism"], 0.0)
+        self.assertEqual(T.weight["resonance"], 1.0)         # not in the mix rows: unchanged
+        T.feed(0.0, {"mycelium": {"field": ()}, "sediment": {}, "prism": {}}, 0.2)
+        self.assertTrue(T.want["sediment"])
+        self.assertFalse(T.want["prism"])
+        T.settle()
+        self.assertAlmostEqual(T.pres["sediment"], 0.55, places=2)
+        T.set_mix(None)
+        self.assertTrue(all(v == 1.0 for v in T.weight.values()))
+
+    def test_light_look_ignores_the_mixer(self):
+        from biome.visualiser.model import Model
+        m = Model()
+        m.look = "light"
+        m.feed(0.0, {"visuals_look": "light", "mix": [["sediment", "SEDIMENT", "bed", -30.0, False, False]], "mix_visual": {}})
+        self.assertEqual(m.tide.weight["sediment"], 1.0)
+
+
 class MyceliumEffects(unittest.TestCase):
     def _field(self, ids):
         return {"palette": [["a", [200, 150, 90]]], "field": [[i, 0, i, i] for i in ids]}

@@ -89,6 +89,7 @@ class Model:
         dsp = state.get("dsp")
         self.tide.set_dsp(dsp[0] if isinstance(dsp, (list, tuple)) and dsp else None)
         self.tide.set_levels("low" if self.light else str(state.get("visuals_busy") or "normal"), str(state.get("visuals_intensity") or "normal"))
+        self.tide.set_mix(None if self.light else state.get("mix"))
         if self.active_look == "tide":
             try:
                 self.tide.feed(now, mix if isinstance(mix, dict) else {}, self._out)
