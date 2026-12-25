@@ -13,6 +13,9 @@ Pages:
 - "samples", "presets": the screen shows that page. Their pad versions come in NAV-D and
   NAV-C; until then the pads keep playing the instrument underneath.
 - "system": the screen only.
+- "climate" (0.11.2a1, Roy: climate gets its own Launchpad page, reached from the Instruments page): the pads
+  show the four climate dials; the screen shows the System page (which has the sliders). Back returns to
+  the Instruments page.
 
 OK while playing reopens the page used last (the Instruments page at first). Back, or
 the same page button again, returns to playing.
@@ -32,9 +35,9 @@ arrows move it on the 8x8 grid.
 
 from __future__ import annotations
 
-PAD_PAGES = ("instruments", "samples")             # pages the pads show (NAV-A, SP-A)
+PAD_PAGES = ("instruments", "samples", "climate")             # pages the pads show (NAV-A, SP-A)
 CONTROLLER_PAGES = ("instruments", "samples", "presets")
-PAGES = CONTROLLER_PAGES + ("system", "scenes")        # scenes: the screen only (GIG-B)
+PAGES = CONTROLLER_PAGES + ("system", "scenes", "climate")        # scenes: the screen only (GIG-B)
 
 
 class Navigation:

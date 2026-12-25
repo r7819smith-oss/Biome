@@ -29,7 +29,8 @@ from . import theme
 from .widgets import ParamSlider, TouchButton, _font
 
 INPUT_IDS = ("input.gain", "input.dry", "bed.level", "bed.fade",
-             "music.tempo", "music.key", "music.scale")   # BG-A: the background here too; 0.10.6a4: the global Tempo, Key, Scale
+             "music.tempo", "music.key", "music.scale",
+             "climate.energy", "climate.density", "climate.stability", "climate.rate")   # 0.11.0a1: climate dials   # BG-A: the background here too; 0.10.6a4: the global Tempo, Key, Scale
 
 
 class SystemPage(QWidget):

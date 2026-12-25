@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.11.2a1: Living Ecosystems Stage B: all five instruments, Launchpad Climate page, Launch Control, scenes (not tested on the mini)
+Roy tested Stage A ("they seem to work") and said go for Stage B on 2026-12-25. Same branch, builds 0.11.1a1 (responses, scenes) and 0.11.2a1 (controllers, visuals).
+- **RESONANCE, SEDIMENT, PRISM respond.** RESONANCE: global Energy, Ring (longer with Stability and Mass), Rain density, Development, Displacement and Random (only while you have them switched on), Energy movement. SEDIMENT: layer Scatter, Erosion (only if you use it), Loop drift, Loop speed, Fossil level, Morph time. PRISM: Lens amount, Freeze time, Blend time (only ever slower, never faster than your own), band amounts. Left out on purpose: RESONANCE Coupling, Rain and Evolve (they are switched by Rhythm mode or off by default), SEDIMENT Memory in (it is a level, not a capture rate), PRISM Speed (it changes pitch).
+- **Climate never switches a feature on** (`WHEN_ON`) and never speeds up the smooth PRISM settings (`UP_ONLY`). PRISM is not told about leans (`climate_silent`): it reads its settings every pass, and telling it would un-silence it after All off.
+- **Busy computer:** a Density above centre fades out between 50% and 60% DSP.
+- **Scenes** store the four dials (`climate`) and recall them over the Swap fade; a scene saved before climate eases back to neutral.
+- **Launchpad Climate page:** on the Instruments page a new pad after the last instrument opens it (the arrows and OK reach it too). Columns 1, 3, 5, 7 set Energy, Density, Stability, Rate (seven rows, the middle one neutral); columns 2, 4, 6, 8 show where the climate actually is (the instruments' own slow average). The bottom row settles everything. Pressing harder on a held pad pushes the dial towards its end and it eases back by itself on release (3 s at Rate 0, 6 s at -1, 1.5 s at +1); needs pressure switched on in the Launchpad's Setup (HARDWARE.md). Back returns to the Instruments page; the screen shows the System page.
+- **Launch Control:** on the Climate page faders 1 to 4 are the dials (soft takeover, small detent at the centre); while playing, Shift plus the top knobs of strips 5 to 8.
+- **Visuals:** `/state` has `climate`; the Tide gets up to a fifth brighter with Energy and its currents up to a third quicker with Rate (eased over about 12 s).
+- Tests: 1380 pass (new: test_climate_page.py, scene and Stage B tests). Audio, pad feel and pressure on the real Launchpad are not tested.
+
+## 0.11.0a1: Living Ecosystems, Stage A: climate dials, MYCELIUM and ORBITAL (not tested on the mini)
+Roy approved the proposal's Stage A (/mnt/project-files/ecosystem/ecosystem-proposal.md) on 2026-12-25. Branch claude/project-thread-9j02et, off main 0.10.89a1. No controller work yet (the Launchpad Climate page is Stage B).
+- Four shared dials, `climate.energy`, `climate.density`, `climate.stability`, `climate.rate` (-1 to +1, centre 0 = neutral). They are in no preset or scene (neutral at every start). New `biome/core/climate.py`.
+- Climate never changes a setting you made. `ParameterRegistry.value()` (what instruments read) adds a small lean, kept inside the setting's range; the screen, presets and scenes read the unleaned value. With every dial at centre all leans are zero (tested).
+- The dials glide in about 1 s, then each instrument follows at its own pace (MYCELIUM 60 s, SEDIMENT 45, PRISM 30, ORBITAL 25, RESONANCE 12). Unstable climates add a slow wander (two slow sines, never noise) whose speed follows Rate. Leans are capped at 0.35 of a setting's range and update 20 times a second; an instrument is told (`parameter_changed`) only when a lean moves by 2%.
+- MYCELIUM leans Build-up, Pluck activity, Population, Spread, Resources, Mutation, Lifespan, Harmony, Growth, Grain drift, Movement. ORBITAL leans Activity, Collision, Pull, Attraction, Friction, Gravity (wander), Simulation speed. Nothing brightens (no Warmth, Haze, Grit). The other three instruments ignore the dials until Stage B.
+- Where to find the dials: System page (below Tempo, Key, Scale) and a Climate tab on the iPad/phone page.
+- Tests: tests/test_climate.py (13); full suite 1361 pass. Audio, feel and the sliders on the real screen are not tested.
+
 ## 0.10.89a1: Brightness setting for a projector (not tested on the mini)
 0.10.88a1 (Gig preset) was approved and merged (PR 39, main = 0.10.88a1). Now Roy's last visualiser item, projector brightness.
 - New "Brightness: Normal / Bright / Brighter" button (System page beside Squiggles, iPad page; setting `visuals.brightness`). It lifts the whole picture just before it is shown: the finished frame is added back on top of itself at 50% (Bright) or 100% (Brighter), so mid-tones rise and the brightest parts clip to white while true darks stay dark. Intensity is separate: it changes how strong the elements are drawn, Brightness lifts the finished picture.

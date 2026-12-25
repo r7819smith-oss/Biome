@@ -36,7 +36,8 @@ from pathlib import Path
 
 from ..hal.events import ControlEvent
 from .navigation import Navigation
-from .parameters import EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
+from .climate import UP_ONLY, WHEN_ON, Climate
+from .parameters import CLIMATE_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
 
@@ -194,6 +195,10 @@ class PlaySession:
         self._registries: dict[str, ParameterRegistry] = {instrument.id: params}
         self._shared = list({params[pid].id: params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS}.values())
         self.nav = Navigation()
+        self._climate_push = [0.0] * 4        # 0.11.2a1: temporary pushes from pressed pads
+        self._climate_push_at = 0.0
+        self._climate_held: dict = {}
+        self.climate = Climate()             # 0.11.0a1: Living Ecosystems climate (neutral = no effect)
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
         self.bed = None                      # BG-A: the instrument playing in the background
@@ -905,7 +910,7 @@ class PlaySession:
             self._ok()
         elif nav.page == "instruments":
             if action in ("nav_left", "nav_right"):
-                nav.move(-1 if action == "nav_left" else 1, len(self.choices[:8]))
+                nav.move(-1 if action == "nav_left" else 1, len(self.choices[:8]) + (1 if self.has_climate_pad else 0))
         elif nav.page == "samples":
             self._samples_arrow(action)
         elif nav.page is None and nav.view == "controls":
@@ -926,7 +931,9 @@ class PlaySession:
             self.log("Cancelled.")
             nav.changed()
             return
-        if nav.page is not None:
+        if nav.page == "climate":                         # 0.11.2a1: back to the Instruments page it was opened from
+            self.open_page("instruments")
+        elif nav.page is not None:
             nav.open(None)
         elif nav.view == "controls":
             if nav.grab:
@@ -946,6 +953,8 @@ class PlaySession:
             choices = self.choices[:8]
             if 0 <= nav.cursor < len(choices):
                 self._choose(choices[nav.cursor])
+            elif self.has_climate_pad and nav.cursor == len(choices):
+                self.open_page("climate")
         elif nav.page == "samples" and self.trimming:                  # SP-C: save a copy
             self.trimmer.save()
         elif nav.page == "samples" and self.slot_confirm is not None:   # SP-B: confirmed
@@ -1309,6 +1318,9 @@ class PlaySession:
         if e.y == self.selector_row and e.x < len(self.choices):
             self._choose(self.choices[e.x])
             return
+        if e.y == self.selector_row and self.has_climate_pad and e.x == len(self.choices[:8]):
+            self.open_page("climate")                        # 0.11.2a1: the Climate pad, next to the instruments
+            return
         rows = self._mix_rows()
         if not rows or e.x >= len(self.choices):
             return
@@ -1457,6 +1469,10 @@ class PlaySession:
             elif e.kind == "release" and not self.switching and e.device in self.pad_devices:
                 self.instrument.handle_pad(e)    # a pad held before the selector opened
             return
+        if e.control in ("pad", "pads") and self.nav.page == "climate" and not self.switching \
+                and e.device in self.pad_devices:
+            self._climate_pad(e)
+            return
         if e.control in ("pad", "pads") and self.nav.page == "presets" and not self.switching \
                 and e.device in self.pad_devices:
             if e.kind == "press" and e.x is not None and e.y is not None:
@@ -1480,6 +1496,8 @@ class PlaySession:
             return
         if self.selector_open and not self.switching and e.control in ("fader", "button_upper", "button_lower") \
                 and self._mixer_event(e):
+            return
+        if "Launch Control" in e.device and not self.switching and self._climate_control(e):
             return
         if e.control == "encoder":
             if self._mixer_knobs(e.device):                # the Instruments page: global settings only
@@ -1744,8 +1762,123 @@ class PlaySession:
             self.apply_effects()
         elif pid in FOLLOWED_IDS or pid in MUSIC_IDS:
             self.music_changed(pid.rsplit(".", 1)[1])
+        elif pid in CLIMATE_IDS:
+            pass                                  # the climate glides towards it on the next passes (_tick_climate)
         else:
             self.instrument.parameter_changed(pid)
+
+    # Climate page (0.11.2a1) ---------------------------------------------------------
+
+    CLIMATE_ROWS = (1.0, 2 / 3, 1 / 3, 0.0, -1 / 3, -2 / 3, -1.0)    # pad rows 1-7 from the top; row 8 = Settle
+    CLIMATE_COLOURS = ((127, 70, 0), (0, 110, 40), (0, 60, 127), (90, 30, 127))    # Energy, Density, Stability, Rate
+    CLIMATE_PUSH_DEAD = 20           # pressure below this does not push
+    CLIMATE_SPRING_S = 3.0           # the push eases away with this time constant at Rate 0 (6 s at -1, 1.5 s at +1)
+
+    @property
+    def has_climate_pad(self) -> bool:
+        """Room for a Climate pad on the Instruments page row, after the last instrument."""
+        return len(self.choices[:8]) < 8
+
+    def _climate_pad(self, e: ControlEvent) -> None:
+        """A pad on the Climate page. Columns 1, 3, 5, 7 set Energy, Density, Stability, Rate (a press at a
+        height sets the dial; pressing harder while it is held pushes it further, and it springs back on
+        release); the other columns only show where the climate is. The bottom row settles all four."""
+        if e.kind == "pressure" and e.control == "pads":
+            e = ControlEvent(e.device, "pressure", "pads", e.value, 0, 0)
+        if e.x is None or e.y is None:
+            return
+        if e.kind == "press":
+            if e.y == 7:
+                for pid in CLIMATE_IDS:
+                    if pid in self.params:
+                        self.params[pid].set(0.0)
+                self._climate_push = [0.0] * 4
+                self.climate.glide_s = max(self.climate.glide_s, 3.0)
+                self.log("Climate: settling back to neutral.")
+            elif e.x % 2 == 0 and e.y < len(self.CLIMATE_ROWS):
+                i = e.x // 2
+                value = self.CLIMATE_ROWS[e.y]
+                if CLIMATE_IDS[i] in self.params:
+                    self.params[CLIMATE_IDS[i]].set(value)
+                    self._changed[CLIMATE_IDS[i]] = self.clock()
+                    self._climate_held[(e.device, e.x, e.y)] = (i, value)
+        elif e.kind == "release":
+            self._climate_held.pop((e.device, e.x, e.y), None)
+        elif e.kind == "pressure" and e.control in ("pad", "pads"):
+            # polyphonic pressure names its pad; channel pressure (the whole device) goes to the pad held last
+            held = self._climate_held.get((e.device, e.x, e.y)) if e.control == "pad" else \
+                (list(self._climate_held.values())[-1] if self._climate_held else None)
+            if held is not None and held[1] != 0.0:
+                i, base = held
+                p = max(0.0, (float(e.value) - self.CLIMATE_PUSH_DEAD) / (127.0 - self.CLIMATE_PUSH_DEAD))
+                side = 1.0 if base > 0 else -1.0
+                self._climate_push[i] = (side - base) * min(1.0, p)
+
+    def _climate_control(self, e: ControlEvent) -> bool:
+        """0.11.2a1: the Launch Control's way to the four climate dials. While the Climate page is open, faders 1 to 4
+        are Energy, Density, Stability and Rate (the usual soft takeover; fader 5 does nothing there). While playing, Shift
+        plus the top knobs of strips 5 to 8 turn them. True if the event was used."""
+        if e.control == "fader" and self.nav.page == "climate":
+            if e.x is not None and e.x < 4 and CLIMATE_IDS[e.x] in self.params:
+                self._adjusting = (CLIMATE_IDS[e.x], self.clock())
+                self._absolute((e.device, "climate", e.x), CLIMATE_IDS[e.x], e.value)
+                p = self.params[CLIMATE_IDS[e.x]]
+                if 0 < abs(p.value) < 0.04:                  # a small detent at the centre: neutral is easy to find
+                    p.set(0.0)
+                return True
+            return e.x == 4                                  # fader 5 belongs to the instrument: quiet here
+        if e.control == "encoder" and e.kind == "turn" and e.y == 0 and e.x is not None and 4 <= e.x < 8 \
+                and (self.shift_held or self._shift_held.get(e.device)) and self.nav.page is None \
+                and CLIMATE_IDS[e.x - 4] in self.params:
+            self._adjusting = (CLIMATE_IDS[e.x - 4], self.clock())
+            self._turn(CLIMATE_IDS[e.x - 4], e.value)
+            return True
+        return False
+
+    def _climate_leds(self, driver) -> dict[int, tuple]:
+        leds = {driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)}
+        shown = list(self.climate.following.values())
+        feel = [sum(f[i] for f in shown) / len(shown) for i in range(4)] if shown else list(self.climate.dials)
+        for i, colour in enumerate(self.CLIMATE_COLOURS):
+            own = self.params[CLIMATE_IDS[i]].value if CLIMATE_IDS[i] in self.params else 0.0
+            set_row = min(range(7), key=lambda r: abs(self.CLIMATE_ROWS[r] - own))
+            feel_row = min(range(7), key=lambda r: abs(self.CLIMATE_ROWS[r] - feel[i]))
+            for r in range(7):
+                dim = tuple(c // 10 for c in colour)
+                setc = tuple(c // 10 for c in colour) if r != 3 else (20, 20, 20)
+                leds[driver.led_index("pad", 2 * i, r)] = colour if r == set_row else setc
+                lo, hi = sorted((3, feel_row))
+                lit = lo <= r <= hi and (feel_row != 3 or r == 3)
+                leds[driver.led_index("pad", 2 * i + 1, r)] = \
+                    tuple(c // 2 for c in colour) if lit and r != 3 else (24, 24, 24) if r == 3 else dim
+        for x in range(8):                                   # the bottom row settles everything
+            leds[driver.led_index("pad", x, 7)] = (30, 30, 30)
+        return leds
+
+    def _tick_climate(self, now: float) -> None:
+        """0.11.0a1: glide the climate and lean every playing instrument's settings (a few times a second).
+        An instrument hears about a lean only when it has moved a little, through parameter_changed."""
+        players = self.players()
+        targets = [self.params[pid].value if pid in self.params else 0.0 for pid in CLIMATE_IDS]
+        if any(self._climate_push):                    # a pad held down pushes a dial; it eases back on release
+            dt = max(0.0, now - self._climate_push_at)
+            if not self._climate_held:
+                tau = self.CLIMATE_SPRING_S * 2.0 ** (-self.climate.dials[3])
+                self._climate_push = [v * math.exp(-dt / tau) if abs(v) > 0.002 else 0.0 for v in self._climate_push]
+            targets = [max(-1.0, min(1.0, v + k)) for v, k in zip(targets, self._climate_push)]
+        self._climate_push_at = now
+        load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        leans = self.climate.step(now, targets, [type(i).id for i in players], load)
+        if leans is None:
+            return
+        for inst in players:
+            reg = getattr(inst.host, "params", None)
+            if reg is None:
+                continue
+            told = reg.set_lean(leans.get(type(inst).id, {}), WHEN_ON, UP_ONLY)
+            if not getattr(inst, "climate_silent", False):      # PRISM reads its settings every pass
+                for pid in told:
+                    inst.parameter_changed(pid)
 
     def music_changed(self, kind: str | None = None) -> None:
         """0.10.6a4: the global Tempo, Key or Scale changed (kind "tempo", "key", "scale"; None: all):
@@ -1822,6 +1955,7 @@ class PlaySession:
             self.instrument.update(now)
         if self.bed is not None or self._fading_out or self._blend_out:
             self._tick_bed(now)
+        self._tick_climate(now)
         self.update_nav()
         self._update_preview()
         if now - self._last_led_flush >= self.led_interval:
@@ -1873,6 +2007,8 @@ class PlaySession:
             leds.update(self._selector_leds(driver))
         elif self.switching and device in self.pad_devices:   # dark while changing over
             leds.update({driver.led_index("pad", x, y): OFF for y in range(8) for x in range(8)})
+        elif device in self.pad_devices and self.nav.page == "climate":
+            leds.update(self._climate_leds(driver))
         elif device in self.pad_devices and self.nav.page == "samples":
             leds.update(self._slot_leds(driver))
         elif device in self.pad_devices and self.nav.page == "presets":
@@ -1945,6 +2081,9 @@ class PlaySession:
             div = 1 if cls is current else (2 if cls in self.background_classes()
                                             else (3 if cls.available else 6))
             leds[driver.led_index("pad", x, self.selector_row)] = (r // div, g // div, b // div)
+        if self.has_climate_pad:                            # 0.11.2a1: the Climate pad after the last instrument
+            n = len(self.choices[:8])
+            leds[driver.led_index("pad", n, self.selector_row)] = (0, 55, 50)
         rows = self._mix_rows()
         for x, cls in enumerate(self.choices[:8]):         # 0.10.0: the mixer above the instrument row
             inst = self.player(cls.id)
@@ -1963,6 +2102,11 @@ class PlaySession:
             if self.hear_ticked(cls.id):                   # 0.10.1a11: PRISM hears it: a violet pad
                 leds[driver.led_index("pad", x, rows["front"])] = (90, 0, 127) if inst is not self.instrument \
                     else (127, 70, 127)
+        if not self.switching and self.has_climate_pad and self.nav.cursor == len(self.choices[:8]):
+            phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S
+            t = 0.5 + 0.5 * math.cos(2 * math.pi * phase)
+            leds[driver.led_index("pad", self.nav.cursor, self.selector_row)] = \
+                tuple(int(c + (110 - c) * t) for c in (0, 55, 50))
         if not self.switching and 0 <= self.nav.cursor < min(8, len(self.choices)):
             # pulses between white and the instrument's own colour, so it stays recognisable
             phase = (self.clock() % CURSOR_PULSE_S) / CURSOR_PULSE_S
