@@ -128,6 +128,7 @@ class Prism(Instrument):
     has_living_state = False   # a scene only changes its settings: they glide over the Swap fade
     dsp_cost = 14.0       # % of the Mac mini one copy adds (0.10.1a3: bands on Original are paused; every band busy is still about 20%)
     can_blend = True      # 0.9.0a9: two copies may sound at once (a scene bleeding in)
+    climate_silent = True        # 0.11.1a1: its pass re-reads every setting; parameter_changed would un-silence it after All off
     not_in_presets = ("prism.sample", "prism.live", "prism.lens", "prism.replace", "prism.keep", "prism.direct") \
         + tuple(f"prism.from_{i}" for i, _ in FROM_INSTRUMENTS) \
         + tuple(f"prism.zone_{z + 1}" for z in range(4))      # routing, and the Launch Control's live mixer faders

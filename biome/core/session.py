@@ -36,7 +36,7 @@ from pathlib import Path
 
 from ..hal.events import ControlEvent
 from .navigation import Navigation
-from .climate import Climate
+from .climate import UP_ONLY, WHEN_ON, Climate
 from .parameters import CLIMATE_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
@@ -1756,15 +1756,18 @@ class PlaySession:
         An instrument hears about a lean only when it has moved a little, through parameter_changed."""
         players = self.players()
         targets = [self.params[pid].value if pid in self.params else 0.0 for pid in CLIMATE_IDS]
-        leans = self.climate.step(now, targets, [type(i).id for i in players])
+        load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        leans = self.climate.step(now, targets, [type(i).id for i in players], load)
         if leans is None:
             return
         for inst in players:
             reg = getattr(inst.host, "params", None)
             if reg is None:
                 continue
-            for pid in reg.set_lean(leans.get(type(inst).id, {})):
-                inst.parameter_changed(pid)
+            told = reg.set_lean(leans.get(type(inst).id, {}), WHEN_ON, UP_ONLY)
+            if not getattr(inst, "climate_silent", False):      # PRISM reads its settings every pass
+                for pid in told:
+                    inst.parameter_changed(pid)
 
     def music_changed(self, kind: str | None = None) -> None:
         """0.10.6a4: the global Tempo, Key or Scale changed (kind "tempo", "key", "scale"; None: all):

@@ -27,6 +27,8 @@ CLIMATE_HZ = 20.0
 GLIDE_S = 1.0           # how long the dials themselves take to settle (a gesture feels immediate)
 LEAN_CAP = 0.35         # the most any setting is leaned, as a fraction of its range
 WANDER_PERIODS = (47.0, 113.0)   # seconds, at Rate 0
+BUSY_FROM = 50.0        # % DSP where the upward Density lean starts to fade away (0.11.1a1)
+BUSY_TO = 60.0          # ...and where it has gone (the mixer refuses new instruments from here)
 
 #: seconds each instrument takes to follow a change (one-pole time constant)
 RESPONSE_S = {"mycelium": 60.0, "sediment": 45.0, "prism": 30.0, "orbital": 25.0, "resonance": 12.0}
@@ -71,6 +73,29 @@ RESPONSES = {
         ("mycelium.grain_drift", {"rate": 0.30}),
         ("mycelium.movement", {"rate": 0.20}),
     ],
+    "resonance": [
+        ("resonance.energy", {"energy": 0.25}),
+        ("resonance.ring", {"stability": 0.20, "mass": 0.20}),
+        ("resonance.density", {"density": 0.30}),
+        ("resonance.development", {"stability": -0.25, "turbulence": 0.10}),
+        ("resonance.displacement", {"stability": -0.20}),
+        ("resonance.random", {"turbulence": 0.20}),
+        ("resonance.movement", {"rate": 0.25}),
+    ],
+    "sediment": [
+        *((f"sediment.scatter_{n}", {"energy": 0.20, "density": 0.15}) for n in range(1, 5)),
+        ("sediment.erosion", {"stability": -0.30}),
+        ("sediment.loop_drift", {"rate": 0.30}),
+        ("sediment.loop_speed", {"rate": 0.15}),
+        ("sediment.fossil_level", {"stability": -0.15}),
+        ("sediment.morph_time", {"rate": -0.20}),
+    ],
+    "prism": [
+        ("prism.lens_amount", {"density": 0.25}),
+        ("prism.freeze_time", {"stability": 0.20, "rate": -0.25}),
+        ("prism.blend_time", {"stability": 0.15, "rate": -0.20}),
+        *((f"prism.it_{n}", {"energy": 0.20}) for n in range(1, 9)),
+    ],
     "orbital": [
         ("orbital.activity", {"energy": 0.30}),
         ("orbital.collision", {"energy": 0.25}),
@@ -81,6 +106,13 @@ RESPONSES = {
         ("orbital.sim_speed", {"rate": 0.30}),
     ],
 }
+
+
+#: leaned only while the player has the feature switched on (their own value above its minimum), so
+#: climate shapes Evolve, Erosion and the like but never switches them on
+WHEN_ON = frozenset({"resonance.development", "resonance.displacement", "resonance.random", "sediment.erosion"})
+#: leaned only upwards: climate may slow these (smoother) but never makes them faster than the player's own
+UP_ONLY = frozenset({"prism.freeze_time", "prism.blend_time"})
 
 
 class Climate:
@@ -103,9 +135,11 @@ class Climate:
             self._phase[i] += 2 * math.pi * dt * (1.0 + 0.5 * rate) / period
         return 0.5 * (math.sin(self._phase[0]) + math.sin(self._phase[1]))
 
-    def step(self, now: float, targets, instrument_ids) -> dict | None:
+    def step(self, now: float, targets, instrument_ids, load: float = 0.0) -> dict | None:
         """Advance to `now`. `targets` are the four dials as set (-1..1), `instrument_ids` those playing.
-        Returns {instrument id: {setting id: lean}} or None if it is not time yet."""
+        `load` is the audio server's average DSP in %: a Density above centre fades out between BUSY_FROM and
+        BUSY_TO, so climate never asks a busy computer for more. Returns {instrument id: {setting id:
+        lean}} or None if it is not time yet."""
         if self._last is not None and now - self._last < 1.0 / CLIMATE_HZ:
             return None
         dt = 0.0 if self._last is None else min(1.0, now - self._last)
@@ -113,12 +147,15 @@ class Climate:
         a = 1.0 - math.exp(-dt / GLIDE_S)
         self.dials = [d + (t - d) * a for d, t in zip(self.dials, targets)]
         wander = self._wander(self.dials[3], dt)
+        aim = list(self.dials)
+        if aim[1] > 0:
+            aim[1] *= max(0.0, min(1.0, (BUSY_TO - load) / (BUSY_TO - BUSY_FROM)))
         out = {}
         for iid in instrument_ids:
             own = self.following.setdefault(iid, [0.0] * 4)
             k = 1.0 - math.exp(-dt / RESPONSE_S.get(iid, DEFAULT_RESPONSE_S))
             for i in range(4):
-                own[i] += (self.dials[i] - own[i]) * k
+                own[i] += (aim[i] - own[i]) * k
             q = qualities(*own, wander=wander)
             lean = {}
             for pid, gains in RESPONSES.get(iid, ()):
@@ -132,4 +169,4 @@ class Climate:
         return out
 
 
-__all__ = ["Climate", "CLIMATE_IDS", "qualities", "RESPONSES", "RESPONSE_S", "LEAN_CAP"]
+__all__ = ["Climate", "WHEN_ON", "UP_ONLY", "CLIMATE_IDS", "qualities", "RESPONSES", "RESPONSE_S", "LEAN_CAP"]

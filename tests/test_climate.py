@@ -148,3 +148,52 @@ class SessionClimateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StageBResponses(unittest.TestCase):
+    def test_all_five_respond_and_name_real_settings(self):
+        from biome.instruments.prism import Prism
+        from biome.instruments.resonance import Resonance
+        from biome.instruments.sediment import Sediment
+        for cls in (Resonance, Sediment, Prism):
+            reg = build_parameters(cls)
+            self.assertTrue(RESPONSES[cls.id])
+            for pid, gains in RESPONSES[cls.id]:
+                self.assertIn(pid, reg, pid)
+                for name in gains:
+                    self.assertIn(name, qualities(0, 0, 0, 0))
+
+    def test_never_switches_a_feature_on(self):
+        from biome.core.climate import UP_ONLY, WHEN_ON
+        from biome.instruments.resonance import Resonance
+        reg = build_parameters(Resonance)
+        reg["resonance.development"].set(0.0)
+        reg.set_lean({"resonance.development": 0.3, "resonance.ring": 0.1}, WHEN_ON, UP_ONLY)
+        self.assertEqual(reg.value("resonance.development"), 0.0)
+        self.assertGreater(reg.value("resonance.ring"), reg["resonance.ring"].value)
+        reg["resonance.development"].set(0.4)
+        reg.set_lean({"resonance.development": 0.3}, WHEN_ON, UP_ONLY)
+        self.assertGreater(reg.value("resonance.development"), 0.4)
+
+    def test_prism_is_never_made_faster(self):
+        from biome.core.climate import UP_ONLY, WHEN_ON
+        from biome.instruments.prism import Prism
+        reg = build_parameters(Prism)
+        own = reg["prism.freeze_time"].value
+        reg.set_lean({"prism.freeze_time": -0.3}, WHEN_ON, UP_ONLY)
+        self.assertEqual(reg.value("prism.freeze_time"), own)
+        reg.set_lean({"prism.freeze_time": 0.3}, WHEN_ON, UP_ONLY)
+        self.assertGreater(reg.value("prism.freeze_time"), own)
+
+    def test_density_fades_when_the_computer_is_busy(self):
+        def pull(load):
+            c = Climate()
+            t, got = 0.0, None
+            while t < 400:
+                t += 0.05
+                r = c.step(t, [0, 1, 0, 0], ("orbital",), load)
+                got = r if r is not None else got
+            return got["orbital"].get("orbital.pull", 0.0)
+        self.assertGreater(pull(20.0), pull(55.0))
+        self.assertGreater(pull(55.0), 0.0)
+        self.assertEqual(pull(60.0), 0.0)

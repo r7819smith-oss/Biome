@@ -125,11 +125,16 @@ class ParameterRegistry:
         return p.from_normalized(p.normalized() + lean) if not p.step else \
             p._clean(p.from_normalized(p.normalized() + lean))
 
-    def set_lean(self, lean: dict) -> list:
+    def set_lean(self, lean: dict, when_on=(), up_only=()) -> list:
         """Replace the climate's leans ({id: change in normalised position}). Returns the ids whose lean
         moved by at least NOTIFY_STEP since the instrument was last told (so it is told at most a few times
-        a second, only about what really changed)."""
-        self.lean = {pid: v for pid, v in lean.items() if pid in self._params and abs(v) > 1e-4}
+        a second, only about what really changed). `when_on`: settings leaned only while the player's own
+        value is above its minimum (a feature the player has switched on is shaped, never switched on).
+        `up_only`: settings that may only be leaned upwards (never faster than the player's own)."""
+        lean = {pid: v for pid, v in lean.items() if pid in self._params
+                and not (pid in when_on and self._params[pid].value <= self._params[pid].minimum)
+                and not (pid in up_only and v < 0)}
+        self.lean = {pid: v for pid, v in lean.items() if abs(v) > 1e-4}
         told = []
         for pid in set(self.lean) | set(self._told):
             now, then = self.lean.get(pid, 0.0), self._told.get(pid, 0.0)
