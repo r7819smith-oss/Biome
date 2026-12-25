@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.89a1: Brightness setting for a projector (not tested on the mini)
+0.10.88a1 (Gig preset) was approved and merged (PR 39, main = 0.10.88a1). Now Roy's last visualiser item, projector brightness.
+- New "Brightness: Normal / Bright / Brighter" button (System page beside Squiggles, iPad page; setting `visuals.brightness`). It lifts the whole picture just before it is shown: the finished frame is added back on top of itself at 50% (Bright) or 100% (Brighter), so mid-tones rise and the brightest parts clip to white while true darks stay dark. Intensity is separate: it changes how strong the elements are drawn, Brightness lifts the finished picture.
+- The trail buffer is untouched (the lift is applied to a second 640x360 image), so trails and fades behave as before. Cost is one extra small image draw a frame, only when Bright or Brighter.
+- Not part of the Gig preset (its four settings are unchanged); an older visualiser that does not know the setting ignores it. Command `visuals_brightness`, `/state` `visuals_brightness`. Still: [brightness-normal-bright-brighter.png](/mnt/project-files/visualiser/v2-demo/brightness-normal-bright-brighter.png).
+
 ## 0.10.88a1: one-tap Gig preset for the visuals (not tested on the mini)
 0.10.87a1 (quieter instruments draw a smaller picture) was approved and merged (PR 38, main = 0.10.87a1). Now Roy's item 3.
 - New "Gig preset" button (System page, iPad/phone page): one tap sets Look Tide, Busy Normal, Intensity Strong, Squiggles On. The running visualiser follows within a second, as with the separate buttons.

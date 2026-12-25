@@ -54,6 +54,20 @@ class Launcher(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_brightness_steps_and_is_remembered(self):
+        saved = {}
+        self.l.save = lambda k, v: saved.__setitem__(k, v)
+        self.assertEqual(self.l.brightness, "normal")
+        self.l.step_brightness()
+        self.assertEqual((self.l.brightness, saved["brightness"]), ("bright", "bright"))
+        self.l.step_brightness()
+        self.l.step_brightness()
+        self.assertEqual(self.l.brightness, "normal")
+        self.l.set_brightness("bogus")
+        self.assertEqual(self.l.brightness, "normal")
+        self.assertEqual(VisualiserLauncher(dsp=lambda: 1.0, log_path=Path(self.tmp.name) / "v.log", log=lambda t: None,
+                                            brightness="brighter").brightness, "brighter")
+
     def test_gig_preset_sets_four_things_and_undoes(self):
         from biome.visualiser.launcher import GIG
         saved = {}
@@ -171,6 +185,7 @@ class OnTheSystemPage(unittest.TestCase):
             intensity = "normal"
             threads = "on"
             gig = False
+            brightness = "normal"
 
             def status(self):
                 return "on" if self.on else "off"
@@ -210,6 +225,7 @@ class OnThePage(unittest.TestCase):
             intensity = "normal"
             threads = "on"
             gig = False
+            brightness = "normal"
 
             def __init__(self):
                 self.calls = []
@@ -234,6 +250,8 @@ class OnThePage(unittest.TestCase):
         self.assertTrue(r.command("visuals_gig", []))
         self.assertFalse(r.command("visuals_gig", ["x"]))
         self.assertIs(r.state()["visuals_gig"], False)
+        self.assertEqual(r.state()["visuals_brightness"], "normal")
+        self.assertFalse(r.command("visuals_brightness", ["dazzling"]))
         self.assertEqual(fake.calls, ["start", "stop", "gig"])
         bare = WebRemote(self.c, port=0, code="246810", log=lambda t: None)
         self.assertEqual(bare.state()["visuals"], "unavailable")

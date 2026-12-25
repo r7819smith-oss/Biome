@@ -60,6 +60,7 @@ class Model:
         self.local_threads = ""         # the T key in the window overrides BIOME's squiggles setting
         self.local_look = ""            # the L key in the window overrides it
         self.tide = Tide()
+        self.brightness = "normal"      # 0.10.89a1: the whole picture lifted for a projector: normal, bright or brighter
 
     def feed(self, now: float, state: dict) -> None:
         """Take a new /state reply (at most a few times a second)."""
@@ -88,6 +89,7 @@ class Model:
         self.tide.threads_on = (self.local_threads or str(state.get("visuals_threads") or "on")) != "off"
         dsp = state.get("dsp")
         self.tide.set_dsp(dsp[0] if isinstance(dsp, (list, tuple)) and dsp else None)
+        self.brightness = str(state.get("visuals_brightness") or "normal")
         self.tide.set_levels("low" if self.light else str(state.get("visuals_busy") or "normal"), str(state.get("visuals_intensity") or "normal"))
         self.tide.set_mix(None if self.light else state.get("mix"))
         if self.active_look == "tide":
@@ -117,6 +119,11 @@ class Model:
         self._scene = scene
 
     _out = 0.0
+
+    @property
+    def boost(self) -> float:
+        """How much of the picture is added back on top of itself (0, 0.5 or 1.0), applied just before it is shown."""
+        return {"bright": 0.5, "brighter": 1.0}.get(self.brightness, 0.0)
 
     @property
     def active_look(self) -> str:

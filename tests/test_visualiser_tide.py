@@ -594,6 +594,33 @@ class DelayTimeTurn(unittest.TestCase):
         self.assertLess(max(tail) - min(tail), 1e-3)                        # settled: constant rate, nothing jumps
 
 
+class ProjectorBrightness(unittest.TestCase):
+    def test_boost_follows_the_setting(self):
+        from biome.visualiser.model import Model
+        m = Model()
+        self.assertEqual(m.boost, 0.0)
+        for level, want in (("bright", 0.5), ("brighter", 1.0), ("normal", 0.0), ("nonsense", 0.0)):
+            m.feed(0.0, {"visuals_brightness": level})
+            self.assertEqual(m.boost, want)
+        m.feed(0.0, {})
+        self.assertEqual(m.boost, 0.0)                      # an older BIOME that does not send it
+
+    def test_plus_composition_lifts_mid_tones_and_clips_highlights(self):
+        from PySide6.QtGui import QColor, QImage, QPainter
+        src = QImage(2, 1, QImage.Format.Format_RGB32)
+        src.setPixelColor(0, 0, QColor(60, 60, 60))
+        src.setPixelColor(1, 0, QColor(200, 200, 200))
+        out = QImage(2, 1, QImage.Format.Format_RGB32)
+        p = QPainter(out)
+        p.drawImage(0, 0, src)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+        p.setOpacity(1.0)
+        p.drawImage(0, 0, src)
+        p.end()
+        self.assertEqual(out.pixelColor(0, 0).red(), 120)
+        self.assertEqual(out.pixelColor(1, 0).red(), 255)
+
+
 class MixerWeight(unittest.TestCase):
     def test_quiet_instruments_get_a_smaller_picture_and_muted_ones_fade(self):
         from biome.visualiser.model import Model
