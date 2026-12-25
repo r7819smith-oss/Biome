@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.10.89a1: projector Brightness (not tested on the mini)
+Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.89a1. [ ]
+1. On the System page tap Brightness (beside Squiggles): Normal, Bright, Brighter, back to Normal. The picture on the screen should lift in steps within a second. Same button on the iPad page. [ ]
+2. On the projector: is Bright or Brighter enough in the room? Do the blacks stay dark enough, or do whites clip too much? Tell me what to change. [ ]
+3. Restart BIOME: the setting should be kept. [ ]
+4. After 10 minutes on Brighter, `ssh biome-mini 'tail -5 "$HOME/Library/Application Support/BIOME/visuals.log"'`: the 'cpu X% of one core' figure should be about the same as on Normal. [ ]
+
 ## 0.10.88a1: Gig preset (not tested on the mini)
 Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.88a1. [ ]
 1. Set the visuals to something else (e.g. Look Light, Busy Low, Intensity Soft, Squiggles Off). Tap Gig preset on the System page: Look Tide, Busy Normal, Intensity Strong, Squiggles On, and the picture follows. The button reads "Gig preset: On (tap to undo)". [ ]

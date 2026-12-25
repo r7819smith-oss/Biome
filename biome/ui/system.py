@@ -87,6 +87,8 @@ class SystemPage(QWidget):
         self.intensity_button.clicked.connect(self._intensity_tapped)
         self.threads_button = TouchButton("Squiggles: On", theme.ACCENT)       # 0.10.71a1 (Roy): the threads on or off
         self.threads_button.clicked.connect(self._threads_tapped)
+        self.brightness_button = TouchButton("Brightness: Normal", theme.ACCENT)   # 0.10.89a1 (Roy): lift the picture for a projector
+        self.brightness_button.clicked.connect(self._brightness_tapped)
         self.gig_button = TouchButton("Gig preset", theme.ACCENT)               # 0.10.88a1 (Roy): one tap for the performance settings
         self.gig_button.clicked.connect(self._gig_tapped)
         if visuals is not None:
@@ -98,6 +100,7 @@ class SystemPage(QWidget):
             self.intensity_button.hide()
             self.threads_button.hide()
             self.gig_button.hide()
+            self.brightness_button.hide()
         # 0.10.1a18 (Roy: cut-outs): a bigger audio buffer rides out short bursts of work.
         self.buffer = TouchButton("Audio buffer: 256 (least delay)", theme.ACCENT)
         self.buffer.clicked.connect(self._next_buffer)
@@ -150,7 +153,8 @@ class SystemPage(QWidget):
         left.addWidget(self.look_button, 3, 0, 1, 2)
         left.addWidget(self.busy_button, 4, 0)
         left.addWidget(self.intensity_button, 4, 1)
-        left.addWidget(self.threads_button, 5, 0, 1, 2)
+        left.addWidget(self.threads_button, 5, 0)
+        left.addWidget(self.brightness_button, 5, 1)
         left.addWidget(self.gig_button, 6, 0, 1, 2)
         left.addWidget(self.output, 7, 0, 1, 2)
         left.addWidget(self.input_dev, 8, 0, 1, 2)
@@ -351,6 +355,7 @@ class SystemPage(QWidget):
         self.busy_button.set_scale(scale)
         self.threads_button.set_scale(scale)
         self.gig_button.set_scale(scale)
+        self.brightness_button.set_scale(scale)
         self.intensity_button.set_scale(scale)
         self.buffer.set_scale(scale)
         self.keep_alive.set_scale(scale)
@@ -447,6 +452,11 @@ class SystemPage(QWidget):
             self.visuals.toggle_look()
             self._show_visuals()
 
+    def _brightness_tapped(self) -> None:
+        if self.visuals is not None:
+            self.visuals.step_brightness()
+            self._show_visuals()
+
     def _gig_tapped(self) -> None:
         if self.visuals is not None:
             self.visuals.toggle_gig()
@@ -461,7 +471,8 @@ class SystemPage(QWidget):
             self.look_button.update()
         for button, text in ((self.busy_button, f"Busy: {self.visuals.busy.capitalize()}"),
                              (self.intensity_button, f"Intensity: {self.visuals.intensity.capitalize()}"),
-                             (self.threads_button, f"Squiggles: {self.visuals.threads.capitalize()}")):
+                             (self.threads_button, f"Squiggles: {self.visuals.threads.capitalize()}"),
+                             (self.brightness_button, f"Brightness: {self.visuals.brightness.capitalize()}")):
             if button.text != text:
                 button.text = text
                 button.update()

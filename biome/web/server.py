@@ -341,6 +341,7 @@ class WebRemote:
             "visuals_busy": self.visuals.busy if self.visuals is not None else "normal",
             "visuals_intensity": self.visuals.intensity if self.visuals is not None else "normal",
             "visuals_threads": self.visuals.threads if self.visuals is not None else "on",
+            "visuals_brightness": self.visuals.brightness if self.visuals is not None else "normal",
             "visuals_gig": bool(self.visuals.gig) if self.visuals is not None else False,
             "adjusting": _plain(snap.adjusting),
             "voices": snap.voices, "voices_word": snap.voices_word,
@@ -402,6 +403,9 @@ class WebRemote:
         elif name == "visuals_busy" and len(args) == 1 and args[0] in ("low", "normal", "high") \
                 and self.visuals is not None:
             self.visuals.set_busy(args[0])
+        elif name == "visuals_brightness" and len(args) == 1 and args[0] in ("normal", "bright", "brighter") \
+                and self.visuals is not None:
+            self.visuals.set_brightness(args[0])
         elif name == "visuals_gig" and not args and self.visuals is not None:
             self.visuals.toggle_gig()
         elif name == "visuals_threads" and len(args) == 1 and args[0] in ("on", "off") \

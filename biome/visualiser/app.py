@@ -115,6 +115,7 @@ def main(argv=None) -> int:
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
     canvas = QImage(*CANVAS, QImage.Format.Format_RGB32)
+    shown = QImage(*CANVAS, QImage.Format.Format_RGB32)      # 0.10.89a1: the canvas lifted for a projector (the canvas itself keeps the trails)
     stopping = {"flag": False, "why": ""}
 
     def request_stop(why: str):
@@ -149,7 +150,7 @@ def main(argv=None) -> int:
                 w, h = self.width(), self.height()
                 scale = min(w / CANVAS[0], h / CANVAS[1])
                 tw, th = int(CANVAS[0] * scale), int(CANVAS[1] * scale)
-                p.drawImage(self.rect().adjusted((w - tw) // 2, (h - th) // 2, -(w - tw) // 2, -(h - th) // 2), canvas)
+                p.drawImage(self.rect().adjusted((w - tw) // 2, (h - th) // 2, -(w - tw) // 2, -(h - th) // 2), shown if model.boost > 0.0 else canvas)
             if seen["stale"] and not guard.waiting:             # BIOME was updated: say so, small, until it is restarted
                 p.setPen(QColor(200, 170, 110))
                 f = p.font()
@@ -259,6 +260,13 @@ def main(argv=None) -> int:
             dp = QPainter(canvas)
             dp.fillRect(canvas.rect(), QColor(0, 0, 0, int(255 * (1.0 - dim["v"]))))
             dp.end()
+        if model.boost > 0.0:
+            lp = QPainter(shown)
+            lp.drawImage(0, 0, canvas)
+            lp.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+            lp.setOpacity(model.boost)
+            lp.drawImage(0, 0, canvas)
+            lp.end()
         if model.active_look == "tide":
             model.tide.timed((time.monotonic() - now) * 1000.0)
             stats["ms"].append((time.monotonic() - now) * 1000.0)

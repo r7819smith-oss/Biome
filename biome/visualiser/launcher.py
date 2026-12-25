@@ -28,6 +28,7 @@ COOLDOWN_S = 5.0
 LOOKS = ("light", "tide", "characters")   # 0.10.65a1: Light is the cheap Tide, the default
 BUSY_LEVELS = ("low", "normal", "high")
 INTENSITY_LEVELS = ("soft", "normal", "strong")
+BRIGHTNESS_LEVELS = ("normal", "bright", "brighter")   # 0.10.89a1 (Roy): lift the whole picture for a projector
 # 0.10.88a1 (Roy): the one-tap Gig preset: look, busyness, intensity, squiggles. Tide for the full picture, Normal busyness
 # (the heavy runs were clean there), Strong for a projector, squiggles on. Change here to change the preset.
 GIG = ("tide", "normal", "strong", "on")
@@ -57,7 +58,7 @@ class VisualiserLauncher:
                  clock=time.monotonic, spawn=subprocess.Popen, pidfile: Path = PIDFILE,
                  code_dir: Path | None = None, look: str = "light", save=None,
                  busy: str = "normal", intensity: str = "normal", threads: str = "on",
-                 before: str = ""):
+                 before: str = "", brightness: str = "normal"):
         self.dsp = dsp                      # returns BIOME's average DSP percent
         self.log_path = log_path
         self.log = log
@@ -68,6 +69,7 @@ class VisualiserLauncher:
         self.look = look if look in LOOKS else "light"     # which picture: the combined "tide" or per-instrument "characters"
         self.busy = busy if busy in BUSY_LEVELS else "normal"             # how many threads: low, normal or high
         self.intensity = intensity if intensity in INTENSITY_LEVELS else "normal"   # how bright: soft, normal or strong
+        self.brightness = brightness if brightness in BRIGHTNESS_LEVELS else "normal"
         self.threads = threads if threads in ("on", "off") else "on"   # 0.10.71a1 (Roy): the squiggles on or off
         self.save = save                    # save(key, value): remembers a choice in the settings
         self.before = tuple(before.split("|")) if before.count("|") == 3 else ()   # settings from before the Gig preset
@@ -172,6 +174,16 @@ class VisualiserLauncher:
         self.intensity = level
         self._remember("intensity", level)
         return self._say(f"Visuals intensity: {level}.")
+
+    def set_brightness(self, level: str) -> str:
+        if level not in BRIGHTNESS_LEVELS:
+            return self._say("Unknown brightness.")
+        self.brightness = level
+        self._remember("brightness", level)
+        return self._say(f"Visuals brightness: {level}.")
+
+    def step_brightness(self) -> str:
+        return self.set_brightness(BRIGHTNESS_LEVELS[(BRIGHTNESS_LEVELS.index(self.brightness) + 1) % 3])
 
     def set_threads(self, value: str) -> str:
         if value not in ("on", "off"):
