@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.11.3a2: Struck made clear (Roy's test of 0.11.3a1) (not tested on the mini)
+Roy: ORBITAL's drone and occasional chimes played whatever the Struck fader and Connections switch were set to; Connections should be clearly on or off, and scenes should remember them.
+- **Where the chimes came from:** almost certainly ORBITAL's own notes (its drone plus notes at close passes and orbits), not Struck. Struck can only ring RESONANCE, and 0.11.3a1 gave no sign when RESONANCE was not playing, nor when Struck had nothing to answer.
+- **A status line says what is happening**, on the System page (above Scenes keep what's alive) and at the foot of the iPad Climate tab: "Struck is on: 12 strikes so far", "Struck is off (Strength 0)", "Struck waits: RESONANCE is not playing...", "...is muted in the mixer", "...is resting: the computer is busy", or "Connections are Off". The log also says so once a minute when Strength is up but RESONANCE is not there.
+- **Clearly audible:** force is up to 0.8 of a full strike (was 0.5) and rises faster with Strength (Strength 1 is more than twice as strong as 0.25). Struck now also answers ORBITAL's own notes (a close pass, a whole orbit) at 60% of a collision's force, so it follows what you hear and not only the rarer collisions. Still at most about 2.5 strikes a second.
+- **Scenes:** tested that Strength and Connections On/Off are saved and recalled. A scene saved before Connections existed now leaves them as they are (it used to switch Struck off, which would have looked like the setting not being remembered).
+- Tests: 1394 pass.
+
 ## 0.11.3a1: Living Ecosystems Stage C1: signals board and the first relationship, Struck (not tested on the mini)
 Roy approved Stages A and B (PR 42 merged, main = 0.11.2a1) and said "do the first idea first". Branch claude/project-thread-9j02et, restarted from main.
 - New `biome/core/signals.py`: a short board where instruments post events, and a `Relationships` runner in the session tick. Every relationship obeys the same rules: Strength 0 is off (default), a master switch, a token-bucket rate limit, events older than 1.5 s dropped, at most two hops, nothing while DSP is over 55%, and nothing while either instrument is not playing or is muted.

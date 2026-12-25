@@ -71,7 +71,8 @@ class Bucket:
 
 
 class Struck:
-    """ORBITAL to RESONANCE: a collision strikes the sculpture where it happened.
+    """ORBITAL to RESONANCE: a collision (and, softer, each of ORBITAL's own notes: a close pass, a whole orbit)
+    strikes the sculpture where it happened.
 
     The orbit space and the sculpture are both 8 x 8 pads, so a collision at a pad strikes the object that pad
     belongs to, at that pad's place on it. The strike is softer than a hand's: at most `CAP` of full force,
@@ -81,8 +82,9 @@ class Struck:
     name = "Struck"
     source, dest = "orbital", "resonance"
     param = "connect.struck"
-    CAP = 0.5                       # the greatest force, of a full strike
-    RATE, BURST = 2.0, 3.0          # strikes a second on average, and at most this many at once
+    CAP = 0.8                       # the greatest force, of a full strike (0.11.3a2: was 0.5, too quiet to tell)
+    NOTE_SHARE = 0.6                # ORBITAL's own notes (a close pass, a whole orbit) strike this share as hard as a collision
+    RATE, BURST = 2.5, 3.0          # strikes a second on average, and at most this many at once
     POWER_FULL = 2.0                # a collision closing at this speed (pads a second) is "hard"
 
     def __init__(self):
@@ -91,7 +93,7 @@ class Struck:
         self.last = None
 
     def handle(self, event: Event, strength: float, session, now: float) -> bool:
-        if event.kind != "collision" or event.source != self.source or event.hops >= MAX_HOPS:
+        if event.kind not in ("collision", "note") or event.source != self.source or event.hops >= MAX_HOPS:
             return False
         dest = session.player(self.dest)
         if dest is None or session.mix_of(self.dest)["mute"]:
@@ -102,7 +104,7 @@ class Struck:
         x = int(max(0, min(7, event.data.get("x", 4))))
         y = int(max(0, min(7, event.data.get("y", 4))))
         power = max(0.0, min(1.0, float(event.data.get("power", 0.3)) / self.POWER_FULL))
-        velocity = self.CAP * strength * (0.4 + 0.6 * power)
+        velocity = self.CAP * strength ** 0.7 * (0.5 + 0.5 * power) * (1.0 if event.kind == "collision" else self.NOTE_SHARE)
         if velocity < 0.04:
             return False
         ok = dest.strike(object_of_pad(x, y), place_of_pad(x, y), velocity, hops=event.hops + 1)
@@ -120,6 +122,7 @@ class Relationships:
         self.signals = Signals(session.clock)
         self.all = [Struck()]
         self.logged: set = set()
+        self._told_at: dict = {}
 
     def step(self, now: float) -> None:
         events = self.signals.take(now)
@@ -127,6 +130,7 @@ class Relationships:
             return
         s = self.session
         params = s.params
+        self.warn_if_stranded(now)
         if "connect.master" not in params or int(params.value("connect.master")) == 0:
             return
         if float(getattr(s.engine, "dsp_avg", 0.0) or 0.0) >= BUSY_DSP:
@@ -144,6 +148,42 @@ class Relationships:
 
     def status(self) -> dict:
         return {r.id: {"fired": r.fired} for r in self.all}
+
+    def status_text(self) -> str:
+        """One plain line for the System page and the iPad: is Struck working, and if not, why not."""
+        s, p = self.session, self.session.params
+        if "connect.master" not in p:
+            return ""
+        if int(p.value("connect.master")) == 0:
+            return "Connections are Off: nothing passes between instruments."
+        lines = []
+        for rel in self.all:
+            if rel.param not in p:
+                continue
+            if float(p[rel.param].value) <= 0.0:
+                lines.append(f"{rel.name} is off (Strength 0).")
+            elif s.player(rel.source) is None:
+                lines.append(f"{rel.name} waits: {rel.source.upper()} is not playing.")
+            elif s.player(rel.dest) is None:
+                lines.append(f"{rel.name} waits: {rel.dest.upper()} is not playing. Start it from the Instruments page "
+                             f"(Shift + its pad) so it can answer.")
+            elif s.mix_of(rel.dest)["mute"]:
+                lines.append(f"{rel.name} waits: {rel.dest.upper()} is muted in the mixer.")
+            elif float(getattr(s.engine, "dsp_avg", 0.0) or 0.0) >= BUSY_DSP:
+                lines.append(f"{rel.name} is resting: the computer is busy.")
+            else:
+                lines.append(f"{rel.name} is on: {rel.fired} strike{'s' if rel.fired != 1 else ''} so far.")
+        return " ".join(lines)
+
+    def warn_if_stranded(self, now: float) -> None:
+        """A Strength is up but the other instrument is not there: say so in the log now and then."""
+        s = self.session
+        for rel in self.all:
+            if rel.param in s.params and float(s.params[rel.param].value) > 0 and s.player(rel.source) is not None \
+                    and s.player(rel.dest) is None and now - self._told_at.get(rel.id, -1e9) > 60.0:
+                self._told_at[rel.id] = now
+                s.log(f"Connections: {rel.name} is up but {rel.dest.upper()} is not playing, so nothing answers. "
+                      f"Start it from the Instruments page.")
 
 
 __all__ = ["Signals", "Relationships", "Struck", "Bucket", "Event"]

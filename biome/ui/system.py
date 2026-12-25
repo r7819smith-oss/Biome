@@ -164,6 +164,11 @@ class SystemPage(QWidget):
         for i, slider in enumerate(sliders):
             left.addWidget(slider, 9 + i // 2, i % 2)
         row = 9 + (len(sliders) + 1) // 2
+        self.connect_note = QLabel("")                       # 0.11.3a2: is Struck working, and if not, why not
+        self.connect_note.setWordWrap(True)
+        self.connect_note.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        left.addWidget(self.connect_note, row, 0, 1, 2)
+        row += 1
         left.addWidget(self.keep_alive, row, 0, 1, 2)
         row += 1
         left.addWidget(self.screen, row, 0, 1, 2)
@@ -341,7 +346,7 @@ class SystemPage(QWidget):
         self.update_row.setSpacing(gap)
         self.update.set_scale(scale)
         self.go_back.set_scale(scale)
-        for label in (self.input_note, self.screen_note, self.info, self.log,
+        for label in (self.input_note, self.connect_note, self.screen_note, self.info, self.log,
                       self.samples, self.web_note, self.update_note):
             label.setFont(_font(theme.BASE_FONT * 0.95 * scale))
             label.setStyleSheet(f"color: {theme.TEXT_DIM};")
@@ -575,6 +580,7 @@ class SystemPage(QWidget):
                                                       "Audio buffer: card's own (BIOME sets none)")
             self.buffer.update()
         self.show_update()
+        self.connect_note.setText(getattr(snap, "connect_status", ""))
         self.keep_alive.set_checked(bool(getattr(snap, "scene_keep_alive", False)))
         self._input_mode_now = int(getattr(snap, "input_mode", 4))
         text = self.INPUT_MODE_TEXT[self._input_mode_now]

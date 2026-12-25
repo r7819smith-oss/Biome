@@ -1,5 +1,16 @@
 # TESTING
 
+## 0.11.3a2: Struck made clear (not tested on the mini)
+Deploy as for 0.11.3a1 (same branch). Pass: the release name ends 0.11.3a2. [ ]
+1. System page: read the new status line above "Scenes keep what's alive". With ORBITAL alone playing it should say Struck waits because RESONANCE is not playing. [ ]
+2. Start RESONANCE too (Instruments page, Shift + its pad) with Struck at 0: "Struck is off (Strength 0)". RESONANCE stays silent apart from what you play. [ ]
+3. Raise Struck to about half: the line says "Struck is on" with a count that climbs, and RESONANCE should ring along with ORBITAL's notes and collisions. Is the difference clear? [ ]
+4. Raise it to full: clearly stronger and still gentle? Lower to a quarter: much softer? [ ]
+5. Connections Off: the line says so and RESONANCE goes quiet at once. On: it returns. [ ]
+6. iPad Climate tab: the same line at the foot, and the same controls. [ ]
+7. Scenes: save a scene with Struck at half, change Struck, recall the scene: back at half (and On/Off as saved). Recall a scene saved earlier: Struck stays as you left it. [ ]
+8. Muted RESONANCE in the mixer: the line says so and nothing rings. [ ]
+
 ## 0.11.3a1: Living Ecosystems Stage C1, Struck (not tested on the mini)
 Branch claude/project-thread-9j02et. Deploy, each command on its own line, from ~/Biome on the MacBook:
 

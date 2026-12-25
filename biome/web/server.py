@@ -339,6 +339,7 @@ class WebRemote:
             "visual": visual,
             "mix_visual": mix_visual,
             "tempo": self._tempo(),
+            "connect_status": snap.connect_status,              # 0.11.3a2: is Struck working, and if not, why not
             # 0.11.2a1: the four climate dials (-1..1) for the visualiser, which eases them in slowly
             "climate": [round(v.position * 2 - 1, 3) for pid in CLIMATE_IDS for v in snap.params if v.id == pid],
             "fx": {EFFECT_IDS[v.id]: round(v.position, 3) for v in snap.params if v.id in EFFECT_IDS},   # 0.10.68a1: for the visualiser

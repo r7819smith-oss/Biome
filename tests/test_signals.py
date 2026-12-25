@@ -110,6 +110,40 @@ class Live(unittest.TestCase):
         self.collide(); self.tick()
         self.assertEqual(len(self.struck), 1)
 
+    def test_a_passing_note_strikes_softer_than_a_collision(self):
+        self.s.params["connect.struck"].set(1.0)
+        self.collide()
+        self.tick(0.3)
+        hard = self.struck[-1][0][2]
+        self.s.signals.emit("note", "orbital", x=2.2, y=5.1, power=0.7)
+        self.tick(0.3)
+        self.assertLess(self.struck[-1][0][2], hard)
+        self.assertGreater(self.struck[-1][0][2], 0.1)
+
+    def test_strength_is_clearly_audible(self):
+        from biome.instruments.resonance import Resonance as R
+        quiet, full = [], []
+        for strength, out in ((0.25, quiet), (1.0, full)):
+            self.struck.clear()
+            self.s.params["connect.struck"].set(strength)
+            self.now += 5
+            self.collide()
+            self.tick(0.2)
+            out.append(self.struck[0][0][2])
+        self.assertGreater(full[0], 2 * quiet[0])
+        self.assertGreater(full[0], 0.5)
+
+    def test_the_status_says_why_nothing_happens(self):
+        rel = self.s.relationships
+        self.assertIn("off", rel.status_text())
+        self.s.params["connect.struck"].set(0.5)
+        self.assertIn("is on", rel.status_text())
+        self.s.stop_player(Orbital)
+        self.tick(20)
+        self.assertIn("ORBITAL is not playing", rel.status_text())
+        self.s.params["connect.master"].set(0)
+        self.assertIn("Off", rel.status_text())
+
     def test_a_scene_keeps_the_strengths_and_an_old_one_switches_them_off(self):
         from biome.core.scenes import Scene, capture
         self.s.params["connect.struck"].set(0.6)
@@ -118,7 +152,7 @@ class Live(unittest.TestCase):
         self.assertEqual(Scene.from_json(scene.to_json()).connect, scene.connect)
         data = scene.to_json()
         del data["connect"]
-        self.assertEqual(Scene.from_json(data).connect, {})
+        self.assertIsNone(Scene.from_json(data).connect)         # an older scene leaves Connections as they are
 
     def test_orbital_tells_the_board_when_two_objects_collide(self):
         from biome.instruments.orbital import Body
