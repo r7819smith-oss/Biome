@@ -1,5 +1,29 @@
 # TESTING
 
+## 0.11.3a1: Living Ecosystems Stage C1, Struck (not tested on the mini)
+Branch claude/project-thread-9j02et. Deploy, each command on its own line, from ~/Biome on the MacBook:
+
+    cd ~/Biome
+
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-9j02et
+
+    deploy/macmini/macmini.sh stop --force
+
+    deploy/macmini/macmini.sh start
+
+Pass: the release name ends 0.11.3a1. [ ]
+Start ORBITAL and RESONANCE together (one in front, one in the background), several objects in ORBITAL so they meet now and then.
+1. System page: Connections is On and "Struck: ORBITAL strikes RESONANCE" is at 0. With Strength 0, RESONANCE should stay silent unless you play it. [ ]
+2. Raise Struck slowly to about half. When ORBITAL objects collide, RESONANCE should ring softly. Does it feel like the orbits are playing the sculpture, and gentle rather than busy? [ ]
+3. Look at where it strikes: a collision on the left of the orbit space should strike the left of the sculpture. Does that sound and feel connected? [ ]
+4. Raise Struck to full: stronger, but never harsh, and never more than a couple of strikes a second even with many collisions. [ ]
+5. Turn Connections Off: the strikes stop at once. On again: they return. Struck back to 0: off. [ ]
+6. Mute RESONANCE in the mixer: no strikes (and no extra load). [ ]
+7. Play RESONANCE by hand while Struck is on: your own strikes should be unchanged, and a Rhythm loop should not record the caused strikes. [ ]
+8. Save a scene with Struck at half, set it to 0, recall the scene: Strength comes back. Recall an older scene: Struck is 0. [ ]
+9. DSP with both playing and Struck full: look at diagnostics. Anything over about 55% pauses it. [ ]
+10. Climate still works (Energy up makes ORBITAL collide more, so Struck rings more). [ ]
+
 ## 0.11.2a1: Living Ecosystems Stage B (not tested on the mini)
 Branch claude/project-thread-9j02et. Deploy, each command on its own line, from ~/Biome on the MacBook:
 

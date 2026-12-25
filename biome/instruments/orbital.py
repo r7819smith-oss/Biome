@@ -705,6 +705,9 @@ class Orbital(Instrument):
                     self._collided[key] = now
                     self._events.append((a.slot, "collision"))
                     self._events.append((b.slot, "collision"))
+                    board = getattr(self.host, "signals", None)      # 0.11.3a1: tell the ecosystem (Stage C)
+                    if board is not None:
+                        board.emit("collision", "orbital", x=(a.x + b.x) / 2, y=(a.y + b.y) / 2, power=closing)
                     if int(self.params.value("orbital.touch")) == 2:
                         self._split(a, b, closing)     # OR-I2 Split
 

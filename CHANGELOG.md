@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.11.3a1: Living Ecosystems Stage C1: signals board and the first relationship, Struck (not tested on the mini)
+Roy approved Stages A and B (PR 42 merged, main = 0.11.2a1) and said "do the first idea first". Branch claude/project-thread-9j02et, restarted from main.
+- New `biome/core/signals.py`: a short board where instruments post events, and a `Relationships` runner in the session tick. Every relationship obeys the same rules: Strength 0 is off (default), a master switch, a token-bucket rate limit, events older than 1.5 s dropped, at most two hops, nothing while DSP is over 55%, and nothing while either instrument is not playing or is muted.
+- **Struck (ORBITAL to RESONANCE):** an ORBITAL collision (the same one that sounds) strikes RESONANCE where it happened: the two spaces are both 8 x 8 pads, so the collision's pad picks the object and the place on it. Force is at most half of a full strike times Strength, and a harder collision strikes a little harder. At most about two a second (a burst of three). The strike is a caused one: it is not recorded into a Rhythm loop and does not change the selected object, and it sets no sympathetic coupling going.
+- Settings `connect.master` (Connections On/Off, default On) and `connect.struck` (Strength, default 0 = off): on the System page and the Climate tab of the iPad page. Scenes store them (`connect`); an older scene switches Struck off.
+- Not built yet (one build each, after Roy's test): Shelter/Crowding (MYCELIUM to ORBITAL) and Remembering (RESONANCE to SEDIMENT).
+- Tests: 1390 pass (tests/test_signals.py new). Audio and feel not tested.
+
 ## 0.11.2a1: Living Ecosystems Stage B: all five instruments, Launchpad Climate page, Launch Control, scenes (not tested on the mini)
 Roy tested Stage A ("they seem to work") and said go for Stage B on 2026-12-25. Same branch, builds 0.11.1a1 (responses, scenes) and 0.11.2a1 (controllers, visuals).
 - **RESONANCE, SEDIMENT, PRISM respond.** RESONANCE: global Energy, Ring (longer with Stability and Mass), Rain density, Development, Displacement and Random (only while you have them switched on), Energy movement. SEDIMENT: layer Scatter, Erosion (only if you use it), Loop drift, Loop speed, Fossil level, Morph time. PRISM: Lens amount, Freeze time, Blend time (only ever slower, never faster than your own), band amounts. Left out on purpose: RESONANCE Coupling, Rain and Evolve (they are switched by Rhythm mode or off by default), SEDIMENT Memory in (it is a level, not a capture rate), PRISM Speed (it changes pitch).

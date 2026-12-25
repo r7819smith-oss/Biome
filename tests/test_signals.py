@@ -1,0 +1,138 @@
+"""Living Ecosystems Stage C1 (0.11.3a1): the signals board and the Struck relationship."""
+
+import unittest
+
+from biome.core.parameters import build_parameters
+from biome.core.session import PlaySession, load_mapping
+from biome.core.signals import BUSY_DSP, EVENT_LIFE_S, Bucket, Relationships, Signals, Struck
+from biome.hal.controllers import load_profiles
+from biome.hal.midi import MidiManager
+from biome.instruments.orbital import Orbital
+from biome.instruments.resonance import Resonance
+from legacy_lcxl import set_knob_layers
+from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
+from test_session import FakeEngine
+
+
+class Parts(unittest.TestCase):
+    def test_bucket_allows_a_burst_then_the_rate(self):
+        b = Bucket(2.0, 3.0)
+        self.assertEqual([b.allow(0.0) for _ in range(5)], [True, True, True, False, False])
+        self.assertTrue(b.allow(0.6))
+        self.assertFalse(b.allow(0.6))
+
+    def test_old_events_are_never_acted_on(self):
+        t = [0.0]
+        board = Signals(lambda: t[0])
+        board.emit("collision", "orbital")
+        t[0] = EVENT_LIFE_S + 0.1
+        self.assertEqual(board.take(t[0]), [])
+
+    def test_the_board_is_short(self):
+        board = Signals(lambda: 0.0)
+        for _ in range(500):
+            board.emit("collision", "orbital")
+        self.assertLessEqual(len(board.take(0.0)), 32)
+
+
+class Live(unittest.TestCase):
+    def setUp(self):
+        set_knob_layers(False)
+        midi = MidiManager(backend=FakeBackend(ROY_INPUTS, ROY_OUTPUTS), profiles=load_profiles())
+        midi.poll(force=True)
+        self.now = 100.0
+        self.engine = FakeEngine()
+        self.s = PlaySession(self.engine, midi, build_parameters(Orbital, -18.0), load_mapping("orbital"),
+                             Orbital, clock=lambda: self.now, choices=[Orbital, Resonance])
+        self.s.select("resonance", keep=True)
+        self.res = self.s.player("resonance")
+        self.struck = []
+        self.res.strike = lambda *a, **k: self.struck.append((a, k)) or True
+        self.assertIsNotNone(self.res)
+
+    def tick(self, seconds=0.1):
+        end = self.now + seconds
+        while self.now < end:
+            self.now += 0.05
+            self.s.tick()
+
+    def collide(self, n=1, x=2.2, y=5.1, power=1.5):
+        for _ in range(n):
+            self.s.signals.emit("collision", "orbital", x=x, y=y, power=power)
+
+    def test_a_real_strike_is_made(self):
+        del self.res.strike                           # the real thing
+        self.s.params["connect.struck"].set(1.0)
+        before = self.res.coupled_played
+        self.collide()
+        self.tick()
+        self.assertEqual(self.res.coupled_played, before + 1)
+        self.assertEqual(self.res.strikes_played, 0)  # not counted as a hand's strike
+
+    def test_off_by_default(self):
+        self.collide()
+        self.tick()
+        self.assertEqual(self.struck, [])
+
+    def test_a_collision_strikes_the_object_under_it(self):
+        from biome.instruments.resonance import object_of_pad, place_of_pad
+        self.s.params["connect.struck"].set(0.8)
+        self.collide()
+        self.tick()
+        self.assertEqual(len(self.struck), 1)
+        (obj, place, velocity), kw = self.struck[0]
+        self.assertEqual(obj, object_of_pad(2, 5))
+        self.assertEqual(place, place_of_pad(2, 5))
+        self.assertLessEqual(velocity, Struck.CAP * 0.8 + 1e-9)
+        self.assertGreater(velocity, 0.1)
+        self.assertEqual(kw["hops"], 1)             # a caused strike: not recorded, not selected, not a hand's
+
+    def test_rate_is_limited(self):
+        self.s.params["connect.struck"].set(1.0)
+        self.collide(40)
+        self.tick(0.2)
+        self.assertLessEqual(len(self.struck), 3)
+
+    def test_master_off_and_busy_and_mute_each_stop_it(self):
+        self.s.params["connect.struck"].set(1.0)
+        self.s.params["connect.master"].set(0)
+        self.collide(); self.tick()
+        self.assertEqual(self.struck, [])
+        self.s.params["connect.master"].set(1)
+        self.engine.dsp_avg = BUSY_DSP + 1
+        self.collide(); self.tick()
+        self.assertEqual(self.struck, [])
+        self.engine.dsp_avg = 10.0
+        self.s.mix_of("resonance")["mute"] = True
+        self.collide(); self.tick()
+        self.assertEqual(self.struck, [])
+        self.s.mix_of("resonance")["mute"] = False
+        self.collide(); self.tick()
+        self.assertEqual(len(self.struck), 1)
+
+    def test_a_scene_keeps_the_strengths_and_an_old_one_switches_them_off(self):
+        from biome.core.scenes import Scene, capture
+        self.s.params["connect.struck"].set(0.6)
+        scene = capture(self.s, "Playful")
+        self.assertEqual(scene.connect["struck"], 0.6)
+        self.assertEqual(Scene.from_json(scene.to_json()).connect, scene.connect)
+        data = scene.to_json()
+        del data["connect"]
+        self.assertEqual(Scene.from_json(data).connect, {})
+
+    def test_orbital_tells_the_board_when_two_objects_collide(self):
+        from biome.instruments.orbital import Body
+        orb = self.s.player("orbital")
+        orb.bodies.clear()
+        orb.bodies[0] = Body(0, 2.0, 5.0, 1.0, 0.0, self.now)
+        orb.bodies[1] = Body(1, 2.3, 5.0, -1.0, 0.0, self.now)
+        self.s.signals.events.clear()
+        orb._collisions()
+        got = [e for e in self.s.signals.events if e.kind == "collision"]
+        self.assertEqual(len(got), 1)
+        self.assertAlmostEqual(got[0].data["x"], 2.15, places=1)
+        self.assertGreater(got[0].data["power"], 1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

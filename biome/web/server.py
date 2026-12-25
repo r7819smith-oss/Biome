@@ -42,7 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .. import __version__
-from ..core.parameters import CLIMATE_IDS, EFFECT_IDS
+from ..core.parameters import CLIMATE_IDS, CONNECT_IDS, EFFECT_IDS
 
 PAGE = Path(__file__).with_name("page.html")
 DEFAULT_PORT = 8765
@@ -311,7 +311,7 @@ class WebRemote:
             groups.insert(0, ["Main", None, ["master.volume"]])
         else:
             groups = [["Controls", None, [p["id"] for p in params]]]
-        climate = [pid for pid in CLIMATE_IDS if pid in known]
+        climate = [pid for pid in CLIMATE_IDS + CONNECT_IDS if pid in known]
         if climate:                                         # 0.11.0a1: the four climate dials, one tab
             groups.append(["Climate", None, climate])
         visual = {k: _plain(snap.visual[k]) for k in VISUAL_KEYS if k in snap.visual}
