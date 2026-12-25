@@ -40,6 +40,7 @@ def run(config: dict, device: str | None = None, fullscreen: bool | None = None)
                                  busy=str(config.get("visuals", {}).get("busy", "normal")),
                                  intensity=str(config.get("visuals", {}).get("intensity", "normal")),
                                  threads=str(config.get("visuals", {}).get("threads", "on")),
+                                 before=str(config.get("visuals", {}).get("before", "")),
                                  save=lambda key, value: control.command("save_settings", {"visuals": {key: value}}))
     remote = WebRemote.from_config(control, config, visuals=visuals)      # phone and iPad page (WEB-A)
     updater = Updater(config, user_settings_path(detect_platform()),     # UPD-A

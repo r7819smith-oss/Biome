@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.10.88a1 one-tap Gig preset for the visuals (Roy's visualiser item 3; WAITING FOR ROY'S TEST, TESTING.md "0.10.88a1").** Main = 0.10.87a1 (PR 38 merged). Next, after his OK: projector brightness.
+
 **0.10.87a1 quieter instruments draw a smaller, fainter picture (Roy's visualiser item 2; WAITING FOR ROY'S TEST, TESTING.md "0.10.87a1").** Main = 0.10.86a1 (PR 37 merged). Mixer level sets each instrument's strength in the Tide (muted fades out); off in Light. Next, after his OK: Gig preset, projector brightness.
 
 **0.10.86a1 gives the MYCELIUM Delay mist the same smooth wave counting (Roy 2026-12-24; WAITING FOR ROY'S TEST, TESTING.md "0.10.86a1").** Main = 0.10.85a1 (PR 36 merged: SEDIMENT Reverb, Delay comets, smooth Delay time). Next, after his OK: background-instrument detail, Gig preset, projector brightness.

@@ -28,6 +28,9 @@ COOLDOWN_S = 5.0
 LOOKS = ("light", "tide", "characters")   # 0.10.65a1: Light is the cheap Tide, the default
 BUSY_LEVELS = ("low", "normal", "high")
 INTENSITY_LEVELS = ("soft", "normal", "strong")
+# 0.10.88a1 (Roy): the one-tap Gig preset: look, busyness, intensity, squiggles. Tide for the full picture, Normal busyness
+# (the heavy runs were clean there), Strong for a projector, squiggles on. Change here to change the preset.
+GIG = ("tide", "normal", "strong", "on")
 STATUS_CACHE_S = 1.5
 
 
@@ -53,7 +56,8 @@ class VisualiserLauncher:
     def __init__(self, dsp=lambda: 0.0, log_path: Path | None = None, log=print,
                  clock=time.monotonic, spawn=subprocess.Popen, pidfile: Path = PIDFILE,
                  code_dir: Path | None = None, look: str = "light", save=None,
-                 busy: str = "normal", intensity: str = "normal", threads: str = "on"):
+                 busy: str = "normal", intensity: str = "normal", threads: str = "on",
+                 before: str = ""):
         self.dsp = dsp                      # returns BIOME's average DSP percent
         self.log_path = log_path
         self.log = log
@@ -66,6 +70,7 @@ class VisualiserLauncher:
         self.intensity = intensity if intensity in INTENSITY_LEVELS else "normal"   # how bright: soft, normal or strong
         self.threads = threads if threads in ("on", "off") else "on"   # 0.10.71a1 (Roy): the squiggles on or off
         self.save = save                    # save(key, value): remembers a choice in the settings
+        self.before = tuple(before.split("|")) if before.count("|") == 3 else ()   # settings from before the Gig preset
         self._proc = None
         self._last_start = -1e9
         self._lock = threading.Lock()
@@ -177,6 +182,32 @@ class VisualiserLauncher:
 
     def toggle_threads(self) -> str:
         return self.set_threads("off" if self.threads == "on" else "on")
+
+    def settings(self) -> tuple:
+        return (self.look, self.busy, self.intensity, self.threads)
+
+    @property
+    def gig(self) -> bool:
+        """True while the visuals are set exactly as the Gig preset."""
+        return self.settings() == GIG
+
+    def toggle_gig(self) -> str:
+        """One tap: the Gig settings, remembering what was set; another tap puts it back (0.10.88a1)."""
+        if self.gig:
+            back = self.before if len(self.before) == 4 and self.before != GIG else ("light", "normal", "normal", "on")
+            look, busy, intensity, threads = back
+            self.set_look(look)
+            self.set_busy(busy)
+            self.set_intensity(intensity)
+            self.set_threads(threads)
+            return self._say("Gig preset off: your visuals settings are back.")
+        self.before = self.settings()
+        self._remember("before", "|".join(self.before))
+        self.set_look(GIG[0])
+        self.set_busy(GIG[1])
+        self.set_intensity(GIG[2])
+        self.set_threads(GIG[3])
+        return self._say("Gig preset on: Tide, normal busy, strong, squiggles on.")
 
     def step_busy(self) -> str:
         return self.set_busy(BUSY_LEVELS[(BUSY_LEVELS.index(self.busy) + 1) % 3])

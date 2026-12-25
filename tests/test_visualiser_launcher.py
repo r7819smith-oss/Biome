@@ -54,6 +54,38 @@ class Launcher(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_gig_preset_sets_four_things_and_undoes(self):
+        from biome.visualiser.launcher import GIG
+        saved = {}
+        self.l.save = lambda k, v: saved.__setitem__(k, v)
+        self.l.set_look("characters")
+        self.l.set_busy("low")
+        self.l.set_intensity("soft")
+        self.l.set_threads("off")
+        self.assertFalse(self.l.gig)
+        self.l.toggle_gig()
+        self.assertTrue(self.l.gig)
+        self.assertEqual(self.l.settings(), GIG)
+        self.assertEqual((saved["look"], saved["busy"], saved["intensity"], saved["threads"]), GIG)
+        self.assertEqual(saved["before"], "characters|low|soft|off")
+        self.l.toggle_gig()                                   # tap again: back to what it was
+        self.assertEqual(self.l.settings(), ("characters", "low", "soft", "off"))
+        self.assertFalse(self.l.gig)
+
+    def test_gig_undo_after_restart_uses_the_remembered_settings(self):
+        l2 = VisualiserLauncher(dsp=lambda: 10.0, log_path=Path(self.tmp.name) / "v.log", log=lambda t: None,
+                                look="tide", busy="normal", intensity="strong", threads="on",
+                                before="light|high|soft|off")
+        self.assertTrue(l2.gig)
+        l2.toggle_gig()
+        self.assertEqual(l2.settings(), ("light", "high", "soft", "off"))
+
+    def test_gig_undo_without_a_memory_goes_to_the_defaults(self):
+        self.l.toggle_gig()
+        self.l.before = ()
+        self.l.toggle_gig()
+        self.assertEqual(self.l.settings(), ("light", "normal", "normal", "on"))
+
     def test_starts_once_with_auto_and_does_not_wait(self):
         self.assertEqual(self.l.status(), "off")
         self.l.start()
@@ -138,6 +170,7 @@ class OnTheSystemPage(unittest.TestCase):
             busy = "normal"
             intensity = "normal"
             threads = "on"
+            gig = False
 
             def status(self):
                 return "on" if self.on else "off"
@@ -176,6 +209,7 @@ class OnThePage(unittest.TestCase):
             busy = "normal"
             intensity = "normal"
             threads = "on"
+            gig = False
 
             def __init__(self):
                 self.calls = []
@@ -188,13 +222,19 @@ class OnThePage(unittest.TestCase):
 
             def stop(self):
                 self.calls.append("stop")
+
+            def toggle_gig(self):
+                self.calls.append("gig")
         fake = Fake()
         r = WebRemote(self.c, port=0, code="246810", log=lambda t: None, visuals=fake)
         self.assertEqual(r.state()["visuals"], "off")
         self.assertTrue(r.command("visuals_start", []))
         self.assertTrue(r.command("visuals_stop", []))
         self.assertFalse(r.command("visuals_start", ["x"]))
-        self.assertEqual(fake.calls, ["start", "stop"])
+        self.assertTrue(r.command("visuals_gig", []))
+        self.assertFalse(r.command("visuals_gig", ["x"]))
+        self.assertIs(r.state()["visuals_gig"], False)
+        self.assertEqual(fake.calls, ["start", "stop", "gig"])
         bare = WebRemote(self.c, port=0, code="246810", log=lambda t: None)
         self.assertEqual(bare.state()["visuals"], "unavailable")
         self.assertFalse(bare.command("visuals_start", []))
