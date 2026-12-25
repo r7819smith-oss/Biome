@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**Manual rebuilt for 0.10.89a1 (Roy 2026-12-25: "start rebuilding the manual"; docs only; WAITING FOR ROY'S REVIEW).** Branch claude/manual-0-10-89 (includes the open PR 6 manual). PDF: /mnt/project-files/manual/BIOME-Manual-0.10.89.pdf. SEDIMENT stage 2 was already on main (SD-L2, PR 14), so nothing was built for it.
+**Manual rebuilt for 0.10.89a1 (Roy 2026-12-25: "start rebuilding the manual"; docs only; WAITING FOR ROY'S REVIEW).** Branch claude/project-thread-c84ts1 (includes the open PR 6 manual). PDF: /mnt/project-files/manual/BIOME-Manual-0.10.89.pdf. SEDIMENT stage 2 was already on main (SD-L2, PR 14), so nothing was built for it.
 
 **0.10.89a1 projector Brightness setting (Roy's last visualiser item; WAITING FOR ROY'S TEST, TESTING.md "0.10.89a1").** Main = 0.10.88a1 (PR 39 merged). After this the visualiser list is finished (downbeat lock skipped by Roy's choice).
 
