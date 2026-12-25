@@ -86,6 +86,7 @@ class Model:
         mix = state.get("mix_visual")
         self.tide.set_tempo(state.get("tempo"))
         self.tide.set_fx(state.get("fx"))
+        self.tide.set_climate(state.get("climate"))
         self.tide.threads_on = (self.local_threads or str(state.get("visuals_threads") or "on")) != "off"
         dsp = state.get("dsp")
         self.tide.set_dsp(dsp[0] if isinstance(dsp, (list, tuple)) and dsp else None)

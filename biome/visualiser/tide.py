@@ -92,6 +92,9 @@ class Tide:
         self.rnd = random.Random(seed)
         self.cap = BUSY_COUNTS["normal"]        # how many threads the busyness setting allows
         self.count = self.cap
+        self.climate_want = [0.0, 0.0]       # 0.11.2a1: Energy and Rate of change from BIOME (-1..1)
+        self.climate_energy = 0.0            # eased, slowly, so a turn of the dial never makes the picture jump
+        self.climate_rate = 0.0
         self.gain = INTENSITY_GAIN["normal"]                     # the intensity setting: a brightness factor
         self.threads = [Thread(self.rnd) for _ in range(MAX_THREADS)]
         self.myc = Mycelium()
@@ -192,11 +195,21 @@ class Tide:
         self.echo_time = approach(self.echo_time, w["time"], dt, 1.0)
         self.echo_phase += dt / min(2.0, max(0.5, 0.05 * 40.0 ** self.echo_time))
         self.bpm = approach(self.bpm, self.want_bpm, dt, 1.5)                  # Tempo changes glide
-        self.flow_t += dt * self.bpm / 90.0                                    # the currents' clock follows Tempo
+        self.climate_energy = approach(self.climate_energy, self.climate_want[0], dt, 12.0)
+        self.climate_rate = approach(self.climate_rate, self.climate_want[1], dt, 12.0)
+        self.flow_t += dt * self.bpm / 90.0 * (1.0 + 0.3 * self.climate_rate)                                    # the currents' clock follows Tempo
         self.beat = (self.beat + dt * self.bpm / 60.0) % 1.0                  # one beat = one full phase
         self.beats += dt * self.bpm / 60.0                                     # beats since start (never wraps)
 
     DSP_SHED_ON, DSP_SHED_OFF, DSP_SHED_THREADS = 45.0, 38.0, 250
+
+    def set_climate(self, dials) -> None:
+        """0.11.2a1: Energy brightens the picture a little and Rate quickens its currents a little (never by more than a
+        fifth and a third); Density and Stability are left to the sound."""
+        try:
+            self.climate_want = [clamp(float(dials[0]), -1.0, 1.0), clamp(float(dials[3]), -1.0, 1.0)]
+        except (TypeError, ValueError, IndexError, KeyError):
+            self.climate_want = [0.0, 0.0]
 
     def set_dsp(self, avg) -> None:
         """BIOME's average DSP load (%). Above 45% the picture sheds to 250 threads and a lower frame rate (back

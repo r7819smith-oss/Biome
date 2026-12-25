@@ -27,6 +27,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .climate import GLIDE_S as GLIDE_S_MIN
 from .parameters import SHARED_PARAMETER_IDS
 from .session import PLAYERS_MAX_DSP
 
@@ -60,6 +61,7 @@ class Scene:
     # mixer state {id: {"db", "mute", "solo"}}. Settings only: an extra's living state is not kept.
     extras: list = field(default_factory=list)
     mix: dict = field(default_factory=dict)
+    climate: dict = field(default_factory=dict)  # 0.11.1a1: the four climate dials ({"energy": 0.3, ...}); an old scene has none (neutral)
     music: dict = field(default_factory=dict)   # 0.10.6a4: the global Tempo, Key and Scale ({"tempo": 90, ...}); empty in old scenes
 
     def to_json(self) -> dict:
@@ -68,7 +70,8 @@ class Scene:
                 "bed_values": self.bed_values, "bed_samples": self.bed_samples,
                 "bed_level": self.bed_level, "saved": self.saved,
                 "keep_alive": self.keep_alive, "front_state": self.front_state,
-                "bed_state": self.bed_state, "extras": self.extras, "mix": self.mix, "music": self.music}
+                "bed_state": self.bed_state, "extras": self.extras, "mix": self.mix, "music": self.music,
+                "climate": self.climate}
 
     @staticmethod
     def from_json(data) -> "Scene | None":
@@ -99,7 +102,9 @@ class Scene:
                      front_state=data["front_state"] if isinstance(data.get("front_state"), dict) else {},
                      bed_state=data["bed_state"] if isinstance(data.get("bed_state"), dict) else {},
                      extras=_clean_extras(data.get("extras")), mix=_clean_mix(data.get("mix")),
-                     music=numbers(data.get("music")))
+                     music=numbers(data.get("music")),
+                     climate={k: max(-1.0, min(1.0, v)) for k, v in numbers(data.get("climate")).items()
+                              if k in ("energy", "density", "stability", "rate")})
 
 
 def _clean_extras(raw) -> list:
@@ -259,6 +264,8 @@ def capture(session, name: str) -> Scene:
                              "db": float(session.mix_of(type(inst).id)["db"])})
     scene.music = {k: float(session.params.value(f"music.{k}")) for k in ("tempo", "key", "scale")
                    if f"music.{k}" in session.params}
+    scene.climate = {k: float(session.params[f"climate.{k}"].value) for k in ("energy", "density", "stability", "rate")
+                     if f"climate.{k}" in session.params}
     for inst in session.players():
         m = session.mix_of(type(inst).id)
         scene.mix[type(inst).id] = {"db": float(m["db"]), "mute": bool(m["mute"]), "solo": bool(m["solo"])}
@@ -446,6 +453,10 @@ class ScenePlayer:
                 s.params[f"music.{kind}"].set(value)
         if scene.music:
             s.music_changed()
+        for kind in ("energy", "density", "stability", "rate"):     # 0.11.1a1: the scene's climate; an old one eases to neutral
+            if f"climate.{kind}" in s.params:
+                s.params[f"climate.{kind}"].set(float(scene.climate.get(kind, 0.0)))
+        s.climate.glide_s = max(GLIDE_S_MIN, self.fade)          # the dials follow over the Swap fade
         s._scene_roles = True
         kept_ids = {type(o).id for o, _ in self.kept_extras}
         self.pending_extras = [x for x in scene.extras if x["id"] not in kept_ids]

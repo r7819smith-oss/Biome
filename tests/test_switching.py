@@ -138,7 +138,7 @@ class SwitchingTests(unittest.TestCase):
         row = [leds[(x, 7)] for x in range(8)]
         self.assertEqual(row[0], (47, 79, 75), "current instrument brightest, own colour")
         self.assertNotEqual(row[1], (0, 0, 0))
-        self.assertEqual(row[6:], [(0, 0, 0)] * 2)
+        self.assertEqual(row[6:], [(0, 55, 50), (0, 0, 0)], "after the instruments: the Climate pad (0.11.2a1), then dark")
         self.assertEqual(leds[(7, 0)], (0, 0, 0), "the top row is dark")
         driver = self.midi.driver(LPP)
         self.assertEqual(self.s.desired_leds(LPP)[driver.led_index("top_8")], (100, 110, 100))
@@ -167,8 +167,9 @@ class SwitchingTests(unittest.TestCase):
         self.button("top_1")                             # ◄ at the left end: stays
         self.assertEqual(self.s.nav.cursor, 0)
         for _ in range(9):
-            self.button("top_2")                         # ► stops at the last instrument
-        self.assertEqual(self.s.nav.cursor, len(self.s.choices) - 1)
+            self.button("top_2")                         # ► stops at the Climate pad after the last instrument (0.11.2a1)
+        self.assertEqual(self.s.nav.cursor, len(self.s.choices))
+        self.button("top_1")
         self.button("top_1")
         self.button("top_1")
         self.button("top_1")                             # back to SEDIMENT (2)

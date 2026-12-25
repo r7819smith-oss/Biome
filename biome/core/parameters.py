@@ -86,9 +86,14 @@ class Parameter:
         return f"{self.name} {self.value_text()}"
 
 
+NOTIFY_STEP = 0.02       # 0.11.0a1: an instrument hears of a climate lean only when it has moved this much
+
+
 class ParameterRegistry:
     def __init__(self, parameters=()):
         self._params: dict[str, Parameter] = {}
+        self.lean: dict[str, float] = {}       # 0.11.0a1: climate leans (normalised), see set_lean
+        self._told: dict[str, float] = {}
         for p in parameters:
             self.add(p)
         for own, shared in FOLLOWED_IDS.items():        # 0.10.6a4: the instrument's own is the global one
@@ -110,7 +115,34 @@ class ParameterRegistry:
         return list(self._params)
 
     def value(self, pid: str) -> float:
-        return self._params[pid].value
+        """The setting as the instrument should use it: the player's own value plus the climate's
+        small lean (0.11.0a1), kept inside the setting's own range. Screens, presets and scenes
+        read `Parameter.value` and so always see the player's own setting."""
+        p = self._params[pid]
+        lean = self.lean.get(pid)
+        if not lean:
+            return p.value
+        return p.from_normalized(p.normalized() + lean) if not p.step else \
+            p._clean(p.from_normalized(p.normalized() + lean))
+
+    def set_lean(self, lean: dict, when_on=(), up_only=()) -> list:
+        """Replace the climate's leans ({id: change in normalised position}). Returns the ids whose lean
+        moved by at least NOTIFY_STEP since the instrument was last told (so it is told at most a few times
+        a second, only about what really changed). `when_on`: settings leaned only while the player's own
+        value is above its minimum (a feature the player has switched on is shaped, never switched on).
+        `up_only`: settings that may only be leaned upwards (never faster than the player's own)."""
+        lean = {pid: v for pid, v in lean.items() if pid in self._params
+                and not (pid in when_on and self._params[pid].value <= self._params[pid].minimum)
+                and not (pid in up_only and v < 0)}
+        self.lean = {pid: v for pid, v in lean.items() if abs(v) > 1e-4}
+        told = []
+        for pid in set(self.lean) | set(self._told):
+            now, then = self.lean.get(pid, 0.0), self._told.get(pid, 0.0)
+            if abs(now - then) >= NOTIFY_STEP:
+                told.append(pid)
+                self._told[pid] = now
+        self._told = {pid: v for pid, v in self._told.items() if abs(v) > 1e-4}
+        return told
 
 
 KEY_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -125,7 +157,9 @@ FOLLOWED_IDS = {f"{inst}.{kind}": f"music.{kind}"
                                     ("resonance", ("tempo", "key", "scale")), ("sediment", ("tempo",)),
                                     ("prism", ("tempo",)))
                 for kind in kinds}
-SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade") + MUSIC_IDS \
+#: 0.11.0a1 (Living Ecosystems, Stage A): the four climate dials, -1 to +1, centre = neutral (no effect).
+CLIMATE_IDS = ("climate.energy", "climate.density", "climate.stability", "climate.rate")
+SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade") + MUSIC_IDS + CLIMATE_IDS \
     + tuple(FOLLOWED_IDS)
 
 
@@ -143,7 +177,11 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
             Parameter("bed.fade", "Swap fade", 0.5, 20.0, 8.0, "lin", "s"),
             Parameter("music.tempo", "Tempo", 40.0, 200.0, 90.0, unit="bpm", step=1),
             Parameter("music.key", "Key", 0, 11, 9, step=1, labels=KEY_NAMES),
-            Parameter("music.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1, labels=SCALE_NAMES)]
+            Parameter("music.scale", "Scale", 0, len(SCALE_NAMES) - 1, 0, step=1, labels=SCALE_NAMES),
+            Parameter("climate.energy", "Energy", -1.0, 1.0, 0.0),
+            Parameter("climate.density", "Density", -1.0, 1.0, 0.0),
+            Parameter("climate.stability", "Stability", -1.0, 1.0, 0.0),
+            Parameter("climate.rate", "Rate of change", -1.0, 1.0, 0.0)]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets
