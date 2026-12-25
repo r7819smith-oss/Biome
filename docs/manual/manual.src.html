@@ -11,8 +11,8 @@
   <div class="cover-mark">BIOME</div>
   <div class="cover-sub">Player's manual and development log</div>
   <div class="cover-meta">
-    <p>Covers BIOME <b>0.8.1</b> (12 December 2026)</p>
-    <p>MYCELIUM 0.4.3 and SEDIMENT 0.5.0 approved · two instruments at once in testing</p>
+    <p>Covers BIOME <b>0.10.0</b> (14 December 2026), with 0.10.1 in testing</p>
+    <p>Five instruments, PRISM and the mixer approved · 0.10.1 fixes in testing</p>
   </div>
   <img class="cover-img" src="images/mycelium-field.png" alt="">
   <div class="cover-foot">Written from the repository's own documents (README, DESIGN_SPEC, ARCHITECTURE,
@@ -33,14 +33,16 @@
   <li>The sample library and the sample grid</li>
   <li>The System page</li>
   <li>The phone and iPad page</li>
-  <li>Two instruments at once: the background bed</li>
+  <li>The background bed (two instruments at once)</li>
   <li>MYCELIUM</li>
   <li>SEDIMENT</li>
   <li>ORBITAL</li>
   <li>RESONANCE</li>
+  <li>PRISM</li>
+  <li>Five instruments at once: the mixer</li>
   <li>Playing live: recording, scenes and the iPad</li>
   <li>The test voice</li>
-  <li>What comes next: PRISM and beyond</li>
+  <li>What comes next</li>
   <li>The Mac mini: deploy, updates and everyday commands</li>
   <li>Troubleshooting</li>
   <li>Development log</li>
@@ -69,7 +71,7 @@ picture.</p>
 <tr><td><b>SEDIMENT</b></td><td>A two-minute memory of what you play in, which you dig through, loop and erode</td><td>Live sampling and granular playback</td><td><span class="tag ok">approved</span> 0.5.0</td></tr>
 <tr><td><b>ORBITAL</b></td><td>Objects in orbit around a sun; their paths and near misses make the music</td><td>Physics-driven events</td><td><span class="tag ok">approved</span> 0.6.0</td></tr>
 <tr><td><b>RESONANCE</b></td><td>A virtual sculpture of resonating objects you strike, bow and couple</td><td>Physical modelling and resonators</td><td><span class="tag ok">approved</span> 0.8.0</td></tr>
-<tr><td><b>PRISM</b></td><td>A lens that splits sound BIOME is already making into bands and transforms them</td><td>Spectral processing</td><td><span class="tag test">being built</span> (separate branch, not in this version)</td></tr>
+<tr><td><b>PRISM</b></td><td>A lens that splits sound BIOME is already making into bands and transforms them</td><td>Spectral processing</td><td><span class="tag ok">approved</span> 0.9.0</td></tr>
 </table>
 
 <p>The guiding idea from the design specification: BIOME should feel like an instrument you explore, not
@@ -82,10 +84,19 @@ test; a Raspberry Pi 5 with a Pisound was an earlier plan and is kept only as hi
 
 <h2>What is new in this version</h2>
 <ul>
-<li><b>0.8.1, RESONANCE</b> <span class="tag ok">approved 0.8.0</span>: struck sculpture, bowing, coupling,
+<li><b>0.10.1, in testing</b> <span class="tag test">in testing</span>: not merged yet. An instrument selector on the
+iPad page, a diagnostics report you can read without a computer on hand, a sound-device watchdog with a
+Reopen audio button, PRISM that costs far less when its bands rest, RESONANCE starting in Rhythm mode, and two
+error fixes. Chapters 9, 10, 16 and 24.</li>
+<li><b>0.10.0, the mixer</b> <span class="tag ok">approved</span>: five instruments playing at once, mute, solo and level
+for each, a single input that plays on both sides, a computer-load budget, and scenes that remember the whole
+rig. Chapter 17.</li>
+<li><b>0.9.0, PRISM</b> <span class="tag ok">approved</span>: eight frequency bands you freeze, stretch, pitch, smear,
+pulse, scatter and feed back. Chapter 16.</li>
+<li><b>0.8.1, RESONANCE</b> <span class="tag ok">approved</span>: struck sculpture, bowing, coupling,
 Rhythm mode, live input; 0.8.1 adds Rain. Chapter 15.</li>
 <li><b>0.7.0, playing live</b> <span class="tag ok">approved</span>: record BIOME's output, eight scenes (that can
-bring organisms and objects back), and the iPad as a second player. Chapter 16.</li>
+bring organisms and objects back), and the iPad as a second player. Chapter 18.</li>
 <li><b>0.6.0, ORBITAL</b> <span class="tag ok">approved</span>: objects orbiting a sun. Chapter 14.</li>
 <li><b>Background bed</b> <span class="tag ok">approved</span>: one instrument keeps playing behind another.
 Chapter 11.</li>
@@ -164,7 +175,7 @@ or any other project.</p>
 
 <table class="data">
 <tr><th>Item</th><th>Role</th><th>Notes</th></tr>
-<tr><td>Mac mini (Late 2014, macOS Monterey 12.7.6, <code>mini.local</code>)</td><td>The instrument computer: every milestone is tested here</td><td>Code is deployed to it from the MacBook (chapter 19)</td></tr>
+<tr><td>Mac mini (Late 2014, macOS Monterey 12.7.6, <code>mini.local</code>)</td><td>The instrument computer: every milestone is tested here</td><td>Code is deployed to it from the MacBook (chapter 21)</td></tr>
 <tr><td>MacBook Pro 14" (M1 Pro)</td><td>Development, deploying to the mini</td><td>Can also run BIOME itself with <code>./run_mac.sh</code></td></tr>
 <tr><td>Behringer UMC22</td><td>Audio in and out</td><td>Set as the Mac's default input and output, both at 48 kHz</td></tr>
 <tr><td>Novation Launchpad Pro MK3</td><td>The main pad controller</td><td>Programmer mode, velocity and polyphonic pressure (set Aftertouch to polyphonic on the device's Setup page)</td></tr>
@@ -217,10 +228,11 @@ the one the Launchpad's arrows are on.</figcaption></figure>
 
 <h2>The Instruments page</h2>
 <figure><img src="images/instruments-bed.png" class="shot"><figcaption>The Instruments page with SEDIMENT in front
-and MYCELIUM playing in the background. ORBITAL and RESONANCE are playable; PRISM is still a placeholder in this version.</figcaption></figure>
-<p>Tap a tile to switch: the current instrument fades out within about a second, the next starts, and each
-instrument keeps its own settings. "Keep current playing" and "Stop background" are for the background bed
-(chapter 11).</p>
+and MYCELIUM playing in the background. All five instruments are playable.</figcaption></figure>
+<p>Since 0.10.0 a tap on a tile <b>starts or stops</b> that instrument, and up to five play at once; the one you
+started last is in front. Each tile has a level bar and M (mute), S (solo) and F (bring to front). The heading says
+how many are playing and how busy the computer is. The whole story is chapter 17. (The older "Keep current playing"
+and "Stop background" buttons belong to the two-instrument bed, chapter 11.)</p>
 </section>
 
 <!-- =============================================================== -->
@@ -377,7 +389,11 @@ cloud, so it shows "no sample rate" and no update buttons; on the mini these sho
 <tr><td>Screen updates</td><td>How often the screen redraws (15 or 30 a second); the sound is not affected</td></tr>
 <tr><td>Phone and iPad page</td><td>On/off, the address and your access code (chapter 10)</td></tr>
 <tr><td>Choose access code</td><td>Type 4 to 8 digits; it stays until you change it. Leave it empty for a new random code</td></tr>
-<tr><td>Check for update, Download, Restart into, Go back</td><td>Updates from GitHub, on the mini (chapter 19)</td></tr>
+<tr><td>Check for update, Download, Restart into, Go back</td><td>Updates from GitHub, on the mini (chapter 21)</td></tr>
+<tr><td>Input mode</td><td>How a single microphone or line is heard: stereo, input 1 on both sides, input 2 on both sides, both mixed, or <b>automatic</b> (the default: if only one input has a signal it plays on both sides). Chapter 17</td></tr>
+<tr><td>Sample-rate warning</td><td>A "WARNING:" line appears under the version if the input and output run at different rates, or not at 48 kHz. Nothing is changed for you: set both to 48 kHz in Audio MIDI Setup</td></tr>
+<tr><td>Reopen audio <span class="tag test">in testing</span></td><td>Closes and reopens the sound on the same devices in one tap (0.10.1). BIOME also checks every 2 seconds that its sound devices are still there: if one goes missing the top bar says "Audio: device missing" and reopens by itself when it returns</td></tr>
+<tr><td>Problems seen <span class="tag test">in testing</span></td><td>The most frequent internal errors with a count, DSP peaks over 100%, the latest error and where it happened, and the path of the diagnostics report (chapter 24)</td></tr>
 <tr><td>Diagnostics (right side)</td><td>Version, audio state and sample rate, audio load, late messages, slowest control pass, memory, controllers, the sample library summary and recent messages</td></tr>
 </table>
 <p>Input gain and dry monitoring are on the screen only, never on the phone page, because of the feedback risk.</p>
@@ -400,11 +416,18 @@ Main tab for the volume), <b>Presets</b> (recall, defaults, save, save as new) a
 as the sample grid: tap to hear, then "Use for …"). It only answers devices on your home network, and only after
 the code. It is off until you switch it on, and BIOME remembers the choice. SEDIMENT's picture is not drawn on
 the phone page yet.</p>
+<p><b>Choosing instruments from the page</b> <span class="tag test">in testing 0.10.1</span>: tap the instrument's
+name at the top of the page. The Instruments view opens with a tile for every instrument; tap one to start it (it comes
+to the front) or tap again to stop it, as on the Mac's Instruments page, and below the tiles are the mixer rows (level, M,
+S, F, x). The computer refuses a start above its load limit and says so in the message line. Before 0.10.1 the page
+could not switch instruments.</p>
+<figure><img src="images/ipad-instruments.png" class="shot"><figcaption>The iPad's Instruments view (a cloud screenshot of 0.10.1a5, not yet seen on a real iPad).</figcaption></figure>
 </section>
 
 <!-- =============================================================== -->
 <section>
 <h1><span class="n">11</span>Two instruments at once: the background bed <span class="tag ok">approved</span></h1>
+<p class="note">Since 0.10.0 you can have up to five instruments playing; this chapter is the two-instrument version, and the Shift + pad way still works. See chapter 17 for the full mixer.</p>
 <p class="note">Built as 0.6.0a1 on 5 December 2026 and since approved on the mini.
 Your idea: "set up a MYCELIUM seed bed and then move to SEDIMENT to add some sampled loops over what it
 develops."</p>
@@ -428,10 +451,10 @@ it to the front (the other fades out). With Shift held, the two change places.</
 background tile says "Playing in the background".</p>
 <h2>Good to know</h2>
 <ul>
-<li>One background instrument at a time.</li>
+<li>One background instrument at a time (extras beyond it are chapter 17).</li>
 <li>Mute and All notes off act on both.</li>
 <li>The delay and reverb follow the instrument in front.</li>
-<li>If the computer stays too busy (audio load over 85% for 5 seconds), the background fades out and a message
+<li>If the computer stays too busy (audio load over 80% for 5 seconds), the background fades out and a message
 says why. Please note what the mini's audio load shows with two instruments.</li>
 <li><b>SEDIMENT can record the background instrument</b> into its memory (0.6.0a2), so you can dig through what the background played.</li>
 <li>With a background instrument the top bar is wide at 800x480; it fits the mini's own window.</li>
@@ -679,7 +702,123 @@ instrument, chapter 11). The phone and iPad page draws the sculpture and plays i
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">16</span>Playing live: recording, scenes and the iPad <span class="tag ok">approved 0.7.0</span></h1>
+<h1><span class="n">16</span>PRISM <span class="tag ok">approved 0.9.0</span></h1>
+<figure><img src="images/prism-picture.png" class="shot"><figcaption>PRISM's picture: eight bars, the outline is what goes in and the filled bar what comes out (cloud render from 0.9.0a3).</figcaption></figure>
+<p>PRISM is a lens. It splits a sound into <b>eight frequency bands</b>, lowest at the bottom of the Launchpad and
+highest at the top. Each band can be turned down, muted, soloed, placed in the stereo picture and given one
+<b>operation</b> that changes what it does. All eight are put back together at the end. It was built in six steps
+(0.9.0a1 to 0.9.0) and you approved it on the mini on 13 December 2026, with 0.10.0 on the 14th.</p>
+
+<h2>What it splits</h2>
+<p>Three separate switches, in any mix:</p>
+<ul>
+<li><b>Sound</b>: a looped library sound (Pluck rain at first). Pick another on the Samples page: tap a sound, then Use for Source.</li>
+<li><b>Line in</b>: whatever comes into the audio input. It is <b>off at every start</b>, and use headphones: a microphone near the speakers can feed back. It is not on the phone page for the same reason.</li>
+<li><b>Instrument</b>: the other instruments that are playing. Since 0.10.0 PRISM <b>starts on Instrument</b> (Sound and Line in off). Start instruments behind it (chapter 17) and PRISM splits what they play. On the Controls page (and the iPad) the "Hear ..." ticks choose which of MYCELIUM, SEDIMENT, ORBITAL, RESONANCE and the test voice it hears (all ticked at first; it hears the sum of the ticked ones that are playing). <b>Blend</b> (default) lets you keep hearing those instruments as well; <b>Replace</b> mutes just the ticked ones, so you hear them only through the bands. For line in alone, switch Instrument off and Line in on.</li>
+</ul>
+
+<h2>The pads</h2>
+<p>Each row is a band and each column an operation. Press a pad and the operation stays on until you press Original in that row.</p>
+<table class="data">
+<tr><th>Column</th><th>Operation</th><th>What you hear</th></tr>
+<tr><td>1</td><td>Original</td><td>the band as it is</td></tr>
+<tr><td>2</td><td>Freeze</td><td>held still like a photograph; press again for a new picture</td></tr>
+<tr><td>3</td><td>Stretch</td><td>slowed into a long smear, same pitch</td></tr>
+<tr><td>4</td><td>Pitch</td><td>moved up, or down while you hold Shift (top-left on the Pro MK3)</td></tr>
+<tr><td>5</td><td>Smear</td><td>the band's colours blurred together</td></tr>
+<tr><td>6</td><td>Pulse</td><td>chopped in time with Tempo</td></tr>
+<tr><td>7</td><td>Scatter</td><td>tiny grains from the last two seconds, each a little different in pitch</td></tr>
+<tr><td>8</td><td>Regenerate</td><td>fed back on itself into a growing echo</td></tr>
+</table>
+<p><b>How much:</b> how hard you press. With <b>Keep amount</b> on (the default) the pad keeps the hardest press you
+gave it; with it off the amount follows the pressure live. You can always change it afterwards with the band's top
+knob. <b>Tap Original</b> to undo an operation; <b>hold Original</b> for about a third of a second to solo that band while held.</p>
+<ul>
+<li><b>Mute:</b> the row of pads under the grid, or Launch Control upper buttons 1 to 8.</li>
+<li><b>Solo that stays:</b> hold Solo (Pro MK3 left_4) and press a row pad; again to release. Several bands can be soloed.</li>
+<li><b>Clear</b> (Pro MK3 left_3, Launch Control lower 3): every band back to Original, unmuted, centred, no solo.</li>
+</ul>
+
+<h2>Launch Control XL 3</h2>
+<ul>
+<li><b>Faders 1 to 8:</b> band levels. 80% is unchanged, the top is +12 dB, the bottom silent.</li>
+<li><b>Top knobs:</b> how much of the band's operation (for Pitch, the middle is no change).</li>
+<li><b>Middle knobs:</b> Movement: Pulse speed (1 to 8 a beat), how far Scatter's grains stray in pitch, Regenerate's delay time.</li>
+<li><b>Bottom knobs:</b> each band's stereo position.</li>
+<li><b>Lower buttons:</b> 1 Sound, 2 Line in, 3 Clear, 4 Keep amount, 5 Instrument, 6 Blend or Replace.</li>
+<li><b>Shift layer</b> (hold, or tap once to latch): top knobs 1 Source level, 2 Output level, 3 Band shift (moves every crossover from an octave down to an octave up), 4 Sound speed, 5 Tempo; fader 7 Output level, fader 8 Master volume.</li>
+</ul>
+
+<h2>Screen, phone and iPad</h2>
+<p>The screen draws eight bars (outline in, filled bar out) with the operation and amount under each; tap a bar to mute and under it to step through the operations. The phone and iPad page draws the same 8 x 8 grid to play by touch, with chips for Sound, Instrument, Blend/Replace, Keep amount and Clear. Mutes, levels, positions and the Hear ticks on the Launchpad are controller and screen jobs: the Hear ticks are on the screen and iPad only, not the Launchpad.</p>
+
+<h2>Presets and scenes</h2>
+<p>Eight factory presets: Clean split, Stretched bed, Frozen halo, Pitch ladder, Smear cloud, Pulse grid, Scatter dust, Echo bloom. A preset sets the bands and effects, never the sources. A scene remembers operations, amounts, levels, positions and the sound; the source switches stay as you have them. A scene never starts a second PRISM: the one playing stays and its settings glide.</p>
+
+<h2>Computer load</h2>
+<p>On the mini PRISM costs about 18% at rest and 20 to 25% with Scatter on every band. <span class="tag test">in testing 0.10.1</span> Each band's operations now live in a small synth that BIOME <b>pauses while the band is on Original</b>: cloud figures show PRISM with every band resting costing about a sixth of before, and the same as before with every band busy. The price: the first press on a band that has been resting is heard about half a second later, and a band back on Original keeps working 1.5 seconds so the operation fades out. The eight band synths also now start 60 ms apart, to flatten the load spike you saw when PRISM started inside a scene recall. None of this has been measured on the mini yet.</p>
+
+<h2>Starting points</h2>
+<ol>
+<li>Sound on, Stretch (column 3) hard on a middle row: a long cloud under the rest.</li>
+<li>Freeze the top two rows and hold Original on the bottom row: a bright held pad over a moving low end.</li>
+<li>Pulse on rows 3 and 4, Movement up for faster.</li>
+<li>Line in on, Regenerate on one band, then play or speak: that band keeps ringing.</li>
+</ol>
+<p><b>Line in and the sample rate:</b> set the Mac's input and output both to 48 kHz. Another rate (for example 44.1 kHz) can crackle on the line in even at low load. The bit depth does not matter.</p>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">17</span>Five instruments at once: the mixer <span class="tag ok">approved 0.10.0</span></h1>
+<p>You asked for this on 12 December: "implement the mixer control and four or five instruments at once". Approved
+on the mini on 14 December 2026 (0.10.0a12, then 0.10.0, now in main).</p>
+
+<h2>Starting and stopping</h2>
+<p>On the Instruments page tap an instrument's pad (bottom row of the grid) to start it and tap again to stop it. The
+last playing instrument cannot be stopped. <b>Shift + a playing instrument's pad</b> brings it to the front. Up to
+<b>five</b> play at once: the front one, a background one and up to three extras. The heading says how many play and how
+busy the computer is.</p>
+
+<h2>Launchpad layout (Instruments page, from the top)</h2>
+<table class="data">
+<tr><th>Row</th><th>Job</th></tr>
+<tr><td>1</td><td>Selector: white is the front instrument; tap a playing one's pad to bring it to the front (nothing stops)</td></tr>
+<tr><td>2</td><td>Solo (yellow)</td></tr>
+<tr><td>3 to 6</td><td>Level bars: 0, -6, -12, -24 dB. Tap the same row again to step down; the lowest row again turns it off</td></tr>
+<tr><td>7</td><td>Mute (red)</td></tr>
+<tr><td>8</td><td>The instrument pads: tap to start or stop</td></tr>
+</table>
+<p><b>Launch Control:</b> strips 1 to 6 follow the instrument columns: fader = level (it picks up where it is, so nothing jumps), upper button = mute, lower button = solo. <b>Screen and iPad:</b> each tile has a level bar and M, S and F; the iPad has the same on its Instruments view, with the load line.</p>
+<p>Muting does not save computer power: a muted instrument still runs.</p>
+
+<h2>The computer-load budget</h2>
+<ul>
+<li>Each instrument has a planned cost on the mini: PRISM 24% (changed to 14% in 0.10.1), MYCELIUM, SEDIMENT, ORBITAL and RESONANCE 4% each, test voice 2%. You measured all five at once, no line in, at about 26%.</li>
+<li>A new instrument is <b>refused</b> if the load plus its cost would pass <b>60%</b>, and the log says why.</li>
+<li>Above <b>50%</b> with more than one playing, the log says the computer is getting busy.</li>
+<li>Above <b>80%</b> for 5 seconds, the newest extra fades out.</li>
+<li>A scene is checked as a whole before it is recalled (below).</li>
+</ul>
+
+<h2>Input: one microphone plays on both sides</h2>
+<p>With only one input plugged in (the UMC22 line in sounded mono for this reason), BIOME used to hear input 1 as left and nothing on the right. The System page's input button now has: <b>automatic</b> (the default: if only one input has a signal it plays on both sides, otherwise stereo), stereo, input 1 on both sides, input 2 on both sides, or both mixed.</p>
+
+<h2>Scenes remember the whole rig</h2>
+<p>A scene stores the front and background instruments, the <b>extras</b> (settings, sounds and level of each), the mixer (levels, mutes, solos) and, with "Scenes keep what's alive" on, MYCELIUM's organisms and ORBITAL's objects, also for extras. A recall first checks that the whole scene fits under the 60% limit; if not, nothing stops. Instruments in both scenes keep playing and their settings glide; the others fade out over the Swap fade while the new ones start one after another (to flatten the load peak). SEDIMENT keeps its held samples and its memory across a change of role. The engine has ten lanes, so the old five can fade while the new five start. The log shows a "Recall path" line for each recall and "Not blending: why" when it could not overlap old and new. Old scenes still load (no extras).</p>
+<p>A second recall within about 8 seconds of the last one can still find the old lanes busy; it then fades out and in instead of crossfading. That is by design.</p>
+
+<h2>Known</h2>
+<ul>
+<li>At load peaks (about 60%) during a scene change one MYCELIUM voice is usually lost briefly and comes back by itself; you accepted this.</li>
+<li>The level trims (SEDIMENT +4 dB, ORBITAL and RESONANCE +1.5 dB) are first guesses.</li>
+<li>Only one scene bleed happens at a time; with "Scenes keep what's alive" off the front and background pair uses the plain glide.</li>
+</ul>
+</section>
+
+<!-- =============================================================== -->
+<section>
+<h1><span class="n">18</span>Playing live: recording, scenes and the iPad <span class="tag ok">approved 0.7.0</span></h1>
 <p>The performance stage, approved piece by piece on the mini on 10 and 11 December 2026.</p>
 <h2>Recording what you hear</h2>
 <p>The <b>REC</b> button beside MUTE, on the screen and on the phone and iPad page, records what BIOME sends to
@@ -706,16 +845,17 @@ and the slots start empty. There are no scene buttons on the Launchpad X or Laun
 ORBITAL's objects back with a scene. With it on, a recall <b>blends</b>: the old instances keep sounding while the
 new ones fade in over the Swap fade, on a fourth audio lane. If the audio load is above about 68%, no lane is
 free, or SEDIMENT or the test voice is involved, it falls back to a short quiet dip instead.</p>
+<p><b>Since 0.10.0</b> a scene also remembers the extra instruments and the mixer; see chapter 17.</p>
 <h2>The iPad as a second player</h2>
 <p>The phone and iPad page (chapter 10) now also draws and plays ORBITAL: tap to place or select, drag from an
 object to throw it, and use the Attractor, Clear, Freeze, Lock orbit and Duplicate buttons. It also plays
-RESONANCE. Switching instruments, input gain, deleting and files stay on the main screen. Everything stays behind
+RESONANCE. Input gain, deleting and files stay on the main screen (switching instruments came to the page in 0.10.1, chapter 10). Everything stays behind
 your access code, on the local network only.</p>
 </section>
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">17</span>The test voice</h1>
+<h1><span class="n">19</span>The test voice</h1>
 <p>The Stage 0 test tone, kept as a simple check that sound, pads and knobs work. Pads play one note each (rows
 in fourths from C2); velocity sets the level and pressure opens the filter; up to 8 voices. The Launch Control's
 top row shapes it (cutoff, width, movement rate and depth, attack, release, pressure amount, transpose); fader 1
@@ -724,14 +864,12 @@ is its level. Presets: Soft swell, Low drone, Bright pluck. The play button on t
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">18</span>What comes next <span class="tag plan">planned</span></h1>
-<p>Done and approved: the background bed, ORBITAL, the performance stage (recording, scenes, the iPad as a second
-player) and RESONANCE. One milestone at a time, each stopping for your test.</p>
+<h1><span class="n">20</span>What comes next <span class="tag plan">planned</span></h1>
+<p>Done and approved: the background bed, ORBITAL, the performance stage, RESONANCE, PRISM and the mixer. One milestone at a time, each stopping for your test.</p>
 <table class="data">
 <tr><th>Order</th><th>Step</th><th>What it brings</th></tr>
-<tr><td>Now</td><td><b>PRISM</b> <span class="tag test">being built</span></td><td>A lens that splits sound BIOME is already making (or the line in) into eight bands and transforms them: freeze, stretch, smear, scatter. Sources are separate switches; the line in is off at every start. Not part of this version</td></tr>
-<tr><td>Next</td><td><b>Mixer</b></td><td>A level and mute for every instrument on the Instruments page, so four or five can play at once (the engine needs a fifth lane)</td></tr>
-<tr><td>Later</td><td>Connections stage</td><td>Climate and modulation between instruments, Digitone MIDI, terrain morphing</td></tr>
+<tr><td>Now</td><td><b>0.10.1</b> <span class="tag test">in testing</span></td><td>Branch <code>claude/project-thread-k4px0j</code>, not merged: iPad instrument selector, diagnostics report, device watchdog, cheaper PRISM, RESONANCE in Rhythm mode, the "resonance.coupling" error fix. Needs your test on the mini</td></tr>
+<tr><td>Next</td><td>Connections stage</td><td>Climate and modulation between instruments, Digitone MIDI, terrain morphing</td></tr>
 <tr><td>Later</td><td>Shared features</td><td>TERRAIN, ENTANGLE and WEATHER become features every instrument can use; GHOST and RELAY wait</td></tr>
 <tr><td>Much later</td><td>FRAMED visuals, refinement</td><td>An optional audience visualiser, long improvisation sessions</td></tr>
 </table>
@@ -739,7 +877,7 @@ player) and RESONANCE. One milestone at a time, each stopping for your test.</p>
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">19</span>The Mac mini: deploy, updates and everyday commands</h1>
+<h1><span class="n">21</span>The Mac mini: deploy, updates and everyday commands</h1>
 <p>The mini is BIOME's instrument computer. It never has its own edited copy of the code: every release on it is an
 exact copy of a commit, kept in its own folder, so you can always go back.</p>
 
@@ -792,7 +930,7 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">20</span>Troubleshooting</h1>
+<h1><span class="n">22</span>Troubleshooting</h1>
 <table class="data">
 <tr><th>Problem</th><th>What to do</th></tr>
 <tr><td>"could not run at the requested sample rate", or no audio after changing devices</td><td>In Audio MIDI Setup set the input and output to 48,000 Hz (for the UMC22, both "USB Audio CODEC" entries). On the mini avoid HDMI audio</td></tr>
@@ -802,16 +940,20 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 <tr><td>Input meters stay empty</td><td>Allow microphone access for Terminal (System Settings, Privacy &amp; Security, Microphone), then restart BIOME</td></tr>
 <tr><td>A fader does nothing</td><td>Soft takeover: move it past the current value</td></tr>
 <tr><td>Knobs act strangely</td><td>Check whether the second layer is latched (paler lights): tap Shift</td></tr>
-<tr><td>DSP figure amber or red</td><td>The computer is busy: fewer notes or layers, picture off, or close other apps. With a background instrument, BIOME fades it out after 5 s over 85%</td></tr>
+<tr><td>DSP figure amber or red</td><td>The computer is busy: fewer notes or layers, picture off, or close other apps. With several instruments, BIOME fades the newest extra out after 5 s over 80%</td></tr>
 <tr><td>A controller stays in an odd mode after a crash</td><td>Unplug and replug it, or run <code>./run_mac.sh midi</code> and quit with Ctrl-C</td></tr>
 <tr><td>"BIOME is already running"</td><td>Another BIOME is open; quit it first</td></tr>
+<tr><td>Crackle on the line in with low load</td><td>Input and output at different rates (often 44.1 kHz). Set both to 48 kHz; the System page shows a WARNING line when they differ</td></tr>
+<tr><td>A new instrument does not start</td><td>The load would pass 60%. The message line and log say so. Stop an instrument you do not need (muting does not help)</td></tr>
+<tr><td>A single microphone is only on one side</td><td>System page, input button: automatic, or "input 1 on both sides"</td></tr>
+<tr><td>Something went wrong and you do not know what</td><td>Read the diagnostics report (chapter 24; 0.10.1) or send <code>macmini.sh logs 200</code></td></tr>
 <tr><td>Something new does not work as expected</td><td><code>macmini.sh use stable</code> returns to the last approved build</td></tr>
 </table>
 </section>
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">21</span>Development log</h1>
+<h1><span class="n">23</span>Development log</h1>
 <p>BIOME was built in small milestones, each stopped for your test and approval. Version numbers: <b>a</b> and
 <b>b</b> are work in progress, <b>rc</b> a release candidate, and a plain number an approved release. All dates are
 2026.</p>
@@ -830,6 +972,9 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 <tr><td>4 ORBITAL</td><td>OR-A objects, OR-B notes, sun absorbs, OR-C forces, OR-D shaping, a sound for each voice, OR-E picture and touch, release candidate</td><td>0.6.0a3 to 0.6.0</td><td>10 Dec</td></tr>
 <tr><td>Performance (GIG)</td><td>GIG-A master recording, GIG-B scenes, GIG-C what is alive, GIG-D the iPad as a second player</td><td>0.7.0a1 to 0.7.0</td><td>10 to 11 Dec</td></tr>
 <tr><td>5 RESONANCE</td><td>RS-A sculpture, RS-B coupling and bowing, RS-C materials, live input and phone page, RS-D Rhythm mode, RS-E the loop develops, RS-F presets and soak</td><td>0.8.0a1 to 0.8.0</td><td>12 Dec (0.8.1 follow-up)</td></tr>
+<tr><td>6 PRISM</td><td>PR-A separation, PR-B Freeze, Stretch and Pitch, PR-C Smear, Pulse, Scatter and Regenerate, PR-D the Instrument source, PR-E scenes and phone page, PR-F presets, soak and guide</td><td>0.9.0a1 to 0.9.0</td><td>13 Dec</td></tr>
+<tr><td>7 Mixer</td><td>Five at once, mixer, input modes, DSP budget, scenes that keep the rig, crossfading recalls</td><td>0.10.0a1 to 0.10.0</td><td>14 Dec</td></tr>
+<tr><td>0.10.1 fixes</td><td>iPad selector, diagnostics, device watchdog, cheaper PRISM, error fixes</td><td>0.10.1a1 to a9</td><td><span class="tag test">in testing</span></td></tr>
 </table>
 
 <h2>Every version</h2>
@@ -841,7 +986,7 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 <h2>How it was tested</h2>
 <ul>
 <li><b>Automatic tests</b> run in the cloud with a real SuperCollider server (on a silent dummy sound card): 531
-tests at 0.6.0a1; 881 at 0.8.1, all passing, including the real-server ones.</li>
+tests at 0.6.0a1; about 960 at 0.10.0 and 997 on the 0.10.1 branch, all passing, including the real-server ones.</li>
 <li><b>Soak tests</b> play BIOME by itself for an hour with simulated controllers and screen touches, and check for
 late messages, slow passes and voices left over. Each instrument's release candidate passed one: MYCELIUM
 (autonomous), SEDIMENT (worst pass 59.5 ms, no late messages) and the bed (a 2-minute trial).</li>
@@ -854,7 +999,8 @@ you have confirmed them.</li>
 <ul>
 <li>Short audio-load peaks of about 50% seen in some cloud soak runs (not yet explained; probably the cloud
 machine). Your 60-minute Mac soak passed with 30 late messages and one 436 ms control pass.</li>
-<li>The mini's audio load with two instruments at once (BG-A).</li>
+<li>The mini's audio load with five instruments and PRISM: you measured about 26% with no line in; the 0.10.1 PRISM saving is not measured on the mini yet.</li>
+<li>At load peaks during a scene change one MYCELIUM voice may drop briefly (accepted).</li>
 <li><code>biome --check</code> on the mini says the window needs macOS 14, but it works with PySide6 6.9.3. Harmless.</li>
 <li>No touchscreen has been tried yet; multi-touch (two bars at once) is not supported yet.</li>
 <li>No automatic start at login or kiosk mode on the mini until you approve it.</li>
@@ -863,7 +1009,7 @@ machine). Your 60-minute Mac soak passed with 30 late messages and one 436 ms co
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">22</span>Where things are kept</h1>
+<h1><span class="n">24</span>Where things are kept</h1>
 <table class="data">
 <tr><th>What</th><th>Where</th></tr>
 <tr><td>Your sounds</td><td><code>~/Music/BIOME Samples</code> (Recorded, Imported, Fossils, Trimmed inside)</td></tr>
@@ -873,6 +1019,8 @@ machine). Your 60-minute Mac soak passed with 30 late messages and one 436 ms co
 <tr><td>Releases on the mini</td><td><code>~/BIOME/releases/</code>, with <code>current</code>, <code>previous</code> and <code>stable</code> links; logs in <code>~/BIOME/logs/</code></td></tr>
 <tr><td>Controller layouts</td><td><code>config/controllers/mappings/</code> in the repository</td></tr>
 <tr><td>Factory presets</td><td><code>presets/</code> in the repository</td></tr>
+<tr><td>Diagnostics report <span class="tag test">in testing 0.10.1</span></td><td><code>~/BIOME/logs/diagnostics.txt</code> on the mini (beside <code>settings.json</code> elsewhere), written once at start and again whenever something new happens. Read it three ways: <code>macmini.sh diagnostics</code> from the MacBook (or <code>ssh biome-mini '~/BIOME/bin/biomectl.sh diagnostics'</code>), the "problems report" link at the bottom of the iPad page (needs the access code), or the System page's "Problems seen" lines. It lists internal errors with a count, the instruments playing and the load when each first happened, and every DSP peak over 100%</td></tr>
+<tr><td>Scenes</td><td><code>scenes.json</code> beside the settings</td></tr>
 <tr><td>Project documents</td><td>README, DESIGN_SPEC (with its revision log), ARCHITECTURE, DEVELOPMENT, CHANGELOG, TESTING, HARDWARE, and MAC_MINI (PR 2)</td></tr>
 </table>
 <p>Nothing you make (sounds, presets, settings) is inside the release folders, so deploys, updates and rollbacks
