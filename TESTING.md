@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.10.88a1: Gig preset (not tested on the mini)
+Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.88a1. [ ]
+1. Set the visuals to something else (e.g. Look Light, Busy Low, Intensity Soft, Squiggles Off). Tap Gig preset on the System page: Look Tide, Busy Normal, Intensity Strong, Squiggles On, and the picture follows. The button reads "Gig preset: On (tap to undo)". [ ]
+2. Tap it again: your earlier four settings come back. [ ]
+3. Same on the iPad page. Change one setting while the preset is on: the button goes back to "Gig preset". [ ]
+4. Press the preset, then restart BIOME and open the System page: it should still read "Gig preset: On", and tapping undoes to your earlier settings. [ ]
+5. Is Tide / Normal / Strong what you want on the projector? Tell me what to change. [ ]
+
 ## 0.10.87a1: quieter instruments draw a smaller picture (not tested on the mini)
 Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.87a1. [ ]
 1. Two instruments playing (e.g. MYCELIUM front, SEDIMENT behind). Pull the background instrument's mixer level well down (about -30 dB): its picture should shrink and fade but keep its character, over a few seconds. Raise it again: it returns. [ ]

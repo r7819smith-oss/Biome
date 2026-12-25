@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.10.88a1: one-tap Gig preset for the visuals (not tested on the mini)
+0.10.87a1 (quieter instruments draw a smaller picture) was approved and merged (PR 38, main = 0.10.87a1). Now Roy's item 3.
+- New "Gig preset" button (System page, iPad/phone page): one tap sets Look Tide, Busy Normal, Intensity Strong, Squiggles On. The running visualiser follows within a second, as with the separate buttons.
+- It remembers what was set before (`visuals.before`, also kept across restarts); while the four settings match the preset the button reads "Gig preset: On (tap to undo)", and tapping again puts the old settings back (defaults Light/Normal/Normal/On if nothing was remembered).
+- The preset values are the `GIG` constant in `biome/visualiser/launcher.py`: Tide for the full picture, Normal busy because the heavy runs were clean there, Strong for a projector. Changing a single setting afterwards simply leaves the preset.
+- System page rows below the visuals buttons moved down one. Web: command `visuals_gig`, `/state` `visuals_gig`.
+
 ## 0.10.87a1: quieter instruments draw a smaller, fainter picture (not tested on the mini)
 0.10.86a1 (MYCELIUM Delay smooth) was approved and merged (PR 37, main = 0.10.86a1). Now Roy's item 2, background-instrument detail.
 - The Tide already drew every playing instrument in full from its own state, whatever its mixer level. Now each instrument's picture follows its mixer level: full strength down to -12 dB, easing to 40% at -36 dB, so a background instrument shows a quieter version of its own character (all its detail still there). A muted instrument fades away over the usual few seconds.
