@@ -43,6 +43,15 @@ class Signals:
     def __init__(self, clock):
         self.clock = clock
         self.events: deque = deque(maxlen=EVENT_KEEP)
+        self.levels: dict = {}          # (source, name) -> latest 0..1 value, with the time it was set
+
+    def set_level(self, source: str, name: str, value: float) -> None:
+        self.levels[(source, name)] = (max(0.0, min(1.0, float(value))), self.clock())
+
+    def level(self, source: str, name: str, now: float, max_age: float = 3.0) -> float | None:
+        """The latest value, or None if the source has not said anything lately (it stopped playing)."""
+        got = self.levels.get((source, name))
+        return got[0] if got is not None and now - got[1] <= max_age else None
 
     def emit(self, kind: str, source: str, hops: int = 0, **data) -> None:
         self.events.append(Event(kind, source, self.clock(), hops, data))
@@ -114,6 +123,48 @@ class Struck:
         return ok
 
 
+class Shelter:
+    """MYCELIUM to ORBITAL, slowly (a level, not events). How lively the colony is (organisms and their energy,
+    averaged over about 20 s) leans ORBITAL's own local climate.
+
+    Strength goes both ways, so one mechanism gives two ecological behaviours: above 0, symbiosis (a lively colony makes
+    livelier orbits); below 0, competition (a lively colony calms the orbits). The lean is added to ORBITAL's climate
+    after its own slow following, eased in over a few seconds, and never beyond +-NUDGE_MAX of a dial."""
+
+    id = "shelter"
+    name = "Shelter"
+    source, dest = "mycelium", "orbital"
+    param = "connect.shelter"
+    NUDGE_MAX = 0.6                  # Energy, at full Strength and a full colony
+    VITALITY_TAU_S = 20.0            # the colony's liveliness is averaged over about this long
+    EASE_S = 4.0                     # the nudge arrives and leaves over about this long
+    bipolar = True
+
+    def __init__(self):
+        self.vitality = 0.0
+        self.nudge = 0.0
+        self.at = None
+        self.fired = 0
+
+    def step(self, session, board, strength: float, now: float, active: bool) -> list | None:
+        """Advance; returns ORBITAL's local climate lean [energy, density, stability, rate], or None if it is zero."""
+        dt = 0.0 if self.at is None else min(1.0, now - self.at)
+        self.at = now
+        seen = board.level(self.source, "vitality", now)
+        if seen is not None:
+            self.vitality += (seen - self.vitality) * (1.0 - math.exp(-dt / self.VITALITY_TAU_S))
+        else:
+            self.vitality += (0.0 - self.vitality) * (1.0 - math.exp(-dt / self.VITALITY_TAU_S))
+        playing = session.player(self.source) is not None and session.player(self.dest) is not None
+        want = strength * self.vitality * self.NUDGE_MAX if active and playing and seen is not None else 0.0
+        self.nudge += (want - self.nudge) * (1.0 - math.exp(-dt / self.EASE_S))
+        if abs(self.nudge) < 0.002:
+            self.nudge = 0.0
+            return None
+        # symbiosis lifts Energy and, a little, Density (the orbits gather); competition calms Energy and steadies it
+        return [self.nudge, 0.5 * self.nudge, -0.4 * self.nudge, 0.0]
+
+
 class Relationships:
     """The relationships that exist, run from the session's tick."""
 
@@ -121,8 +172,19 @@ class Relationships:
         self.session = session
         self.signals = Signals(session.clock)
         self.all = [Struck()]
+        self.shelter = Shelter()
         self.logged: set = set()
         self._told_at: dict = {}
+
+    def local_climate(self, now: float) -> dict:
+        """{instrument id: [energy, density, stability, rate]} leans from the level relationships (Shelter), for the
+        Climate to add after an instrument's own slow following."""
+        s, p = self.session, self.session.params
+        on = "connect.master" in p and int(p.value("connect.master")) == 1 \
+            and float(getattr(s.engine, "dsp_avg", 0.0) or 0.0) < BUSY_DSP
+        strength = float(p["connect.shelter"].value) if "connect.shelter" in p else 0.0
+        lean = self.shelter.step(s, self.signals, strength, now, on and strength != 0.0)
+        return {self.shelter.dest: lean} if lean else {}
 
     def step(self, now: float) -> None:
         events = self.signals.take(now)
@@ -173,6 +235,17 @@ class Relationships:
                 lines.append(f"{rel.name} is resting: the computer is busy.")
             else:
                 lines.append(f"{rel.name} is on: {rel.fired} strike{'s' if rel.fired != 1 else ''} so far.")
+        if "connect.shelter" in p:
+            sh = self.shelter
+            strength = float(p["connect.shelter"].value)
+            if strength == 0.0:
+                lines.append("Shelter is off (Strength 0).")
+            elif s.player(sh.source) is None or s.player(sh.dest) is None:
+                gone = sh.source if s.player(sh.source) is None else sh.dest
+                lines.append(f"Shelter waits: {gone.upper()} is not playing.")
+            else:
+                how = "lively colony, livelier orbits" if strength > 0 else "lively colony calms the orbits"
+                lines.append(f"Shelter is on ({how}): the colony is {sh.vitality * 100:.0f}% lively.")
         return " ".join(lines)
 
     def warn_if_stranded(self, now: float) -> None:

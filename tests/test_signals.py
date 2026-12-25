@@ -7,6 +7,7 @@ from biome.core.session import PlaySession, load_mapping
 from biome.core.signals import BUSY_DSP, EVENT_LIFE_S, Bucket, Relationships, Signals, Struck
 from biome.hal.controllers import load_profiles
 from biome.hal.midi import MidiManager
+from biome.instruments.mycelium import Mycelium
 from biome.instruments.orbital import Orbital
 from biome.instruments.resonance import Resonance
 from legacy_lcxl import set_knob_layers
@@ -43,7 +44,7 @@ class Live(unittest.TestCase):
         self.now = 100.0
         self.engine = FakeEngine()
         self.s = PlaySession(self.engine, midi, build_parameters(Orbital, -18.0), load_mapping("orbital"),
-                             Orbital, clock=lambda: self.now, choices=[Orbital, Resonance])
+                             Orbital, clock=lambda: self.now, choices=[Orbital, Resonance, Mycelium])
         self.s.select("resonance", keep=True)
         self.res = self.s.player("resonance")
         self.struck = []
@@ -166,6 +167,84 @@ class Live(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertAlmostEqual(got[0].data["x"], 2.15, places=1)
         self.assertGreater(got[0].data["power"], 1.0)
+
+
+class ShelterTests(Live):
+    """0.11.4a1: MYCELIUM's liveliness leans ORBITAL's own climate, both ways."""
+
+    def setUp(self):
+        super().setUp()
+        self.s.select("mycelium", keep=True)           # ORBITAL, RESONANCE and MYCELIUM; the shelter needs MYCELIUM and ORBITAL
+        self.tick(15)
+        self.s.signals.set_level = lambda *a: None     # MYCELIUM's own reports are ignored in these tests
+
+    def alive(self, level):
+        # the real MYCELIUM (empty field) would keep saying 0: write the board directly
+        self.s.signals.levels[("mycelium", "vitality")] = (level, self.now)
+
+    def run_for(self, seconds, level=None):
+        end = self.now + seconds
+        while self.now < end:
+            self.now += 0.05
+            if level is not None:
+                self.alive(level)
+            self.s.tick()
+
+    def lean(self, pid="orbital.activity"):
+        orbital = self.s.player("orbital")
+        return orbital.host.params.lean.get(pid, 0.0)
+
+    def test_off_by_default_and_nothing_leans(self):
+        self.run_for(60, 1.0)
+        self.assertEqual(self.lean(), 0.0)
+
+    def test_a_lively_colony_lifts_the_orbits_and_the_other_sign_calms_them(self):
+        self.s.params["connect.shelter"].set(1.0)
+        self.run_for(90, 1.0)
+        up = self.lean()
+        self.assertGreater(up, 0.05)
+        self.s.params["connect.shelter"].set(-1.0)
+        self.run_for(120, 1.0)
+        self.assertLess(self.lean(), -0.03)
+        self.assertLess(self.lean(), up)
+
+    def test_a_quiet_colony_changes_nothing(self):
+        self.s.params["connect.shelter"].set(1.0)
+        self.run_for(90, 0.0)
+        self.assertEqual(self.lean(), 0.0)
+
+    def test_master_off_lets_it_go_within_seconds(self):
+        self.s.params["connect.shelter"].set(1.0)
+        self.run_for(90, 1.0)
+        self.assertGreater(self.lean(), 0.05)
+        self.s.params["connect.master"].set(0)
+        self.run_for(30, 1.0)
+        self.assertLess(abs(self.lean()), 0.02)
+
+    def test_status_and_scene(self):
+        from biome.core.scenes import Scene, capture
+        rel = self.s.relationships
+        self.s.params["connect.shelter"].set(-0.5)
+        self.run_for(30, 0.8)
+        self.assertIn("Shelter is on (lively colony calms the orbits)", rel.status_text())
+        scene = capture(self.s, "Competing")
+        self.assertEqual(Scene.from_json(scene.to_json()).connect["shelter"], -0.5)
+
+    def test_the_real_colony_reports_its_liveliness(self):
+        del self.s.signals.set_level                    # back to the real board
+        m = self.s.player("mycelium")
+        self.run_for(1.0)
+        self.assertEqual(self.s.signals.level("mycelium", "vitality", self.now), 0.0)
+        for i in range(8):
+            m.eco.plant((i, 1), 0, 0.9, 200.0)
+        self.run_for(1.0)
+        self.assertGreater(self.s.signals.level("mycelium", "vitality", self.now), 0.9)
+
+    def test_it_is_bounded(self):
+        self.s.params["connect.shelter"].set(1.0)
+        self.run_for(200, 1.0)
+        for pid, v in self.s.player("orbital").host.params.lean.items():
+            self.assertLessEqual(abs(v), 0.35 + 1e-9, pid)
 
 
 if __name__ == "__main__":

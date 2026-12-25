@@ -1871,7 +1871,8 @@ class PlaySession:
             targets = [max(-1.0, min(1.0, v + k)) for v, k in zip(targets, self._climate_push)]
         self._climate_push_at = now
         load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
-        leans = self.climate.step(now, targets, [type(i).id for i in players], load)
+        leans = self.climate.step(now, targets, [type(i).id for i in players], load,
+                                  self.relationships.local_climate(now))
         if leans is None:
             return
         for inst in players:

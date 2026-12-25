@@ -792,6 +792,9 @@ class Mycelium(Instrument):
             return
         dt, self._last_step = now - self._last_step, now
         self._now = now
+        board = getattr(self.host, "signals", None)       # 0.11.4a1: tell the ecosystem how lively the colony is (Stage C)
+        if board is not None:
+            board.set_level("mycelium", "vitality", min(1.0, sum(o.energy for o in self.eco.organisms.values()) / 6.0))
         for i, target in enumerate(self.gain_target):     # species fades (2G)
             g = self.gain[i]
             if g != target:

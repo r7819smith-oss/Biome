@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.11.4a1: Living Ecosystems Stage C2: Shelter, MYCELIUM and ORBITAL (not tested on the mini)
+Roy tested 0.11.3a2 ("working now and sounds good"); it is merged (PR 43, main = 0.11.3a2). Branch claude/project-thread-9j02et restarted from main.
+- **Shelter** (new setting `connect.shelter`, -1 to +1, default 0 = off; System page and the iPad Climate tab): how lively MYCELIUM's colony is (its organisms' energy, about 6 full ones is 100%, averaged over about 20 s) leans ORBITAL's own climate. **Positive = symbiosis**: a lively colony makes livelier orbits (Energy up, a little Density). **Negative = competition**: a lively colony calms the orbits (Energy down, steadier). One mechanism, two behaviours.
+- It is a slow lean (eased over about 4 s) added to ORBITAL's climate after ORBITAL has followed the dials, so it works through the same ORBITAL settings the climate dials do (Activity, Collision, Pull, Attraction, Friction) and never beyond the climate's own 0.35 cap on a setting. Off, Strength 0, the master switch or either instrument stopping lets it go within a few seconds. It rests above 55% DSP.
+- The status line says how it is doing ("Shelter is on (lively colony, livelier orbits): the colony is 62% lively") or why not.
+- MYCELIUM now publishes its liveliness to the signals board (`Signals.set_level`); `Climate.step` takes a `local` lean from relationships. Scenes store the Strength (-1..1).
+- Tests: 1411 pass.
+
 ## 0.11.3a2: Struck made clear (Roy's test of 0.11.3a1) (not tested on the mini)
 Roy: ORBITAL's drone and occasional chimes played whatever the Struck fader and Connections switch were set to; Connections should be clearly on or off, and scenes should remember them.
 - **Where the chimes came from:** almost certainly ORBITAL's own notes (its drone plus notes at close passes and orbits), not Struck. Struck can only ring RESONANCE, and 0.11.3a1 gave no sign when RESONANCE was not playing, nor when Struck had nothing to answer.

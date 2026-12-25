@@ -1,5 +1,17 @@
 # TESTING
 
+## 0.11.4a1: Shelter, MYCELIUM and ORBITAL (not tested on the mini)
+Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.4a1. [ ]
+Play MYCELIUM and ORBITAL together (RESONANCE too if you like). Shelter works slowly, so give each step a minute or two. Watch the status line on the System page.
+1. Shelter at 0: the status line says it is off. ORBITAL behaves as before. [ ]
+2. Plant a good number of organisms in MYCELIUM, then raise Shelter to the top (+1). The status line should say "lively colony, livelier orbits" and show the colony's percentage. Over a minute or so ORBITAL should become a bit livelier (more notes, stronger collisions, objects pulling together a little). Is it audible and pleasant? [ ]
+3. Shelter to the bottom (-1): "lively colony calms the orbits". ORBITAL should settle: fewer notes, softer collisions. Is that audible? [ ]
+4. Clear MYCELIUM's organisms: the colony goes quiet and the effect fades away on its own. [ ]
+5. Connections Off: the lean lets go within a few seconds. On again: it returns. [ ]
+6. With both Struck and Shelter up: a lively colony, livelier orbits, more strikes on RESONANCE. Does it feel like an ecosystem, or too much? [ ]
+7. Scenes: save a scene with Shelter at -0.5, set it to 0, recall: it returns. [ ]
+8. If it is too subtle at full Strength, tell me how much stronger it should be. [ ]
+
 ## 0.11.3a2: Struck made clear (not tested on the mini)
 Deploy as for 0.11.3a1 (same branch). Pass: the release name ends 0.11.3a2. [ ]
 1. System page: read the new status line above "Scenes keep what's alive". With ORBITAL alone playing it should say Struck waits because RESONANCE is not playing. [ ]
