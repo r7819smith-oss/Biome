@@ -1,5 +1,28 @@
 # TESTING
 
+## 0.11.0a1: Living Ecosystems Stage A, climate dials (not tested on the mini)
+Branch claude/project-thread-9j02et. Deploy it, each command on its own line, from ~/Biome on the MacBook:
+
+    cd ~/Biome
+
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-9j02et
+
+    deploy/macmini/macmini.sh stop --force
+
+    deploy/macmini/macmini.sh start
+
+Pass: the release name ends 0.11.0a1. [ ]
+Play MYCELIUM with a few organisms, ORBITAL in the background (or the other way round). Changes take 30 to 90 seconds to build, so give each step a minute or two.
+1. System page: four new sliders Energy, Density, Stability, Rate of change, all at 0 (centre). With all four at centre, does everything sound exactly as before? [ ]
+2. Energy to the top. ORBITAL should become more active and its collisions more present; MYCELIUM more plucks and a shorter build-up. Fuller, never shriller? Then back to 0: does it settle back by itself? [ ]
+3. Density to the top: more organisms, more spreading, ORBITAL objects pulling together. Check DSP stays under about 45% (diagnostics). [ ]
+4. Stability to the bottom: MYCELIUM mutates more; ORBITAL's gravity slowly wanders. Is the change slow and natural, never jittery? Stability to the top: does everything settle? [ ]
+5. Rate to the top: MYCELIUM life cycle and grain drift quicken, ORBITAL runs faster. Rate to the bottom: slower, calmer. Still warm at both ends? [ ]
+6. Energy high with Stability low (turbulent) for two minutes. Is it lively and collision-rich but still gentle? Tell me if anything turns harsh, shrill or too busy. [ ]
+7. iPad page: a Climate tab with the same four sliders. Does moving one there match the System page? [ ]
+8. Your own settings: after turning Energy up and back to 0, the Controls page values (Collision, Population and so on) should show exactly what you set. [ ]
+9. Restart BIOME: the dials start at 0 again. [ ]
+
 ## 0.10.89a1: projector Brightness (not tested on the mini)
 Deploy as before, then Stop visuals and Show visuals. Pass: release name ends 0.10.89a1. [ ]
 1. On the System page tap Brightness (beside Squiggles): Normal, Bright, Brighter, back to Normal. The picture on the screen should lift in steps within a second. Same button on the iPad page. [ ]
