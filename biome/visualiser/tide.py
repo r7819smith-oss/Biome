@@ -124,6 +124,7 @@ class Tide:
         self.band_it = [0.0] * 8             # how hard that operation is pressed, 0..1
         self.pres = {k: 0.0 for k in PLAYERS}        # each instrument's fade (0 gone .. 1 fully there), about 5 s either way
         self.want = {k: False for k in PLAYERS}
+        self.weight = {k: 1.0 for k in PLAYERS}      # 0.10.87a1: how much of its full picture each instrument gets (mixer level; 0 = muted)
         self._ghost: dict = {}               # the last picture state of each instrument, kept while it fades out
         self.life = 0.0                      # 0..1: how much of anything is playing (everything fades and stills as it falls)
         self.auto = 1.0                      # eases the brightness down as more instruments play (busy pictures wash to white)
@@ -175,7 +176,7 @@ class Tide:
         if dt <= 0.0:
             return
         for k in PLAYERS:
-            self.pres[k] = approach(self.pres[k], 1.0 if self.want[k] else 0.0, dt, FADE_TAU)
+            self.pres[k] = approach(self.pres[k], self.weight[k] if self.want[k] else 0.0, dt, FADE_TAU)
         self.life = approach(self.life, max(self.pres.values()), dt, 0.4)      # follows the loudest presence
         self.res_amount = self._res_raw * self.pres["resonance"]
         crowd = max(0.0, sum(self.pres.values()) - 1.0)
@@ -233,6 +234,20 @@ class Tide:
         """A soft once-per-beat swell, 0..1 (a raised cosine, so it breathes rather than flashes)."""
         return (0.5 + 0.5 * math.cos(6.283 * self.beat)) ** 2
 
+    def set_mix(self, rows) -> None:
+        """0.10.87a1 (background-instrument detail): a quieter instrument gets a smaller, fainter version of its own
+        picture (all its detail still there), a muted one fades away. Full strength down to -12 dB, then easing to 40%
+        at -36 dB. rows are BIOME's /state `mix` rows: [id, name, role, db, mute, solo]; None means all full."""
+        w = {k: 1.0 for k in PLAYERS}
+        for row in rows or ():
+            try:
+                iid, db, mute = str(row[0]), float(row[3]), bool(row[4])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if iid in w:
+                w[iid] = 0.0 if mute else clamp(0.4 + 0.6 * (db + 36.0) / 24.0, 0.4, 1.0)
+        self.weight = w
+
     def set_levels(self, busy: str, intensity: str) -> None:
         cap = BUSY_COUNTS.get(busy, self.cap)
         if cap != self.cap:
@@ -248,7 +263,7 @@ class Tide:
         eff = {}
         for k in PLAYERS:
             v = mix.get(k)
-            self.want[k] = isinstance(v, dict)
+            self.want[k] = isinstance(v, dict) and self.weight[k] > 0.0
             if self.want[k]:
                 self._ghost[k] = v
                 eff[k] = v
@@ -275,7 +290,7 @@ class Tide:
     def settle(self) -> None:
         """Jump every fade to where it is heading (for tests and a first frame)."""
         for k in PLAYERS:
-            self.pres[k] = 1.0 if self.want[k] else 0.0
+            self.pres[k] = self.weight[k] if self.want[k] else 0.0
         self.life = max(self.pres.values())
 
     def fade(self) -> float:

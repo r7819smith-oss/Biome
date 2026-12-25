@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.10.87a1: quieter instruments draw a smaller, fainter picture (not tested on the mini)
+0.10.86a1 (MYCELIUM Delay smooth) was approved and merged (PR 37, main = 0.10.86a1). Now Roy's item 2, background-instrument detail.
+- The Tide already drew every playing instrument in full from its own state, whatever its mixer level. Now each instrument's picture follows its mixer level: full strength down to -12 dB, easing to 40% at -36 dB, so a background instrument shows a quieter version of its own character (all its detail still there). A muted instrument fades away over the usual few seconds.
+- Off in the Light look (everything at full, as before). The weights come from the `mix` rows already in /state, so BIOME is unchanged.
+- This is one reading of "background-instrument detail"; the other would be extra detail only for the front instrument. Roy can say if he meant that.
+
 ## 0.10.86a1: MYCELIUM Delay mist smooth when Delay time turns (not tested on the mini)
 0.10.85a1 (SEDIMENT Reverb, Delay comets, smooth Delay time) was approved and merged (PR 36, main = 0.10.85a1).
 - MYCELIUM's Delay mist waves now use the same counted wave phase (`Tide.echo_phase`) as SEDIMENT, so turning Delay time bends them smoothly instead of re-dating every cloud. The uneven clump jitter is unchanged, so a little liveliness remains while the knob turns.
