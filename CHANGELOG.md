@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 0.11.3a2: Struck made clear (Roy's test of 0.11.3a1) (not tested on the mini)
+Roy: ORBITAL's drone and occasional chimes played whatever the Struck fader and Connections switch were set to; Connections should be clearly on or off, and scenes should remember them.
+- **Where the chimes came from:** almost certainly ORBITAL's own notes (its drone plus notes at close passes and orbits), not Struck. Struck can only ring RESONANCE, and 0.11.3a1 gave no sign when RESONANCE was not playing, nor when Struck had nothing to answer.
+- **A status line says what is happening**, on the System page (above Scenes keep what's alive) and at the foot of the iPad Climate tab: "Struck is on: 12 strikes so far", "Struck is off (Strength 0)", "Struck waits: RESONANCE is not playing...", "...is muted in the mixer", "...is resting: the computer is busy", or "Connections are Off". The log also says so once a minute when Strength is up but RESONANCE is not there.
+- **Clearly audible:** force is up to 0.8 of a full strike (was 0.5) and rises faster with Strength (Strength 1 is more than twice as strong as 0.25). Struck now also answers ORBITAL's own notes (a close pass, a whole orbit) at 60% of a collision's force, so it follows what you hear and not only the rarer collisions. Still at most about 2.5 strikes a second.
+- **Scenes:** tested that Strength and Connections On/Off are saved and recalled. A scene saved before Connections existed now leaves them as they are (it used to switch Struck off, which would have looked like the setting not being remembered).
+- Tests: 1394 pass.
+
+## 0.11.3a1: Living Ecosystems Stage C1: signals board and the first relationship, Struck (not tested on the mini)
+Roy approved Stages A and B (PR 42 merged, main = 0.11.2a1) and said "do the first idea first". Branch claude/project-thread-9j02et, restarted from main.
+- New `biome/core/signals.py`: a short board where instruments post events, and a `Relationships` runner in the session tick. Every relationship obeys the same rules: Strength 0 is off (default), a master switch, a token-bucket rate limit, events older than 1.5 s dropped, at most two hops, nothing while DSP is over 55%, and nothing while either instrument is not playing or is muted.
+- **Struck (ORBITAL to RESONANCE):** an ORBITAL collision (the same one that sounds) strikes RESONANCE where it happened: the two spaces are both 8 x 8 pads, so the collision's pad picks the object and the place on it. Force is at most half of a full strike times Strength, and a harder collision strikes a little harder. At most about two a second (a burst of three). The strike is a caused one: it is not recorded into a Rhythm loop and does not change the selected object, and it sets no sympathetic coupling going.
+- Settings `connect.master` (Connections On/Off, default On) and `connect.struck` (Strength, default 0 = off): on the System page and the Climate tab of the iPad page. Scenes store them (`connect`); an older scene switches Struck off.
+- Not built yet (one build each, after Roy's test): Shelter/Crowding (MYCELIUM to ORBITAL) and Remembering (RESONANCE to SEDIMENT).
+- Tests: 1390 pass (tests/test_signals.py new). Audio and feel not tested.
+
 ## 0.11.2a1: Living Ecosystems Stage B: all five instruments, Launchpad Climate page, Launch Control, scenes (not tested on the mini)
 Roy tested Stage A ("they seem to work") and said go for Stage B on 2026-12-25. Same branch, builds 0.11.1a1 (responses, scenes) and 0.11.2a1 (controllers, visuals).
 - **RESONANCE, SEDIMENT, PRISM respond.** RESONANCE: global Energy, Ring (longer with Stability and Mass), Rain density, Development, Displacement and Random (only while you have them switched on), Energy movement. SEDIMENT: layer Scatter, Erosion (only if you use it), Loop drift, Loop speed, Fossil level, Morph time. PRISM: Lens amount, Freeze time, Blend time (only ever slower, never faster than your own), band amounts. Left out on purpose: RESONANCE Coupling, Rain and Evolve (they are switched by Rhythm mode or off by default), SEDIMENT Memory in (it is a level, not a capture rate), PRISM Speed (it changes pitch).

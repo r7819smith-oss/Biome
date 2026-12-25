@@ -42,7 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .. import __version__
-from ..core.parameters import CLIMATE_IDS, EFFECT_IDS
+from ..core.parameters import CLIMATE_IDS, CONNECT_IDS, EFFECT_IDS
 
 PAGE = Path(__file__).with_name("page.html")
 DEFAULT_PORT = 8765
@@ -311,7 +311,7 @@ class WebRemote:
             groups.insert(0, ["Main", None, ["master.volume"]])
         else:
             groups = [["Controls", None, [p["id"] for p in params]]]
-        climate = [pid for pid in CLIMATE_IDS if pid in known]
+        climate = [pid for pid in CLIMATE_IDS + CONNECT_IDS if pid in known]
         if climate:                                         # 0.11.0a1: the four climate dials, one tab
             groups.append(["Climate", None, climate])
         visual = {k: _plain(snap.visual[k]) for k in VISUAL_KEYS if k in snap.visual}
@@ -339,6 +339,7 @@ class WebRemote:
             "visual": visual,
             "mix_visual": mix_visual,
             "tempo": self._tempo(),
+            "connect_status": snap.connect_status,              # 0.11.3a2: is Struck working, and if not, why not
             # 0.11.2a1: the four climate dials (-1..1) for the visualiser, which eases them in slowly
             "climate": [round(v.position * 2 - 1, 3) for pid in CLIMATE_IDS for v in snap.params if v.id == pid],
             "fx": {EFFECT_IDS[v.id]: round(v.position, 3) for v in snap.params if v.id in EFFECT_IDS},   # 0.10.68a1: for the visualiser

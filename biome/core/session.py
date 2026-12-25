@@ -37,7 +37,8 @@ from pathlib import Path
 from ..hal.events import ControlEvent
 from .navigation import Navigation
 from .climate import UP_ONLY, WHEN_ON, Climate
-from .parameters import CLIMATE_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
+from .signals import Relationships
+from .parameters import CLIMATE_IDS, CONNECT_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
 
@@ -198,6 +199,8 @@ class PlaySession:
         self._climate_push = [0.0] * 4        # 0.11.2a1: temporary pushes from pressed pads
         self._climate_push_at = 0.0
         self._climate_held: dict = {}
+        self.relationships = Relationships(self)   # 0.11.3a1: Stage C, what instruments tell each other
+        self.signals = self.relationships.signals
         self.climate = Climate()             # 0.11.0a1: Living Ecosystems climate (neutral = no effect)
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
@@ -1762,7 +1765,7 @@ class PlaySession:
             self.apply_effects()
         elif pid in FOLLOWED_IDS or pid in MUSIC_IDS:
             self.music_changed(pid.rsplit(".", 1)[1])
-        elif pid in CLIMATE_IDS:
+        elif pid in CLIMATE_IDS or pid in CONNECT_IDS:
             pass                                  # the climate glides towards it on the next passes (_tick_climate)
         else:
             self.instrument.parameter_changed(pid)
@@ -1956,6 +1959,7 @@ class PlaySession:
         if self.bed is not None or self._fading_out or self._blend_out:
             self._tick_bed(now)
         self._tick_climate(now)
+        self.relationships.step(now)
         self.update_nav()
         self._update_preview()
         if now - self._last_led_flush >= self.led_interval:

@@ -147,6 +147,7 @@ class Snapshot:
     mix: tuple = ()                    # 0.10.0: MixView for every instrument playing
     messages: tuple = field(default=())   # recent status lines, newest last
     # Resource monitoring (0F)
+    connect_status: str = ""           # 0.11.3a2: is Struck working, and if not, why not
     dsp_avg: float = 0.0               # scsynth average CPU load, %
     dsp_peak: float = 0.0              # scsynth peak CPU load, %
     dsp_limit: float = 60.0            # 0.10.0: another instrument is refused above this (%)
@@ -1596,6 +1597,7 @@ class ControlThread:
             bed_id=type(session.bed).id if session and session.bed is not None else "",
             mix=session.mix_views() if session else (),
             messages=tuple(self._messages),
+            connect_status=session.relationships.status_text() if session else "",
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
             dsp_limit=PLAYERS_MAX_DSP,
             dsp_peak=float(getattr(engine, "dsp_peak", 0.0)) if engine else 0.0,

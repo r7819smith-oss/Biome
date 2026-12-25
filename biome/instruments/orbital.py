@@ -661,13 +661,21 @@ class Orbital(Instrument):
             if body.peak - r >= PASS_DEPTH:
                 self._events.append((body.slot, "pass"))
                 body.pass_at = (body.x, body.y, self.clock())
+                self._tell("note", body.x, body.y)
         angle = math.atan2(dy, dx)
         if body.angle is not None:
             body.turned += (angle - body.angle + math.pi) % (2 * math.pi) - math.pi
             if abs(body.turned) >= 2 * math.pi:
                 body.turned -= math.copysign(2 * math.pi, body.turned)
                 self._events.append((body.slot, "orbit"))
+                self._tell("note", body.x, body.y)
         body.angle = angle
+
+    def _tell(self, kind: str, x: float, y: float, power: float = 0.7) -> None:
+        """0.11.3a2: tell the ecosystem (Stage C) about a note ORBITAL sounds: a close pass or a whole orbit."""
+        board = getattr(self.host, "signals", None)
+        if board is not None:
+            board.emit(kind, "orbital", x=x, y=y, power=power)
 
     def _collisions(self) -> None:
         bodies = list(self.bodies.values())
@@ -705,6 +713,9 @@ class Orbital(Instrument):
                     self._collided[key] = now
                     self._events.append((a.slot, "collision"))
                     self._events.append((b.slot, "collision"))
+                    board = getattr(self.host, "signals", None)      # 0.11.3a1: tell the ecosystem (Stage C)
+                    if board is not None:
+                        board.emit("collision", "orbital", x=(a.x + b.x) / 2, y=(a.y + b.y) / 2, power=closing)
                     if int(self.params.value("orbital.touch")) == 2:
                         self._split(a, b, closing)     # OR-I2 Split
 

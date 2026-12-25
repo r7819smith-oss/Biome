@@ -57,7 +57,7 @@ class StoreTests(unittest.TestCase):
         from biome.core.parameters import build_parameters
         from biome.instruments.orbital import Orbital
         reg = build_parameters(Orbital)
-        own = [pid for pid in reg.ids() if not pid.startswith(("master.", "bed.", "music.", "climate."))]
+        own = [pid for pid in reg.ids() if not pid.startswith(("master.", "bed.", "music.", "climate.", "connect."))]
         factory = [p for p in self.store.list("orbital") if p.kind == "factory"]
         self.assertEqual(len(factory), 7)
         for info in factory:

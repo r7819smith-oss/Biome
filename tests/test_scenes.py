@@ -147,6 +147,23 @@ class RecallTests(unittest.TestCase):
         self.run_until_done()
         self.assertEqual(self.s.params["climate.energy"].value, 0.0)
 
+    def test_a_scene_recalls_its_connections(self):
+        """0.11.3a2: Strength and the On/Off switch are saved with a scene and come back; an old scene has Struck off."""
+        self.s.set_from_screen("connect.struck", 0.7)
+        self.s.set_from_screen("connect.master", 0)
+        keep = capture(self.s, "Connected")
+        self.s.set_from_screen("connect.struck", 0.0)
+        self.s.set_from_screen("connect.master", 1)
+        self.assertTrue(self.player.start(0, keep))
+        self.run_until_done()
+        self.assertEqual((self.s.params["connect.struck"].value, self.s.params["connect.master"].value), (0.7, 0))
+        old = capture(self.s, "Old")
+        old.connect = None
+        self.s.set_from_screen("connect.struck", 0.3)
+        self.assertTrue(self.player.start(1, old))
+        self.run_until_done()
+        self.assertEqual(self.s.params["connect.struck"].value, 0.3)       # an older scene leaves it alone
+
     def test_a_scene_remembers_extras_and_the_mixer(self):
         """0.10.0 (mixer): extras and the mixer come back; a scene without them stops them."""
         self.s.select("sediment", keep=True)
