@@ -146,10 +146,6 @@ class SessionClimateTests(unittest.TestCase):
         self.assertAlmostEqual(self.s.params.value("orbital.collision"), own, places=2)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class StageBResponses(unittest.TestCase):
     def test_all_five_respond_and_name_real_settings(self):
         from biome.instruments.prism import Prism
@@ -197,3 +193,26 @@ class StageBResponses(unittest.TestCase):
         self.assertGreater(pull(20.0), pull(55.0))
         self.assertGreater(pull(55.0), 0.0)
         self.assertEqual(pull(60.0), 0.0)
+
+
+class ClimateInScenes(SessionClimateTests):
+    def test_scene_keeps_the_dials(self):
+        from biome.core.scenes import Scene, capture
+        self.s.set_from_screen("climate.energy", 0.6)
+        self.s.set_from_screen("climate.stability", -0.4)
+        scene = capture(self.s, "Storm")
+        self.assertAlmostEqual(scene.climate["energy"], 0.6)
+        again = Scene.from_json(scene.to_json())
+        self.assertEqual(again.climate, scene.climate)
+
+    def test_an_old_scene_has_no_climate_and_a_bad_one_is_clamped(self):
+        from biome.core.scenes import Scene, capture
+        data = capture(self.s, "Old").to_json()
+        del data["climate"]
+        self.assertEqual(Scene.from_json(data).climate, {})
+        data["climate"] = {"energy": 5, "colour": 1, "rate": "x"}
+        self.assertEqual(Scene.from_json(data).climate, {"energy": 1.0})
+
+
+if __name__ == "__main__":
+    unittest.main()

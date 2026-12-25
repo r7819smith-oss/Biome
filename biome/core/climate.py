@@ -124,6 +124,7 @@ class Climate:
         self.following: dict[str, list] = {}          # instrument id -> its own glided copy
         self._phase = list(phases)
         self._last: float | None = None
+        self.glide_s = GLIDE_S                       # a scene recall slows the dials to its Swap fade
 
     @property
     def neutral(self) -> bool:
@@ -144,8 +145,10 @@ class Climate:
             return None
         dt = 0.0 if self._last is None else min(1.0, now - self._last)
         self._last = now
-        a = 1.0 - math.exp(-dt / GLIDE_S)
+        a = 1.0 - math.exp(-dt / self.glide_s)
         self.dials = [d + (t - d) * a for d, t in zip(self.dials, targets)]
+        if self.glide_s > GLIDE_S and max(abs(d - t) for d, t in zip(self.dials, targets)) < 0.01:
+            self.glide_s = GLIDE_S                    # arrived
         wander = self._wander(self.dials[3], dt)
         aim = list(self.dials)
         if aim[1] > 0:

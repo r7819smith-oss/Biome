@@ -130,6 +130,23 @@ class RecallTests(unittest.TestCase):
     def roles(self):
         return type(self.s.instrument).id, type(self.s.bed).id if self.s.bed else None
 
+    def test_a_scene_recalls_its_climate_and_an_old_one_eases_to_neutral(self):
+        """0.11.1a1: the four dials are part of a scene; a scene saved before climate sets them to centre."""
+        self.s.set_from_screen("climate.energy", 0.7)
+        self.s.set_from_screen("climate.rate", -0.5)
+        storm = capture(self.s, "Storm")
+        self.assertEqual((storm.climate["energy"], storm.climate["rate"]), (0.7, -0.5))
+        self.s.set_from_screen("climate.energy", 0.0)
+        self.s.set_from_screen("climate.rate", 0.0)
+        self.assertTrue(self.player.start(0, storm))
+        self.run_until_done()
+        self.assertEqual((self.s.params["climate.energy"].value, self.s.params["climate.rate"].value), (0.7, -0.5))
+        old = capture(self.s, "Old")
+        old.climate = {}
+        self.assertTrue(self.player.start(1, old))
+        self.run_until_done()
+        self.assertEqual(self.s.params["climate.energy"].value, 0.0)
+
     def test_a_scene_remembers_extras_and_the_mixer(self):
         """0.10.0 (mixer): extras and the mixer come back; a scene without them stops them."""
         self.s.select("sediment", keep=True)
