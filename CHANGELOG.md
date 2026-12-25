@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.11.2a1: Living Ecosystems Stage B: all five instruments, Launchpad Climate page, Launch Control, scenes (not tested on the mini)
+Roy tested Stage A ("they seem to work") and said go for Stage B on 2026-12-25. Same branch, builds 0.11.1a1 (responses, scenes) and 0.11.2a1 (controllers, visuals).
+- **RESONANCE, SEDIMENT, PRISM respond.** RESONANCE: global Energy, Ring (longer with Stability and Mass), Rain density, Development, Displacement and Random (only while you have them switched on), Energy movement. SEDIMENT: layer Scatter, Erosion (only if you use it), Loop drift, Loop speed, Fossil level, Morph time. PRISM: Lens amount, Freeze time, Blend time (only ever slower, never faster than your own), band amounts. Left out on purpose: RESONANCE Coupling, Rain and Evolve (they are switched by Rhythm mode or off by default), SEDIMENT Memory in (it is a level, not a capture rate), PRISM Speed (it changes pitch).
+- **Climate never switches a feature on** (`WHEN_ON`) and never speeds up the smooth PRISM settings (`UP_ONLY`). PRISM is not told about leans (`climate_silent`): it reads its settings every pass, and telling it would un-silence it after All off.
+- **Busy computer:** a Density above centre fades out between 50% and 60% DSP.
+- **Scenes** store the four dials (`climate`) and recall them over the Swap fade; a scene saved before climate eases back to neutral.
+- **Launchpad Climate page:** on the Instruments page a new pad after the last instrument opens it (the arrows and OK reach it too). Columns 1, 3, 5, 7 set Energy, Density, Stability, Rate (seven rows, the middle one neutral); columns 2, 4, 6, 8 show where the climate actually is (the instruments' own slow average). The bottom row settles everything. Pressing harder on a held pad pushes the dial towards its end and it eases back by itself on release (3 s at Rate 0, 6 s at -1, 1.5 s at +1); needs pressure switched on in the Launchpad's Setup (HARDWARE.md). Back returns to the Instruments page; the screen shows the System page.
+- **Launch Control:** on the Climate page faders 1 to 4 are the dials (soft takeover, small detent at the centre); while playing, Shift plus the top knobs of strips 5 to 8.
+- **Visuals:** `/state` has `climate`; the Tide gets up to a fifth brighter with Energy and its currents up to a third quicker with Rate (eased over about 12 s).
+- Tests: 1380 pass (new: test_climate_page.py, scene and Stage B tests). Audio, pad feel and pressure on the real Launchpad are not tested.
+
 ## 0.11.0a1: Living Ecosystems, Stage A: climate dials, MYCELIUM and ORBITAL (not tested on the mini)
 Roy approved the proposal's Stage A (/mnt/project-files/ecosystem/ecosystem-proposal.md) on 2026-12-25. Branch claude/project-thread-9j02et, off main 0.10.89a1. No controller work yet (the Launchpad Climate page is Stage B).
 - Four shared dials, `climate.energy`, `climate.density`, `climate.stability`, `climate.rate` (-1 to +1, centre 0 = neutral). They are in no preset or scene (neutral at every start). New `biome/core/climate.py`.

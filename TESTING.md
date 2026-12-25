@@ -1,5 +1,32 @@
 # TESTING
 
+## 0.11.2a1: Living Ecosystems Stage B (not tested on the mini)
+Branch claude/project-thread-9j02et. Deploy, each command on its own line, from ~/Biome on the MacBook:
+
+    cd ~/Biome
+
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-9j02et
+
+    deploy/macmini/macmini.sh stop --force
+
+    deploy/macmini/macmini.sh start
+
+Pass: the release name ends 0.11.2a1. [ ]
+Before the Launchpad part: Launchpad Setup, AFT page, choose polyphonic pressure (HARDWARE.md), or Disturb will do nothing.
+1. Play MYCELIUM with ORBITAL, RESONANCE, SEDIMENT and PRISM in the background (as many as the mini carries). System page: Energy up, then Density up, then Stability down, then Rate up, a couple of minutes each. Does each of the five instruments change in its own way, and stay warm? [ ]
+2. All four dials at centre: does everything sound as before? [ ]
+3. Instruments page on the Launchpad: is there a new pad after the last instrument (soft teal)? Arrows to it and OK, or press it: the Climate page opens. [ ]
+4. Climate page: press a pad in column 1 (Energy) high up, then low down. The column next to it should slowly follow. Middle row = neutral. Bottom row = Settle: all four glide back to neutral. [ ]
+5. Disturb (needs pressure): hold a pad above the middle in column 3 and press harder. The dial pushes while you hold; let go and it eases back on its own. Does that feel like a gesture, not a switch? [ ]
+6. Back button: returns to the Instruments page. Back again: playing. [ ]
+7. Launch Control, Climate page open: faders 1 to 4 = the four dials (move each past its current value first). Near the middle they snap to neutral. [ ]
+8. Launch Control while playing: hold Shift and turn the top knob of strips 5, 6, 7, 8 = Energy, Density, Stability, Rate. Does it get in the way of any knob you use? Tell me if you'd rather drop it. [ ]
+9. Scenes: set a stormy climate (Energy up, Stability down), save a scene, settle, recall the scene: the dials come back over the Swap fade. Recall an older scene: climate eases to neutral. [ ]
+10. Visuals: with Show visuals on, Energy up should lift the picture a little and Rate up should quicken the currents, slowly. [ ]
+11. Load: with all five playing and Density up, DSP should not climb past about 55% (it fades Density out). Look at diagnostics afterwards. [ ]
+12. Hands-off run: `deploy/macmini/macmini.sh heavy` (35 minutes), then `heavy-report`, with the dials at a lively setting. Any DSP peaks over 100%? [ ]
+13. Restart BIOME: dials start at 0. [ ]
+
 ## 0.11.0a1: Living Ecosystems Stage A, climate dials (not tested on the mini)
 Branch claude/project-thread-9j02et. Deploy it, each command on its own line, from ~/Biome on the MacBook:
 

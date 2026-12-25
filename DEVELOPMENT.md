@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.11.2a1 Living Ecosystems Stage B: all five instruments, Launchpad Climate page, Launch Control, scenes (Roy said go 2026-12-25; WAITING FOR ROY'S MINI TEST, TESTING.md "0.11.2a1").** Stage A (0.11.0a1) tested by Roy ("they seem to work"). Same branch claude/project-thread-9j02et; nothing merged; Roy is asked whether Stage A merges now or with Stage B. Stage C (relationships) needs his OK after this test.
+
 **0.11.0a1 Living Ecosystems Stage A: climate dials, MYCELIUM and ORBITAL (Roy approved Stage A 2026-12-25; WAITING FOR ROY'S MINI TEST, TESTING.md "0.11.0a1").** Branch claude/project-thread-9j02et, off main 0.10.89a1; not merged until Roy confirms. Proposal: /mnt/project-files/ecosystem/ecosystem-proposal.md (section 5 revised: the Launchpad Climate page opens from the Instruments page, Stage B). Stage A stops here; Stage B (other three instruments, controllers, scenes) needs Roy's OK after his test.
 
 **0.10.89a1 projector Brightness setting (Roy's last visualiser item; WAITING FOR ROY'S TEST, TESTING.md "0.10.89a1").** Main = 0.10.88a1 (PR 39 merged). After this the visualiser list is finished (downbeat lock skipped by Roy's choice).
