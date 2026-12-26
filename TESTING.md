@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.11.6a1: Remembering replay (not tested on the mini)
+## 0.11.6a1: Remembering replay (tested by Roy on the mini, 2026-12-26)
 Deploy as before (branch claude/remembering-17982796989600), one command per line. Pass: the release name ends 0.11.6a1. [ ]
 Play RESONANCE and SEDIMENT. Put some sound into SEDIMENT's memory first (line in or the instrument, as you like, a minute or more).
 1. Remembering replay at 0 (and Remembering as you like): no fragments, the status line shows no fragment count. [ ]
@@ -13,14 +13,14 @@ Play RESONANCE and SEDIMENT. Put some sound into SEDIMENT's memory first (line i
 8. Connections Off stops fragments. Scenes: save with replay 0.7, set to 0, recall: it returns. [ ]
 Tell me if fragments are too quiet, too long or too frequent.
 
-## 0.11.5a2: Remembering made visible (not tested on the mini)
+## 0.11.5a2: Remembering made visible (tested by Roy on the mini, 2026-12-26)
 Deploy as for 0.11.5a1 (branch claude/remembering-17982796989600). Pass: the release name ends 0.11.5a2. [ ]
 1. Remembering up, SEDIMENT's source on Other instrument, RESONANCE and SEDIMENT the only two playing. Read the status line on the System page: it should say "Remembering is on" with a strike count. Play some soft taps and some firm strikes (about 8 seconds apart). Do "strikes heard" and "opened" climb? Please send me the line as it reads. [ ]
 2. If it says "waits", it names the reason (for example "hearing ORBITAL"). Tell me what it says. [ ]
 3. Remember the memory only changes what SEDIMENT records, not what you hear straight away: after a firm strike, look at the memory pads or hold a loop a few seconds later to hear what was kept. [ ]
 (The 0.11.5a1 steps below still apply.)
 
-## 0.11.5a1: Remembering, RESONANCE and SEDIMENT (not tested on the mini)
+## 0.11.5a1: Remembering, RESONANCE and SEDIMENT (tested by Roy on the mini, 2026-12-26)
 Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.5a1. [ ]
 Play RESONANCE and SEDIMENT together (SEDIMENT in the background is fine). On SEDIMENT set Memory source to the other instrument (not Line in) so it records RESONANCE. Watch the status line on the System page.
 1. Remembering at 0: the status line says it is off. SEDIMENT's memory behaves exactly as before. [ ]
