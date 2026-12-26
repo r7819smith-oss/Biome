@@ -8,6 +8,8 @@
 
 **0.11.0a1 Living Ecosystems Stage A: climate dials, MYCELIUM and ORBITAL (Roy approved Stage A 2026-12-25; WAITING FOR ROY'S MINI TEST, TESTING.md "0.11.0a1").** Branch claude/project-thread-9j02et, off main 0.10.89a1; not merged until Roy confirms. Proposal: /mnt/project-files/ecosystem/ecosystem-proposal.md (section 5 revised: the Launchpad Climate page opens from the Instruments page, Stage B). Stage A stops here; Stage B (other three instruments, controllers, scenes) needs Roy's OK after his test.
 
+**Manual rebuilt for 0.10.89a1 (Roy 2026-12-25: "start rebuilding the manual"; docs only; WAITING FOR ROY'S REVIEW).** Branch claude/project-thread-c84ts1 (includes the open PR 6 manual). PDF: /mnt/project-files/manual/BIOME-Manual-0.10.89.pdf. SEDIMENT stage 2 was already on main (SD-L2, PR 14), so nothing was built for it.
+
 **0.10.89a1 projector Brightness setting (Roy's last visualiser item; WAITING FOR ROY'S TEST, TESTING.md "0.10.89a1").** Main = 0.10.88a1 (PR 39 merged). After this the visualiser list is finished (downbeat lock skipped by Roy's choice).
 
 **0.10.88a1 one-tap Gig preset for the visuals (Roy's visualiser item 3; WAITING FOR ROY'S TEST, TESTING.md "0.10.88a1").** Main = 0.10.87a1 (PR 38 merged). Next, after his OK: projector brightness.
