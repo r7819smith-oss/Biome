@@ -1,5 +1,39 @@
 # TESTING
 
+## 0.11.6a1: Remembering replay (tested by Roy on the mini, 2026-12-26)
+Deploy as before (branch claude/remembering-17982796989600), one command per line. Pass: the release name ends 0.11.6a1. [ ]
+Play RESONANCE and SEDIMENT. Put some sound into SEDIMENT's memory first (line in or the instrument, as you like, a minute or more).
+1. Remembering replay at 0 (and Remembering as you like): no fragments, the status line shows no fragment count. [ ]
+2. Raise Remembering replay to about half, Remembering itself at 0. Firm strikes on RESONANCE (about 8 s apart) should each bring one soft fragment of what SEDIMENT has kept, from anywhere in the memory. The status line counts "fragments replayed". Is it audible without being intrusive? [ ]
+3. This should work even with SEDIMENT's source on Input (line in), so the external sound comes back. [ ]
+4. Replay above 0.6: two fragments per strike, the second about a second and a half later. [ ]
+5. Soft taps bring nothing; strikes closer than 8 s apart bring nothing extra. [ ]
+6. Your SEDIMENT layers, loop selection and held loops are untouched while fragments play. [ ]
+7. Replay and Remembering together: the memory opens and fragments return. Too much, or good? [ ]
+8. Connections Off stops fragments. Scenes: save with replay 0.7, set to 0, recall: it returns. [ ]
+Tell me if fragments are too quiet, too long or too frequent.
+
+## 0.11.5a2: Remembering made visible (tested by Roy on the mini, 2026-12-26)
+Deploy as for 0.11.5a1 (branch claude/remembering-17982796989600). Pass: the release name ends 0.11.5a2. [ ]
+1. Remembering up, SEDIMENT's source on Other instrument, RESONANCE and SEDIMENT the only two playing. Read the status line on the System page: it should say "Remembering is on" with a strike count. Play some soft taps and some firm strikes (about 8 seconds apart). Do "strikes heard" and "opened" climb? Please send me the line as it reads. [ ]
+2. If it says "waits", it names the reason (for example "hearing ORBITAL"). Tell me what it says. [ ]
+3. Remember the memory only changes what SEDIMENT records, not what you hear straight away: after a firm strike, look at the memory pads or hold a loop a few seconds later to hear what was kept. [ ]
+(The 0.11.5a1 steps below still apply.)
+
+## 0.11.5a1: Remembering, RESONANCE and SEDIMENT (tested by Roy on the mini, 2026-12-26)
+Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.5a1. [ ]
+Play RESONANCE and SEDIMENT together (SEDIMENT in the background is fine). On SEDIMENT set Memory source to the other instrument (not Line in) so it records RESONANCE. Watch the status line on the System page.
+1. Remembering at 0: the status line says it is off. SEDIMENT's memory behaves exactly as before. [ ]
+2. Raise Remembering to full with SEDIMENT's Memory source on Line in: the line says "SEDIMENT is not listening to RESONANCE". Set the source to the other instrument: it says "Remembering is on". [ ]
+3. Play RESONANCE with a few soft taps and a few firm strikes, about ten seconds apart. The count in the status line should climb only for the firm ones, and never more than about once in 8 seconds. [ ]
+4. Play a minute of mixed taps and strikes, then look at SEDIMENT's memory pads (or capture a loop): the memory should hold mostly the strikes and their ring, not the whole minute. Is it clearly different from Remembering at 0? [ ]
+5. Lower Remembering to about a third: a more complete memory with the strikes only a little favoured. [ ]
+6. Connections Off: SEDIMENT's memory goes back to recording everything. On again: the selectivity returns. [ ]
+7. Set SEDIMENT's Memory in to half with Remembering up and then back to full: it still follows your setting. [ ]
+8. Stop RESONANCE or mute it: the status line says it waits, and SEDIMENT records normally. [ ]
+9. Scenes: save a scene with Remembering at 0.7, set it to 0, recall: it returns. [ ]
+10. With Struck, Shelter and Remembering all up: does it feel like one ecosystem, or too much? [ ]
+
 ## 0.11.4a1: Shelter, MYCELIUM and ORBITAL (not tested on the mini)
 Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.4a1. [ ]
 Play MYCELIUM and ORBITAL together (RESONANCE too if you like). Shelter works slowly, so give each step a minute or two. Watch the status line on the System page.

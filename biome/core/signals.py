@@ -19,6 +19,7 @@ Rules every relationship obeys (enforced here, not left to each one):
 from __future__ import annotations
 
 import math
+import random
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -165,6 +166,132 @@ class Shelter:
         return [self.nudge, 0.5 * self.nudge, -0.4 * self.nudge, 0.0]
 
 
+class Remembering:
+    """RESONANCE to SEDIMENT: SEDIMENT's memory listens mostly for the moments that follow a strong strike.
+
+    SEDIMENT's memory records its source all the time, at the level of its "Memory in" setting. With Remembering up, the
+    memory rests at a lower level (down to 15% of that setting at full Strength) and a strong hand strike on RESONANCE
+    opens it back to the full setting for 1.5 to 3 seconds, so what is kept is mostly the strikes and their ring. It
+    never opens more than once in about 8 seconds, so the gate is open at most a third of the time. It needs SEDIMENT's
+    Memory source to be the other instrument (and that to be RESONANCE): otherwise there is nothing to remember and the
+    status line says so. Only the record level moves, smoothly (SEDIMENT's own 0.2 s lag), and it is put back to the
+    player's setting whenever Remembering rests, is switched off, or SEDIMENT stops."""
+
+    id = "remember"
+    name = "Remembering"
+    source, dest = "resonance", "sediment"
+    param = "connect.remember"
+    REST_CUT = 0.85                  # at full Strength the closed memory records this much less
+    MIN_GAP_S = 8.0                  # a window opens at most this often
+    WINDOW_S = (1.5, 3.0)            # how long it stays open: a soft strike, a hard one
+    STRONG = (0.7, 0.4)              # the velocity that opens it: at Strength 0, at Strength 1
+    STEP = 0.02                      # a change of level smaller than this is not sent
+
+    def __init__(self):
+        self.open_until = -1e9
+        self.opened_at = -1e9
+        self.opened = 0
+        self.pending: list = []      # times at which a replayed fragment is due
+        self.fragments = 0           # fragments played so far
+        self.rng = random.Random()
+        self.seen = self.soft = self.soon = self.deaf = 0   # strikes heard, too soft, too soon after the last, not heard by SEDIMENT
+        self.last_v = self.need = None
+        self.last = None
+        self.fired = 0
+        self._sent = None            # (node, player's setting, level) last sent to the memory
+        self._moved = False          # have we ever moved the memory's level (so must put it back)
+
+    def hearing(self, session) -> str | None:
+        """Which instrument SEDIMENT's memory is taking as its source: "line" (the input), the id of the other instrument
+        it hears (SEDIMENT hears only one: the first other that is playing), or None (nothing to hear)."""
+        sed = session.player(self.dest)
+        if sed is None or "sediment.source" not in sed.params:
+            return None
+        choice = int(sed.params.value("sediment.source"))
+        try:
+            bus = sed._other_bus() if choice else None
+            if bus is not None:
+                for inst in session.players():
+                    host = inst.host
+                    if inst is not sed and hasattr(host, "lane") and session.engine.lane_buses[host.lane] == bus:
+                        return type(inst).id
+        except Exception:
+            pass
+        return "line" if choice != 1 else None
+
+    def listening(self, session) -> bool:
+        """Is SEDIMENT's memory taking RESONANCE as its source?"""
+        sed = session.player(self.dest)
+        if sed is None or session.player(self.source) is None or "sediment.source" not in sed.params:
+            return False
+        return int(sed.params.value("sediment.source")) != 0 and self.hearing(session) == self.source
+
+    def handle(self, event: Event, strength: float, session, now: float, replay: float = 0.0) -> bool:
+        if event.kind != "strike" or event.source != self.source or event.hops >= 1:
+            return False
+        need = self.STRONG[0] + (self.STRONG[1] - self.STRONG[0]) * max(strength, replay)
+        v = float(event.data.get("velocity", 0.0))
+        self.seen += 1
+        self.last_v, self.need = v, need
+        if v < need:
+            self.soft += 1
+            return False
+        if now - self.opened_at < self.MIN_GAP_S:
+            self.soon += 1
+            return False
+        opens = strength > 0.0 and self.listening(session)
+        if not opens and replay <= 0.0:
+            self.deaf += 1
+            return False
+        self.opened_at = now
+        if opens:
+            lo, hi = self.WINDOW_S
+            self.open_until = now + lo + (hi - lo) * max(0.0, min(1.0, (v - need) / max(0.01, 1.0 - need)))
+            self.opened += 1
+        if replay > 0.0:                       # 0.11.6a1: bring back fragments of the memory, whatever it is hearing
+            self.pending += [now + 0.25] + ([now + 1.8] if replay > 0.6 else [])
+        self.fired += 1
+        self.last = now
+        return True
+
+    def step(self, session, strength: float, now: float, active: bool, replay: float = 0.0) -> None:
+        """Every pass: play any fragment that is due, and set the memory's record level (the player's setting, or
+        lower while it rests)."""
+        sed = session.player(self.dest)
+        if self.pending:
+            if not active or replay <= 0.0 or sed is None:
+                self.pending.clear()
+            else:
+                due = [t for t in self.pending if t <= now]
+                self.pending = [t for t in self.pending if t > now]
+                for _ in due:
+                    if sed.play_fragment(replay, float(self.last_v or 0.7), self.rng):
+                        self.fragments += 1
+        engine = getattr(sed, "engine", None)
+        node = getattr(sed, "node", None)
+        if sed is None or engine is None or node is None or not hasattr(engine, "memory_set"):
+            self._sent, self._moved = None, False
+            return
+        if "sediment.memory_in" not in sed.params:
+            return
+        setting = float(sed.params.value("sediment.memory_in"))
+        gated = active and strength > 0.0 and self.listening(session)
+        if gated:
+            gate = 1.0 if now < self.open_until else 1.0 - self.REST_CUT * strength
+            level = setting * gate
+        else:
+            level = setting
+            if not self._moved:
+                return                    # never touched it: SEDIMENT's own setting stands
+        key = (node, setting)
+        if self._sent is not None and self._sent[:2] == key and abs(self._sent[2] - level) < self.STEP \
+                and not (level == setting and self._sent[2] != setting):
+            return
+        engine.memory_set(node, {"rec": level})
+        self._sent = (node, setting, level)
+        self._moved = gated or level != setting
+
+
 class Relationships:
     """The relationships that exist, run from the session's tick."""
 
@@ -173,6 +300,7 @@ class Relationships:
         self.signals = Signals(session.clock)
         self.all = [Struck()]
         self.shelter = Shelter()
+        self.remembering = Remembering()
         self.logged: set = set()
         self._told_at: dict = {}
 
@@ -188,25 +316,33 @@ class Relationships:
 
     def step(self, now: float) -> None:
         events = self.signals.take(now)
-        if not events:
-            return
         s = self.session
         params = s.params
-        self.warn_if_stranded(now)
-        if "connect.master" not in params or int(params.value("connect.master")) == 0:
-            return
-        if float(getattr(s.engine, "dsp_avg", 0.0) or 0.0) >= BUSY_DSP:
-            return
-        for rel in self.all:
-            if rel.param not in params:
-                continue
-            strength = float(params[rel.param].value)
-            if strength <= 0.0:
-                continue
-            for event in events:
-                if rel.handle(event, strength, s, now) and rel.id not in self.logged:
-                    self.logged.add(rel.id)
-                    s.log(f"Connections: {rel.name} has begun ({rel.source} to {rel.dest}).")
+        if events:
+            self.warn_if_stranded(now)
+        on = "connect.master" in params and int(params.value("connect.master")) == 1 \
+            and float(getattr(s.engine, "dsp_avg", 0.0) or 0.0) < BUSY_DSP
+        rem = self.remembering
+        r_strength = float(params[rem.param].value) if rem.param in params else 0.0
+        r_replay = float(params["connect.replay"].value) if "connect.replay" in params else 0.0
+        if on and events:
+            for rel in self.all:
+                if rel.param not in params:
+                    continue
+                strength = float(params[rel.param].value)
+                if strength <= 0.0:
+                    continue
+                for event in events:
+                    if rel.handle(event, strength, s, now) and rel.id not in self.logged:
+                        self.logged.add(rel.id)
+                        s.log(f"Connections: {rel.name} has begun ({rel.source} to {rel.dest}).")
+            if (r_strength > 0.0 or r_replay > 0.0) and not s.mix_of(rem.source)["mute"] and not s.mix_of(rem.dest)["mute"]:
+                for event in events:
+                    if rem.handle(event, r_strength, s, now, r_replay):
+                        s.log(f"Connections: Remembering answered a strike ({rem.opened} opened the memory, "
+                              f"{rem.fragments} fragments so far, strike {rem.last_v:.2f}).")
+        muted = s.mix_of(rem.source)["mute"] or s.mix_of(rem.dest)["mute"]
+        rem.step(s, r_strength, now, on and not muted, r_replay)
 
     def status(self) -> dict:
         return {r.id: {"fired": r.fired} for r in self.all}
@@ -246,6 +382,48 @@ class Relationships:
             else:
                 how = "lively colony, livelier orbits" if strength > 0 else "lively colony calms the orbits"
                 lines.append(f"Shelter is on ({how}): the colony is {sh.vitality * 100:.0f}% lively.")
+        if "connect.remember" in p:
+            rem = self.remembering
+            on_now = int(p.value("connect.master")) == 1 and float(getattr(s.engine, "dsp_avg", 0.0) or 0.0) < BUSY_DSP \
+                and not s.mix_of(rem.source)["mute"] and not s.mix_of(rem.dest)["mute"]
+            st = float(p["connect.remember"].value)
+            rp = float(p["connect.replay"].value) if "connect.replay" in p else 0.0
+            deaf = st > 0.0 and not rem.listening(s)
+            if st <= 0.0 and rp <= 0.0:
+                lines.append("Remembering is off (Strength 0).")
+            elif s.player(rem.source) is None or s.player(rem.dest) is None:
+                gone = rem.source if s.player(rem.source) is None else rem.dest
+                lines.append(f"Remembering waits: {gone.upper()} is not playing.")
+            elif not on_now:
+                lines.append("Remembering is resting (Connections off, the computer busy, or an instrument muted).")
+            else:
+                h = rem.hearing(s)
+                if h in (None, "line"):
+                    why = "its Memory source is the input, not an instrument" if h == "line" else "it has no other instrument to hear"
+                else:
+                    why = f"it is hearing {h.upper()}, the first other instrument playing"
+                sed = s.player(rem.dest)
+                last = "" if rem.last_v is None else f" Last strike {rem.last_v:.2f}, needs {rem.need:.2f}."
+                text = "Remembering is on"
+                if deaf:
+                    text = (f"Remembering waits: SEDIMENT is not listening to RESONANCE ({why}). Set its Memory source to "
+                            f"Other instrument, with RESONANCE the only other one playing."
+                            + (" Replay still works." if rp > 0.0 else ""))
+                    if rp <= 0.0:
+                        lines.append(text)
+                        text = None
+                if text is not None:
+                    gate = " (gate OPEN now)" if s.clock() < rem.open_until else ""
+                    parts = [f"{rem.seen} strike{'s' if rem.seen != 1 else ''} heard"]
+                    if st > 0.0:
+                        parts.append(f"{rem.opened} opened SEDIMENT's memory")
+                    if rp > 0.0:
+                        parts.append(f"{rem.fragments} fragment{'s' if rem.fragments != 1 else ''} replayed")
+                    parts += [f"{rem.soft} too soft", f"{rem.soon} too soon"]
+                    lines.append(f"{text}{gate}: " + ", ".join(parts) + f".{last}" if not deaf else
+                                 f"{text}{gate} " + ", ".join(parts) + f".{last}")
+                    if getattr(sed, "node", None) is None:
+                        lines.append("SEDIMENT's memory is not recording yet.")
         return " ".join(lines)
 
     def warn_if_stranded(self, now: float) -> None:

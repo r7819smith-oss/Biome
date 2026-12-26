@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## 0.11.6a1: Remembering replay: fragments of the memory (tested by Roy on the mini, 2026-12-26)
+Roy tested 0.11.5a2 ("can hear it now ... fairly quiet, but it's doing something") and asked that Remembering also bring back fragments of the external sample, not only act on itself. He chose: strikes play fragments of the memory (no fossils), from anywhere in it.
+- New setting `connect.replay` ("Remembering replay", 0 to 1, default 0 = off; System page, iPad Climate tab, scenes). A strong hand strike on RESONANCE makes SEDIMENT play one soft fragment of its memory, 0.5 to 2 s long, from anywhere in what it has kept (so line in or whatever its source holds), fading in over 0.35 s and out over 0.9 s, at a low level, panned a little. Above 0.6 a second fragment follows about 1.5 s later.
+- It works without the gate: it needs only RESONANCE and SEDIMENT playing, not SEDIMENT listening to RESONANCE, and it shares the same limits (once in 8 s, strike strength threshold, Connections, busy computer, mute). At most two fragments at once; nothing plays until about 3 s have been kept.
+- A fragment is not a layer: it takes no layer button, moves no selection and edits no loop.
+- The status line counts fragments replayed.
+
+## 0.11.5a2: Remembering made visible (tested by Roy on the mini, 2026-12-26)
+Roy's test of 0.11.5a1: hard RESONANCE hits did not seem to trigger SEDIMENT, with the source on the instrument and Remembering on. The cause could not be reproduced here (the tests pass with a stubbed audio server), so this build shows what Remembering sees instead of guessing.
+- The status line now counts strikes heard, how many opened SEDIMENT's memory, how many were too soft or too soon, the last strike's force against what it needs, and says "gate OPEN now" while open.
+- If SEDIMENT is not listening to RESONANCE it now says why: its source is the input, there is no other instrument, or it is hearing another instrument (SEDIMENT hears only the first other instrument playing, so with ORBITAL or MYCELIUM also playing it may not be hearing RESONANCE).
+- Each opening is written to the log ("Remembering opened SEDIMENT's memory").
+
+## 0.11.5a1: Living Ecosystems Stage C3: Remembering, RESONANCE and SEDIMENT (tested by Roy on the mini, 2026-12-26)
+Roy tested Shelter 0.11.4a1 ("all working well, quite subtle, but think this is ok"; diagnostics clean); it is merged (PR 44, main = 0.11.4a1).
+- **Remembering** (new setting `connect.remember`, 0 to 1, default 0 = off; System page and the iPad Climate tab): SEDIMENT's memory normally records its source all the time at its "Memory in" level. With Remembering up it rests lower (down to 15% of that level at full Strength) and a strong hand strike on RESONANCE opens it back to the full level for 1.5 to 3 seconds, so what SEDIMENT keeps is mostly the strikes and their ring.
+- Bounded: a window opens at most once in 8 seconds (the gate is open at most about a third of the time); strikes caused by other instruments (Struck) and looped replays never open it; only a strong strike counts (velocity 0.7 at Strength 0, 0.4 at full); it rests when Connections are Off, the computer is busy (DSP 55% or more), either instrument is not playing or is muted. Only SEDIMENT's record level moves (its own 0.2 s lag, no clicks) and it is put back to the player's setting whenever Remembering rests or is switched off.
+- It needs SEDIMENT's Memory source set to the other instrument, and that to be RESONANCE; otherwise the status line says "SEDIMENT is not listening to RESONANCE".
+- RESONANCE now tells the signals board about each hand strike (not replays, not caused strikes). Scenes store the Strength.
+
 ## 0.11.4a1: Living Ecosystems Stage C2: Shelter, MYCELIUM and ORBITAL (not tested on the mini)
 Roy tested 0.11.3a2 ("working now and sounds good"); it is merged (PR 43, main = 0.11.3a2). Branch claude/project-thread-9j02et restarted from main.
 - **Shelter** (new setting `connect.shelter`, -1 to +1, default 0 = off; System page and the iPad Climate tab): how lively MYCELIUM's colony is (its organisms' energy, about 6 full ones is 100%, averaged over about 20 s) leans ORBITAL's own climate. **Positive = symbiosis**: a lively colony makes livelier orbits (Energy up, a little Density). **Negative = competition**: a lively colony calms the orbits (Energy down, steadier). One mechanism, two behaviours.

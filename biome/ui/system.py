@@ -31,7 +31,7 @@ from .widgets import ParamSlider, TouchButton, _font
 INPUT_IDS = ("input.gain", "input.dry", "bed.level", "bed.fade",
              "music.tempo", "music.key", "music.scale",
              "climate.energy", "climate.density", "climate.stability", "climate.rate",
-             "connect.master", "connect.struck", "connect.shelter")   # 0.11.0a1: climate dials; 0.11.3a1: Connections
+             "connect.master", "connect.struck", "connect.shelter", "connect.remember", "connect.replay")   # 0.11.0a1: climate dials; 0.11.3a1: Connections
 
 
 class SystemPage(QWidget):
