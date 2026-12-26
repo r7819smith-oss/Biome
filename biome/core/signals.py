@@ -190,30 +190,53 @@ class Remembering:
         self.open_until = -1e9
         self.opened_at = -1e9
         self.opened = 0
+        self.seen = self.soft = self.soon = self.deaf = 0   # strikes heard, too soft, too soon after the last, not heard by SEDIMENT
+        self.last_v = self.need = None
         self.last = None
         self.fired = 0
         self._sent = None            # (node, player's setting, level) last sent to the memory
         self._moved = False          # have we ever moved the memory's level (so must put it back)
 
+    def hearing(self, session) -> str | None:
+        """Which instrument SEDIMENT's memory is taking as its source: "line" (the input), the id of the other instrument
+        it hears (SEDIMENT hears only one: the first other that is playing), or None (nothing to hear)."""
+        sed = session.player(self.dest)
+        if sed is None or "sediment.source" not in sed.params:
+            return None
+        choice = int(sed.params.value("sediment.source"))
+        try:
+            bus = sed._other_bus() if choice else None
+            if bus is not None:
+                for inst in session.players():
+                    host = inst.host
+                    if inst is not sed and hasattr(host, "lane") and session.engine.lane_buses[host.lane] == bus:
+                        return type(inst).id
+        except Exception:
+            pass
+        return "line" if choice != 1 else None
+
     def listening(self, session) -> bool:
         """Is SEDIMENT's memory taking RESONANCE as its source?"""
-        sed, res = session.player(self.dest), session.player(self.source)
-        if sed is None or res is None or "sediment.source" not in sed.params:
+        sed = session.player(self.dest)
+        if sed is None or session.player(self.source) is None or "sediment.source" not in sed.params:
             return False
-        if int(sed.params.value("sediment.source")) == 0:
-            return False
-        try:
-            bus = sed._other_bus()
-            return bus is not None and bus == session.engine.lane_buses[res.host.lane]
-        except Exception:
-            return False
+        return int(sed.params.value("sediment.source")) != 0 and self.hearing(session) == self.source
 
     def handle(self, event: Event, strength: float, session, now: float) -> bool:
         if event.kind != "strike" or event.source != self.source or event.hops >= 1:
             return False
         need = self.STRONG[0] + (self.STRONG[1] - self.STRONG[0]) * strength
         v = float(event.data.get("velocity", 0.0))
-        if v < need or now - self.opened_at < self.MIN_GAP_S or not self.listening(session):
+        self.seen += 1
+        self.last_v, self.need = v, need
+        if v < need:
+            self.soft += 1
+            return False
+        if now - self.opened_at < self.MIN_GAP_S:
+            self.soon += 1
+            return False
+        if not self.listening(session):
+            self.deaf += 1
             return False
         lo, hi = self.WINDOW_S
         self.open_until = now + lo + (hi - lo) * max(0.0, min(1.0, (v - need) / max(0.01, 1.0 - need)))
@@ -296,9 +319,9 @@ class Relationships:
                         s.log(f"Connections: {rel.name} has begun ({rel.source} to {rel.dest}).")
             if r_strength > 0.0 and not s.mix_of(rem.source)["mute"] and not s.mix_of(rem.dest)["mute"]:
                 for event in events:
-                    if rem.handle(event, r_strength, s, now) and rem.id not in self.logged:
-                        self.logged.add(rem.id)
-                        s.log(f"Connections: {rem.name} has begun ({rem.source} to {rem.dest}).")
+                    if rem.handle(event, r_strength, s, now):
+                        s.log(f"Connections: Remembering opened SEDIMENT's memory ({rem.opened} so far, strike "
+                              f"{rem.last_v:.2f}).")
         muted = s.mix_of(rem.source)["mute"] or s.mix_of(rem.dest)["mute"]
         rem.step(s, r_strength, now, on and not muted)
 
@@ -342,17 +365,31 @@ class Relationships:
                 lines.append(f"Shelter is on ({how}): the colony is {sh.vitality * 100:.0f}% lively.")
         if "connect.remember" in p:
             rem = self.remembering
+            on_now = int(p.value("connect.master")) == 1 and float(getattr(s.engine, "dsp_avg", 0.0) or 0.0) < BUSY_DSP \
+                and not s.mix_of(rem.source)["mute"] and not s.mix_of(rem.dest)["mute"]
             if float(p["connect.remember"].value) <= 0.0:
                 lines.append("Remembering is off (Strength 0).")
             elif s.player(rem.source) is None or s.player(rem.dest) is None:
                 gone = rem.source if s.player(rem.source) is None else rem.dest
                 lines.append(f"Remembering waits: {gone.upper()} is not playing.")
             elif not rem.listening(s):
-                lines.append("Remembering waits: SEDIMENT is not listening to RESONANCE (set its Memory source to the "
-                             "other instrument).")
+                h = rem.hearing(s)
+                if h in (None, "line"):
+                    why = "its Memory source is the input, not an instrument" if h == "line" else "it has no other instrument to hear"
+                else:
+                    why = f"it is hearing {h.upper()}, the first other instrument playing"
+                lines.append(f"Remembering waits: SEDIMENT is not listening to RESONANCE ({why}). Set its Memory source to "
+                             f"Other instrument, with RESONANCE the only other one playing.")
+            elif not on_now:
+                lines.append("Remembering is resting (Connections off, the computer busy, or an instrument muted).")
             else:
-                lines.append(f"Remembering is on: SEDIMENT's memory opened for {rem.opened} strike"
-                             f"{'s' if rem.opened != 1 else ''} so far.")
+                sed = s.player(rem.dest)
+                rec = getattr(sed, "node", None) is not None
+                last = "" if rem.last_v is None else f" Last strike {rem.last_v:.2f}, needs {rem.need:.2f}."
+                lines.append(f"Remembering is on{' (gate OPEN now)' if s.clock() < rem.open_until else ''}: "
+                             f"{rem.seen} strike{'s' if rem.seen != 1 else ''} heard, {rem.opened} opened SEDIMENT's memory, "
+                             f"{rem.soft} too soft, {rem.soon} too soon.{last}"
+                             + ("" if rec else " SEDIMENT's memory is not recording yet."))
         return " ".join(lines)
 
     def warn_if_stranded(self, now: float) -> None:

@@ -353,6 +353,31 @@ class RememberingTests(Live):
         self.res.strike(4, 0.5, 0.8, replay=True)
         self.assertEqual(seen, [("strike", 0, 0.8)])
 
+    def test_the_status_counts_strikes_and_says_what_it_hears(self):
+        rel = self.s.relationships
+        self.s.params["connect.remember"].set(0.5)
+        self.hit(0.3)
+        self.hit(0.9)
+        text = rel.status_text()
+        self.assertIn("2 strikes heard, 1 opened", text)
+        self.assertIn("1 too soft", text)
+        self.assertIn("gate OPEN now", text)
+        self.assertIn("Last strike 0.90", text)
+        # SEDIMENT hearing a different instrument is named
+        self.rem.listening = lambda s: False
+        self.rem.hearing = lambda s: "orbital"
+        self.assertIn("hearing ORBITAL", rel.status_text())
+
+    def test_hearing_finds_the_instrument_on_the_bus(self):
+        self.engine.lane_buses = {0: 10, 1: 12, 2: 14}
+        del self.rem.listening
+        self.sed._other_bus = lambda: 12
+        self.sed.params["sediment.source"].set(1)
+        found = self.rem.hearing(self.s)
+        self.assertEqual(found, next((type(i).id for i in self.s.players() if i is not self.sed
+                                      and self.engine.lane_buses.get(i.host.lane) == 12), None))
+        self.assertEqual(self.rem.listening(self.s), found == "resonance")
+
     def test_status_and_scene(self):
         from biome.core.scenes import Scene, capture
         rel = self.s.relationships
@@ -361,6 +386,8 @@ class RememberingTests(Live):
         self.assertIn("Remembering is on", rel.status_text())
         self.rem.listening = lambda s: False
         self.assertIn("SEDIMENT is not listening to RESONANCE", rel.status_text())
+        del self.rem.listening
+        self.assertIn("SEDIMENT is not listening to RESONANCE", rel.status_text())     # the real check: no buses in the fake engine
         scene = capture(self.s, "Echoes")
         self.assertEqual(Scene.from_json(scene.to_json()).connect["remember"], 0.7)
 

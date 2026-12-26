@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.11.5a2: Remembering made visible (not tested on the mini)
+Roy's test of 0.11.5a1: hard RESONANCE hits did not seem to trigger SEDIMENT, with the source on the instrument and Remembering on. The cause could not be reproduced here (the tests pass with a stubbed audio server), so this build shows what Remembering sees instead of guessing.
+- The status line now counts strikes heard, how many opened SEDIMENT's memory, how many were too soft or too soon, the last strike's force against what it needs, and says "gate OPEN now" while open.
+- If SEDIMENT is not listening to RESONANCE it now says why: its source is the input, there is no other instrument, or it is hearing another instrument (SEDIMENT hears only the first other instrument playing, so with ORBITAL or MYCELIUM also playing it may not be hearing RESONANCE).
+- Each opening is written to the log ("Remembering opened SEDIMENT's memory").
+
 ## 0.11.5a1: Living Ecosystems Stage C3: Remembering, RESONANCE and SEDIMENT (not tested on the mini)
 Roy tested Shelter 0.11.4a1 ("all working well, quite subtle, but think this is ok"; diagnostics clean); it is merged (PR 44, main = 0.11.4a1).
 - **Remembering** (new setting `connect.remember`, 0 to 1, default 0 = off; System page and the iPad Climate tab): SEDIMENT's memory normally records its source all the time at its "Memory in" level. With Remembering up it rests lower (down to 15% of that level at full Strength) and a strong hand strike on RESONANCE opens it back to the full level for 1.5 to 3 seconds, so what SEDIMENT keeps is mostly the strikes and their ring.

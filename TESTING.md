@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.11.5a2: Remembering made visible (not tested on the mini)
+Deploy as for 0.11.5a1 (branch claude/remembering-17982796989600). Pass: the release name ends 0.11.5a2. [ ]
+1. Remembering up, SEDIMENT's source on Other instrument, RESONANCE and SEDIMENT the only two playing. Read the status line on the System page: it should say "Remembering is on" with a strike count. Play some soft taps and some firm strikes (about 8 seconds apart). Do "strikes heard" and "opened" climb? Please send me the line as it reads. [ ]
+2. If it says "waits", it names the reason (for example "hearing ORBITAL"). Tell me what it says. [ ]
+3. Remember the memory only changes what SEDIMENT records, not what you hear straight away: after a firm strike, look at the memory pads or hold a loop a few seconds later to hear what was kept. [ ]
+(The 0.11.5a1 steps below still apply.)
+
 ## 0.11.5a1: Remembering, RESONANCE and SEDIMENT (not tested on the mini)
 Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.5a1. [ ]
 Play RESONANCE and SEDIMENT together (SEDIMENT in the background is fine). On SEDIMENT set Memory source to the other instrument (not Line in) so it records RESONANCE. Watch the status line on the System page.
