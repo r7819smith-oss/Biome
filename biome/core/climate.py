@@ -136,11 +136,12 @@ class Climate:
             self._phase[i] += 2 * math.pi * dt * (1.0 + 0.5 * rate) / period
         return 0.5 * (math.sin(self._phase[0]) + math.sin(self._phase[1]))
 
-    def step(self, now: float, targets, instrument_ids, load: float = 0.0) -> dict | None:
+    def step(self, now: float, targets, instrument_ids, load: float = 0.0, local: dict | None = None) -> dict | None:
         """Advance to `now`. `targets` are the four dials as set (-1..1), `instrument_ids` those playing.
         `load` is the audio server's average DSP in %: a Density above centre fades out between BUSY_FROM and
         BUSY_TO, so climate never asks a busy computer for more. Returns {instrument id: {setting id:
-        lean}} or None if it is not time yet."""
+        lean}} or None if it is not time yet. `local` ({instrument id: [energy, density, stability, rate]}) is a lean
+        from the instruments' relationships (Stage C), added after the instrument has followed the dials."""
         if self._last is not None and now - self._last < 1.0 / CLIMATE_HZ:
             return None
         dt = 0.0 if self._last is None else min(1.0, now - self._last)
@@ -159,7 +160,8 @@ class Climate:
             k = 1.0 - math.exp(-dt / RESPONSE_S.get(iid, DEFAULT_RESPONSE_S))
             for i in range(4):
                 own[i] += (aim[i] - own[i]) * k
-            q = qualities(*own, wander=wander)
+            mine = [max(-1.0, min(1.0, own[i] + (local[iid][i] if local and iid in local else 0.0))) for i in range(4)]
+            q = qualities(*mine, wander=wander)
             lean = {}
             for pid, gains in RESPONSES.get(iid, ()):
                 v = sum(q[name] * g for name, g in gains.items())
