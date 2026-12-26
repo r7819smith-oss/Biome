@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.11.5a1: Living Ecosystems Stage C3: Remembering, RESONANCE and SEDIMENT (not tested on the mini)
+Roy tested Shelter 0.11.4a1 ("all working well, quite subtle, but think this is ok"; diagnostics clean); it is merged (PR 44, main = 0.11.4a1).
+- **Remembering** (new setting `connect.remember`, 0 to 1, default 0 = off; System page and the iPad Climate tab): SEDIMENT's memory normally records its source all the time at its "Memory in" level. With Remembering up it rests lower (down to 15% of that level at full Strength) and a strong hand strike on RESONANCE opens it back to the full level for 1.5 to 3 seconds, so what SEDIMENT keeps is mostly the strikes and their ring.
+- Bounded: a window opens at most once in 8 seconds (the gate is open at most about a third of the time); strikes caused by other instruments (Struck) and looped replays never open it; only a strong strike counts (velocity 0.7 at Strength 0, 0.4 at full); it rests when Connections are Off, the computer is busy (DSP 55% or more), either instrument is not playing or is muted. Only SEDIMENT's record level moves (its own 0.2 s lag, no clicks) and it is put back to the player's setting whenever Remembering rests or is switched off.
+- It needs SEDIMENT's Memory source set to the other instrument, and that to be RESONANCE; otherwise the status line says "SEDIMENT is not listening to RESONANCE".
+- RESONANCE now tells the signals board about each hand strike (not replays, not caused strikes). Scenes store the Strength.
+
 ## 0.11.4a1: Living Ecosystems Stage C2: Shelter, MYCELIUM and ORBITAL (not tested on the mini)
 Roy tested 0.11.3a2 ("working now and sounds good"); it is merged (PR 43, main = 0.11.3a2). Branch claude/project-thread-9j02et restarted from main.
 - **Shelter** (new setting `connect.shelter`, -1 to +1, default 0 = off; System page and the iPad Climate tab): how lively MYCELIUM's colony is (its organisms' energy, about 6 full ones is 100%, averaged over about 20 s) leans ORBITAL's own climate. **Positive = symbiosis**: a lively colony makes livelier orbits (Energy up, a little Density). **Negative = competition**: a lively colony calms the orbits (Energy down, steadier). One mechanism, two behaviours.

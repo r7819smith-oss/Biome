@@ -1,5 +1,19 @@
 # TESTING
 
+## 0.11.5a1: Remembering, RESONANCE and SEDIMENT (not tested on the mini)
+Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.5a1. [ ]
+Play RESONANCE and SEDIMENT together (SEDIMENT in the background is fine). On SEDIMENT set Memory source to the other instrument (not Line in) so it records RESONANCE. Watch the status line on the System page.
+1. Remembering at 0: the status line says it is off. SEDIMENT's memory behaves exactly as before. [ ]
+2. Raise Remembering to full with SEDIMENT's Memory source on Line in: the line says "SEDIMENT is not listening to RESONANCE". Set the source to the other instrument: it says "Remembering is on". [ ]
+3. Play RESONANCE with a few soft taps and a few firm strikes, about ten seconds apart. The count in the status line should climb only for the firm ones, and never more than about once in 8 seconds. [ ]
+4. Play a minute of mixed taps and strikes, then look at SEDIMENT's memory pads (or capture a loop): the memory should hold mostly the strikes and their ring, not the whole minute. Is it clearly different from Remembering at 0? [ ]
+5. Lower Remembering to about a third: a more complete memory with the strikes only a little favoured. [ ]
+6. Connections Off: SEDIMENT's memory goes back to recording everything. On again: the selectivity returns. [ ]
+7. Set SEDIMENT's Memory in to half with Remembering up and then back to full: it still follows your setting. [ ]
+8. Stop RESONANCE or mute it: the status line says it waits, and SEDIMENT records normally. [ ]
+9. Scenes: save a scene with Remembering at 0.7, set it to 0, recall: it returns. [ ]
+10. With Struck, Shelter and Remembering all up: does it feel like one ecosystem, or too much? [ ]
+
 ## 0.11.4a1: Shelter, MYCELIUM and ORBITAL (not tested on the mini)
 Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.4a1. [ ]
 Play MYCELIUM and ORBITAL together (RESONANCE too if you like). Shelter works slowly, so give each step a minute or two. Watch the status line on the System page.

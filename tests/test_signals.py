@@ -10,6 +10,7 @@ from biome.hal.midi import MidiManager
 from biome.instruments.mycelium import Mycelium
 from biome.instruments.orbital import Orbital
 from biome.instruments.resonance import Resonance
+from biome.instruments.sediment import Sediment
 from legacy_lcxl import set_knob_layers
 from test_midi import ROY_INPUTS, ROY_OUTPUTS, FakeBackend
 from test_session import FakeEngine
@@ -245,6 +246,128 @@ class ShelterTests(Live):
         self.run_for(200, 1.0)
         for pid, v in self.s.player("orbital").host.params.lean.items():
             self.assertLessEqual(abs(v), 0.35 + 1e-9, pid)
+
+
+
+class RememberingTests(Live):
+    """0.11.5a1: a strong strike on RESONANCE briefly opens SEDIMENT's memory."""
+
+    class Rec:
+        def __init__(self):
+            self.sent = []
+
+        def memory_set(self, node, params):
+            if "rec" in params:
+                self.sent.append(params["rec"])
+
+    def setUp(self):
+        super().setUp()
+        self.s.choices = [Orbital, Resonance, Sediment]
+        self.s.select("sediment", keep=True)
+        self.sed = self.s.player("sediment")
+        self.rec = self.Rec()
+        self.sed.node = 7
+        self.engine.memory_set = self.rec.memory_set
+        self.rem = self.s.relationships.remembering
+        self.rem.listening = lambda s: True
+        self.res.strike = type(self.res).strike.__get__(self.res)     # the real one: it tells the board
+        self.sent_before = len(self.rec.sent)
+
+    def hit(self, v=0.9):
+        self.s.signals.emit("strike", "resonance", velocity=v)
+        self.tick(0.1)
+
+    def level(self):
+        return self.rec.sent[-1] if self.rec.sent else None
+
+    def test_off_by_default_leaves_the_memory_alone(self):
+        self.hit()
+        self.tick(2)
+        self.assertEqual(len(self.rec.sent), self.sent_before)
+
+    def test_resting_then_a_strong_strike_opens_it_then_it_closes(self):
+        self.s.params["connect.remember"].set(1.0)
+        self.tick(0.5)
+        self.assertAlmostEqual(self.level(), 0.15, places=2)
+        self.hit(0.9)
+        self.assertAlmostEqual(self.level(), 1.0, places=2)
+        self.tick(3.5)
+        self.assertAlmostEqual(self.level(), 0.15, places=2)
+        self.assertEqual(self.rem.opened, 1)
+
+    def test_a_soft_strike_does_not_open_it(self):
+        self.s.params["connect.remember"].set(1.0)
+        self.hit(0.2)
+        self.assertEqual(self.rem.opened, 0)
+
+    def test_it_opens_at_most_once_in_eight_seconds(self):
+        self.s.params["connect.remember"].set(1.0)
+        self.hit()
+        self.tick(4)
+        self.hit()
+        self.assertEqual(self.rem.opened, 1)
+        self.tick(5)
+        self.hit()
+        self.assertEqual(self.rem.opened, 2)
+
+    def test_caused_strikes_never_open_it(self):
+        self.s.params["connect.remember"].set(1.0)
+        self.s.signals.emit("strike", "resonance", hops=1, velocity=0.9)
+        self.tick(0.1)
+        self.assertEqual(self.rem.opened, 0)
+
+    def test_switching_off_puts_the_player_setting_back(self):
+        self.s.params["connect.remember"].set(1.0)
+        self.tick(0.5)
+        self.s.params["connect.remember"].set(0.0)
+        self.tick(0.5)
+        self.assertAlmostEqual(self.level(), float(self.sed.params.value("sediment.memory_in")), places=3)
+        n = len(self.rec.sent)
+        self.tick(2)
+        self.assertEqual(len(self.rec.sent), n)            # and then it leaves the memory alone
+
+    def test_master_off_and_not_listening_put_it_back(self):
+        self.s.params["connect.remember"].set(1.0)
+        self.tick(0.5)
+        self.s.params["connect.master"].set(0)
+        self.tick(0.5)
+        self.assertAlmostEqual(self.level(), 1.0, places=2)
+        self.s.params["connect.master"].set(1)
+        self.tick(0.5)
+        self.assertAlmostEqual(self.level(), 0.15, places=2)
+        self.rem.listening = lambda s: False
+        self.tick(0.5)
+        self.assertAlmostEqual(self.level(), 1.0, places=2)
+
+    def test_it_follows_the_players_memory_in_setting(self):
+        self.s.params["connect.remember"].set(0.5)
+        self.sed.params["sediment.memory_in"].set(0.6)
+        self.tick(0.5)
+        self.assertAlmostEqual(self.level(), 0.6 * (1 - 0.85 * 0.5), places=2)
+
+    def test_resonance_tells_the_board_about_hand_strikes_only(self):
+        seen = []
+        self.s.signals.emit = lambda kind, source, hops=0, **d: seen.append((kind, hops, d.get("velocity")))
+        self.res.strike(3, 0.5, 0.8)
+        self.res.strike(3, 0.5, 0.8, hops=1)
+        self.res.strike(4, 0.5, 0.8, replay=True)
+        self.assertEqual(seen, [("strike", 0, 0.8)])
+
+    def test_status_and_scene(self):
+        from biome.core.scenes import Scene, capture
+        rel = self.s.relationships
+        self.assertIn("Remembering is off", rel.status_text())
+        self.s.params["connect.remember"].set(0.7)
+        self.assertIn("Remembering is on", rel.status_text())
+        self.rem.listening = lambda s: False
+        self.assertIn("SEDIMENT is not listening to RESONANCE", rel.status_text())
+        scene = capture(self.s, "Echoes")
+        self.assertEqual(Scene.from_json(scene.to_json()).connect["remember"], 0.7)
+
+
+
+for _name in [n for n in vars(Live) if n.startswith("test_")]:      # only the setup is shared, not Struck's own tests
+    setattr(RememberingTests, _name, None)
 
 
 if __name__ == "__main__":
