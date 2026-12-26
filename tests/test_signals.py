@@ -378,6 +378,99 @@ class RememberingTests(Live):
                                       and self.engine.lane_buses.get(i.host.lane) == 12), None))
         self.assertEqual(self.rem.listening(self.s), found == "resonance")
 
+    def fragments(self):
+        played = []
+        self.sed.play_fragment = lambda strength, velocity, rng: played.append((strength, velocity)) or True
+        return played
+
+    def test_replay_brings_back_a_fragment_even_when_sediment_is_not_listening(self):
+        played = self.fragments()
+        self.rem.listening = lambda s: False
+        self.s.params["connect.replay"].set(0.5)
+        self.hit(0.9)
+        self.tick(0.5)
+        self.assertEqual(len(played), 1)
+        self.assertEqual(self.rem.opened, 0)                  # no gate: it is not listening, and Strength is 0
+        self.assertEqual(self.rem.fragments, 1)
+        self.assertIn("1 fragment replayed", self.s.relationships.status_text())
+
+    def test_full_replay_brings_two_fragments_and_is_still_rate_limited(self):
+        played = self.fragments()
+        self.s.params["connect.replay"].set(1.0)
+        self.hit(0.9)
+        self.tick(3)
+        self.assertEqual(len(played), 2)
+        self.hit(0.9)
+        self.tick(3)
+        self.assertEqual(len(played), 2)                      # within 8 s: nothing more
+        self.tick(6)
+        self.hit(0.9)
+        self.tick(3)
+        self.assertEqual(len(played), 4)
+
+    def test_replay_stops_with_connections_off_and_for_soft_strikes(self):
+        played = self.fragments()
+        self.s.params["connect.replay"].set(1.0)
+        self.hit(0.1)
+        self.tick(3)
+        self.assertEqual(played, [])
+        self.s.params["connect.master"].set(0)
+        self.hit(0.9)
+        self.tick(3)
+        self.assertEqual(played, [])
+
+    def test_replay_and_the_gate_work_together(self):
+        played = self.fragments()
+        self.s.params["connect.remember"].set(1.0)
+        self.s.params["connect.replay"].set(0.5)
+        self.hit(0.9)
+        self.tick(0.5)
+        self.assertEqual((self.rem.opened, len(played)), (1, 1))
+
+    def test_a_fragment_is_a_short_quiet_voice_that_is_no_layer(self):
+        import random
+        calls, released = [], []
+
+        class Eng:
+            def synth_on(_, name, args):
+                calls.append((name, args))
+                return 50 + len(calls)
+
+            def synth_release(_, node, rel):
+                released.append(node)
+
+        sed = self.sed
+        sed.host.engine if False else None
+        sed._frame = (1000, self.now)
+        sed._sr = lambda: 48000.0
+        sed._memory_frames = lambda: 48000 * 120
+        sed._now_frame = lambda: 48000 * 60.0
+        sed.reports.extend([(0.1, 0.1)] * 480)                # two minutes kept
+        type(sed).engine = property(lambda _: Eng())
+        try:
+            sed.clock = lambda: self.now
+            before = dict(sed.layers)
+            self.assertTrue(sed.play_fragment(1.0, 0.8, random.Random(3)))
+            name, args = calls[0]
+            self.assertEqual(name, "biome_sed_layer")
+            self.assertTrue(0.5 <= args["span"] * 48000 * 120 / 48000 <= 2.0)
+            self.assertLess(args["amp"], 0.06)
+            self.assertEqual(dict(sed.layers), before)
+            self.assertTrue(sed.play_fragment(1.0, 0.8, random.Random(4)))
+            self.assertFalse(sed.play_fragment(1.0, 0.8, random.Random(5)))   # at most two at once
+            self.now += 5
+            sed._end_fragments(self.now)
+            self.assertEqual(len(released), 2)
+        finally:
+            del type(sed).engine
+
+    def test_nothing_is_replayed_before_enough_is_kept(self):
+        import random
+        sed = self.sed
+        sed._frame = (1000, self.now)
+        sed.reports.extend([(0.1, 0.1)] * 8)                  # two seconds only
+        self.assertFalse(sed.play_fragment(1.0, 0.8, random.Random(1)))
+
     def test_status_and_scene(self):
         from biome.core.scenes import Scene, capture
         rel = self.s.relationships

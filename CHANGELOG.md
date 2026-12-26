@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.11.6a1: Remembering replay: fragments of the memory (not tested on the mini)
+Roy tested 0.11.5a2 ("can hear it now ... fairly quiet, but it's doing something") and asked that Remembering also bring back fragments of the external sample, not only act on itself. He chose: strikes play fragments of the memory (no fossils), from anywhere in it.
+- New setting `connect.replay` ("Remembering replay", 0 to 1, default 0 = off; System page, iPad Climate tab, scenes). A strong hand strike on RESONANCE makes SEDIMENT play one soft fragment of its memory, 0.5 to 2 s long, from anywhere in what it has kept (so line in or whatever its source holds), fading in over 0.35 s and out over 0.9 s, at a low level, panned a little. Above 0.6 a second fragment follows about 1.5 s later.
+- It works without the gate: it needs only RESONANCE and SEDIMENT playing, not SEDIMENT listening to RESONANCE, and it shares the same limits (once in 8 s, strike strength threshold, Connections, busy computer, mute). At most two fragments at once; nothing plays until about 3 s have been kept.
+- A fragment is not a layer: it takes no layer button, moves no selection and edits no loop.
+- The status line counts fragments replayed.
+
 ## 0.11.5a2: Remembering made visible (not tested on the mini)
 Roy's test of 0.11.5a1: hard RESONANCE hits did not seem to trigger SEDIMENT, with the source on the instrument and Remembering on. The cause could not be reproduced here (the tests pass with a stubbed audio server), so this build shows what Remembering sees instead of guessing.
 - The status line now counts strikes heard, how many opened SEDIMENT's memory, how many were too soft or too soon, the last strike's force against what it needs, and says "gate OPEN now" while open.

@@ -107,7 +107,7 @@ class Scene:
                      climate={k: max(-1.0, min(1.0, v)) for k, v in numbers(data.get("climate")).items()
                               if k in ("energy", "density", "stability", "rate")},
                      connect=({k: max(-1.0, min(1.0, v)) for k, v in numbers(data.get("connect")).items()
-                               if k in ("master", "struck", "shelter", "remember")} if isinstance(data.get("connect"), dict) else None))
+                               if k in ("master", "struck", "shelter", "remember", "replay")} if isinstance(data.get("connect"), dict) else None))
 
 
 def _clean_extras(raw) -> list:
@@ -269,7 +269,7 @@ def capture(session, name: str) -> Scene:
                    if f"music.{k}" in session.params}
     scene.climate = {k: float(session.params[f"climate.{k}"].value) for k in ("energy", "density", "stability", "rate")
                      if f"climate.{k}" in session.params}
-    scene.connect = {k: float(session.params[f"connect.{k}"].value) for k in ("master", "struck", "shelter", "remember")
+    scene.connect = {k: float(session.params[f"connect.{k}"].value) for k in ("master", "struck", "shelter", "remember", "replay")
                      if f"connect.{k}" in session.params}
     for inst in session.players():
         m = session.mix_of(type(inst).id)
@@ -462,7 +462,7 @@ class ScenePlayer:
             if f"climate.{kind}" in s.params:
                 s.params[f"climate.{kind}"].set(float(scene.climate.get(kind, 0.0)))
         if scene.connect is not None:                             # 0.11.3a1: the scene's Connections; one saved before them leaves them alone
-            for kind in ("struck", "shelter", "remember"):
+            for kind in ("struck", "shelter", "remember", "replay"):
                 if f"connect.{kind}" in s.params:
                     s.params[f"connect.{kind}"].set(float(scene.connect.get(kind, 0.0)))
             if "connect.master" in s.params:

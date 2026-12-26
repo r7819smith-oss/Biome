@@ -160,7 +160,7 @@ FOLLOWED_IDS = {f"{inst}.{kind}": f"music.{kind}"
 #: 0.11.0a1 (Living Ecosystems, Stage A): the four climate dials, -1 to +1, centre = neutral (no effect).
 CLIMATE_IDS = ("climate.energy", "climate.density", "climate.stability", "climate.rate")
 #: 0.11.3a1 (Stage C): the instruments' relationships. Each Strength is 0 (off, the default) to 1; the master switch bypasses all.
-CONNECT_IDS = ("connect.master", "connect.struck", "connect.shelter", "connect.remember")
+CONNECT_IDS = ("connect.master", "connect.struck", "connect.shelter", "connect.remember", "connect.replay")
 SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade") + MUSIC_IDS + CLIMATE_IDS + CONNECT_IDS \
     + tuple(FOLLOWED_IDS)
 
@@ -187,7 +187,8 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
             Parameter("connect.master", "Connections", 0, 1, 1, step=1, labels=("Off", "On")),
             Parameter("connect.struck", "Struck: ORBITAL strikes RESONANCE", 0.0, 1.0, 0.0),
             Parameter("connect.shelter", "Shelter: MYCELIUM and ORBITAL (- compete, + help)", -1.0, 1.0, 0.0),
-            Parameter("connect.remember", "Remembering: RESONANCE and SEDIMENT", 0.0, 1.0, 0.0)]
+            Parameter("connect.remember", "Remembering: RESONANCE and SEDIMENT", 0.0, 1.0, 0.0),
+            Parameter("connect.replay", "Remembering replay: strikes bring back fragments", 0.0, 1.0, 0.0)]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets

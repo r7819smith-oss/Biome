@@ -1,5 +1,18 @@
 # TESTING
 
+## 0.11.6a1: Remembering replay (not tested on the mini)
+Deploy as before (branch claude/remembering-17982796989600), one command per line. Pass: the release name ends 0.11.6a1. [ ]
+Play RESONANCE and SEDIMENT. Put some sound into SEDIMENT's memory first (line in or the instrument, as you like, a minute or more).
+1. Remembering replay at 0 (and Remembering as you like): no fragments, the status line shows no fragment count. [ ]
+2. Raise Remembering replay to about half, Remembering itself at 0. Firm strikes on RESONANCE (about 8 s apart) should each bring one soft fragment of what SEDIMENT has kept, from anywhere in the memory. The status line counts "fragments replayed". Is it audible without being intrusive? [ ]
+3. This should work even with SEDIMENT's source on Input (line in), so the external sound comes back. [ ]
+4. Replay above 0.6: two fragments per strike, the second about a second and a half later. [ ]
+5. Soft taps bring nothing; strikes closer than 8 s apart bring nothing extra. [ ]
+6. Your SEDIMENT layers, loop selection and held loops are untouched while fragments play. [ ]
+7. Replay and Remembering together: the memory opens and fragments return. Too much, or good? [ ]
+8. Connections Off stops fragments. Scenes: save with replay 0.7, set to 0, recall: it returns. [ ]
+Tell me if fragments are too quiet, too long or too frequent.
+
 ## 0.11.5a2: Remembering made visible (not tested on the mini)
 Deploy as for 0.11.5a1 (branch claude/remembering-17982796989600). Pass: the release name ends 0.11.5a2. [ ]
 1. Remembering up, SEDIMENT's source on Other instrument, RESONANCE and SEDIMENT the only two playing. Read the status line on the System page: it should say "Remembering is on" with a strike count. Play some soft taps and some firm strikes (about 8 seconds apart). Do "strikes heard" and "opened" climb? Please send me the line as it reads. [ ]
