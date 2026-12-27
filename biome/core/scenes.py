@@ -105,7 +105,7 @@ class Scene:
                      extras=_clean_extras(data.get("extras")), mix=_clean_mix(data.get("mix")),
                      music=numbers(data.get("music")),
                      climate={k: max(-1.0, min(1.0, v)) for k, v in numbers(data.get("climate")).items()
-                              if k in ("energy", "density", "stability", "rate")},
+                              if k in ("energy", "density", "stability", "rate", "weather")},
                      connect=({k: max(-1.0, min(1.0, v)) for k, v in numbers(data.get("connect")).items()
                                if k in ("master", "struck", "shelter", "remember", "replay")} if isinstance(data.get("connect"), dict) else None))
 
@@ -269,6 +269,8 @@ def capture(session, name: str) -> Scene:
                    if f"music.{k}" in session.params}
     scene.climate = {k: float(session.params[f"climate.{k}"].value) for k in ("energy", "density", "stability", "rate")
                      if f"climate.{k}" in session.params}
+    if "weather.intensity" in session.params:               # 0.12.0a1: how strong weather is (never a weather in progress)
+        scene.climate["weather"] = float(session.params["weather.intensity"].value)
     scene.connect = {k: float(session.params[f"connect.{k}"].value) for k in ("master", "struck", "shelter", "remember", "replay")
                      if f"connect.{k}" in session.params}
     for inst in session.players():
@@ -461,6 +463,9 @@ class ScenePlayer:
         for kind in ("energy", "density", "stability", "rate"):     # 0.11.1a1: the scene's climate; an old one eases to neutral
             if f"climate.{kind}" in s.params:
                 s.params[f"climate.{kind}"].set(float(scene.climate.get(kind, 0.0)))
+        if "weather.intensity" in s.params and "weather" in scene.climate:
+            s.params["weather.intensity"].set(max(0.0, min(1.0, float(scene.climate["weather"]))))
+        s.clear_weather(8.0)                                      # 0.12.0a1: a recalled scene starts calm, never mid-storm
         if scene.connect is not None:                             # 0.11.3a1: the scene's Connections; one saved before them leaves them alone
             for kind in ("struck", "shelter", "remember", "replay"):
                 if f"connect.{kind}" in s.params:

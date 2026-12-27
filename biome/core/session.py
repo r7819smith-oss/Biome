@@ -36,8 +36,9 @@ from pathlib import Path
 
 from ..hal.events import ControlEvent
 from .navigation import Navigation
-from .climate import UP_ONLY, WHEN_ON, Climate
+from .climate import LEAN_CAP, UP_ONLY, WHEN_ON, Climate
 from .signals import Relationships
+from .weather import WEATHER_BOOST, WEATHER_CAP_EXTRA, Weather
 from .parameters import CLIMATE_IDS, CONNECT_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
@@ -196,12 +197,14 @@ class PlaySession:
         self._registries: dict[str, ParameterRegistry] = {instrument.id: params}
         self._shared = list({params[pid].id: params[pid] for pid in params.ids() if pid in SHARED_PARAMETER_IDS}.values())
         self.nav = Navigation()
+        self._bottom_held: dict = {}          # 0.12.0a2: Climate page bottom-row pads held down -> when pressed
         self._climate_push = [0.0] * 4        # 0.11.2a1: temporary pushes from pressed pads
         self._climate_push_at = 0.0
         self._climate_held: dict = {}
         self.relationships = Relationships(self)   # 0.11.3a1: Stage C, what instruments tell each other
         self.signals = self.relationships.signals
-        self.climate = Climate()             # 0.11.0a1: Living Ecosystems climate (neutral = no effect)
+        self.climate = Climate()
+        self.weather = Weather()                   # 0.12.0a1: slow excursions on top of the climate (Stage D)             # 0.11.0a1: Living Ecosystems climate (neutral = no effect)
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
         self.bed = None                      # BG-A: the instrument playing in the background
@@ -1774,6 +1777,7 @@ class PlaySession:
 
     CLIMATE_ROWS = (1.0, 2 / 3, 1 / 3, 0.0, -1 / 3, -2 / 3, -1.0)    # pad rows 1-7 from the top; row 8 = Settle
     CLIMATE_COLOURS = ((127, 70, 0), (0, 110, 40), (0, 60, 127), (90, 30, 127))    # Energy, Density, Stability, Rate
+    WEATHER_COLOURS = ((127, 60, 30), (30, 60, 127), (70, 110, 127), (110, 40, 127))    # Bloom, Stillness, Frost, Storm
     CLIMATE_PUSH_DEAD = 20           # pressure below this does not push
     CLIMATE_SPRING_S = 3.0           # the push eases away with this time constant at Rate 0 (6 s at -1, 1.5 s at +1)
 
@@ -1781,6 +1785,36 @@ class PlaySession:
     def has_climate_pad(self) -> bool:
         """Room for a Climate pad on the Instruments page row, after the last instrument."""
         return len(self.choices[:8]) < 8
+
+    SETTLE_HOLD_S = 1.5              # hold a bottom-row pad this long to Settle everything
+    INTENSITY_LEVELS = (0.25, 0.5, 0.75, 1.0)
+
+    def _bottom_pad(self, x: int) -> None:
+        """A short tap on the Climate page's bottom row: pads 1-4 start a weather (a second tap lets it go), 5-8 set the
+        weather's Intensity to a quarter, half, three quarters or full."""
+        if x < 4:
+            if "weather.now" in self.params:
+                p = self.params["weather.now"]
+                p.set(0 if int(p.value) == x + 1 else x + 1)
+                self._changed["weather.now"] = self.clock()
+        elif "weather.intensity" in self.params:
+            self.params["weather.intensity"].set(self.INTENSITY_LEVELS[x - 4])
+            self._changed["weather.intensity"] = self.clock()
+
+    def _settle(self) -> None:
+        for pid in CLIMATE_IDS:
+            if pid in self.params:
+                self.params[pid].set(0.0)
+        self._climate_push = [0.0] * 4
+        self.climate.glide_s = max(self.climate.glide_s, 3.0)
+        self.clear_weather()
+        self.log("Climate: settling back to neutral.")
+
+    def clear_weather(self, seconds: float = 6.0) -> None:
+        """Settle or a scene recall: any weather lets go over a few seconds."""
+        if "weather.now" in self.params:
+            self.params["weather.now"].set(0)
+        self.weather.cancel(seconds)
 
     def _climate_pad(self, e: ControlEvent) -> None:
         """A pad on the Climate page. Columns 1, 3, 5, 7 set Energy, Density, Stability, Rate (a press at a
@@ -1791,13 +1825,9 @@ class PlaySession:
         if e.x is None or e.y is None:
             return
         if e.kind == "press":
-            if e.y == 7:
-                for pid in CLIMATE_IDS:
-                    if pid in self.params:
-                        self.params[pid].set(0.0)
-                self._climate_push = [0.0] * 4
-                self.climate.glide_s = max(self.climate.glide_s, 3.0)
-                self.log("Climate: settling back to neutral.")
+            if e.y == 7:                                  # the bottom row: four weathers, four Intensities; hold = Settle
+                self._bottom_held[(e.device, e.x)] = self.clock()
+
             elif e.x % 2 == 0 and e.y < len(self.CLIMATE_ROWS):
                 i = e.x // 2
                 value = self.CLIMATE_ROWS[e.y]
@@ -1807,6 +1837,10 @@ class PlaySession:
                     self._climate_held[(e.device, e.x, e.y)] = (i, value)
         elif e.kind == "release":
             self._climate_held.pop((e.device, e.x, e.y), None)
+            if e.y == 7:                                  # a short tap does the pad's own job; a long hold already settled
+                at = self._bottom_held.pop((e.device, e.x), None)
+                if at is not None and self.clock() - at < self.SETTLE_HOLD_S:
+                    self._bottom_pad(e.x)
         elif e.kind == "pressure" and e.control in ("pad", "pads"):
             # polyphonic pressure names its pad; channel pressure (the whole device) goes to the pad held last
             held = self._climate_held.get((e.device, e.x, e.y)) if e.control == "pad" else \
@@ -1829,7 +1863,11 @@ class PlaySession:
                 if 0 < abs(p.value) < 0.04:                  # a small detent at the centre: neutral is easy to find
                     p.set(0.0)
                 return True
-            return e.x == 4                                  # fader 5 belongs to the instrument: quiet here
+            if e.x == 4 and "weather.intensity" in self.params:      # 0.12.0a1: fader 5 is the weather's Intensity
+                self._adjusting = ("weather.intensity", self.clock())
+                self._absolute((e.device, "climate", 4), "weather.intensity", e.value)
+                return True
+            return e.x == 4
         if e.control == "encoder" and e.kind == "turn" and e.y == 0 and e.x is not None and 4 <= e.x < 8 \
                 and (self.shift_held or self._shift_held.get(e.device)) and self.nav.page is None \
                 and CLIMATE_IDS[e.x - 4] in self.params:
@@ -1854,8 +1892,16 @@ class PlaySession:
                 lit = lo <= r <= hi and (feel_row != 3 or r == 3)
                 leds[driver.led_index("pad", 2 * i + 1, r)] = \
                     tuple(c // 2 for c in colour) if lit and r != 3 else (24, 24, 24) if r == 3 else dim
-        for x in range(8):                                   # the bottom row settles everything
+        for x in range(8):                                   # the bottom row: four weathers, then Settle
             leds[driver.led_index("pad", x, 7)] = (30, 30, 30)
+        asked = int(self.params["weather.now"].value) if "weather.now" in self.params else 0
+        for x, colour in enumerate(self.WEATHER_COLOURS):
+            on = asked == x + 1
+            leds[driver.led_index("pad", x, 7)] = colour if on else tuple(c // 4 for c in colour)
+        inten = float(self.params["weather.intensity"].value) if "weather.intensity" in self.params else 0.5
+        for k, level in enumerate(self.INTENSITY_LEVELS):    # four steps, white, lit up to the Intensity
+            lit = inten >= level - 0.13
+            leds[driver.led_index("pad", 4 + k, 7)] = (30 + 25 * k,) * 3 if lit else (6, 6, 6)
         return leds
 
     def _tick_climate(self, now: float) -> None:
@@ -1870,9 +1916,26 @@ class PlaySession:
                 self._climate_push = [v * math.exp(-dt / tau) if abs(v) > 0.002 else 0.0 for v in self._climate_push]
             targets = [max(-1.0, min(1.0, v + k)) for v, k in zip(targets, self._climate_push)]
         self._climate_push_at = now
+        for key, at in list(self._bottom_held.items()):     # a bottom-row pad held long enough Settles (once)
+            if at is not None and now - at >= self.SETTLE_HOLD_S:
+                self._bottom_held[key] = None
+                self._settle()
         load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        if "weather.now" in self.params:                # 0.12.0a1: the weather adds a slow offset to the four dials
+            req = int(self.params["weather.now"].value)
+            inten = float(self.params["weather.intensity"].value) if "weather.intensity" in self.params else 0.5
+            offset = self.weather.step(now, req, inten, load)
+            if self.weather.finished:                   # it ran its course: the selector goes back to Clear
+                self.weather.finished = False
+                self.weather.asked = 0
+                self.params["weather.now"].set(0)
+                self.log("Weather: it has passed.")
+            if self.weather.active:
+                targets = [max(-1.0, min(1.0, v + o)) for v, o in zip(targets, offset)]
+        wx = self.weather.strength() if self.weather.active else 0.0
+        cap, boost = LEAN_CAP + WEATHER_CAP_EXTRA * wx, 1.0 + WEATHER_BOOST * wx
         leans = self.climate.step(now, targets, [type(i).id for i in players], load,
-                                  self.relationships.local_climate(now))
+                                  self.relationships.local_climate(now), cap=cap, boost=boost)
         if leans is None:
             return
         for inst in players:

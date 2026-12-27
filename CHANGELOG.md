@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 0.12.0a2: Weather stronger, Intensity pads (tested by Roy on the mini, 2026-12-27)
+Roy's test of 0.12.0a1: works, subtle, Storm clearly livelier than Stillness, Intensity was already at the top. He asked for four Intensity levels as pads on the Climate page's bottom row, next to the four weather pads.
+- Weather is 1.5 times stronger at the same Intensity (`WEATHER_GAIN`), and while weather blows every lean is up to 1.5 times larger (`WEATHER_BOOST`) and a setting may be leaned 0.15 further than the climate's own 0.35 cap (to 0.5 at most; `WEATHER_CAP_EXTRA`). Both ease in and out with the weather. Your own dials are unchanged.
+- Launchpad Climate page, bottom row: pads 1 to 4 are still Bloom, Stillness, Frost, Storm; pads 5 to 8 are Intensity at a quarter, half, three quarters and full (lit up to the current level). Because they replace the old Settle pads, **Settle is now a hold of 1.5 seconds on any bottom-row pad** (a short tap does the pad's own job). Dials can still be set to the centre by pressing the middle row.
+- Launch Control fader 5 and the sliders on the System page and iPad still set Intensity continuously.
+
+## 0.12.0a1: Living Ecosystems Stage D: Weather (tested by Roy on the mini, 2026-12-27)
+Roy approved the plan ("follow your suggestions") and tested Remembering (merged, main = 0.11.6a1).
+- **Weather** = slow excursions on top of the climate. Four: **Bloom** (livelier, fuller), **Stillness** (thinner, softer, steadier), **Frost** (slow and holding: Rate and Energy down, a little steadier), **Storm** (the liveliest: Energy and Rate up, Stability down, still within the climate's own caps). Each swells over 60 s, holds 90 s and recedes over 60 s by itself, then the selector returns to Clear.
+- It adds a small offset to the four climate dials (never to your own dials), so every instrument answers through its own climate response at its own pace (MYCELIUM slowly, RESONANCE faster). No per-instrument code. One weather at a time: asking for another lets the first go over 20 s while the new one swells.
+- Controls: setting **Weather** (Clear, Bloom, Stillness, Frost, Storm) and **Weather intensity** (0 to 1, default 0.5) on the System page and the iPad Climate tab. Launchpad Climate page: the first four pads of the bottom row are Bloom, Stillness, Frost, Storm (tap again to let go); **Settle** is now the other four pads of that row and also lets weather go. Launch Control, Climate page: fader 5 is Intensity.
+- Rests when the computer is busy (DSP 55% or more), eased over a few seconds. Connections off does not stop it. A scene stores Intensity, never a weather in progress, and a recall lets any weather go over 8 s.
+- The status line (System page, iPad) says what the weather is doing ("Weather: Bloom, 40% of Intensity 50%, easing in").
+
 ## 0.11.6a1: Remembering replay: fragments of the memory (tested by Roy on the mini, 2026-12-26)
 Roy tested 0.11.5a2 ("can hear it now ... fairly quiet, but it's doing something") and asked that Remembering also bring back fragments of the external sample, not only act on itself. He chose: strikes play fragments of the memory (no fossils), from anywhere in it.
 - New setting `connect.replay` ("Remembering replay", 0 to 1, default 0 = off; System page, iPad Climate tab, scenes). A strong hand strike on RESONANCE makes SEDIMENT play one soft fragment of its memory, 0.5 to 2 s long, from anywhere in what it has kept (so line in or whatever its source holds), fading in over 0.35 s and out over 0.9 s, at a low level, panned a little. Above 0.6 a second fragment follows about 1.5 s later.

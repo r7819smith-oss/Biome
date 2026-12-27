@@ -136,7 +136,8 @@ class Climate:
             self._phase[i] += 2 * math.pi * dt * (1.0 + 0.5 * rate) / period
         return 0.5 * (math.sin(self._phase[0]) + math.sin(self._phase[1]))
 
-    def step(self, now: float, targets, instrument_ids, load: float = 0.0, local: dict | None = None) -> dict | None:
+    def step(self, now: float, targets, instrument_ids, load: float = 0.0, local: dict | None = None,
+             cap: float = LEAN_CAP, boost: float = 1.0) -> dict | None:
         """Advance to `now`. `targets` are the four dials as set (-1..1), `instrument_ids` those playing.
         `load` is the audio server's average DSP in %: a Density above centre fades out between BUSY_FROM and
         BUSY_TO, so climate never asks a busy computer for more. Returns {instrument id: {setting id:
@@ -164,9 +165,9 @@ class Climate:
             q = qualities(*mine, wander=wander)
             lean = {}
             for pid, gains in RESPONSES.get(iid, ()):
-                v = sum(q[name] * g for name, g in gains.items())
+                v = sum(q[name] * g for name, g in gains.items()) * boost
                 if abs(v) > 1e-4:
-                    lean[pid] = max(-LEAN_CAP, min(LEAN_CAP, v))
+                    lean[pid] = max(-cap, min(cap, v))
             out[iid] = lean
         for iid in list(self.following):                # an instrument that stopped starts fresh next time
             if iid not in instrument_ids:

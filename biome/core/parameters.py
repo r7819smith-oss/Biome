@@ -161,7 +161,10 @@ FOLLOWED_IDS = {f"{inst}.{kind}": f"music.{kind}"
 CLIMATE_IDS = ("climate.energy", "climate.density", "climate.stability", "climate.rate")
 #: 0.11.3a1 (Stage C): the instruments' relationships. Each Strength is 0 (off, the default) to 1; the master switch bypasses all.
 CONNECT_IDS = ("connect.master", "connect.struck", "connect.shelter", "connect.remember", "connect.replay")
+#: 0.12.0a1 (Stage D): weather.now picks the weather (0 none, 1 Bloom, 2 Stillness, 3 Frost, 4 Storm); Intensity is how strong
+WEATHER_IDS = ("weather.now", "weather.intensity")
 SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade") + MUSIC_IDS + CLIMATE_IDS + CONNECT_IDS \
+    + WEATHER_IDS \
     + tuple(FOLLOWED_IDS)
 
 
@@ -188,7 +191,9 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
             Parameter("connect.struck", "Struck: ORBITAL strikes RESONANCE", 0.0, 1.0, 0.0),
             Parameter("connect.shelter", "Shelter: MYCELIUM and ORBITAL (- compete, + help)", -1.0, 1.0, 0.0),
             Parameter("connect.remember", "Remembering: RESONANCE and SEDIMENT", 0.0, 1.0, 0.0),
-            Parameter("connect.replay", "Remembering replay: strikes bring back fragments", 0.0, 1.0, 0.0)]
+            Parameter("connect.replay", "Remembering replay: strikes bring back fragments", 0.0, 1.0, 0.0),
+            Parameter("weather.now", "Weather", 0, 4, 0, step=1, labels=("Clear", "Bloom", "Stillness", "Frost", "Storm")),
+            Parameter("weather.intensity", "Weather intensity", 0.0, 1.0, 0.5)]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets
