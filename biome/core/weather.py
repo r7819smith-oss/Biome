@@ -24,6 +24,9 @@ VECTORS = {"bloom": (0.6, 0.5, 0.0, 0.2),          # livelier and fuller
 SWELL_S, HOLD_S, RECEDE_S = 60.0, 90.0, 60.0
 REPLACED_S = 20.0           # a weather that another replaces lets go over this long
 SETTLE_S = 6.0              # Settle, or a scene recall: over this long
+WEATHER_GAIN = 1.5          # 0.12.0a2: weather's offset is this much stronger than Intensity alone (Roy: could go higher)
+WEATHER_BOOST = 0.5         # ...and every lean is this much larger at full weather (the table's gains are at most 0.3, so the cap alone changes little)
+WEATHER_CAP_EXTRA = 0.15    # and while weather blows, a setting may be leaned this much further than the climate's own cap
 REST_TAU_S = 5.0            # weather rests (eases away) when the computer is busy, over about this long
 
 
@@ -60,6 +63,10 @@ class Weather:
     @property
     def active(self) -> bool:
         return bool(self.layers)
+
+    def strength(self) -> float:
+        """0 to 1: how much weather there is (for the extra room the settings may lean)."""
+        return min(1.0, sum(l.level for l in self.layers)) * self.rest
 
     def cancel(self, seconds: float = SETTLE_S) -> None:
         """Settle or a scene recall: everything lets go."""
@@ -99,7 +106,7 @@ class Weather:
         out = [0.0] * 4
         for layer in self.layers:
             for i, v in enumerate(VECTORS[layer.kind]):
-                out[i] += v * layer.level * intensity * self.rest
+                out[i] += v * layer.level * intensity * WEATHER_GAIN * self.rest
         return [max(-1.0, min(1.0, v)) for v in out]
 
     def status_text(self, intensity: float) -> str:

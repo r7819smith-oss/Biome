@@ -7,7 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from biome.core.parameters import CLIMATE_IDS
 from biome.core.scenes import Scene, capture
-from biome.core.weather import HOLD_S, RECEDE_S, SWELL_S, VECTORS, Weather
+from biome.core.weather import HOLD_S, RECEDE_S, SWELL_S, VECTORS, WEATHER_GAIN, Weather
 import test_grain_mode
 from test_climate_page import ClimatePageTests as _Page
 
@@ -25,7 +25,7 @@ class Parts(unittest.TestCase):
         t, out = self.run_for(w, 5, 1)
         self.assertLess(abs(out[0]), 0.1 * VECTORS["bloom"][0])           # barely there after 5 s
         t, out = self.run_for(w, SWELL_S, 1, t0=t)
-        self.assertAlmostEqual(out[0], VECTORS["bloom"][0], places=2)       # at its height
+        self.assertAlmostEqual(out[0], VECTORS["bloom"][0] * WEATHER_GAIN, places=2)       # at its height
         t, out = self.run_for(w, HOLD_S + RECEDE_S + 2, 1, t0=t)
         self.assertEqual(out, [0.0] * 4)
         self.assertTrue(w.finished)                                         # the session puts the selector back to Clear
@@ -33,7 +33,7 @@ class Parts(unittest.TestCase):
     def test_intensity_scales_it_and_zero_is_nothing(self):
         w = Weather()
         _, half = self.run_for(w, SWELL_S + 1, 4, intensity=0.5)
-        self.assertAlmostEqual(half[0], VECTORS["storm"][0] * 0.5, places=2)
+        self.assertAlmostEqual(half[0], VECTORS["storm"][0] * 0.5 * WEATHER_GAIN, places=2)
         w = Weather()
         _, none = self.run_for(w, SWELL_S + 1, 4, intensity=0.0)
         self.assertEqual(none, [0.0] * 4)
@@ -42,10 +42,10 @@ class Parts(unittest.TestCase):
         w = Weather()
         t, _ = self.run_for(w, SWELL_S + 1, 1)
         t, out = self.run_for(w, 1, 3, t0=t)
-        self.assertGreater(out[0], 0.5 * VECTORS["bloom"][0])               # not a switch: the old one is still mostly there
+        self.assertGreater(out[0], 0.5 * VECTORS["bloom"][0] * WEATHER_GAIN)               # not a switch: the old one is still mostly there
         t, out = self.run_for(w, SWELL_S + 25, 3, t0=t)
         for a, b in zip(out, VECTORS["frost"]):
-            self.assertAlmostEqual(a, b, places=2)
+            self.assertAlmostEqual(a, max(-1.0, min(1.0, b * WEATHER_GAIN)), places=2)
 
     def test_cancel_lets_go_within_seconds_without_a_jump(self):
         w = Weather()
@@ -62,6 +62,19 @@ class Parts(unittest.TestCase):
         t, out = self.run_for(w, 30, 1, load=70.0, t0=t)
         self.assertLess(abs(out[0]), 0.05)
         self.assertIn("resting", w.status_text(1.0))
+
+    def test_weather_may_lean_a_setting_further_than_the_climate_alone(self):
+        from biome.core.climate import LEAN_CAP, Climate
+        from biome.core.weather import WEATHER_BOOST, WEATHER_CAP_EXTRA
+        out = {}
+        for cap, boost in ((LEAN_CAP, 1.0), (LEAN_CAP + WEATHER_CAP_EXTRA, 1.0 + WEATHER_BOOST)):
+            c, t = Climate(), 0.0
+            for _ in range(4000):
+                t += 0.05
+                res = c.step(t, [1.0, 1.0, -1.0, 1.0], ["resonance"], 0.0, None, cap=cap, boost=boost)
+            out[cap] = max(abs(v) for v in res["resonance"].values())
+        self.assertAlmostEqual(out[LEAN_CAP], LEAN_CAP, places=3)
+        self.assertGreater(out[LEAN_CAP + WEATHER_CAP_EXTRA], LEAN_CAP + 0.05)
 
     def test_status_line(self):
         w = Weather()
@@ -80,18 +93,30 @@ class Live(unittest.TestCase):
     def run_for(self, seconds):
         self.advance(seconds, dt=0.25)
 
+    def tap(self, x):
+        self.pad(x, 7)
+        self.pad(x, 7, kind="release")
+
     def felt(self, i=0):
         shown = list(self.s.climate.following.values())
         return sum(f[i] for f in shown) / len(shown)
 
     def test_a_pad_starts_a_weather_and_a_second_tap_lets_it_go(self):
         self.open_climate()
-        self.pad(0, 7)
+        self.tap(0)
         self.assertEqual(int(self.s.params["weather.now"].value), 1)
-        self.pad(0, 7)
+        self.tap(0)
         self.assertEqual(int(self.s.params["weather.now"].value), 0)
-        self.pad(3, 7)
+        self.tap(3)
         self.assertEqual(int(self.s.params["weather.now"].value), 4)
+
+    def test_four_pads_set_four_intensities(self):
+        self.open_climate()
+        got = []
+        for x in range(4, 8):
+            self.tap(x)
+            got.append(self.s.params["weather.intensity"].value)
+        self.assertEqual(got, [0.25, 0.5, 0.75, 1.0])
 
     def test_weather_moves_the_climate_not_the_dials_you_set(self):
         self.s.params["weather.intensity"].set(1.0)
@@ -113,7 +138,9 @@ class Live(unittest.TestCase):
         self.open_climate()
         self.s.params["weather.now"].set(2)
         self.run_for(30)
-        self.pad(5, 7)
+        self.pad(5, 7)                                       # held 1.5 s: Settle
+        self.run_for(2.0)
+        self.pad(5, 7, kind="release")
         self.assertEqual(int(self.s.params["weather.now"].value), 0)
         self.run_for(20)
         self.assertFalse(self.s.weather.active)

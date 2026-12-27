@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.12.0a2: Weather stronger, Intensity pads (not tested on the mini)
+Roy's test of 0.12.0a1: works, subtle, Storm clearly livelier than Stillness, Intensity was already at the top. He asked for four Intensity levels as pads on the Climate page's bottom row, next to the four weather pads.
+- Weather is 1.5 times stronger at the same Intensity (`WEATHER_GAIN`), and while weather blows every lean is up to 1.5 times larger (`WEATHER_BOOST`) and a setting may be leaned 0.15 further than the climate's own 0.35 cap (to 0.5 at most; `WEATHER_CAP_EXTRA`). Both ease in and out with the weather. Your own dials are unchanged.
+- Launchpad Climate page, bottom row: pads 1 to 4 are still Bloom, Stillness, Frost, Storm; pads 5 to 8 are Intensity at a quarter, half, three quarters and full (lit up to the current level). Because they replace the old Settle pads, **Settle is now a hold of 1.5 seconds on any bottom-row pad** (a short tap does the pad's own job). Dials can still be set to the centre by pressing the middle row.
+- Launch Control fader 5 and the sliders on the System page and iPad still set Intensity continuously.
+
 ## 0.12.0a1: Living Ecosystems Stage D: Weather (not tested on the mini)
 Roy approved the plan ("follow your suggestions") and tested Remembering (merged, main = 0.11.6a1).
 - **Weather** = slow excursions on top of the climate. Four: **Bloom** (livelier, fuller), **Stillness** (thinner, softer, steadier), **Frost** (slow and holding: Rate and Energy down, a little steadier), **Storm** (the liveliest: Energy and Rate up, Stability down, still within the climate's own caps). Each swells over 60 s, holds 90 s and recedes over 60 s by itself, then the selector returns to Clear.
