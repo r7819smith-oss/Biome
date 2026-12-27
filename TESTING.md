@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.12.0a2: Weather stronger, Intensity pads (not tested on the mini)
+## 0.12.0a2: Weather stronger, Intensity pads (tested by Roy on the mini, 2026-12-27)
 Deploy as before (same branch), one command per line. Pass: the release name ends 0.12.0a2. [ ]
 1. Climate page, Launchpad: bottom row pads 5 to 8 should show four white steps lit up to the current Intensity. Tap each: the Intensity slider on the System page should read about 25%, 50%, 75%, 100%. [ ]
 2. With Intensity at full, run Bloom and then Storm. Is it now clearly stronger, and still warm and gentle (never shrill or erratic)? Tell me if it is too much or still too little. [ ]
@@ -8,7 +8,7 @@ Deploy as before (same branch), one command per line. Pass: the release name end
 4. Settle: hold any bottom-row pad for about 1.5 seconds. The dials return to centre and any weather lets go. A short tap must not Settle. [ ]
 (Steps of 0.12.0a1 below still apply.)
 
-## 0.12.0a1: Weather (not tested on the mini)
+## 0.12.0a1: Weather (tested by Roy on the mini, 2026-12-27)
 Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a1. [ ]
 Weather is slow: give each step a minute or two. Play two or three instruments. Intensity starts at 0.5.
 1. System page: Weather = Clear and the status line says "Weather: clear". Nothing changes. [ ]
