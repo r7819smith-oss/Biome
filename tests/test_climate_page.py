@@ -63,7 +63,7 @@ class ClimatePageTests(unittest.TestCase):
         self.open_climate()
         self.pad(0, 1)
         self.pad(6, 6)
-        self.pad(3, 7)
+        self.pad(5, 7)
         self.assertEqual([self.dial(i) for i in range(4)], [0.0] * 4)
 
     def test_pressure_pushes_and_it_springs_back(self):

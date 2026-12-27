@@ -1,5 +1,19 @@
 # TESTING
 
+## 0.12.0a1: Weather (not tested on the mini)
+Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a1. [ ]
+Weather is slow: give each step a minute or two. Play two or three instruments. Intensity starts at 0.5.
+1. System page: Weather = Clear and the status line says "Weather: clear". Nothing changes. [ ]
+2. Choose Bloom. Over about a minute the instruments should grow slowly livelier and fuller. The status line shows it easing in, then at its height. Is it gentle? [ ]
+3. After about three and a half minutes in total it should fade by itself and the selector go back to Clear. [ ]
+4. Try Stillness (thinner, softer), Frost (slower, holding) and Storm (liveliest). Does each sound different from the others? Is Storm still gentle enough? [ ]
+5. Choose one while another is running: the first should melt away over about 20 s while the new one arrives, with no jump. [ ]
+6. Launchpad: Instruments page, Climate pad. The first four pads of the bottom row are Bloom, Stillness, Frost, Storm; the lit one is the weather asked for. A second tap on it lets it go. The other four bottom pads still Settle (and also let weather go). [ ]
+7. Launch Control, Climate page: fader 5 changes Intensity. Do high and low Intensity feel right? [ ]
+8. Struck, Shelter and Remembering up as well: Bloom should feed the chain (livelier MYCELIUM, more ORBITAL, more strikes). Too much or good? [ ]
+9. Scenes: set Intensity 0.8, save a scene, change Intensity, recall: it returns. Start a weather, recall a scene: the weather lets go within seconds. [ ]
+Tell me if any weather is too strong or too slow, or if a different set would suit better.
+
 ## 0.11.6a1: Remembering replay (tested by Roy on the mini, 2026-12-26)
 Deploy as before (branch claude/remembering-17982796989600), one command per line. Pass: the release name ends 0.11.6a1. [ ]
 Play RESONANCE and SEDIMENT. Put some sound into SEDIMENT's memory first (line in or the instrument, as you like, a minute or more).
