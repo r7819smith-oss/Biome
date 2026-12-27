@@ -162,7 +162,7 @@ CLIMATE_IDS = ("climate.energy", "climate.density", "climate.stability", "climat
 #: 0.11.3a1 (Stage C): the instruments' relationships. Each Strength is 0 (off, the default) to 1; the master switch bypasses all.
 CONNECT_IDS = ("connect.master", "connect.struck", "connect.shelter", "connect.remember", "connect.replay")
 #: 0.12.0a1 (Stage D): weather.now picks the weather (0 none, 1 Bloom, 2 Stillness, 3 Frost, 4 Storm); Intensity is how strong
-WEATHER_IDS = ("weather.now", "weather.intensity")
+WEATHER_IDS = ("weather.now", "weather.intensity", "climate.reach")   # 0.12.0a3: climate.reach, how far the climate leans every instrument (0.5x to 2x)
 SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade") + MUSIC_IDS + CLIMATE_IDS + CONNECT_IDS \
     + WEATHER_IDS \
     + tuple(FOLLOWED_IDS)
@@ -193,7 +193,8 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
             Parameter("connect.remember", "Remembering: RESONANCE and SEDIMENT", 0.0, 1.0, 0.0),
             Parameter("connect.replay", "Remembering replay: strikes bring back fragments", 0.0, 1.0, 0.0),
             Parameter("weather.now", "Weather", 0, 4, 0, step=1, labels=("Clear", "Bloom", "Stillness", "Frost", "Storm")),
-            Parameter("weather.intensity", "Weather intensity", 0.0, 1.0, 0.5)]
+            Parameter("weather.intensity", "Weather intensity", 0.0, 1.0, 0.5),
+            Parameter("climate.reach", "Climate reach", 0.5, 2.0, 1.0, "exp", "x")]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets
