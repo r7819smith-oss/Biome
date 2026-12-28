@@ -245,7 +245,7 @@ class ShelterTests(Live):
         self.s.params["connect.shelter"].set(1.0)
         self.run_for(200, 1.0)
         for pid, v in self.s.player("orbital").host.params.lean.items():
-            self.assertLessEqual(abs(v), 0.35 + 1e-9, pid)
+            self.assertLessEqual(abs(v), 0.35 * float(self.s.params["climate.reach"].value) + 1e-9, pid)   # the cap scales with Climate reach (0.12.0a3)
 
 
 

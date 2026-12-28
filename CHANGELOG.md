@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.12.0a4: Climate reach defaults to 2x
+Roy tested 0.12.0a3 and chose 2x. The default of `climate.reach` is now 2x (it was 1x), so the climate and weather lean the instruments twice as far as in 0.12.0a2 unless you turn it down; 1x gives the old strength. Scenes still do not store it. **MYCELIUM Warmth now defaults to 100%** (it was 0%). Saved scenes and presets keep their own value (every factory preset names Warmth 0, so loading one still sets it to 0): only a fresh start, and a MYCELIUM with no scene or preset loaded, begins at full Warmth. Full Warmth uses MYCELIUM's fuller drone, mist and bloom voices, which cost a little more DSP than the plain ones.
+
+## 0.12.0a3: Climate reach and a readout of what the climate is doing (tested by Roy on the mini, 2026-12-28)
+Roy tested Weather 0.12.0a2 (merged, PR 46, main = 0.12.0a2; the clicks he heard earlier were the sound device, the BRIO fallback) and asked for the climate to be easier to hear.
+- New setting **Climate reach** (`climate.reach`, 0.5x to 2x, default 1x = as before; System page and iPad Climate tab): how far the climate and weather lean every instrument's settings. At 2x the leans, and the climate's cap, are doubled. It is a listening aid and is not stored in scenes.
+- A line under the Connections status (System page and iPad) says what the climate is doing to the instrument in front: its three biggest leans, for example "Climate is leaning MYCELIUM: Population +12%, Spread +9%, Buildup +8%." (percent of each setting's range). It says so if nothing is being leaned.
+
 ## 0.12.0a2: Weather stronger, Intensity pads (tested by Roy on the mini, 2026-12-27)
 Roy's test of 0.12.0a1: works, subtle, Storm clearly livelier than Stillness, Intensity was already at the top. He asked for four Intensity levels as pads on the Climate page's bottom row, next to the four weather pads.
 - Weather is 1.5 times stronger at the same Intensity (`WEATHER_GAIN`), and while weather blows every lean is up to 1.5 times larger (`WEATHER_BOOST`) and a setting may be leaned 0.15 further than the climate's own 0.35 cap (to 0.5 at most; `WEATHER_CAP_EXTRA`). Both ease in and out with the weather. Your own dials are unchanged.

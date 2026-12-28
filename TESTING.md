@@ -1,5 +1,16 @@
 # TESTING
 
+## 0.12.0a3: Climate reach and readout (tested by Roy on the mini, 2026-12-28; the default is now 2x, 0.12.0a4)
+Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a3. [ ]
+1. System page: Climate reach reads 1x. Everything sounds as in 0.12.0a2. [ ]
+2. Play one instrument (MYCELIUM is good). Move Energy or Density to the top. The line under the status shows "Climate is leaning MYCELIUM: ..." with three settings and percentages that grow over a minute or so. [ ]
+3. Put the dials back to the centre: the line says the instrument is not being leaned, once it has followed. [ ]
+4. Set Climate reach to 2x with a dial at the top. The percentages roughly double and the change should be easier to hear. Is it better, and still warm and gentle? [ ]
+5. Set it to 0.5x: clearly subtler. [ ]
+6. Try it on another instrument in front (ORBITAL, RESONANCE): the readout names that instrument. [ ]
+7. iPad Climate tab shows the reach slider and the same line. [ ]
+Tell me what reach you like best, and whether the readout is useful.
+
 ## 0.12.0a2: Weather stronger, Intensity pads (tested by Roy on the mini, 2026-12-27)
 Deploy as before (same branch), one command per line. Pass: the release name ends 0.12.0a2. [ ]
 1. Climate page, Launchpad: bottom row pads 5 to 8 should show four white steps lit up to the current Intensity. Tap each: the Intensity slider on the System page should read about 25%, 50%, 75%, 100%. [ ]

@@ -140,6 +140,7 @@ class SoundAndSwitchTests(unittest.TestCase):
         for e in midi.drain():
             self.s.handle(e)
         self.m = self.s.instrument
+        self.s.params["mycelium.warmth"].set(0.0)      # 0.12.0a4: Warmth now defaults to 1; these tests are about the plain (lite) voices
 
     def tick(self, seconds, dt=0.05):
         for _ in range(int(seconds / dt)):

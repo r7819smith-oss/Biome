@@ -1810,6 +1810,20 @@ class PlaySession:
         self.clear_weather()
         self.log("Climate: settling back to neutral.")
 
+    def climate_readout(self) -> str:
+        """0.12.0a3: what the climate is doing to the instrument in front right now: its three biggest leans."""
+        inst = self.instrument
+        reg = getattr(getattr(inst, "host", None), "params", None)
+        if inst is None or reg is None:
+            return ""
+        name = type(inst).__name__.upper()
+        leans = sorted(((pid, v) for pid, v in reg.lean.items() if abs(v) >= 0.02 and pid in reg),
+                       key=lambda kv: -abs(kv[1]))[:3]
+        if not leans:
+            return f"Climate: {name} is not being leaned (the dials are near the centre, or it has not followed yet)."
+        parts = [f"{reg[pid].name} {v * 100:+.0f}%" for pid, v in leans]
+        return f"Climate is leaning {name}: " + ", ".join(parts) + "."
+
     def clear_weather(self, seconds: float = 6.0) -> None:
         """Settle or a scene recall: any weather lets go over a few seconds."""
         if "weather.now" in self.params:
@@ -1933,7 +1947,8 @@ class PlaySession:
             if self.weather.active:
                 targets = [max(-1.0, min(1.0, v + o)) for v, o in zip(targets, offset)]
         wx = self.weather.strength() if self.weather.active else 0.0
-        cap, boost = LEAN_CAP + WEATHER_CAP_EXTRA * wx, 1.0 + WEATHER_BOOST * wx
+        reach = float(self.params["climate.reach"].value) if "climate.reach" in self.params else 1.0   # 0.12.0a3
+        cap, boost = (LEAN_CAP + WEATHER_CAP_EXTRA * wx) * reach, (1.0 + WEATHER_BOOST * wx) * reach
         leans = self.climate.step(now, targets, [type(i).id for i in players], load,
                                   self.relationships.local_climate(now), cap=cap, boost=boost)
         if leans is None:
