@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.12.0a5: Warmth 50% everywhere, Gig preset also Bright (not tested on the mini)
+Roy, after trying 0.12.0a4: "lets have warmth at 50% everywhere as a starting point", and yes to the Gig preset also setting the projector Brightness.
+- MYCELIUM Warmth now defaults to **50%** (a4 made it 100%), and all seven factory MYCELIUM presets name Warmth 50% (they said 0%). Saved scenes and your own saved presets keep what they stored. Any preset you load gives Warmth 50% if it is a factory one.
+- The **Gig preset** (System page and iPad) now also sets the visuals **Brightness to Bright**, and tapping it again puts back the Brightness you had, along with the other visuals settings.
+
 ## 0.12.0a4: Climate reach defaults to 2x
 Roy tested 0.12.0a3 and chose 2x. The default of `climate.reach` is now 2x (it was 1x), so the climate and weather lean the instruments twice as far as in 0.12.0a2 unless you turn it down; 1x gives the old strength. Scenes still do not store it. **MYCELIUM Warmth now defaults to 100%** (it was 0%). Saved scenes and presets keep their own value (every factory preset names Warmth 0, so loading one still sets it to 0): only a fresh start, and a MYCELIUM with no scene or preset loaded, begins at full Warmth. Full Warmth uses MYCELIUM's fuller drone, mist and bloom voices, which cost a little more DSP than the plain ones.
 

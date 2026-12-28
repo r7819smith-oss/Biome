@@ -1,5 +1,13 @@
 # TESTING
 
+## 0.12.0a5: Warmth 50% and Gig brightness (not tested on the mini)
+Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a5. [ ]
+1. Start MYCELIUM fresh (no scene or preset): Warmth reads 50%. [ ]
+2. Load each factory MYCELIUM preset: Warmth is 50% in all of them and they still sound like themselves. Is half Warmth right as a starting point? [ ]
+3. Visuals on, Brightness at Normal. Tap Gig preset: Tide, normal busy, strong, squiggles on and Brightness Bright; the button says "Gig preset: On". [ ]
+4. Tap it again: your previous look, busyness, intensity, squiggles and Brightness come back. [ ]
+5. Set Brightness to Brighter yourself before the Gig preset, then tap it twice: Brighter returns. [ ]
+
 ## 0.12.0a3: Climate reach and readout (tested by Roy on the mini, 2026-12-28; the default is now 2x, 0.12.0a4)
 Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a3. [ ]
 1. System page: Climate reach reads 1x. Everything sounds as in 0.12.0a2. [ ]

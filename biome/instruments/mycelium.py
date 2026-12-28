@@ -222,7 +222,7 @@ class Mycelium(Instrument):
                       labels=SCALE_NAMES),
             # Warmth (0.10.4 MY-T1, Roy's tone principle): softens Bloom, Drone and Mist;
             # 0 is exactly the earlier sound.
-            Parameter("mycelium.warmth", "Warmth", 0.0, 1.0, 1.0),
+            Parameter("mycelium.warmth", "Warmth", 0.0, 1.0, 0.5),
             # Layers (0.10.5 MY-T2): all 0 = the earlier sound.
             Parameter("mycelium.hum", "Hum", 0.0, 1.0, 0.0),
             Parameter("mycelium.mist_body", "Mist body", 0.0, 1.0, 0.0),

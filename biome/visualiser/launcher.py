@@ -32,6 +32,7 @@ BRIGHTNESS_LEVELS = ("normal", "bright", "brighter")   # 0.10.89a1 (Roy): lift t
 # 0.10.88a1 (Roy): the one-tap Gig preset: look, busyness, intensity, squiggles. Tide for the full picture, Normal busyness
 # (the heavy runs were clean there), Strong for a projector, squiggles on. Change here to change the preset.
 GIG = ("tide", "normal", "strong", "on")
+GIG_BRIGHTNESS = "bright"       # 0.12.0a5 (Roy): the Gig preset also lifts the picture for a projector
 STATUS_CACHE_S = 1.5
 
 
@@ -72,7 +73,7 @@ class VisualiserLauncher:
         self.brightness = brightness if brightness in BRIGHTNESS_LEVELS else "normal"
         self.threads = threads if threads in ("on", "off") else "on"   # 0.10.71a1 (Roy): the squiggles on or off
         self.save = save                    # save(key, value): remembers a choice in the settings
-        self.before = tuple(before.split("|")) if before.count("|") == 3 else ()   # settings from before the Gig preset
+        self.before = tuple(before.split("|")) if before.count("|") in (3, 4) else ()   # settings from before the Gig preset (the fifth is the brightness, from 0.12.0a5)
         self._proc = None
         self._last_start = -1e9
         self._lock = threading.Lock()
@@ -201,25 +202,29 @@ class VisualiserLauncher:
     @property
     def gig(self) -> bool:
         """True while the visuals are set exactly as the Gig preset."""
-        return self.settings() == GIG
+        return self.settings() == GIG and self.brightness == GIG_BRIGHTNESS
 
     def toggle_gig(self) -> str:
         """One tap: the Gig settings, remembering what was set; another tap puts it back (0.10.88a1)."""
         if self.gig:
-            back = self.before if len(self.before) == 4 and self.before != GIG else ("light", "normal", "normal", "on")
+            ok = len(self.before) in (4, 5) and tuple(self.before[:4]) != GIG
+            back = tuple(self.before[:4]) if ok else ("light", "normal", "normal", "on")
             look, busy, intensity, threads = back
+            bright = self.before[4] if ok and len(self.before) == 5 and self.before[4] in BRIGHTNESS_LEVELS else "normal"
+            self.set_brightness(bright)
             self.set_look(look)
             self.set_busy(busy)
             self.set_intensity(intensity)
             self.set_threads(threads)
             return self._say("Gig preset off: your visuals settings are back.")
-        self.before = self.settings()
+        self.before = self.settings() + (self.brightness,)
         self._remember("before", "|".join(self.before))
+        self.set_brightness(GIG_BRIGHTNESS)
         self.set_look(GIG[0])
         self.set_busy(GIG[1])
         self.set_intensity(GIG[2])
         self.set_threads(GIG[3])
-        return self._say("Gig preset on: Tide, normal busy, strong, squiggles on.")
+        return self._say("Gig preset on: Tide, normal busy, strong, squiggles on, bright.")
 
     def step_busy(self) -> str:
         return self.set_busy(BUSY_LEVELS[(BUSY_LEVELS.index(self.busy) + 1) % 3])
