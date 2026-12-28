@@ -1,5 +1,17 @@
 # TESTING
 
+## 0.12.20a1: Stem recording, stage 1 (not tested on the mini)
+Deploy from the branch named in my message, one command per line. Pass: the release name ends 0.12.20a1. [ ]
+1. System page: "Record stems: off" is there. Press REC (or the Launch Control Record button) for a few seconds with it off: one BIOME .wav file as before. [ ]
+2. Launch Control XL 3 Record button: starts and stops the master recording, red while recording. Tell me if it does nothing (the MIDI number is unconfirmed). [ ]
+3. Turn Record stems on. Play MYCELIUM in front and ORBITAL in the background for about 5 minutes. Start with REC. [ ]
+4. Stop. In ~/Music/BIOME Recordings there is a folder "BIOME <date> <time>" with Master.wav, MYCELIUM.wav, ORBITAL.wav and take.txt. The other three stems are not there (never played). [ ]
+5. Drop all the files into a DAW at the same start: they line up, and MYCELIUM + ORBITAL stems sound like the master without the reverb and delay. [ ]
+6. Change an instrument's mixer level or mute it during a take: its stem is unchanged (pre-fader). [ ]
+7. Recall a scene during a take that moves instruments around: each stem stays one instrument, no gaps at the recall. [ ]
+8. Run `macmini.sh diagnostics` after a longer take (about 30 minutes, five instruments if you can): DSP peaks no higher than without stems. The file sizes are about 17 MB a minute each. Tell me the DSP numbers and whether anything crackled. [ ]
+9. A take with a stem at full scale logs "<NAME> stem reached full scale": tell me if you see it. [ ]
+
 ## 0.12.0a3: Climate reach and readout (tested by Roy on the mini, 2026-12-28; the default is now 2x, 0.12.0a4)
 Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a3. [ ]
 1. System page: Climate reach reads 1x. Everything sounds as in 0.12.0a2. [ ]
