@@ -194,7 +194,7 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
             Parameter("connect.replay", "Remembering replay: strikes bring back fragments", 0.0, 1.0, 0.0),
             Parameter("weather.now", "Weather", 0, 4, 0, step=1, labels=("Clear", "Bloom", "Stillness", "Frost", "Storm")),
             Parameter("weather.intensity", "Weather intensity", 0.0, 1.0, 0.5),
-            Parameter("climate.reach", "Climate reach", 0.5, 2.0, 1.0, "exp", "x")]
+            Parameter("climate.reach", "Climate reach", 0.5, 2.0, 2.0, "exp", "x")]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets

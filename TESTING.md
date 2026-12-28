@@ -1,6 +1,6 @@
 # TESTING
 
-## 0.12.0a3: Climate reach and readout (not tested on the mini)
+## 0.12.0a3: Climate reach and readout (tested by Roy on the mini, 2026-12-28; the default is now 2x, 0.12.0a4)
 Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a3. [ ]
 1. System page: Climate reach reads 1x. Everything sounds as in 0.12.0a2. [ ]
 2. Play one instrument (MYCELIUM is good). Move Energy or Density to the top. The line under the status shows "Climate is leaning MYCELIUM: ..." with three settings and percentages that grow over a minute or so. [ ]
