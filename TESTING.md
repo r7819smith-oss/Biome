@@ -1,5 +1,17 @@
 # TESTING
 
+## 0.12.1a1: Autonomous weather (D2) (WAITING FOR ROY'S MINI TEST)
+Deploy from ~/Biome on the MacBook (branch claude/weather-auto-0001, one command per line, `stop --force` between deploy and restart). Pass: the release name ends 0.12.1a1. [ ]
+1. System page (or iPad Climate tab): "Autonomous weather" reads Off. Play MYCELIUM for a few minutes: nothing different from 0.12.0a4, and the log has no "begins by itself" line. [ ]
+2. Set it to On. Nothing happens straight away (quiet time of 10 to 20 minutes first). Leave a gentle sound playing. [ ]
+3. When it comes (10 to 20 minutes), the log says "Weather: it begins by itself (Bloom / Stillness / Frost)" and the Weather setting shows that weather; the status line says it is easing in. It never picks Storm. It should feel gentler than a weather you pick (70% of Weather intensity). [ ]
+4. It ends by itself (about 3.5 minutes in all) and Weather returns to Clear. The next one is 15 to 30 minutes later. [ ]
+5. Settle (hold a Climate page bottom pad 1.5 s, or Shift on the dials as before): any weather lets go within seconds and the quiet time starts again. [ ]
+6. Recall a scene while it is On: no autonomous weather starts during the scene's fade or for a minute after; the weather stops as before. [ ]
+7. Pick a weather yourself while it is On: yours runs as before and nothing is added or replaced. [ ]
+8. Switch it Off mid-weather: that weather finishes by itself (use Settle to end it at once). [ ]
+9. Not tested in the cloud: how it sounds and the DSP (it adds no synths, only the same slow dial offsets as Weather). Tell me if 10 to 20 minutes is too long a wait, and whether you want Storm allowed.
+
 ## 0.12.0a3: Climate reach and readout (tested by Roy on the mini, 2026-12-28; the default is now 2x, 0.12.0a4)
 Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a3. [ ]
 1. System page: Climate reach reads 1x. Everything sounds as in 0.12.0a2. [ ]

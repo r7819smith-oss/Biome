@@ -1073,3 +1073,6 @@ high-pass filter and a limiter, so Live input reaches only objects that already 
 `resonance.input` is kept off the phone page (feedback risk, like the System page's input
 controls). The page draws the sculpture from `visual` (`nodes`, `colours`, `pulses`, ...)
 and sends the same `touch` commands as the screen (`pad`, `material`, `damp`, `freeze`).
+
+### AD-59 Autonomous weather only asks for a weather. Adopted 2026-12-28 (0.12.1a1).
+`AutoWeather` (core/weather.py) never touches climate directly: it sets `weather.now` when calm (no scene change, DSP under the busy limit, no weather running), so every limit of AD-58 still applies. Settle and scene recalls reset its timer via `Session.clear_weather`. Control thread only (inside `_tick_climate`).

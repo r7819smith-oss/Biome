@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.12.1a1: Autonomous weather (D2) (waiting for Roy's mini test)
+Roy asked for the outstanding Living Ecosystems tasks overnight. New setting **Autonomous weather** (`weather.auto`, Off or On, default **Off**; System page and iPad Climate tab). On, BIOME now and then starts a weather by itself, always the ordinary Weather (same swell, hold and recede):
+- Rare: first one 10 to 20 minutes after switching on, then 15 to 30 minutes after each ends. Only Bloom, Stillness or Frost; never Storm. Its Intensity is 70% of the Weather intensity setting.
+- Never during or within a minute of a scene change or an instrument swap, never while the computer is busy (DSP 55% or more; it waits 30 s and tries again), never while you have a weather running (it keeps out of your way).
+- Settle or a scene recall ends it and restarts the quiet time. Switching it Off lets the running weather finish. It does not set any dial of yours and adds no synths. Not stored in scenes.
 ## 0.12.0a4: Climate reach defaults to 2x
 Roy tested 0.12.0a3 and chose 2x. The default of `climate.reach` is now 2x (it was 1x), so the climate and weather lean the instruments twice as far as in 0.12.0a2 unless you turn it down; 1x gives the old strength. Scenes still do not store it. **MYCELIUM Warmth now defaults to 100%** (it was 0%). Saved scenes and presets keep their own value (every factory preset names Warmth 0, so loading one still sets it to 0): only a fresh start, and a MYCELIUM with no scene or preset loaded, begins at full Warmth. Full Warmth uses MYCELIUM's fuller drone, mist and bloom voices, which cost a little more DSP than the plain ones.
 
