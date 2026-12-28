@@ -912,6 +912,10 @@ class Resonance(Instrument):
         self.bow[obj] = 0.0
         if hops == 0:
             self._pass_on(obj, velocity, 1, now)
+            if not replay:                                   # 0.11.5a1: tell the ecosystem (Remembering listens)
+                board = getattr(self.host, "signals", None)
+                if board is not None:
+                    board.emit("strike", "resonance", velocity=velocity)
         e = self.engine
         if e is None or not hasattr(e, "synth_on"):
             return True

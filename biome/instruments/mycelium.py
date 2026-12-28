@@ -222,7 +222,7 @@ class Mycelium(Instrument):
                       labels=SCALE_NAMES),
             # Warmth (0.10.4 MY-T1, Roy's tone principle): softens Bloom, Drone and Mist;
             # 0 is exactly the earlier sound.
-            Parameter("mycelium.warmth", "Warmth", 0.0, 1.0, 0.0),
+            Parameter("mycelium.warmth", "Warmth", 0.0, 1.0, 1.0),
             # Layers (0.10.5 MY-T2): all 0 = the earlier sound.
             Parameter("mycelium.hum", "Hum", 0.0, 1.0, 0.0),
             Parameter("mycelium.mist_body", "Mist body", 0.0, 1.0, 0.0),
@@ -792,6 +792,9 @@ class Mycelium(Instrument):
             return
         dt, self._last_step = now - self._last_step, now
         self._now = now
+        board = getattr(self.host, "signals", None)       # 0.11.4a1: tell the ecosystem how lively the colony is (Stage C)
+        if board is not None:
+            board.set_level("mycelium", "vitality", min(1.0, sum(o.energy for o in self.eco.organisms.values()) / 6.0))
         for i, target in enumerate(self.gain_target):     # species fades (2G)
             g = self.gain[i]
             if g != target:

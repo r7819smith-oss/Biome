@@ -1,5 +1,71 @@
 # CHANGELOG
 
+## 0.12.0a4: Climate reach defaults to 2x
+Roy tested 0.12.0a3 and chose 2x. The default of `climate.reach` is now 2x (it was 1x), so the climate and weather lean the instruments twice as far as in 0.12.0a2 unless you turn it down; 1x gives the old strength. Scenes still do not store it. **MYCELIUM Warmth now defaults to 100%** (it was 0%). Saved scenes and presets keep their own value (every factory preset names Warmth 0, so loading one still sets it to 0): only a fresh start, and a MYCELIUM with no scene or preset loaded, begins at full Warmth. Full Warmth uses MYCELIUM's fuller drone, mist and bloom voices, which cost a little more DSP than the plain ones.
+
+## 0.12.0a3: Climate reach and a readout of what the climate is doing (tested by Roy on the mini, 2026-12-28)
+Roy tested Weather 0.12.0a2 (merged, PR 46, main = 0.12.0a2; the clicks he heard earlier were the sound device, the BRIO fallback) and asked for the climate to be easier to hear.
+- New setting **Climate reach** (`climate.reach`, 0.5x to 2x, default 1x = as before; System page and iPad Climate tab): how far the climate and weather lean every instrument's settings. At 2x the leans, and the climate's cap, are doubled. It is a listening aid and is not stored in scenes.
+- A line under the Connections status (System page and iPad) says what the climate is doing to the instrument in front: its three biggest leans, for example "Climate is leaning MYCELIUM: Population +12%, Spread +9%, Buildup +8%." (percent of each setting's range). It says so if nothing is being leaned.
+
+## 0.12.0a2: Weather stronger, Intensity pads (tested by Roy on the mini, 2026-12-27)
+Roy's test of 0.12.0a1: works, subtle, Storm clearly livelier than Stillness, Intensity was already at the top. He asked for four Intensity levels as pads on the Climate page's bottom row, next to the four weather pads.
+- Weather is 1.5 times stronger at the same Intensity (`WEATHER_GAIN`), and while weather blows every lean is up to 1.5 times larger (`WEATHER_BOOST`) and a setting may be leaned 0.15 further than the climate's own 0.35 cap (to 0.5 at most; `WEATHER_CAP_EXTRA`). Both ease in and out with the weather. Your own dials are unchanged.
+- Launchpad Climate page, bottom row: pads 1 to 4 are still Bloom, Stillness, Frost, Storm; pads 5 to 8 are Intensity at a quarter, half, three quarters and full (lit up to the current level). Because they replace the old Settle pads, **Settle is now a hold of 1.5 seconds on any bottom-row pad** (a short tap does the pad's own job). Dials can still be set to the centre by pressing the middle row.
+- Launch Control fader 5 and the sliders on the System page and iPad still set Intensity continuously.
+
+## 0.12.0a1: Living Ecosystems Stage D: Weather (tested by Roy on the mini, 2026-12-27)
+Roy approved the plan ("follow your suggestions") and tested Remembering (merged, main = 0.11.6a1).
+- **Weather** = slow excursions on top of the climate. Four: **Bloom** (livelier, fuller), **Stillness** (thinner, softer, steadier), **Frost** (slow and holding: Rate and Energy down, a little steadier), **Storm** (the liveliest: Energy and Rate up, Stability down, still within the climate's own caps). Each swells over 60 s, holds 90 s and recedes over 60 s by itself, then the selector returns to Clear.
+- It adds a small offset to the four climate dials (never to your own dials), so every instrument answers through its own climate response at its own pace (MYCELIUM slowly, RESONANCE faster). No per-instrument code. One weather at a time: asking for another lets the first go over 20 s while the new one swells.
+- Controls: setting **Weather** (Clear, Bloom, Stillness, Frost, Storm) and **Weather intensity** (0 to 1, default 0.5) on the System page and the iPad Climate tab. Launchpad Climate page: the first four pads of the bottom row are Bloom, Stillness, Frost, Storm (tap again to let go); **Settle** is now the other four pads of that row and also lets weather go. Launch Control, Climate page: fader 5 is Intensity.
+- Rests when the computer is busy (DSP 55% or more), eased over a few seconds. Connections off does not stop it. A scene stores Intensity, never a weather in progress, and a recall lets any weather go over 8 s.
+- The status line (System page, iPad) says what the weather is doing ("Weather: Bloom, 40% of Intensity 50%, easing in").
+
+## 0.11.6a1: Remembering replay: fragments of the memory (tested by Roy on the mini, 2026-12-26)
+Roy tested 0.11.5a2 ("can hear it now ... fairly quiet, but it's doing something") and asked that Remembering also bring back fragments of the external sample, not only act on itself. He chose: strikes play fragments of the memory (no fossils), from anywhere in it.
+- New setting `connect.replay` ("Remembering replay", 0 to 1, default 0 = off; System page, iPad Climate tab, scenes). A strong hand strike on RESONANCE makes SEDIMENT play one soft fragment of its memory, 0.5 to 2 s long, from anywhere in what it has kept (so line in or whatever its source holds), fading in over 0.35 s and out over 0.9 s, at a low level, panned a little. Above 0.6 a second fragment follows about 1.5 s later.
+- It works without the gate: it needs only RESONANCE and SEDIMENT playing, not SEDIMENT listening to RESONANCE, and it shares the same limits (once in 8 s, strike strength threshold, Connections, busy computer, mute). At most two fragments at once; nothing plays until about 3 s have been kept.
+- A fragment is not a layer: it takes no layer button, moves no selection and edits no loop.
+- The status line counts fragments replayed.
+
+## 0.11.5a2: Remembering made visible (tested by Roy on the mini, 2026-12-26)
+Roy's test of 0.11.5a1: hard RESONANCE hits did not seem to trigger SEDIMENT, with the source on the instrument and Remembering on. The cause could not be reproduced here (the tests pass with a stubbed audio server), so this build shows what Remembering sees instead of guessing.
+- The status line now counts strikes heard, how many opened SEDIMENT's memory, how many were too soft or too soon, the last strike's force against what it needs, and says "gate OPEN now" while open.
+- If SEDIMENT is not listening to RESONANCE it now says why: its source is the input, there is no other instrument, or it is hearing another instrument (SEDIMENT hears only the first other instrument playing, so with ORBITAL or MYCELIUM also playing it may not be hearing RESONANCE).
+- Each opening is written to the log ("Remembering opened SEDIMENT's memory").
+
+## 0.11.5a1: Living Ecosystems Stage C3: Remembering, RESONANCE and SEDIMENT (tested by Roy on the mini, 2026-12-26)
+Roy tested Shelter 0.11.4a1 ("all working well, quite subtle, but think this is ok"; diagnostics clean); it is merged (PR 44, main = 0.11.4a1).
+- **Remembering** (new setting `connect.remember`, 0 to 1, default 0 = off; System page and the iPad Climate tab): SEDIMENT's memory normally records its source all the time at its "Memory in" level. With Remembering up it rests lower (down to 15% of that level at full Strength) and a strong hand strike on RESONANCE opens it back to the full level for 1.5 to 3 seconds, so what SEDIMENT keeps is mostly the strikes and their ring.
+- Bounded: a window opens at most once in 8 seconds (the gate is open at most about a third of the time); strikes caused by other instruments (Struck) and looped replays never open it; only a strong strike counts (velocity 0.7 at Strength 0, 0.4 at full); it rests when Connections are Off, the computer is busy (DSP 55% or more), either instrument is not playing or is muted. Only SEDIMENT's record level moves (its own 0.2 s lag, no clicks) and it is put back to the player's setting whenever Remembering rests or is switched off.
+- It needs SEDIMENT's Memory source set to the other instrument, and that to be RESONANCE; otherwise the status line says "SEDIMENT is not listening to RESONANCE".
+- RESONANCE now tells the signals board about each hand strike (not replays, not caused strikes). Scenes store the Strength.
+
+## 0.11.4a1: Living Ecosystems Stage C2: Shelter, MYCELIUM and ORBITAL (not tested on the mini)
+Roy tested 0.11.3a2 ("working now and sounds good"); it is merged (PR 43, main = 0.11.3a2). Branch claude/project-thread-9j02et restarted from main.
+- **Shelter** (new setting `connect.shelter`, -1 to +1, default 0 = off; System page and the iPad Climate tab): how lively MYCELIUM's colony is (its organisms' energy, about 6 full ones is 100%, averaged over about 20 s) leans ORBITAL's own climate. **Positive = symbiosis**: a lively colony makes livelier orbits (Energy up, a little Density). **Negative = competition**: a lively colony calms the orbits (Energy down, steadier). One mechanism, two behaviours.
+- It is a slow lean (eased over about 4 s) added to ORBITAL's climate after ORBITAL has followed the dials, so it works through the same ORBITAL settings the climate dials do (Activity, Collision, Pull, Attraction, Friction) and never beyond the climate's own 0.35 cap on a setting. Off, Strength 0, the master switch or either instrument stopping lets it go within a few seconds. It rests above 55% DSP.
+- The status line says how it is doing ("Shelter is on (lively colony, livelier orbits): the colony is 62% lively") or why not.
+- MYCELIUM now publishes its liveliness to the signals board (`Signals.set_level`); `Climate.step` takes a `local` lean from relationships. Scenes store the Strength (-1..1).
+- Tests: 1411 pass.
+
+## 0.11.3a2: Struck made clear (Roy's test of 0.11.3a1) (not tested on the mini)
+Roy: ORBITAL's drone and occasional chimes played whatever the Struck fader and Connections switch were set to; Connections should be clearly on or off, and scenes should remember them.
+- **Where the chimes came from:** almost certainly ORBITAL's own notes (its drone plus notes at close passes and orbits), not Struck. Struck can only ring RESONANCE, and 0.11.3a1 gave no sign when RESONANCE was not playing, nor when Struck had nothing to answer.
+- **A status line says what is happening**, on the System page (above Scenes keep what's alive) and at the foot of the iPad Climate tab: "Struck is on: 12 strikes so far", "Struck is off (Strength 0)", "Struck waits: RESONANCE is not playing...", "...is muted in the mixer", "...is resting: the computer is busy", or "Connections are Off". The log also says so once a minute when Strength is up but RESONANCE is not there.
+- **Clearly audible:** force is up to 0.8 of a full strike (was 0.5) and rises faster with Strength (Strength 1 is more than twice as strong as 0.25). Struck now also answers ORBITAL's own notes (a close pass, a whole orbit) at 60% of a collision's force, so it follows what you hear and not only the rarer collisions. Still at most about 2.5 strikes a second.
+- **Scenes:** tested that Strength and Connections On/Off are saved and recalled. A scene saved before Connections existed now leaves them as they are (it used to switch Struck off, which would have looked like the setting not being remembered).
+- Tests: 1394 pass.
+
+## 0.11.3a1: Living Ecosystems Stage C1: signals board and the first relationship, Struck (not tested on the mini)
+Roy approved Stages A and B (PR 42 merged, main = 0.11.2a1) and said "do the first idea first". Branch claude/project-thread-9j02et, restarted from main.
+- New `biome/core/signals.py`: a short board where instruments post events, and a `Relationships` runner in the session tick. Every relationship obeys the same rules: Strength 0 is off (default), a master switch, a token-bucket rate limit, events older than 1.5 s dropped, at most two hops, nothing while DSP is over 55%, and nothing while either instrument is not playing or is muted.
+- **Struck (ORBITAL to RESONANCE):** an ORBITAL collision (the same one that sounds) strikes RESONANCE where it happened: the two spaces are both 8 x 8 pads, so the collision's pad picks the object and the place on it. Force is at most half of a full strike times Strength, and a harder collision strikes a little harder. At most about two a second (a burst of three). The strike is a caused one: it is not recorded into a Rhythm loop and does not change the selected object, and it sets no sympathetic coupling going.
+- Settings `connect.master` (Connections On/Off, default On) and `connect.struck` (Strength, default 0 = off): on the System page and the Climate tab of the iPad page. Scenes store them (`connect`); an older scene switches Struck off.
+- Not built yet (one build each, after Roy's test): Shelter/Crowding (MYCELIUM to ORBITAL) and Remembering (RESONANCE to SEDIMENT).
+- Tests: 1390 pass (tests/test_signals.py new). Audio and feel not tested.
+
 ## 0.11.2a1: Living Ecosystems Stage B: all five instruments, Launchpad Climate page, Launch Control, scenes (not tested on the mini)
 Roy tested Stage A ("they seem to work") and said go for Stage B on 2026-12-25. Same branch, builds 0.11.1a1 (responses, scenes) and 0.11.2a1 (controllers, visuals).
 - **RESONANCE, SEDIMENT, PRISM respond.** RESONANCE: global Energy, Ring (longer with Stability and Mass), Rain density, Development, Displacement and Random (only while you have them switched on), Energy movement. SEDIMENT: layer Scatter, Erosion (only if you use it), Loop drift, Loop speed, Fossil level, Morph time. PRISM: Lens amount, Freeze time, Blend time (only ever slower, never faster than your own), band amounts. Left out on purpose: RESONANCE Coupling, Rain and Evolve (they are switched by Rhythm mode or off by default), SEDIMENT Memory in (it is a level, not a capture rate), PRISM Speed (it changes pitch).

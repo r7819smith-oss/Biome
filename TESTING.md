@@ -1,5 +1,119 @@
 # TESTING
 
+## 0.12.0a3: Climate reach and readout (tested by Roy on the mini, 2026-12-28; the default is now 2x, 0.12.0a4)
+Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a3. [ ]
+1. System page: Climate reach reads 1x. Everything sounds as in 0.12.0a2. [ ]
+2. Play one instrument (MYCELIUM is good). Move Energy or Density to the top. The line under the status shows "Climate is leaning MYCELIUM: ..." with three settings and percentages that grow over a minute or so. [ ]
+3. Put the dials back to the centre: the line says the instrument is not being leaned, once it has followed. [ ]
+4. Set Climate reach to 2x with a dial at the top. The percentages roughly double and the change should be easier to hear. Is it better, and still warm and gentle? [ ]
+5. Set it to 0.5x: clearly subtler. [ ]
+6. Try it on another instrument in front (ORBITAL, RESONANCE): the readout names that instrument. [ ]
+7. iPad Climate tab shows the reach slider and the same line. [ ]
+Tell me what reach you like best, and whether the readout is useful.
+
+## 0.12.0a2: Weather stronger, Intensity pads (tested by Roy on the mini, 2026-12-27)
+Deploy as before (same branch), one command per line. Pass: the release name ends 0.12.0a2. [ ]
+1. Climate page, Launchpad: bottom row pads 5 to 8 should show four white steps lit up to the current Intensity. Tap each: the Intensity slider on the System page should read about 25%, 50%, 75%, 100%. [ ]
+2. With Intensity at full, run Bloom and then Storm. Is it now clearly stronger, and still warm and gentle (never shrill or erratic)? Tell me if it is too much or still too little. [ ]
+3. Tap the four weather pads: each starts its weather, a second tap on the lit one lets it go. [ ]
+4. Settle: hold any bottom-row pad for about 1.5 seconds. The dials return to centre and any weather lets go. A short tap must not Settle. [ ]
+(Steps of 0.12.0a1 below still apply.)
+
+## 0.12.0a1: Weather (tested by Roy on the mini, 2026-12-27)
+Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a1. [ ]
+Weather is slow: give each step a minute or two. Play two or three instruments. Intensity starts at 0.5.
+1. System page: Weather = Clear and the status line says "Weather: clear". Nothing changes. [ ]
+2. Choose Bloom. Over about a minute the instruments should grow slowly livelier and fuller. The status line shows it easing in, then at its height. Is it gentle? [ ]
+3. After about three and a half minutes in total it should fade by itself and the selector go back to Clear. [ ]
+4. Try Stillness (thinner, softer), Frost (slower, holding) and Storm (liveliest). Does each sound different from the others? Is Storm still gentle enough? [ ]
+5. Choose one while another is running: the first should melt away over about 20 s while the new one arrives, with no jump. [ ]
+6. Launchpad: Instruments page, Climate pad. The first four pads of the bottom row are Bloom, Stillness, Frost, Storm; the lit one is the weather asked for. A second tap on it lets it go. The other four bottom pads still Settle (and also let weather go). [ ]
+7. Launch Control, Climate page: fader 5 changes Intensity. Do high and low Intensity feel right? [ ]
+8. Struck, Shelter and Remembering up as well: Bloom should feed the chain (livelier MYCELIUM, more ORBITAL, more strikes). Too much or good? [ ]
+9. Scenes: set Intensity 0.8, save a scene, change Intensity, recall: it returns. Start a weather, recall a scene: the weather lets go within seconds. [ ]
+Tell me if any weather is too strong or too slow, or if a different set would suit better.
+
+## 0.11.6a1: Remembering replay (tested by Roy on the mini, 2026-12-26)
+Deploy as before (branch claude/remembering-17982796989600), one command per line. Pass: the release name ends 0.11.6a1. [ ]
+Play RESONANCE and SEDIMENT. Put some sound into SEDIMENT's memory first (line in or the instrument, as you like, a minute or more).
+1. Remembering replay at 0 (and Remembering as you like): no fragments, the status line shows no fragment count. [ ]
+2. Raise Remembering replay to about half, Remembering itself at 0. Firm strikes on RESONANCE (about 8 s apart) should each bring one soft fragment of what SEDIMENT has kept, from anywhere in the memory. The status line counts "fragments replayed". Is it audible without being intrusive? [ ]
+3. This should work even with SEDIMENT's source on Input (line in), so the external sound comes back. [ ]
+4. Replay above 0.6: two fragments per strike, the second about a second and a half later. [ ]
+5. Soft taps bring nothing; strikes closer than 8 s apart bring nothing extra. [ ]
+6. Your SEDIMENT layers, loop selection and held loops are untouched while fragments play. [ ]
+7. Replay and Remembering together: the memory opens and fragments return. Too much, or good? [ ]
+8. Connections Off stops fragments. Scenes: save with replay 0.7, set to 0, recall: it returns. [ ]
+Tell me if fragments are too quiet, too long or too frequent.
+
+## 0.11.5a2: Remembering made visible (tested by Roy on the mini, 2026-12-26)
+Deploy as for 0.11.5a1 (branch claude/remembering-17982796989600). Pass: the release name ends 0.11.5a2. [ ]
+1. Remembering up, SEDIMENT's source on Other instrument, RESONANCE and SEDIMENT the only two playing. Read the status line on the System page: it should say "Remembering is on" with a strike count. Play some soft taps and some firm strikes (about 8 seconds apart). Do "strikes heard" and "opened" climb? Please send me the line as it reads. [ ]
+2. If it says "waits", it names the reason (for example "hearing ORBITAL"). Tell me what it says. [ ]
+3. Remember the memory only changes what SEDIMENT records, not what you hear straight away: after a firm strike, look at the memory pads or hold a loop a few seconds later to hear what was kept. [ ]
+(The 0.11.5a1 steps below still apply.)
+
+## 0.11.5a1: Remembering, RESONANCE and SEDIMENT (tested by Roy on the mini, 2026-12-26)
+Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.5a1. [ ]
+Play RESONANCE and SEDIMENT together (SEDIMENT in the background is fine). On SEDIMENT set Memory source to the other instrument (not Line in) so it records RESONANCE. Watch the status line on the System page.
+1. Remembering at 0: the status line says it is off. SEDIMENT's memory behaves exactly as before. [ ]
+2. Raise Remembering to full with SEDIMENT's Memory source on Line in: the line says "SEDIMENT is not listening to RESONANCE". Set the source to the other instrument: it says "Remembering is on". [ ]
+3. Play RESONANCE with a few soft taps and a few firm strikes, about ten seconds apart. The count in the status line should climb only for the firm ones, and never more than about once in 8 seconds. [ ]
+4. Play a minute of mixed taps and strikes, then look at SEDIMENT's memory pads (or capture a loop): the memory should hold mostly the strikes and their ring, not the whole minute. Is it clearly different from Remembering at 0? [ ]
+5. Lower Remembering to about a third: a more complete memory with the strikes only a little favoured. [ ]
+6. Connections Off: SEDIMENT's memory goes back to recording everything. On again: the selectivity returns. [ ]
+7. Set SEDIMENT's Memory in to half with Remembering up and then back to full: it still follows your setting. [ ]
+8. Stop RESONANCE or mute it: the status line says it waits, and SEDIMENT records normally. [ ]
+9. Scenes: save a scene with Remembering at 0.7, set it to 0, recall: it returns. [ ]
+10. With Struck, Shelter and Remembering all up: does it feel like one ecosystem, or too much? [ ]
+
+## 0.11.4a1: Shelter, MYCELIUM and ORBITAL (not tested on the mini)
+Deploy as before (same branch), one command per line. Pass: the release name ends 0.11.4a1. [ ]
+Play MYCELIUM and ORBITAL together (RESONANCE too if you like). Shelter works slowly, so give each step a minute or two. Watch the status line on the System page.
+1. Shelter at 0: the status line says it is off. ORBITAL behaves as before. [ ]
+2. Plant a good number of organisms in MYCELIUM, then raise Shelter to the top (+1). The status line should say "lively colony, livelier orbits" and show the colony's percentage. Over a minute or so ORBITAL should become a bit livelier (more notes, stronger collisions, objects pulling together a little). Is it audible and pleasant? [ ]
+3. Shelter to the bottom (-1): "lively colony calms the orbits". ORBITAL should settle: fewer notes, softer collisions. Is that audible? [ ]
+4. Clear MYCELIUM's organisms: the colony goes quiet and the effect fades away on its own. [ ]
+5. Connections Off: the lean lets go within a few seconds. On again: it returns. [ ]
+6. With both Struck and Shelter up: a lively colony, livelier orbits, more strikes on RESONANCE. Does it feel like an ecosystem, or too much? [ ]
+7. Scenes: save a scene with Shelter at -0.5, set it to 0, recall: it returns. [ ]
+8. If it is too subtle at full Strength, tell me how much stronger it should be. [ ]
+
+## 0.11.3a2: Struck made clear (not tested on the mini)
+Deploy as for 0.11.3a1 (same branch). Pass: the release name ends 0.11.3a2. [ ]
+1. System page: read the new status line above "Scenes keep what's alive". With ORBITAL alone playing it should say Struck waits because RESONANCE is not playing. [ ]
+2. Start RESONANCE too (Instruments page, Shift + its pad) with Struck at 0: "Struck is off (Strength 0)". RESONANCE stays silent apart from what you play. [ ]
+3. Raise Struck to about half: the line says "Struck is on" with a count that climbs, and RESONANCE should ring along with ORBITAL's notes and collisions. Is the difference clear? [ ]
+4. Raise it to full: clearly stronger and still gentle? Lower to a quarter: much softer? [ ]
+5. Connections Off: the line says so and RESONANCE goes quiet at once. On: it returns. [ ]
+6. iPad Climate tab: the same line at the foot, and the same controls. [ ]
+7. Scenes: save a scene with Struck at half, change Struck, recall the scene: back at half (and On/Off as saved). Recall a scene saved earlier: Struck stays as you left it. [ ]
+8. Muted RESONANCE in the mixer: the line says so and nothing rings. [ ]
+
+## 0.11.3a1: Living Ecosystems Stage C1, Struck (not tested on the mini)
+Branch claude/project-thread-9j02et. Deploy, each command on its own line, from ~/Biome on the MacBook:
+
+    cd ~/Biome
+
+    deploy/macmini/macmini.sh deploy origin/claude/project-thread-9j02et
+
+    deploy/macmini/macmini.sh stop --force
+
+    deploy/macmini/macmini.sh start
+
+Pass: the release name ends 0.11.3a1. [ ]
+Start ORBITAL and RESONANCE together (one in front, one in the background), several objects in ORBITAL so they meet now and then.
+1. System page: Connections is On and "Struck: ORBITAL strikes RESONANCE" is at 0. With Strength 0, RESONANCE should stay silent unless you play it. [ ]
+2. Raise Struck slowly to about half. When ORBITAL objects collide, RESONANCE should ring softly. Does it feel like the orbits are playing the sculpture, and gentle rather than busy? [ ]
+3. Look at where it strikes: a collision on the left of the orbit space should strike the left of the sculpture. Does that sound and feel connected? [ ]
+4. Raise Struck to full: stronger, but never harsh, and never more than a couple of strikes a second even with many collisions. [ ]
+5. Turn Connections Off: the strikes stop at once. On again: they return. Struck back to 0: off. [ ]
+6. Mute RESONANCE in the mixer: no strikes (and no extra load). [ ]
+7. Play RESONANCE by hand while Struck is on: your own strikes should be unchanged, and a Rhythm loop should not record the caused strikes. [ ]
+8. Save a scene with Struck at half, set it to 0, recall the scene: Strength comes back. Recall an older scene: Struck is 0. [ ]
+9. DSP with both playing and Struck full: look at diagnostics. Anything over about 55% pauses it. [ ]
+10. Climate still works (Energy up makes ORBITAL collide more, so Struck rings more). [ ]
+
 ## 0.11.2a1: Living Ecosystems Stage B (not tested on the mini)
 Branch claude/project-thread-9j02et. Deploy, each command on its own line, from ~/Biome on the MacBook:
 

@@ -955,8 +955,14 @@ function controls() {
       const p = byId[pid]; if (!p) continue;
       box.appendChild(p.labels && p.labels.length <= 4 ? choice(p) : slider(p, group[1]));
     }
+    if (tab === "Climate") {                             // 0.11.3a2: is Struck working, and if not, why not
+      const note = document.createElement("div"); note.id = "connstat";
+      note.style.cssText = "padding:6px 8px;font-size:13px;opacity:.85;grid-column:1/-1";
+      box.appendChild(note);
+    }
     sizeRows();
   }
+  { const cs = $("connstat"); if (cs) cs.textContent = s.connect_status || ""; }
   const chip = $("soundchip"), owned = slotForTab(s, tab);
   if (chip && owned) {
     const using = (s.slots_in_use || []).includes(owned[0]);

@@ -60,6 +60,7 @@ class GrainModeTests(unittest.TestCase):
         self.s.sample_bank = self.bank
         self.s.sample_library = Library(*files.values(), self.mine)
         self.m = self.s.instrument
+        self.s.params["mycelium.warmth"].set(0.0)      # 0.12.0a4: Warmth now defaults to 1; these tests are about the plain (lite) voices
 
     def advance(self, seconds, dt=0.01):
         for _ in range(int(seconds / dt)):

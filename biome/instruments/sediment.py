@@ -60,6 +60,10 @@ LAYERS = 4                     # spec §7.2 minimum viable version: four playbac
 LAYER_COLOURS = ((64, 200, 190), (236, 96, 128), (150, 120, 245), (150, 225, 90))  # 0-255
 NEWEST_S = 0.5                 # the newest stretch never played (no instant feedback)
 LAYER_AMP = 0.12               # a layer's level at full fader, velocity and pressure
+FRAGMENT_S = (0.5, 2.0)        # 0.11.6a1: a replayed fragment's length (Remembering)
+FRAGMENT_LEVEL = 0.4           # its level, of a layer's at full fader
+FRAGMENT_ATTACK_S, FRAGMENT_RELEASE_S = 0.35, 0.9
+MAX_FRAGMENTS = 2              # at once
 MEMORY_S = 120.0               # the memory's full length (spec §7.2: about 120 seconds)
 REPORTS_PER_S = 4              # biome_sed_memory's report_rate
 ROWS = COLS = 8
@@ -164,6 +168,7 @@ class Sediment(Instrument):
     def __init__(self, host):
         super().__init__(host)
         self.node: int | None = None
+        self._fragments: list = []       # 0.11.6a1: (node, ends at) of Remembering's replayed fragments
         self.reports: collections.deque = collections.deque(
             maxlen=int(MEMORY_S * REPORTS_PER_S) + REPORTS_PER_S)
         self.slices = [(0.0, 0.0)] * (ROWS * COLS)        # (level, bright), row by row
@@ -269,6 +274,44 @@ class Sediment(Instrument):
 
     # Life cycle ---------------------------------------------------------------
 
+    def play_fragment(self, strength: float, velocity: float, rng) -> bool:
+        """0.11.6a1 (Remembering): one soft fragment of the memory, from anywhere in it, 0.5 to 2 s long, fading in and
+        out. It is not a layer: it takes no layer button, moves no selection and edits none of your loops. At most
+        MAX_FRAGMENTS at once; returns False if it could not play."""
+        if self.node is None or self._frame is None or self.engine is None or not self._active:
+            return False
+        now = self.clock()
+        self._fragments = [f for f in self._fragments if f[1] > now]
+        if len(self._fragments) >= MAX_FRAGMENTS:
+            return False
+        filled = min(MEMORY_S, len(self.reports) / REPORTS_PER_S)
+        lo, hi = FRAGMENT_S
+        span = rng.uniform(lo, hi)
+        if filled < NEWEST_S + span + 1.0:
+            return False                      # not enough kept yet
+        ago = rng.uniform(NEWEST_S, filled - span - 0.5)      # anywhere in what has been kept
+        sr, frames = self._sr(), self._memory_frames()
+        start = ((self._now_frame() - (ago + span) * sr) / frames) % 1.0
+        layer = Layer(0, None, ("remember", 0, 0), ago, now, span, velocity)
+        args = self._layer_args(layer)
+        args.update({"speed": 1.0, "dir": 1.0, "mode": 0, "scatter": 0.05, "erode": 0.0,
+                     "amp": LAYER_AMP * FRAGMENT_LEVEL * (0.4 + 0.6 * strength) * (0.5 + 0.5 * velocity),
+                     "bufl": MEMORY_BUFFER, "bufr": MEMORY_BUFFER - 1, "start": start, "span": span * sr / frames,
+                     "pan": rng.uniform(-0.5, 0.5), "attack": FRAGMENT_ATTACK_S, "release": FRAGMENT_RELEASE_S})
+        node = self.engine.synth_on("biome_sed_layer", args)
+        self._fragments.append((node, now + span))
+        return True
+
+    def _end_fragments(self, now: float, everything: bool = False) -> None:
+        keep = []
+        for node, end in self._fragments:
+            if everything or end <= now:
+                if self.engine is not None:
+                    self.engine.synth_release(node, FRAGMENT_RELEASE_S)
+            else:
+                keep.append((node, end))
+        self._fragments = keep
+
     def activate(self) -> None:
         self._active = True
         self._reload = True                  # fossils freed on the last switch come back
@@ -276,6 +319,7 @@ class Sediment(Instrument):
 
     def deactivate(self) -> None:
         self._active = False
+        self._end_fragments(self.clock(), everything=True)
         self.release_all()
         self.modifier = self.clearing = False
         self._held.clear()
@@ -294,6 +338,7 @@ class Sediment(Instrument):
         self.node = None                     # the new server has no memory: start again
         self.reports.clear()
         self.layers.clear()                  # their synths went with the old server
+        self._fragments = []
         self._fading.clear()                 # so did the fading ones: never cut a new node
         self._frame = None
         self._reload = True                  # and the fossils' buffers went too
@@ -366,6 +411,8 @@ class Sediment(Instrument):
         if self._reload and self._active and self._can_record():
             self._reload_fossils()
         self._fossil_events()
+        if self._fragments:
+            self._end_fragments(now)
         self._glide_and_hold(now)
         if self._restore and self._active and self._can_record():
             self._restore_layers(now)
