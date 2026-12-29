@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.12.40a1: Musical memory, stage E1: the silent scrapbook (Roy said go 2026-12-29; waiting for his mini test)
+Plan: /mnt/project-files/ecosystem/musical-memory-plan.md. This build only keeps notes; it plays nothing.
+- New settings **Musical memory** (`memory.on`, Off or On, default **Off**) and **Memory strength** (`memory.strength`, 0 to 1, default 50%; not used until the replay builds) on the System page and the iPad Climate tab. Shared settings, not stored in scenes or presets.
+- When On, every 20 to 30 seconds BIOME writes down one small "moment" if something is playing: the four climate dials, Tempo, Key, Scale, which instruments were playing and a calm score (for later replays to favour calm moments). No audio, no notes yet (note summaries come with E2).
+- Never during or just after a scene change, nor while the computer is busy (DSP 55% or more). Bounded at 200 moments: when full, every other one of the older half is dropped, so older times get sparser. Kept in memory for this run only, gone after a restart (Roy's default). Settle and scenes leave it alone; switching Off stops adding but keeps what is there.
+- Status line: "Memory: remembering 37 moments." (System page and iPad Climate tab). It sends nothing to the sound engine and adds no synths.
+- Tests: tests/test_scrapbook.py (9). Not measured: the mini.
+
 ## 0.12.30a2: Combined test build; recordings now default to ~/Music/BIOME/recordings (Roy 2026-12-29; old takes not moved)
 (a1 was the same merge with the old folder.) (not tested on the mini)
 Merges 0.12.0a5 (Warmth 50%, Gig Bright), 0.12.20a1 (stems, LCXL Record) and 0.12.1a1 (autonomous weather) on one branch for a single mini test. No new features. Architecture note numbers: stems AD-59, autonomous weather renumbered AD-60.

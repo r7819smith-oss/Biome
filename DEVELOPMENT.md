@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.12.40a1 Musical memory, stage E1: silent scrapbook (Roy: "go" 2026-12-29; WAITING FOR ROY'S MINI TEST, TESTING.md "0.12.40a1").** Branch claude/memory-scrapbook-e1-0001, off main 0.12.30a2; not merged, not deployed. Plays nothing. Stage E2 (MYCELIUM replay) waits for his OK after this test. Defaults taken with his go: MYCELIUM replay first, scrapbook does not survive a restart. Plan: /mnt/project-files/ecosystem/musical-memory-plan.md.
+
 **0.12.30a2 (a1 + recordings folder ~/Music/BIOME/recordings) Combined test build (Roy asked 2026-12-29): 0.12.0a5 + 0.12.20a1 + 0.12.1a1 merged on claude/project-thread-b3688f; WAITING FOR ROY'S MINI TEST, TESTING.md "0.12.30a2". Not merged to main; the three source branches stay open.**
 
 **0.12.1a1 Autonomous weather, D2 (Roy: "work on these overnight" 2026-12-28; WAITING FOR ROY'S MINI TEST, TESTING.md "0.12.1a1").** Branch claude/weather-auto-0001, off main 0.12.0a4; not merged, not deployed. Small decisions taken (Roy: go with recommendations): off by default, 10 to 20 min first quiet time, 15 to 30 min between, no Storm, 70% Intensity, keeps out of manual weather. Plans: /mnt/project-files/ecosystem/autonomous-weather-plan.md and musical-memory-plan.md (Stage E is a plan only; needs Roy's OK).
