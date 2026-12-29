@@ -163,7 +163,7 @@ class SoftTakeover:
 #: Button actions handled by the framework; any other action in a mapping file belongs
 #: to the instrument (Instrument.handle_button).
 SCENE_ACTIONS = tuple(f"scene_{n}" for n in range(1, 7))     # GIG-B: Launchpad Pro right_1-6
-SHARED_ACTIONS = SCENE_ACTIONS + ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
+SHARED_ACTIONS = SCENE_ACTIONS + ("mute", "all_off", "selector", "preset_next", "preset_previous", "record", "master_record",
                   "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
                   "page_instruments", "page_samples", "page_presets", "page_controls")
 NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back", "page_controls")
@@ -228,6 +228,8 @@ class PlaySession:
         self.preset_slots = lambda: ((), -1, -1)   # set by the control thread: (kinds of the usable presets, current index, index waiting for a second Shift-tap)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
+        self.master_record_toggle = None       # 0.12.20a1: Launch Control Record starts the master recording
+        self.master_recording = lambda: False
         self._panic_since = None               # when All off was pressed, while it is held (0.10.1a16)
         self.panic_audio = None                # the control thread reopens the audio (0.10.1a16)
         self.line_in_on = None                 # (): Line in was switched on (0.10.1a25)
@@ -523,6 +525,23 @@ class PlaySession:
                         share = min(share, other.direct_share(inst))
                 amp = 0.0 if id(inst) in quiet else self.player_amp(inst) * share
                 e.set_lane_amp(inst.host.lane, amp, lag=lag)
+        self._apply_stems()
+
+    def _apply_stems(self) -> None:
+        """0.12.20a1: tell the engine which instrument is playing on each lane (for stem recording),
+        counting every instrument still sounding: the front, the background, extras, and any
+        fading out or blending out."""
+        e = self.engine
+        if not hasattr(e, "set_lane_stem"):
+            return
+        every = [self.instrument, self.bed, *self.extras, *(i for i, _ in self._fading_out),
+                 *(i for i, _ in self._blend_out)]
+        if self._leaving:
+            every.append(self._leaving[0])
+        on_lane = {i.host.lane: type(i).id for i in every
+                   if i is not None and isinstance(i.host, Seat)}
+        for lane in range(len(e.lane_stems)):
+            e.set_lane_stem(lane, on_lane.get(lane))
 
     def other_bus(self, seat) -> int | None:
         """BG-B: the lane bus of the other instrument playing (the background one for
@@ -1658,6 +1677,8 @@ class PlaySession:
             self._grid_record()
         elif action == "record" and self.record_toggle:
             self.record_toggle()
+        elif action == "master_record" and self.master_record_toggle:
+            self.master_record_toggle()
         elif action in SCENE_ACTIONS and self.scene_clear_tap and self._clear_held:
             self._clear_used = True              # 0.10.1a22 (Roy): Clear held + a scene button clears that scene
             self.scene_clear_tap(SCENE_ACTIONS.index(action))
@@ -2126,6 +2147,7 @@ class PlaySession:
                     if (a["action"] == "mute" and not self.engine.muted) or \
                             (a["action"] == "selector" and not self.selector_open) or \
                             (a["action"] == "record" and not (self.recording() or self.slot_arm is not None)) or \
+                            (a["action"] == "master_record" and not self.master_recording()) or \
                             not self._nav_button_lit(a["action"]):
                         colour = tuple(c // 6 for c in colour)    # dim until active
                     elif a["action"] not in SHARED_ACTIONS:
