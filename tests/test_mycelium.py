@@ -488,7 +488,7 @@ class SoundTests(unittest.TestCase):
         (lite) synths without the setting; above 0 they swap to the full synths, which carry it;
         no other voice ever gets it."""
         from biome.instruments.mycelium import SPECIES
-        self.assertEqual(self.s.params.value("mycelium.warmth"), 1.0)      # 0.12.0a4: Roy's default is full Warmth
+        self.assertEqual(self.s.params.value("mycelium.warmth"), 0.5)      # 0.12.0a5: Roy's default is half Warmth
         self.s.set_from_screen("mycelium.warmth", 0.0)                       # these steps are about the plain voices
         self.assertIn("mycelium.warmth", type(self.m).SOUND_CONTROLS)
         # no contests or movement: they convert organisms at random and made this test flaky
@@ -625,7 +625,7 @@ class SoundTests(unittest.TestCase):
         self.engine.calls.clear()
         self.s.set_from_screen("mycelium.texture", 1.0)
         self.advance(3.0)
-        self.assertEqual(self.s.params.value("mycelium.warmth"), 1.0)      # unchanged: the default
+        self.assertEqual(self.s.params.value("mycelium.warmth"), 0.5)      # unchanged: the default
         self.assertEqual(self.s.params.value("mycelium.hum"), 0.0)
         drones = [c for c in self.engine.of("synth_on") if c[2] == "biome_myc_drone"]
         self.assertTrue(drones)

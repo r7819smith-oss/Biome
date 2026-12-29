@@ -63,7 +63,8 @@ class SparseLayoutTests(unittest.TestCase):
             self.assertLessEqual(len(e), 25, name)
 
     def test_buttons_are_only_what_the_launchpad_cannot_do(self):
-        allowed = {"track_left", "track_right", "shift", "button_upper", "button_lower", "page_up", "page_down"}
+        allowed = {"track_left", "track_right", "shift", "button_upper", "button_lower", "page_up", "page_down",
+                   "record"}          # 0.12.20a1 (Roy): the Record button starts the master recording
         for name in CLASSES:
             _, _, b = self.mapping(name)
             self.assertFalse([k for k in b if k[0] == "button_lower" and k[1] != 8], name)
@@ -76,6 +77,7 @@ class SparseLayoutTests(unittest.TestCase):
         self.assertEqual(acts[("page_up", None)], "preset_previous")
         self.assertNotIn("all_off", acts.values())
         self.assertNotIn("record", acts.values())
+        self.assertEqual(acts[("record", None)], "master_record")
 
     def test_every_mapped_parameter_exists(self):
         for name, cls in CLASSES.items():

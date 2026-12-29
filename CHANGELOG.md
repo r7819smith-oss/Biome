@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## 0.12.30a2: Combined test build; recordings now default to ~/Music/BIOME/recordings (Roy 2026-12-29; old takes not moved)
+(a1 was the same merge with the old folder.) (not tested on the mini)
+Merges 0.12.0a5 (Warmth 50%, Gig Bright), 0.12.20a1 (stems, LCXL Record) and 0.12.1a1 (autonomous weather) on one branch for a single mini test. No new features. Architecture note numbers: stems AD-59, autonomous weather renumbered AD-60.
+
+## 0.12.1a1: Autonomous weather (D2) (waiting for Roy's mini test)
+Roy asked for the outstanding Living Ecosystems tasks overnight. New setting **Autonomous weather** (`weather.auto`, Off or On, default **Off**; System page and iPad Climate tab). On, BIOME now and then starts a weather by itself, always the ordinary Weather (same swell, hold and recede):
+- Rare: first one 10 to 20 minutes after switching on, then 15 to 30 minutes after each ends. Only Bloom, Stillness or Frost; never Storm. Its Intensity is 70% of the Weather intensity setting.
+- Never during or within a minute of a scene change or an instrument swap, never while the computer is busy (DSP 55% or more; it waits 30 s and tries again), never while you have a weather running (it keeps out of your way).
+- Settle or a scene recall ends it and restarts the quiet time. Switching it Off lets the running weather finish. It does not set any dial of yours and adds no synths. Not stored in scenes.
+
+## 0.12.20a1: Stem recording, stage 1 (Roy approved 2026-12-28; not tested on the mini)
+Roy asked for one recorded file per instrument instead of one combined file. Proposal: /mnt/project-files/stems/stem-recording-proposal.md. Roy chose pre-fader, 24-bit, off by default behind a System-page switch; the FX return stem (stage 2) waits.
+- New System-page switch **Record stems** (setting `recordings.stems`, off by default). When on, the next REC take is a folder, `~/Music/BIOME Recordings/BIOME <date> <time>/`, holding `Master.wav` (as before) plus one 24-bit stereo WAV per instrument (MYCELIUM, SEDIMENT, ORBITAL, RESONANCE, PRISM), all started on the same sample so they line up in a DAW. A stem that never sounded is deleted at the end; `take.txt` lists each stem's highest level. A stem that reached full scale is reported in the log.
+- Stems are taken before the mixer level, mute and solo (so you can rebalance in the DAW), before the shared reverb and delay, and before the safety limiter. The master file is what you heard.
+- Background and extra instruments get their own stem like the front one. A scene recall that moves an instrument to another lane, or two copies of one instrument overlapping while a scene blends, still land in one stem (the stem is per instrument, not per lane).
+- Launch Control XL 3: the Record button now starts and stops the master recording (and stems), lit red while recording. (Roy 2026-12-28; the Launchpad has no free button, so none is mapped.) Its MIDI number comes from the device file and has not been confirmed on Roy's unit.
+- Safety: stems start only with 8 GB free; the take (master and stems together) stops below 2 GB free, at the 2-hour limit, or if the master ends for any reason. A server restart ends the take as before.
+- Engine: `biome_lane` also writes to a stem bus (`stem_out`; the spare bus nothing reads while stems are not recorded, so the sound is unchanged with the switch off); new `biome_stem_rec` (DiskOut and a running peak report). Five stem buffers (900 to 904), 1 MB each, not in scsynth's real-time memory.
+- Tests: tests/test_stems.py (9, including one against a real scsynth). Not measured: DSP and disk behaviour on the mini.
+
+## 0.12.0a5: Warmth 50% everywhere, Gig preset also Bright (not tested on the mini)
+Roy, after trying 0.12.0a4: "lets have warmth at 50% everywhere as a starting point", and yes to the Gig preset also setting the projector Brightness.
+- MYCELIUM Warmth now defaults to **50%** (a4 made it 100%), and all seven factory MYCELIUM presets name Warmth 50% (they said 0%). Saved scenes and your own saved presets keep what they stored. Any preset you load gives Warmth 50% if it is a factory one.
+- The **Gig preset** (System page and iPad) now also sets the visuals **Brightness to Bright**, and tapping it again puts back the Brightness you had, along with the other visuals settings.
+
 ## 0.12.0a4: Climate reach defaults to 2x
 Roy tested 0.12.0a3 and chose 2x. The default of `climate.reach` is now 2x (it was 1x), so the climate and weather lean the instruments twice as far as in 0.12.0a2 unless you turn it down; 1x gives the old strength. Scenes still do not store it. **MYCELIUM Warmth now defaults to 100%** (it was 0%). Saved scenes and presets keep their own value (every factory preset names Warmth 0, so loading one still sets it to 0): only a fresh start, and a MYCELIUM with no scene or preset loaded, begins at full Warmth. Full Warmth uses MYCELIUM's fuller drone, mist and bloom voices, which cost a little more DSP than the plain ones.
 

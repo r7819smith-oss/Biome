@@ -19,6 +19,7 @@ control thread; the importer's worker hands its result back through `poll()`.
 
 from __future__ import annotations
 
+import math
 import queue
 import shutil
 import threading
@@ -101,7 +102,8 @@ class Recorder:
     def toggle(self) -> None:
         self.stop() if self.recording else self.start()
 
-    def start(self) -> bool:
+    def start(self, path: Path | None = None) -> bool:
+        """`path`: a file to write instead of the next free name in the folder (a stem take)."""
         if self.recording:
             return True
         if self.engine is None:
@@ -118,7 +120,7 @@ class Recorder:
         if _free_mb(self.folder) < MIN_FREE_MB:
             self.log(f"Cannot record: less than {MIN_FREE_MB:.0f} MB free on the disk.")
             return False
-        self.path = free_name(self.folder, time.strftime(f"{self.prefix} %Y-%m-%d %H-%M-%S.wav"))
+        self.path = Path(path) if path else free_name(self.folder, time.strftime(f"{self.prefix} %Y-%m-%d %H-%M-%S.wav"))
         self.node = self.engine.record_start(self.buffer, str(self.path), source=self.source)
         self.started = time.monotonic()
         self.log(f"Recording {self.what} to {self.subfolder or self.folder.name}/{self.path.name}.")
@@ -325,3 +327,147 @@ class FileEditor:
         self.busy = False
         self.log(line)
         self.on_done()
+
+
+# Stem recording (0.12.20a1; Roy approved 2026-12-28) -----------------------------------------
+
+STEM_BUFFERS_BY_ID = {"mycelium": 900, "sediment": 901, "orbital": 902, "resonance": 903, "prism": 904}
+MASTER_MINUTES = 120.0
+STEM_NAMES = {"mycelium": "MYCELIUM", "sediment": "SEDIMENT", "orbital": "ORBITAL",
+              "resonance": "RESONANCE", "prism": "PRISM"}
+STEM_SILENT = 10 ** (-70 / 20)      # a stem that never rose above -70 dBFS is deleted at the end
+STEM_MIN_FREE_MB = 8000.0           # stems start only with room for about an hour of all five
+STEM_STOP_FREE_MB = 2000.0          # and the take stops, stems and master together, below this
+
+
+def _dbfs(peak: float) -> str:
+    return "silent" if peak <= 1e-6 else f"{20 * math.log10(peak):.1f} dBFS"
+
+
+class StemTake:
+    """One take of per-instrument stems beside the master recording. One folder holds
+    Master.wav and a WAV per instrument (24-bit stereo, before the mixer level, mute and solo,
+    before the shared reverb and delay and before the safety limiter). The audio server writes
+    every file (DiskOut, as AD-34 and AD-53), all from the same moment, so they line up. When
+    the take ends, a stem that stayed silent is deleted and take.txt says what is left.
+    Owned by the control thread."""
+
+    def __init__(self, master: Recorder, log=None):
+        self.master = master
+        self.log = log or (lambda text: None)
+        self.engine = None
+        self.ids = tuple(STEM_BUFFERS_BY_ID)
+        self.recorders: dict[str, Recorder] = {}
+        self.folder: Path | None = None
+        self.active = False
+        self.started = ""
+        self.peaks: dict[str, float] = {}
+        self._pending: set = set()        # stems whose file is not yet closed
+
+    def attach(self, engine) -> None:
+        self.engine = engine if hasattr(engine, "stems_begin") else None
+
+    def _make(self, stem_id: str) -> Recorder:
+        return Recorder(self.folder, log=None, source=f"stem:{stem_id}",
+                        buffer=STEM_BUFFERS_BY_ID[stem_id], subfolder="", prefix=stem_id,
+                        what=f"{STEM_NAMES[stem_id]} stem", max_minutes=MASTER_MINUTES,
+                        on_saved=lambda path, s=stem_id: self._closed(s))
+
+    def folder_for(self) -> Path | None:
+        """A new take folder beside the master recordings, or None if stems cannot be made."""
+        if self.engine is None or self.master.folder is None:
+            return None
+        if _free_mb(self.master.folder) < STEM_MIN_FREE_MB:
+            self.log(f"Stems need {STEM_MIN_FREE_MB / 1000:.0f} GB free; recording the master only.")
+            return None
+        try:
+            self.master.folder.mkdir(parents=True, exist_ok=True)
+            self.folder = free_name(self.master.folder, time.strftime("BIOME %Y-%m-%d %H-%M-%S"))
+            self.folder.mkdir()
+        except OSError as exc:
+            self.log(f"Cannot make the stems folder ({exc.strerror}); recording the master only.")
+            self.folder = None
+        return self.folder
+
+    def start(self) -> bool:
+        """Start every stem. Call right after the master started in `self.folder`."""
+        if self.folder is None or self.engine is None:
+            return False
+        self.recorders = {s: self._make(s) for s in self.ids}
+        self.peaks = {}
+        self._pending = set(self.ids)
+        self.started = time.strftime("%Y-%m-%d %H:%M:%S")
+        self.engine.stems_begin()          # the buses fill first, so no stem misses the first moment
+        for stem_id, rec in self.recorders.items():
+            rec.attach(self.engine)
+            if not rec.start(self.folder / f"{STEM_NAMES[stem_id]}.wav"):
+                self._pending.discard(stem_id)
+        self.active = True
+        self.log(f"Recording stems to {self.folder.name}/ (one file per instrument, before the mixer and effects).")
+        return True
+
+    def on_event(self, event) -> bool:
+        return any([rec.on_event(event) for rec in self.recorders.values()]) if self.recorders else False
+
+    def tick(self) -> None:
+        if not self.active:
+            return
+        if not self.master.recording:               # the master ended (a button, a limit, a failure)
+            self.stop()
+        elif _free_mb(self.folder) < STEM_STOP_FREE_MB:
+            self.master.stop(", the disk is nearly full")
+            self.stop()
+
+    def stop(self) -> None:
+        if not self.active:
+            return
+        self.active = False
+        for rec in self.recorders.values():
+            rec.stop()
+        # the last peak reports come in while the files close; read them then
+        if self.engine is not None:
+            self.engine.stems_end()
+
+    def _closed(self, stem_id: str) -> None:
+        self._pending.discard(stem_id)
+        if not self._pending and not self.active:
+            self._finish()
+
+    def tidy(self) -> None:
+        """Called each pass: finishes the take once every file is closed."""
+        if self.recorders and not self.active and not self._pending:
+            self._finish()
+
+    def _finish(self) -> None:
+        recorders, self.recorders = self.recorders, {}
+        peaks = getattr(self.engine, "stem_peaks", {}) if self.engine is not None else {}
+        lines, kept, clipped = [], [], []
+        for number, stem_id in enumerate(self.ids):
+            peak = float(peaks.get(number, 0.0))
+            path = self.folder / f"{STEM_NAMES[stem_id]}.wav"
+            if peak < STEM_SILENT:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                lines.append(f"{STEM_NAMES[stem_id]}: not played (file removed)")
+                continue
+            kept.append(STEM_NAMES[stem_id])
+            lines.append(f"{STEM_NAMES[stem_id]}: highest level {_dbfs(peak)}")
+            if peak >= 0.999:
+                clipped.append(STEM_NAMES[stem_id])
+        try:
+            (self.folder / "take.txt").write_text(
+                f"BIOME stems, started {self.started}\n"
+                "Master.wav is what you heard (after the mixer, effects and safety limiter).\n"
+                "Each stem is one instrument, 24-bit stereo, timed from the same start,\n"
+                "recorded before the mixer level, mute and solo, and before the shared reverb and delay.\n"
+                "Stems are also taken before the safety limiter, so their sum is not the master.\n\n"
+                + "\n".join(lines) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+        said = ", ".join(kept) if kept else "no instrument played"
+        self.log(f"Stems saved in {self.folder.name}/: {said}.")
+        for name in clipped:
+            self.log(f"{name} stem reached full scale and may be clipped: turn it down at the source next time.")
+        self.folder = None

@@ -41,7 +41,8 @@
   },
   "recordings": {
     "_note": "Master recording (GIG-A): where recordings of BIOME's own output are written.",
-    "folder": "~/Music/BIOME Recordings"
+    "folder": "~/Music/BIOME/recordings",
+    "stems": false
   },
   "scenes": {
     "_note": "Scenes (GIG-C): whether a recall brings back what was alive (seeds, objects). Set on the System page.",
