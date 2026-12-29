@@ -12,6 +12,8 @@ One branch, claude/project-thread-b3688f, holds all three builds so they can be 
 8. Settle, a scene recall, or picking a weather yourself behave as in the 0.12.1a1 section below. [ ]
 9. Together: with Record stems on AND Autonomous weather On, run a take of 30 minutes or more. Then `macmini.sh diagnostics`: tell me worst DSP and any crackle. [ ]
 
+Where stems go (Roy asked 2026-12-29): each stem take is already one folder, `~/Music/BIOME Recordings/BIOME <date> <time>/`, holding Master.wav and the stems. That is the same Music folder your master takes already use (setting `recordings.folder`), so nothing was moved. If you want it renamed to `~/Music/BIOME/recordings`, tell me: it is a one-line default change, but earlier takes would stay behind in the old folder.
+
 The three sections below are the detail for each build. This combined branch is only for testing; the three originals stay open.
 
 ## 0.12.1a1: Autonomous weather (D2) (WAITING FOR ROY'S MINI TEST)
