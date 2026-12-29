@@ -38,7 +38,7 @@ from ..hal.events import ControlEvent
 from .navigation import Navigation
 from .climate import LEAN_CAP, UP_ONLY, WHEN_ON, Climate
 from .signals import Relationships
-from .weather import WEATHER_BOOST, WEATHER_CAP_EXTRA, Weather
+from .weather import AUTO_SCALE, LABELS, AUTO_SCENE_QUIET_S, WEATHER_BOOST, WEATHER_CAP_EXTRA, AutoWeather, Weather
 from .parameters import CLIMATE_IDS, CONNECT_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
@@ -204,6 +204,8 @@ class PlaySession:
         self.relationships = Relationships(self)   # 0.11.3a1: Stage C, what instruments tell each other
         self.signals = self.relationships.signals
         self.climate = Climate()
+        self.auto_weather = AutoWeather()          # 0.12.1a1 (D2): rare weather of its own, off by default
+        self._scene_change_until = 0.0
         self.weather = Weather()                   # 0.12.0a1: slow excursions on top of the climate (Stage D)             # 0.11.0a1: Living Ecosystems climate (neutral = no effect)
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
@@ -1850,6 +1852,15 @@ class PlaySession:
         if "weather.now" in self.params:
             self.params["weather.now"].set(0)
         self.weather.cancel(seconds)
+        self.auto_weather.reset(self.clock())
+
+    def note_scene_change(self, fade: float) -> None:
+        """0.12.1a1: a scene recall is going on (autonomous weather keeps out of it)."""
+        self._scene_change_until = self.clock() + max(0.0, float(fade)) + AUTO_SCENE_QUIET_S
+
+    def scene_changing(self) -> bool:
+        return bool(self.clock() < self._scene_change_until or self._leaving or self._pending or self._fading_out
+                    or self._blend_out or self._role_fade)
 
     def _climate_pad(self, e: ControlEvent) -> None:
         """A pad on the Climate page. Columns 1, 3, 5, 7 set Energy, Density, Stability, Rate (a press at a
@@ -1958,7 +1969,16 @@ class PlaySession:
         load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
         if "weather.now" in self.params:                # 0.12.0a1: the weather adds a slow offset to the four dials
             req = int(self.params["weather.now"].value)
+            if "weather.auto" in self.params:           # 0.12.1a1 (D2): it may ask for a weather now and then, never during a change
+                ask = self.auto_weather.step(now, bool(int(self.params["weather.auto"].value)), req, self.weather.active,
+                                             self.scene_changing(), load)
+                if ask:
+                    self.params["weather.now"].set(ask)
+                    req = ask
+                    self.log(f"Weather: it begins by itself ({LABELS[ask]}).")
             inten = float(self.params["weather.intensity"].value) if "weather.intensity" in self.params else 0.5
+            if self.auto_weather.mine:
+                inten *= AUTO_SCALE
             offset = self.weather.step(now, req, inten, load)
             if self.weather.finished:                   # it ran its course: the selector goes back to Clear
                 self.weather.finished = False

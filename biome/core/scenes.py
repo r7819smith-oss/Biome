@@ -465,6 +465,7 @@ class ScenePlayer:
                 s.params[f"climate.{kind}"].set(float(scene.climate.get(kind, 0.0)))
         if "weather.intensity" in s.params and "weather" in scene.climate:
             s.params["weather.intensity"].set(max(0.0, min(1.0, float(scene.climate["weather"]))))
+        s.note_scene_change(self.fade)
         s.clear_weather(8.0)                                      # 0.12.0a1: a recalled scene starts calm, never mid-storm
         if scene.connect is not None:                             # 0.11.3a1: the scene's Connections; one saved before them leaves them alone
             for kind in ("struck", "shelter", "remember", "replay"):

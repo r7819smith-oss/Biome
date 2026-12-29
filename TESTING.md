@@ -1,5 +1,31 @@
 # TESTING
 
+## 0.12.30a1: Combined test (warmth/Gig Bright 0.12.0a5 + stems 0.12.20a1 + autonomous weather 0.12.1a1) (not tested on the mini)
+One branch, claude/project-thread-b3688f, holds all three builds so they can be tested together. Deploy from ~/Biome on the MacBook, one command per line, `stop --force` between deploy and restart. Pass: the release name ends 0.12.30a1. [ ]
+1. Warmth: start MYCELIUM fresh; Warmth reads 50%. Load a factory MYCELIUM preset: Warmth is 50%. [ ]
+2. Gig preset (visuals on): tap it, Brightness goes to Bright with Tide, strong, squiggles on; tap again and your earlier Brightness returns. [ ]
+3. System page shows both "Record stems" and "Autonomous weather" (both Off by default). With both off, play five minutes: nothing different from 0.12.0a4 apart from Warmth 50%. [ ]
+4. Press REC with stems off: one BIOME .wav as before. Launch Control XL 3 Record button starts and stops it, red while recording; tell me if it does nothing. [ ]
+5. Turn Record stems on, play MYCELIUM front and ORBITAL background about 5 minutes, REC, stop. The folder in ~/Music/BIOME Recordings has Master.wav, MYCELIUM.wav, ORBITAL.wav and take.txt only. They line up in a DAW. [ ]
+6. Recall a scene during a stem take: each stem stays one instrument, no gaps. [ ]
+7. Turn Autonomous weather On, leave a gentle sound playing. After 10 to 20 minutes the log says "Weather: it begins by itself (Bloom / Stillness / Frost)", it eases in, never Storm, ends by itself after about 3.5 minutes. [ ]
+8. Settle, a scene recall, or picking a weather yourself behave as in the 0.12.1a1 section below. [ ]
+9. Together: with Record stems on AND Autonomous weather On, run a take of 30 minutes or more. Then `macmini.sh diagnostics`: tell me worst DSP and any crackle. [ ]
+
+The three sections below are the detail for each build. This combined branch is only for testing; the three originals stay open.
+
+## 0.12.1a1: Autonomous weather (D2) (WAITING FOR ROY'S MINI TEST)
+Deploy from ~/Biome on the MacBook (branch claude/weather-auto-0001, one command per line, `stop --force` between deploy and restart). Pass: the release name ends 0.12.1a1. [ ]
+1. System page (or iPad Climate tab): "Autonomous weather" reads Off. Play MYCELIUM for a few minutes: nothing different from 0.12.0a4, and the log has no "begins by itself" line. [ ]
+2. Set it to On. Nothing happens straight away (quiet time of 10 to 20 minutes first). Leave a gentle sound playing. [ ]
+3. When it comes (10 to 20 minutes), the log says "Weather: it begins by itself (Bloom / Stillness / Frost)" and the Weather setting shows that weather; the status line says it is easing in. It never picks Storm. It should feel gentler than a weather you pick (70% of Weather intensity). [ ]
+4. It ends by itself (about 3.5 minutes in all) and Weather returns to Clear. The next one is 15 to 30 minutes later. [ ]
+5. Settle (hold a Climate page bottom pad 1.5 s, or Shift on the dials as before): any weather lets go within seconds and the quiet time starts again. [ ]
+6. Recall a scene while it is On: no autonomous weather starts during the scene's fade or for a minute after; the weather stops as before. [ ]
+7. Pick a weather yourself while it is On: yours runs as before and nothing is added or replaced. [ ]
+8. Switch it Off mid-weather: that weather finishes by itself (use Settle to end it at once). [ ]
+9. Not tested in the cloud: how it sounds and the DSP (it adds no synths, only the same slow dial offsets as Weather). Tell me if 10 to 20 minutes is too long a wait, and whether you want Storm allowed.
+
 ## 0.12.20a1: Stem recording, stage 1 (not tested on the mini)
 Deploy from the branch named in my message, one command per line. Pass: the release name ends 0.12.20a1. [ ]
 1. System page: "Record stems: off" is there. Press REC (or the Launch Control Record button) for a few seconds with it off: one BIOME .wav file as before. [ ]

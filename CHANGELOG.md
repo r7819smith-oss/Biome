@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.12.30a1: Combined test build (not tested on the mini)
+Merges 0.12.0a5 (Warmth 50%, Gig Bright), 0.12.20a1 (stems, LCXL Record) and 0.12.1a1 (autonomous weather) on one branch for a single mini test. No new features. Architecture note numbers: stems AD-59, autonomous weather renumbered AD-60.
+
+## 0.12.1a1: Autonomous weather (D2) (waiting for Roy's mini test)
+Roy asked for the outstanding Living Ecosystems tasks overnight. New setting **Autonomous weather** (`weather.auto`, Off or On, default **Off**; System page and iPad Climate tab). On, BIOME now and then starts a weather by itself, always the ordinary Weather (same swell, hold and recede):
+- Rare: first one 10 to 20 minutes after switching on, then 15 to 30 minutes after each ends. Only Bloom, Stillness or Frost; never Storm. Its Intensity is 70% of the Weather intensity setting.
+- Never during or within a minute of a scene change or an instrument swap, never while the computer is busy (DSP 55% or more; it waits 30 s and tries again), never while you have a weather running (it keeps out of your way).
+- Settle or a scene recall ends it and restarts the quiet time. Switching it Off lets the running weather finish. It does not set any dial of yours and adds no synths. Not stored in scenes.
+
 ## 0.12.20a1: Stem recording, stage 1 (Roy approved 2026-12-28; not tested on the mini)
 Roy asked for one recorded file per instrument instead of one combined file. Proposal: /mnt/project-files/stems/stem-recording-proposal.md. Roy chose pre-fader, 24-bit, off by default behind a System-page switch; the FX return stem (stage 2) waits.
 - New System-page switch **Record stems** (setting `recordings.stems`, off by default). When on, the next REC take is a folder, `~/Music/BIOME Recordings/BIOME <date> <time>/`, holding `Master.wav` (as before) plus one 24-bit stereo WAV per instrument (MYCELIUM, SEDIMENT, ORBITAL, RESONANCE, PRISM), all started on the same sample so they line up in a DAW. A stem that never sounded is deleted at the end; `take.txt` lists each stem's highest level. A stem that reached full scale is reported in the log.

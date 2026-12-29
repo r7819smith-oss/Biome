@@ -160,3 +160,101 @@ class Live(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutoParts(unittest.TestCase):
+    """0.12.1a1 (D2): autonomous weather, the decision part."""
+
+    def make(self):
+        import random
+        from biome.core.weather import AutoWeather
+        return AutoWeather(random.Random(1))
+
+    def test_off_never_asks(self):
+        a = self.make()
+        for t in range(0, 3 * 3600, 5):
+            self.assertIsNone(a.step(float(t), False, 0, False, False, 0.0))
+
+    def test_waits_a_long_quiet_time_then_asks_a_gentle_weather(self):
+        from biome.core.weather import AUTO_FIRST_GAP_S, AUTO_KINDS
+        a = self.make()
+        a.step(0.0, True, 0, False, False, 0.0)
+        got = None
+        for t in range(1, 3600):
+            got = a.step(float(t), True, 0, False, False, 0.0)
+            if got:
+                break
+        self.assertIsNotNone(got)
+        self.assertGreaterEqual(t, AUTO_FIRST_GAP_S[0])
+        self.assertIn(got, AUTO_KINDS)
+        self.assertNotIn(4, AUTO_KINDS)                     # never Storm on its own
+
+    def test_never_during_a_scene_change_or_when_busy(self):
+        a = self.make()
+        a.step(0.0, True, 0, False, False, 0.0)
+        for t in range(1, 4000):
+            self.assertIsNone(a.step(float(t), True, 0, False, True, 0.0))
+            self.assertIsNone(a.step(float(t) + 0.5, True, 0, False, False, 80.0))
+
+    def test_stays_out_of_the_way_of_your_own_weather_and_rests_between(self):
+        a = self.make()
+        a.step(0.0, True, 0, False, False, 0.0)
+        for t in range(1, 6000):
+            self.assertIsNone(a.step(float(t), True, 2, True, False, 0.0))   # you chose Stillness: never replaced
+        a2, begun, last = self.make(), [], 0
+        a2.step(0.0, True, 0, False, False, 0.0)
+        t = 0
+        while t < 4 * 3600:
+            t += 1
+            got = a2.step(float(t), True, 0, False, False, 0.0)
+            if got:
+                begun.append(t)
+                a2.step(t + 0.5, True, got, True, False, 0.0)
+                a2.step(t + 210.0, True, 0, False, False, 0.0)      # it ran its course
+                t += 210
+        self.assertGreaterEqual(len(begun), 4)
+        self.assertLessEqual(len(begun), 14)                         # rare: about one in 15 to 30 minutes
+        for x, y in zip(begun, begun[1:]):
+            self.assertGreater(y - x, 14 * 60)
+
+    def test_reset_restarts_the_quiet_time(self):
+        a = self.make()
+        a.step(0.0, True, 0, False, False, 0.0)
+        a.reset(5000.0)
+        self.assertGreaterEqual(a.due, 5000.0 + 600.0)
+
+
+class AutoLive(Live):
+    def test_default_off_and_nothing_happens(self):
+        self.assertEqual(int(self.s.params["weather.auto"].value), 0)
+        self.run_for(30)
+        self.assertEqual(int(self.s.params["weather.now"].value), 0)
+
+    def test_on_it_begins_by_itself_gently_and_ends_by_itself(self):
+        self.s.params["weather.auto"].set(1)
+        self.s.params["weather.intensity"].set(1.0)
+        self.run_for(1)
+        self.s.auto_weather.due = self.s.clock()
+        self.run_for(2)
+        self.assertIn(int(self.s.params["weather.now"].value), (1, 2, 3))
+        self.assertTrue(self.s.auto_weather.mine)
+        self.run_for(SWELL_S + HOLD_S + RECEDE_S + 10)
+        self.assertEqual(int(self.s.params["weather.now"].value), 0)
+        self.assertGreater(self.s.auto_weather.due, self.s.clock())
+
+    def test_not_during_a_scene_change_and_settle_ends_it(self):
+        self.s.params["weather.auto"].set(1)
+        self.run_for(1)
+        self.s.note_scene_change(8.0)
+        self.s.auto_weather.due = self.s.clock()
+        self.run_for(5)
+        self.assertEqual(int(self.s.params["weather.now"].value), 0)
+        self.s._scene_change_until = 0.0
+        self.s.auto_weather.due = self.s.clock()
+        self.run_for(2)
+        self.assertNotEqual(int(self.s.params["weather.now"].value), 0)
+        self.s._settle()
+        self.assertEqual(int(self.s.params["weather.now"].value), 0)
+        self.assertGreaterEqual(self.s.auto_weather.due, self.s.clock() + 600.0)
+        self.run_for(10)
+        self.assertEqual(int(self.s.params["weather.now"].value), 0)
