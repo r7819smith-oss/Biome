@@ -714,7 +714,7 @@ BIOME's own output is recorded by the same DiskOut path as line-in recording (AD
 the master synth and reads hardware output bus 0, so the file holds the safety chain's
 result (limiter, ceiling, volume, Mute) and no audio passes through Python. A second
 `Recorder` instance on the control thread owns it (buffer 96, folder
-`recordings.folder`, default `~/Music/BIOME Recordings`, 2-hour limit, 500 MB free-disk
+`recordings.folder`, default `~/Music/BIOME/recordings`, 2-hour limit, 500 MB free-disk
 guard). The file is closed by /b_close as for line in; a server restart ends the take
 and says so.
 

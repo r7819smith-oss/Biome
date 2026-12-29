@@ -1,6 +1,7 @@
 # CHANGELOG
 
-## 0.12.30a1: Combined test build (not tested on the mini)
+## 0.12.30a2: Combined test build; recordings now default to ~/Music/BIOME/recordings (Roy 2026-12-29; old takes not moved)
+(a1 was the same merge with the old folder.) (not tested on the mini)
 Merges 0.12.0a5 (Warmth 50%, Gig Bright), 0.12.20a1 (stems, LCXL Record) and 0.12.1a1 (autonomous weather) on one branch for a single mini test. No new features. Architecture note numbers: stems AD-59, autonomous weather renumbered AD-60.
 
 ## 0.12.1a1: Autonomous weather (D2) (waiting for Roy's mini test)

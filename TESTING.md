@@ -1,18 +1,18 @@
 # TESTING
 
-## 0.12.30a1: Combined test (warmth/Gig Bright 0.12.0a5 + stems 0.12.20a1 + autonomous weather 0.12.1a1) (not tested on the mini)
-One branch, claude/project-thread-b3688f, holds all three builds so they can be tested together. Deploy from ~/Biome on the MacBook, one command per line, `stop --force` between deploy and restart. Pass: the release name ends 0.12.30a1. [ ]
+## 0.12.30a2: Combined test (warmth/Gig Bright 0.12.0a5 + stems 0.12.20a1 + autonomous weather 0.12.1a1) (not tested on the mini)
+One branch, claude/project-thread-b3688f, holds all three builds so they can be tested together. Deploy from ~/Biome on the MacBook, one command per line, `stop --force` between deploy and restart. Pass: the release name ends 0.12.30a2. [ ]
 1. Warmth: start MYCELIUM fresh; Warmth reads 50%. Load a factory MYCELIUM preset: Warmth is 50%. [ ]
 2. Gig preset (visuals on): tap it, Brightness goes to Bright with Tide, strong, squiggles on; tap again and your earlier Brightness returns. [ ]
 3. System page shows both "Record stems" and "Autonomous weather" (both Off by default). With both off, play five minutes: nothing different from 0.12.0a4 apart from Warmth 50%. [ ]
 4. Press REC with stems off: one BIOME .wav as before. Launch Control XL 3 Record button starts and stops it, red while recording; tell me if it does nothing. [ ]
-5. Turn Record stems on, play MYCELIUM front and ORBITAL background about 5 minutes, REC, stop. The folder in ~/Music/BIOME Recordings has Master.wav, MYCELIUM.wav, ORBITAL.wav and take.txt only. They line up in a DAW. [ ]
+5. Turn Record stems on, play MYCELIUM front and ORBITAL background about 5 minutes, REC, stop. The folder in ~/Music/BIOME/recordings has Master.wav, MYCELIUM.wav, ORBITAL.wav and take.txt only. They line up in a DAW. [ ]
 6. Recall a scene during a stem take: each stem stays one instrument, no gaps. [ ]
 7. Turn Autonomous weather On, leave a gentle sound playing. After 10 to 20 minutes the log says "Weather: it begins by itself (Bloom / Stillness / Frost)", it eases in, never Storm, ends by itself after about 3.5 minutes. [ ]
 8. Settle, a scene recall, or picking a weather yourself behave as in the 0.12.1a1 section below. [ ]
 9. Together: with Record stems on AND Autonomous weather On, run a take of 30 minutes or more. Then `macmini.sh diagnostics`: tell me worst DSP and any crackle. [ ]
 
-Where stems go (Roy asked 2026-12-29): each stem take is already one folder, `~/Music/BIOME Recordings/BIOME <date> <time>/`, holding Master.wav and the stems. That is the same Music folder your master takes already use (setting `recordings.folder`), so nothing was moved. If you want it renamed to `~/Music/BIOME/recordings`, tell me: it is a one-line default change, but earlier takes would stay behind in the old folder.
+Where recordings go (Roy asked 2026-12-29): the default folder is now `~/Music/BIOME/recordings` (setting `recordings.folder`). Each stem take is one folder there, `BIOME <date> <time>/`, with Master.wav and the stems. Takes already in `~/Music/BIOME Recordings` stay where they are and are not moved.
 
 The three sections below are the detail for each build. This combined branch is only for testing; the three originals stay open.
 

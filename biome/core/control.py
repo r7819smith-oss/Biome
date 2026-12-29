@@ -382,9 +382,9 @@ class ControlThread:
     @staticmethod
     def _recordings_folder(config) -> Path:
         """Where master recordings go (GIG-A): config recordings.folder, default
-        ~/Music/BIOME Recordings. Not the sample library, so a take is never mistaken for
+        ~/Music/BIOME/recordings. Not the sample library, so a take is never mistaken for
         a sound."""
-        return Path(config.get("recordings", {}).get("folder") or "~/Music/BIOME Recordings")
+        return Path(config.get("recordings", {}).get("folder") or "~/Music/BIOME/recordings")
 
     def log(self, text: str) -> None:
         diag = getattr(self, "diag", None)

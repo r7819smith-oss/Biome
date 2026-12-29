@@ -41,7 +41,7 @@
   },
   "recordings": {
     "_note": "Master recording (GIG-A): where recordings of BIOME's own output are written.",
-    "folder": "~/Music/BIOME Recordings",
+    "folder": "~/Music/BIOME/recordings",
     "stems": false
   },
   "scenes": {
