@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.12.52a1: a replay that is due but cannot play now says why (Roy 2026-12-30: no replay seen in 20 minutes)
+Log line "Memory: a replay is due but waiting: <reason>." when the first or next replay is due and a gate stops it, said when the reason changes and again at most every 2 minutes, plus the same text on the status line. Gates are unchanged. Reasons: MYCELIUM not playing or muted, empty field, a replay still sounding, scene change, DSP at 40% or more (shows the value), weather running, lively climate, or no old enough moment with MYCELIUM notes (shows counts).
+
 ## 0.12.51a1: TEST ONLY fast memory switch (Roy 2026-12-30: "is there any way so it doesn't need to wait so long")
 New setting **TEST ONLY: fast memory** (`memory.fast`, Off by default, System page and iPad Climate tab). On: a moment is kept every 6 to 10 s, the first replay comes 30 to 50 s after Musical memory is switched On, replays are 1 to 2 minutes apart, and a memory only 45 s old can be used. Every safety rule is unchanged. Not stored in scenes or presets.
 

@@ -1,5 +1,11 @@
 # TESTING
 
+## 0.12.52a1: replay says why it is waiting (WAITING FOR ROY'S TEST)
+Roy's test of 0.12.51a1 showed no replay in the log. This build names the reason. Branch claude/memory-replay-e2-why-0001; deploy one command per line, `stop --force` between deploy and restart; release name ends 0.12.52a1. [ ]
+1. Musical memory On and TEST ONLY: fast memory On. Plant a few organisms in the MYCELIUM field itself (the Test voice is not part of the field). [ ]
+2. After about a minute the log says either "Memory: playing back a moment from ..." or "Memory: a replay is due but waiting: <reason>." (once, repeated at most every 2 minutes). The same text is on the status line (System page, iPad Climate tab). [ ]
+3. Reasons you may see: MYCELIUM not playing, muted, the field is empty, DSP over 40%, a weather running, a scene change, the climate is lively, or "no moment old enough with MYCELIUM notes yet (N kept, N old enough, N with notes)". Send me the line you see. [ ]
+
 ## 0.12.51a1: E2 plus a TEST ONLY fast switch (WAITING FOR ROY'S LISTENING TEST)
 Same as 0.12.50a1 (below) with one extra setting, **TEST ONLY: fast memory** (System page and iPad Climate tab, Off by default, never in scenes or presets, back to Off after a restart). Branch claude/memory-replay-e2-fast-0001. Deploy: one command per line, `stop --force` between deploy and restart; the release name ends 0.12.51a1. [ ]
 1. Turn Musical memory On, then TEST ONLY: fast memory On, with a gentle MYCELIUM field playing. Moments are kept every 6 to 10 seconds. [ ]

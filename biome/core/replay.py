@@ -109,6 +109,10 @@ class Replayer:
         self.count = 0
         self.last_text = ""
         self.playing_until = 0.0
+        self.block = ""                  # why a due replay found nothing to play (for the log)
+
+    def is_due(self, now: float) -> bool:
+        return self.was_on and self.due is not None and now >= self.due and now >= self.playing_until
 
     def _wait(self, now: float, strength: float, span=GAP_S, fast: bool = False) -> None:
         if fast:
@@ -141,12 +145,17 @@ class Replayer:
         moment = pick_moment(moments, now, self.rng, min_age=FAST_MIN_AGE_S if fast else MIN_AGE_S)
         if moment is None:
             self.due = now + 30.0           # nothing old enough to remember yet
+            old = [m for m in moments if now - m.t >= (FAST_MIN_AGE_S if fast else MIN_AGE_S)]
+            self.block = (f"no moment old enough with MYCELIUM notes yet ({len(moments)} kept, {len(old)} old enough, "
+                          f"{sum(1 for m in moments if m.notes.get('mycelium'))} with MYCELIUM notes; notes are only kept "
+                          f"for grown organisms with energy 20%+ in the MYCELIUM field)")
             return None
         plan = make_plan(moment, now, steps, self.rng)
         if plan is None:
             self.due = now + 30.0
             return None
         self.count += 1
+        self.block = ""
         self.last_text = plan.text
         self._wait(now, strength, FAST_GAP_S if fast else GAP_S, fast)
         return plan

@@ -206,6 +206,7 @@ class PlaySession:
         self.relationships = Relationships(self)   # 0.11.3a1: Stage C, what instruments tell each other
         self.signals = self.relationships.signals
         self.climate = Climate()
+        self._memory_wait, self._memory_wait_logged, self._memory_wait_at = "", "", -1e9
         self.replayer = Replayer()                 # 0.12.50a1 (E2): brings a changed memory back on MYCELIUM, rarely
         self.scrapbook = Scrapbook()               # 0.12.40a1 (Stage E1): silent musical-memory scrapbook, off by default
         self.auto_weather = AutoWeather()          # 0.12.1a1 (D2): rare weather of its own, off by default
@@ -2032,16 +2033,40 @@ class PlaySession:
         strength = float(self.params["memory.strength"].value)
         if not on and myc is not None and myc.echoes.active:      # switched Off: let any echo fade out
             myc.echoes.release_all(12.0, now)
-        ready = (myc is not None and on and len(myc.eco.organisms) > 0 and not myc.echoes.active
-                 and not self.mix_of("mycelium").get("mute") and not self.scene_changing() and load < REPLAY_MAX_DSP
-                 and not self.weather.active and calm_score(snap()["dials"]) >= REPLAY_MIN_CALM)
+        calm = calm_score(snap()["dials"]) if on else 1.0
+        why = ""                                                  # 0.12.52a1: why a replay that is due is waiting
+        if myc is None:
+            why = "MYCELIUM is not playing (it must be front or background)"
+        elif self.mix_of("mycelium").get("mute"):
+            why = "MYCELIUM is muted in the mixer"
+        elif not myc.eco.organisms:
+            why = "the MYCELIUM field is empty (the Test voice is not part of it: plant some organisms)"
+        elif myc.echoes.active:
+            why = "a replay is still sounding"
+        elif self.scene_changing():
+            why = "a scene or instrument change is going on"
+        elif load >= REPLAY_MAX_DSP:
+            why = f"the computer is busy (DSP {load:.0f}%, limit {REPLAY_MAX_DSP:.0f}%)"
+        elif self.weather.active:
+            why = "a weather is running"
+        elif calm < REPLAY_MIN_CALM:
+            why = f"the climate is lively (calm {calm:.2f}, needs {REPLAY_MIN_CALM})"
+        ready = not why
         from ..instruments.mycelium_sound import SCALES as SCALE_STEPS
         steps = SCALE_STEPS[int(self.params["music.scale"].value)] if "music.scale" in self.params else None
+        was_due = on and self.replayer.is_due(now)
         plan = self.replayer.step(now, on, strength, ready, self.scrapbook.moments, steps, fast)
         if plan is not None and myc is not None:
             myc.memory_echo(plan.notes, plan.slow, strength)
             self.replayer.playing_until = now + 60.0
             self.log(f"Memory: {plan.text}")
+            self._memory_wait = ""
+        else:
+            reason = (why or self.replayer.block) if was_due else (self._memory_wait if on and self.replayer.due and now < self.replayer.due and self._memory_wait else "")
+            self._memory_wait = reason
+            if reason and (reason != self._memory_wait_logged or now - self._memory_wait_at >= 120.0):
+                self._memory_wait_logged, self._memory_wait_at = reason, now      # said once, again at most every 2 minutes
+                self.log(f"Memory: a replay is due but waiting: {reason}.")
 
     def memory_status(self) -> str:
         if "memory.on" not in self.params:
@@ -2050,6 +2075,9 @@ class PlaySession:
         echoing = myc is not None and getattr(myc, "echoes", None) is not None and myc.echoes.active
         text = self.replayer.last_text
         replay = ("Now " + text) if echoing and text else (("Last replay: " + text) if text else "")
+        if self._memory_wait and not echoing:
+            replay = (replay + " " if replay else "") + f"A replay is due but waiting: {self._memory_wait}."
+
         return self.scrapbook.status_text(bool(int(self.params["memory.on"].value)),
                                           float(self.params["memory.strength"].value), replay)
 

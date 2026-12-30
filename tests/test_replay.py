@@ -160,3 +160,33 @@ class Through(test_weather.Live):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Why(test_weather.Live):
+    """0.12.52a1: a replay that is due but cannot play says why in the log and the status line."""
+
+    def test_empty_field_is_said_once_and_the_status_line_says_it(self):
+        self.s.params["memory.on"].set(1)
+        self.s.params["memory.fast"].set(1)
+        self.run_for(100)
+        lines = [l for l in self.logged if "due but waiting" in l]
+        self.assertEqual(len(lines), 1, lines)                  # not once per tick
+        self.assertIn("field is empty", lines[0])
+        self.assertIn("due but waiting", self.s.memory_status())
+
+    def test_busy_computer_is_named(self):
+        self.s.instrument.eco.plant((2, 6), 4, 0.7, 5000.0)
+        self.s.params["memory.on"].set(1)
+        self.s.params["memory.fast"].set(1)
+        self.s.engine.dsp_avg = 70.0
+        self.run_for(100)
+        self.assertTrue(any("DSP 70%" in l for l in self.logged))
+
+    def test_no_old_notes_is_named(self):
+        self.s.instrument.eco.plant((2, 6), 4, 0.7, 5000.0)
+        self.s.params["memory.on"].set(1)
+        self.s.params["memory.fast"].set(1)
+        self.run_for(45)
+        self.s.replayer.due = self.s.clock()
+        self.run_for(2)
+        self.assertTrue(any("no moment old enough" in l for l in self.logged), self.logged[-5:])
