@@ -1633,7 +1633,7 @@ class ControlThread:
             messages=tuple(self._messages),
             connect_status=((session.relationships.status_text() + " " + session.weather.status_text(
                 float(session.params["weather.intensity"].value) if "weather.intensity" in session.params else 0.5)
-                + " " + session.climate_readout()).strip()) if session else "",
+                + " " + session.climate_readout() + " " + session.memory_status()).strip()) if session else "",
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
             dsp_limit=PLAYERS_MAX_DSP,
             dsp_peak=float(getattr(engine, "dsp_peak", 0.0)) if engine else 0.0,

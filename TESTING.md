@@ -1,5 +1,16 @@
 # TESTING
 
+## 0.12.40a1: Musical memory E1, the silent scrapbook (WAITING FOR ROY'S MINI TEST)
+Branch claude/memory-scrapbook-e1-0001, off main 0.12.30a2 (one command per line, `stop --force` between deploy and restart). Pass: the release name ends 0.12.40a1. Nothing is played in this build: it only keeps notes about the session. [ ]
+1. System page (or iPad Climate tab): "Musical memory" reads Off and "Memory strength" reads 50%. The status line (System page, iPad Climate tab) says "Memory: off." Play 5 minutes: nothing different from 0.12.30a2. [ ]
+2. Set Musical memory to On with something playing. The status line says "Memory: on, nothing kept yet". Within 20 to 30 seconds it says "Memory: remembering 1 moment", then the count grows by one about every 20 to 30 seconds (about 2 to 3 a minute). [ ]
+3. Play a different instrument or two, move Energy, Density, Key. Nothing changes in the sound; the count keeps growing. [ ]
+4. Recall a scene: the count pauses during the fade and for a minute after, then carries on. Settle does not clear it. [ ]
+5. Set it Off: the count stays ("Memory: off (still keeping N moments)") and stops growing. On again carries on from N. [ ]
+6. Leave it On for 70 minutes or more (a long play or overnight with a drone): the count rises to about 200 and then stays at or under 200 (older moments thin out, never above 200). [ ]
+7. Restart BIOME: the count starts again at 0 (by design, it does not survive a restart). [ ]
+8. Memory strength does nothing yet (the line says so). Not tested in the cloud: the mini's DSP (it adds no synths and sends nothing to the sound engine). Tell me if the count behaves differently, and the DSP in `macmini.sh diagnostics`. [ ]
+
 ## 0.12.30a2: Combined test (warmth/Gig Bright 0.12.0a5 + stems 0.12.20a1 + autonomous weather 0.12.1a1) (not tested on the mini)
 One branch, claude/project-thread-b3688f, holds all three builds so they can be tested together. Deploy from ~/Biome on the MacBook, one command per line, `stop --force` between deploy and restart. Pass: the release name ends 0.12.30a2. [ ]
 1. Warmth: start MYCELIUM fresh; Warmth reads 50%. Load a factory MYCELIUM preset: Warmth is 50%. [ ]

@@ -162,7 +162,8 @@ CLIMATE_IDS = ("climate.energy", "climate.density", "climate.stability", "climat
 #: 0.11.3a1 (Stage C): the instruments' relationships. Each Strength is 0 (off, the default) to 1; the master switch bypasses all.
 CONNECT_IDS = ("connect.master", "connect.struck", "connect.shelter", "connect.remember", "connect.replay")
 #: 0.12.0a1 (Stage D): weather.now picks the weather (0 none, 1 Bloom, 2 Stillness, 3 Frost, 4 Storm); Intensity is how strong
-WEATHER_IDS = ("weather.now", "weather.intensity", "climate.reach", "weather.auto")   # 0.12.0a3: climate.reach, how far the climate leans every instrument (0.5x to 2x)
+WEATHER_IDS = ("weather.now", "weather.intensity", "climate.reach", "weather.auto",
+               "memory.on", "memory.strength")   # 0.12.40a1 (Stage E1): musical memory, silent scrapbook. 0.12.0a3: climate.reach, how far the climate leans every instrument (0.5x to 2x)
 SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade") + MUSIC_IDS + CLIMATE_IDS + CONNECT_IDS \
     + WEATHER_IDS \
     + tuple(FOLLOWED_IDS)
@@ -195,7 +196,9 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
             Parameter("weather.now", "Weather", 0, 4, 0, step=1, labels=("Clear", "Bloom", "Stillness", "Frost", "Storm")),
             Parameter("weather.intensity", "Weather intensity", 0.0, 1.0, 0.5),
             Parameter("climate.reach", "Climate reach", 0.5, 2.0, 2.0, "exp", "x"),
-            Parameter("weather.auto", "Autonomous weather", 0, 1, 0, step=1, labels=("Off", "On"))]
+            Parameter("weather.auto", "Autonomous weather", 0, 1, 0, step=1, labels=("Off", "On")),
+            Parameter("memory.on", "Musical memory", 0, 1, 0, step=1, labels=("Off", "On")),
+            Parameter("memory.strength", "Memory strength", 0.0, 1.0, 0.5)]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets

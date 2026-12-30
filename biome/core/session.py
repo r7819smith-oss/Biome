@@ -38,6 +38,7 @@ from ..hal.events import ControlEvent
 from .navigation import Navigation
 from .climate import LEAN_CAP, UP_ONLY, WHEN_ON, Climate
 from .signals import Relationships
+from .scrapbook import Scrapbook
 from .weather import AUTO_SCALE, LABELS, AUTO_SCENE_QUIET_S, WEATHER_BOOST, WEATHER_CAP_EXTRA, AutoWeather, Weather
 from .parameters import CLIMATE_IDS, CONNECT_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
@@ -204,6 +205,7 @@ class PlaySession:
         self.relationships = Relationships(self)   # 0.11.3a1: Stage C, what instruments tell each other
         self.signals = self.relationships.signals
         self.climate = Climate()
+        self.scrapbook = Scrapbook()               # 0.12.40a1 (Stage E1): silent musical-memory scrapbook, off by default
         self.auto_weather = AutoWeather()          # 0.12.1a1 (D2): rare weather of its own, off by default
         self._scene_change_until = 0.0
         self.weather = Weather()                   # 0.12.0a1: slow excursions on top of the climate (Stage D)             # 0.11.0a1: Living Ecosystems climate (neutral = no effect)
@@ -2003,6 +2005,24 @@ class PlaySession:
                 for pid in told:
                     inst.parameter_changed(pid)
 
+    def _tick_scrapbook(self, now: float) -> None:
+        """0.12.40a1 (E1): now and then write down a summary of the moment. Silent; reads settings only."""
+        if "memory.on" not in self.params:
+            return
+        def snap() -> dict:
+            g = lambda pid, d: float(self.params[pid].value) if pid in self.params else d
+            return {"dials": [g(f"climate.{k}", 0.0) for k in ("energy", "density", "stability", "rate")],
+                    "tempo": g("music.tempo", 90.0), "key": int(g("music.key", 9)), "scale": int(g("music.scale", 0)),
+                    "players": [type(i).id for i in self.players()]}
+        load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        self.scrapbook.step(now, bool(int(self.params["memory.on"].value)), snap, self.scene_changing(), load)
+
+    def memory_status(self) -> str:
+        if "memory.on" not in self.params:
+            return ""
+        return self.scrapbook.status_text(bool(int(self.params["memory.on"].value)),
+                                          float(self.params["memory.strength"].value))
+
     def music_changed(self, kind: str | None = None) -> None:
         """0.10.6a4: the global Tempo, Key or Scale changed (kind "tempo", "key", "scale"; None: all):
         every playing instrument that has it hears about it under its own name."""
@@ -2079,6 +2099,7 @@ class PlaySession:
         if self.bed is not None or self._fading_out or self._blend_out:
             self._tick_bed(now)
         self._tick_climate(now)
+        self._tick_scrapbook(now)
         self.relationships.step(now)
         self.update_nav()
         self._update_preview()

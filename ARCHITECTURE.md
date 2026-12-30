@@ -1074,6 +1074,9 @@ high-pass filter and a limiter, so Live input reaches only objects that already 
 controls). The page draws the sculpture from `visual` (`nodes`, `colours`, `pulses`, ...)
 and sends the same `touch` commands as the screen (`pad`, `material`, `damp`, `freeze`).
 
+### AD-61 Musical memory is a silent scrapbook first. Adopted 2026-12-29 (0.12.40a1, Stage E1).
+`Scrapbook` (core/scrapbook.py) keeps up to 200 small `Moment`s (climate dials, Tempo/Key/Scale, instruments playing, calm score, a `notes` dict left empty until E2) in RAM, written every 20 to 30 s by `Session._tick_scrapbook` on the control thread (AD-3) when `memory.on` is 1, something is playing, no scene change is going on and DSP is under 55%. It reads settings only: no OSC, no synths, no audio. When full it drops every other moment of the older half (older times thin out). Not saved: gone on restart (Roy's default). Replay (E2+) will go through each instrument's own note path, so no new synths. *Why summaries:* cheap, bounded, no disk.
+
 ### AD-60 Autonomous weather only asks for a weather. Adopted 2026-12-28 (0.12.1a1).
 `AutoWeather` (core/weather.py) never touches climate directly: it sets `weather.now` when calm (no scene change, DSP under the busy limit, no weather running), so every limit of AD-58 still applies. Settle and scene recalls reset its timer via `Session.clear_weather`. Control thread only (inside `_tick_climate`).
 
