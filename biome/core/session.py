@@ -2027,7 +2027,8 @@ class PlaySession:
                     "notes": {"mycelium": myc.memory_notes()} if myc is not None else {}}
         load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
         on = bool(int(self.params["memory.on"].value))
-        self.scrapbook.step(now, on, snap, self.scene_changing(), load)
+        fast = "memory.fast" in self.params and bool(int(self.params["memory.fast"].value))   # TEST ONLY
+        self.scrapbook.step(now, on, snap, self.scene_changing(), load, fast)
         strength = float(self.params["memory.strength"].value)
         if not on and myc is not None and myc.echoes.active:      # switched Off: let any echo fade out
             myc.echoes.release_all(12.0, now)
@@ -2036,7 +2037,7 @@ class PlaySession:
                  and not self.weather.active and calm_score(snap()["dials"]) >= REPLAY_MIN_CALM)
         from ..instruments.mycelium_sound import SCALES as SCALE_STEPS
         steps = SCALE_STEPS[int(self.params["music.scale"].value)] if "music.scale" in self.params else None
-        plan = self.replayer.step(now, on, strength, ready, self.scrapbook.moments, steps)
+        plan = self.replayer.step(now, on, strength, ready, self.scrapbook.moments, steps, fast)
         if plan is not None and myc is not None:
             myc.memory_echo(plan.notes, plan.slow, strength)
             self.replayer.playing_until = now + 60.0

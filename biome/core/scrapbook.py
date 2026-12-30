@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 
 MAX_MOMENTS = 200
 GAP_S = (20.0, 30.0)            # time between two moments
+FAST_GAP_S = (6.0, 10.0)        # TEST ONLY (memory.fast): moments close together
 BUSY_DSP = 55.0                 # no moment is taken while the computer is busy (same rule as Weather)
 
 
@@ -64,7 +65,7 @@ class Scrapbook:
         self.moments.append(moment)
         self.taken += 1
 
-    def step(self, now: float, on: bool, snapshot, busy: bool, load: float) -> bool:
+    def step(self, now: float, on: bool, snapshot, busy: bool, load: float, fast: bool = False) -> bool:
         """Called every tick. `snapshot()` returns a Moment-shaped dict (called only when one is due and allowed).
         Returns True if a moment was kept."""
         if not on:
@@ -72,17 +73,17 @@ class Scrapbook:
             return False
         if not self.was_on:
             self.was_on = True
-            self.due = now + self.rng.uniform(*GAP_S)
+            self.due = now + self.rng.uniform(*(FAST_GAP_S if fast else GAP_S))
             return False
         if self.due is None:
-            self.due = now + self.rng.uniform(*GAP_S)
+            self.due = now + self.rng.uniform(*(FAST_GAP_S if fast else GAP_S))
         if now < self.due:
             return False
         if busy or load >= BUSY_DSP:
             self.due = now + 5.0            # not during a change or when busy; look again soon
             return False
         snap = snapshot()
-        self.due = now + self.rng.uniform(*GAP_S)
+        self.due = now + self.rng.uniform(*(FAST_GAP_S if fast else GAP_S))
         if not snap or not snap.get("players"):
             return False                    # nothing playing: nothing to remember
         self.add(Moment(now, tuple(snap["dials"]), float(snap["tempo"]), int(snap["key"]), int(snap["scale"]),

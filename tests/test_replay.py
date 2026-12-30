@@ -65,6 +65,20 @@ class Parts(unittest.TestCase):
         self.assertGreaterEqual(r.due - 1100.0, 300.0 * 0.7 - 1)
         self.assertEqual(r.count, 1)
 
+    def test_fast_test_mode_is_quick_but_keeps_the_gates(self):
+        r = Replayer(random.Random(4))
+        ms = [moment(t) for t in range(0, 400, 10)]
+        r.step(1000.0, True, 0.5, True, ms, PENT, True)
+        self.assertLessEqual(r.due, 1050.0)
+        self.assertIsNone(r.step(1010.0, True, 0.5, True, ms, PENT, True))     # not yet
+        self.assertIsNone(r.step(1049.0, True, 0.5, False, ms, PENT, True) if r.due <= 1049 else None)
+        r.due = 1000.0
+        self.assertIsNone(r.step(1100.0, True, 0.5, False, ms, PENT, True))     # not calm: still waits
+        r.due = 1000.0
+        self.assertIsNotNone(r.step(1100.0, True, 0.5, True, ms, PENT, True))
+        self.assertTrue(60.0 <= r.due - 1100.0 <= 120.0)
+        self.assertIsNone(pick_moment([moment(1000.0)], 1030.0, random.Random(1), min_age=45.0))   # still too young
+
     def test_off_never_replays(self):
         r = Replayer(random.Random(3))
         for t in range(0, 5000, 10):
@@ -99,6 +113,14 @@ class Through(test_weather.Live):
         self.run_for(200)
         self.assertFalse(self.m.echoes.active)
         self.assertIn("Last replay", self.s.memory_status())
+
+    def test_fast_mode_replays_within_two_minutes_and_is_off_by_default(self):
+        self.assertEqual(int(self.s.params["memory.fast"].value), 0)
+        self.s.params["memory.on"].set(1)
+        self.s.params["memory.fast"].set(1)
+        self.run_for(150)
+        self.assertGreaterEqual(self.s.replayer.count, 1)
+        self.assertIn("min ago", self.s.replayer.last_text)
 
     def test_settle_and_off_end_an_echo(self):
         self.s.params["memory.on"].set(1)

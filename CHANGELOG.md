@@ -1,5 +1,8 @@
 # CHANGELOG
 
+## 0.12.51a1: TEST ONLY fast memory switch (Roy 2026-12-30: "is there any way so it doesn't need to wait so long")
+New setting **TEST ONLY: fast memory** (`memory.fast`, Off by default, System page and iPad Climate tab). On: a moment is kept every 6 to 10 s, the first replay comes 30 to 50 s after Musical memory is switched On, replays are 1 to 2 minutes apart, and a memory only 45 s old can be used. Every safety rule is unchanged. Not stored in scenes or presets.
+
 ## 0.12.50a1: Musical memory, stage E2: MYCELIUM replay (Roy said yes 2026-12-30 after testing E1; waiting for his listening test)
 E1 (0.12.40a1) is merged to main as PR 52. Now the scrapbook can bring a memory back, on MYCELIUM only, when Musical memory is On.
 - The scrapbook now also writes down MYCELIUM's up to 8 strongest grown organisms (square and energy) in each moment.

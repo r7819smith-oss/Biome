@@ -19,6 +19,7 @@ GAP_S = (300.0, 600.0)            # 5 to 10 minutes between replays (scaled by S
 MAX_NOTES = 3                     # voices at once
 KEEP = (0.3, 0.6)                 # share of the notes kept
 SLOW = (0.5, 0.67)                # speed
+FAST_MIN_AGE_S, FAST_FIRST_S, FAST_GAP_S = 45.0, (30.0, 50.0), (60.0, 120.0)   # TEST ONLY (memory.fast)
 MIN_CALM = 0.35                   # the climate must be at least this calm
 MAX_DSP = 40.0                    # and the computer this idle (%)
 ROW_DEGREES = 2                   # as MYCELIUM: degree = x + 2 * (7 - y)
@@ -59,13 +60,13 @@ class Plan:
     text: str                      # the on-screen description
 
 
-def pick_moment(moments, now: float, rng: random.Random, instrument: str = "mycelium"):
+def pick_moment(moments, now: float, rng: random.Random, instrument: str = "mycelium", min_age: float = MIN_AGE_S):
     """A moment at least MIN_AGE_S old that kept notes for this instrument; older-than-5-minutes ones in the
     10-40 minute range and calm ones are favoured. None if there is none."""
     best, weights = [], []
     for m in moments:
         age = now - m.t
-        if age < MIN_AGE_S or not m.notes.get(instrument):
+        if age < min_age or not m.notes.get(instrument):
             continue
         w = 0.3 + 1.0 * m.calm
         if FAVOUR_S[0] <= age <= FAVOUR_S[1]:
@@ -109,30 +110,35 @@ class Replayer:
         self.last_text = ""
         self.playing_until = 0.0
 
-    def _wait(self, now: float, strength: float, span=GAP_S) -> None:
-        self.due = now + self.rng.uniform(*span) * (1.3 - 0.6 * max(0.0, min(1.0, strength)))
+    def _wait(self, now: float, strength: float, span=GAP_S, fast: bool = False) -> None:
+        if fast:
+            self.due = now + self.rng.uniform(*span)
+        else:
+            self.due = now + self.rng.uniform(*span) * (1.3 - 0.6 * max(0.0, min(1.0, strength)))
 
     def reset(self, now: float, strength: float = 0.5) -> None:
         """Settle or a scene recall: a fresh quiet time."""
         self.playing_until = 0.0
         self._wait(now, strength)
 
-    def step(self, now: float, on: bool, strength: float, ready: bool, moments, steps) -> Plan | None:
+    def step(self, now: float, on: bool, strength: float, ready: bool, moments, steps, fast: bool = False) -> Plan | None:
+        """`fast` is the TEST ONLY switch: first replay in under a minute, then 1 to 2 minutes apart, memories 45 s old
+        allowed. Every other rule is unchanged."""
         if not on:
             self.was_on, self.due = False, None
             return None
         if not self.was_on:
             self.was_on = True
-            self._wait(now, strength)
+            self._wait(now, strength, FAST_FIRST_S if fast else GAP_S, fast)
             return None
         if self.due is None:
-            self._wait(now, strength)
+            self._wait(now, strength, FAST_GAP_S if fast else GAP_S, fast)
         if now < self.due or now < self.playing_until:
             return None
         if not ready:
             self.due = now + 20.0
             return None
-        moment = pick_moment(moments, now, self.rng)
+        moment = pick_moment(moments, now, self.rng, min_age=FAST_MIN_AGE_S if fast else MIN_AGE_S)
         if moment is None:
             self.due = now + 30.0           # nothing old enough to remember yet
             return None
@@ -142,5 +148,5 @@ class Replayer:
             return None
         self.count += 1
         self.last_text = plan.text
-        self._wait(now, strength)
+        self._wait(now, strength, FAST_GAP_S if fast else GAP_S, fast)
         return plan

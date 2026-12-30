@@ -1,5 +1,12 @@
 # TESTING
 
+## 0.12.51a1: E2 plus a TEST ONLY fast switch (WAITING FOR ROY'S LISTENING TEST)
+Same as 0.12.50a1 (below) with one extra setting, **TEST ONLY: fast memory** (System page and iPad Climate tab, Off by default, never in scenes or presets, back to Off after a restart). Branch claude/memory-replay-e2-fast-0001. Deploy: one command per line, `stop --force` between deploy and restart; the release name ends 0.12.51a1. [ ]
+1. Turn Musical memory On, then TEST ONLY: fast memory On, with a gentle MYCELIUM field playing. Moments are kept every 6 to 10 seconds. [ ]
+2. The first replay comes within about 1 to 1.5 minutes, then every 1 to 2 minutes. Memories only 45 seconds old can be used, so expect them to sound close to the present. [ ]
+3. All the safety rules still apply: no replay during a weather, a scene change, high Energy/Density/Rate or DSP of 40% or more; Settle ends it. [ ]
+4. Turn fast Off again before judging how it feels in real use (5 to 10 minutes apart). In fast mode the scrapbook fills quickly, so it reaches its 200 limit in about 25 minutes. [ ]
+
 ## 0.12.50a1: Musical memory E2, MYCELIUM replay (WAITING FOR ROY'S LISTENING TEST)
 Branch claude/memory-replay-e2-0001, off main 0.12.40a1 (E1 merged as PR 52). Deploy from ~/Biome on the MacBook, one command per line, `stop --force` between deploy and restart. Pass: the release name ends 0.12.50a1. This is a listening test: about 45 to 60 minutes with MYCELIUM playing a gentle field. [ ]
 1. Musical memory is Off by default. With it Off, MYCELIUM sounds exactly as in 0.12.40a1. [ ]
