@@ -86,15 +86,16 @@ class Scrapbook:
         if not snap or not snap.get("players"):
             return False                    # nothing playing: nothing to remember
         self.add(Moment(now, tuple(snap["dials"]), float(snap["tempo"]), int(snap["key"]), int(snap["scale"]),
-                        tuple(snap["players"]), calm_score(snap["dials"])))
+                        tuple(snap["players"]), calm_score(snap["dials"]),
+                        dict(snap.get("notes") or {})))
         return True
 
-    def status_text(self, on: bool, strength: float, busy: bool = False) -> str:
+    def status_text(self, on: bool, strength: float, replay: str = "") -> str:
         n = len(self.moments)
         kept = "1 moment" if n == 1 else f"{n} moments"
         if not on:
             return f"Memory: off{f' (still keeping {kept})' if n else ''}."
-        pct = f"Strength {strength * 100:.0f}%, not used yet: this build only listens"
+        pct = f"Strength {strength * 100:.0f}%."
         if n == 0:
-            return f"Memory: on, nothing kept yet (the first moment comes in 20 to 30 s). {pct}."
-        return f"Memory: remembering {kept}. {pct}."
+            return f"Memory: on, nothing kept yet (the first moment comes in 20 to 30 s). {pct}"
+        return f"Memory: remembering {kept}. {pct}" + (f" {replay}" if replay else "")

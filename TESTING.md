@@ -1,5 +1,17 @@
 # TESTING
 
+## 0.12.50a1: Musical memory E2, MYCELIUM replay (WAITING FOR ROY'S LISTENING TEST)
+Branch claude/memory-replay-e2-0001, off main 0.12.40a1 (E1 merged as PR 52). Deploy from ~/Biome on the MacBook, one command per line, `stop --force` between deploy and restart. Pass: the release name ends 0.12.50a1. This is a listening test: about 45 to 60 minutes with MYCELIUM playing a gentle field. [ ]
+1. Musical memory is Off by default. With it Off, MYCELIUM sounds exactly as in 0.12.40a1. [ ]
+2. Start MYCELIUM with a gentle field of a few organisms (Bloom, Drone, Mist, Pluck; no Storm weather). Turn Musical memory On at the start, Strength 50%. The status line counts moments as before. [ ]
+3. The first memory can come after 5 to 10 minutes (it needs a moment at least 5 minutes old). The log says "Memory: playing back a moment from N min ago: moved up a fifth, kept 2 of 5 notes, slowed to 60% speed." and the status line (System page, iPad Climate tab) says "Now playing back ..." while it sounds. [ ]
+4. Listen: one to three soft, slow Bloom notes, a few seconds apart, fading in over about 10 seconds, held for about a minute, fading out. They should sit gently under the field, in your current Key and Scale, never shrill or busy, and not obviously a repeat of what you played. Tell me if they are too quiet, too loud, too long or the wrong colour. [ ]
+5. The next one comes 5 to 10 minutes later (a little sooner at high Strength, later at low). Strength 0 is quieter and rarer, 100% louder and a bit more often. [ ]
+6. Settle (hold a Climate page bottom pad 1.5 s): any playing memory fades within seconds, and the quiet time restarts. A scene recall does the same. [ ]
+7. Turn Musical memory Off while one sounds: it fades out (about 12 s). [ ]
+8. No replay while a weather runs, during a scene change, or when DSP is 40% or more. With Climate Energy, Density and Rate turned up high it should not replay. [ ]
+9. After the test run `macmini.sh diagnostics` and tell me the worst DSP. Echoes add at most three Bloom voices at a time. Not tested in the cloud: how it sounds, and DSP on the mini. [ ]
+
 ## 0.12.40a1: Musical memory E1, the silent scrapbook (WAITING FOR ROY'S MINI TEST)
 Branch claude/memory-scrapbook-e1-0001, off main 0.12.30a2 (one command per line, `stop --force` between deploy and restart). Pass: the release name ends 0.12.40a1. Nothing is played in this build: it only keeps notes about the session. [ ]
 1. System page (or iPad Climate tab): "Musical memory" reads Off and "Memory strength" reads 50%. The status line (System page, iPad Climate tab) says "Memory: off." Play 5 minutes: nothing different from 0.12.30a2. [ ]

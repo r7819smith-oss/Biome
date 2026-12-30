@@ -38,7 +38,8 @@ from ..hal.events import ControlEvent
 from .navigation import Navigation
 from .climate import LEAN_CAP, UP_ONLY, WHEN_ON, Climate
 from .signals import Relationships
-from .scrapbook import Scrapbook
+from .replay import MAX_DSP as REPLAY_MAX_DSP, MIN_CALM as REPLAY_MIN_CALM, Replayer
+from .scrapbook import Scrapbook, calm_score
 from .weather import AUTO_SCALE, LABELS, AUTO_SCENE_QUIET_S, WEATHER_BOOST, WEATHER_CAP_EXTRA, AutoWeather, Weather
 from .parameters import CLIMATE_IDS, CONNECT_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
@@ -205,6 +206,7 @@ class PlaySession:
         self.relationships = Relationships(self)   # 0.11.3a1: Stage C, what instruments tell each other
         self.signals = self.relationships.signals
         self.climate = Climate()
+        self.replayer = Replayer()                 # 0.12.50a1 (E2): brings a changed memory back on MYCELIUM, rarely
         self.scrapbook = Scrapbook()               # 0.12.40a1 (Stage E1): silent musical-memory scrapbook, off by default
         self.auto_weather = AutoWeather()          # 0.12.1a1 (D2): rare weather of its own, off by default
         self._scene_change_until = 0.0
@@ -1855,6 +1857,10 @@ class PlaySession:
             self.params["weather.now"].set(0)
         self.weather.cancel(seconds)
         self.auto_weather.reset(self.clock())
+        self.replayer.reset(self.clock(), float(self.params["memory.strength"].value) if "memory.strength" in self.params else 0.5)
+        myc = self.player("mycelium")
+        if myc is not None and hasattr(myc, "echoes"):            # 0.12.50a1: Settle or a scene recall ends any echo
+            myc.echoes.release_all(max(2.0, seconds), self.clock())
 
     def note_scene_change(self, fade: float) -> None:
         """0.12.1a1: a scene recall is going on (autonomous weather keeps out of it)."""
@@ -2009,19 +2015,42 @@ class PlaySession:
         """0.12.40a1 (E1): now and then write down a summary of the moment. Silent; reads settings only."""
         if "memory.on" not in self.params:
             return
+        myc = self.player("mycelium")
+        if myc is not None and not hasattr(myc, "memory_notes"):
+            myc = None
+
         def snap() -> dict:
             g = lambda pid, d: float(self.params[pid].value) if pid in self.params else d
             return {"dials": [g(f"climate.{k}", 0.0) for k in ("energy", "density", "stability", "rate")],
                     "tempo": g("music.tempo", 90.0), "key": int(g("music.key", 9)), "scale": int(g("music.scale", 0)),
-                    "players": [type(i).id for i in self.players()]}
+                    "players": [type(i).id for i in self.players()],
+                    "notes": {"mycelium": myc.memory_notes()} if myc is not None else {}}
         load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
-        self.scrapbook.step(now, bool(int(self.params["memory.on"].value)), snap, self.scene_changing(), load)
+        on = bool(int(self.params["memory.on"].value))
+        self.scrapbook.step(now, on, snap, self.scene_changing(), load)
+        strength = float(self.params["memory.strength"].value)
+        if not on and myc is not None and myc.echoes.active:      # switched Off: let any echo fade out
+            myc.echoes.release_all(12.0, now)
+        ready = (myc is not None and on and len(myc.eco.organisms) > 0 and not myc.echoes.active
+                 and not self.mix_of("mycelium").get("mute") and not self.scene_changing() and load < REPLAY_MAX_DSP
+                 and not self.weather.active and calm_score(snap()["dials"]) >= REPLAY_MIN_CALM)
+        from ..instruments.mycelium_sound import SCALES as SCALE_STEPS
+        steps = SCALE_STEPS[int(self.params["music.scale"].value)] if "music.scale" in self.params else None
+        plan = self.replayer.step(now, on, strength, ready, self.scrapbook.moments, steps)
+        if plan is not None and myc is not None:
+            myc.memory_echo(plan.notes, plan.slow, strength)
+            self.replayer.playing_until = now + 60.0
+            self.log(f"Memory: {plan.text}")
 
     def memory_status(self) -> str:
         if "memory.on" not in self.params:
             return ""
+        myc = self.player("mycelium")
+        echoing = myc is not None and getattr(myc, "echoes", None) is not None and myc.echoes.active
+        text = self.replayer.last_text
+        replay = ("Now " + text) if echoing and text else (("Last replay: " + text) if text else "")
         return self.scrapbook.status_text(bool(int(self.params["memory.on"].value)),
-                                          float(self.params["memory.strength"].value))
+                                          float(self.params["memory.strength"].value), replay)
 
     def music_changed(self, kind: str | None = None) -> None:
         """0.10.6a4: the global Tempo, Key or Scale changed (kind "tempo", "key", "scale"; None: all):

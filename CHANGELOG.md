@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.12.50a1: Musical memory, stage E2: MYCELIUM replay (Roy said yes 2026-12-30 after testing E1; waiting for his listening test)
+E1 (0.12.40a1) is merged to main as PR 52. Now the scrapbook can bring a memory back, on MYCELIUM only, when Musical memory is On.
+- The scrapbook now also writes down MYCELIUM's up to 8 strongest grown organisms (square and energy) in each moment.
+- Rare: first replay 5 to 10 minutes after switching On, then 5 to 10 minutes apart (7 to 13 at Strength 0, 3.5 to 7 at full). Only when MYCELIUM is playing and not muted, no weather is running, no scene change is going on, DSP is under 40% and the climate is calm (Energy, Density, Rate not high). Otherwise it tries again soon.
+- It picks a moment at least 5 minutes old (10 to 40 minutes old and calm ones favoured), moves it by a fifth, an octave or a third (up or down) in steps of the current Scale, so it is in your current Key and Scale, thins it to 30 to 60% of the notes (at most 3), and slows it to half to two thirds speed.
+- The notes play as quiet slow Bloom voices (the ordinary lite or warm Bloom synth, no new synth), a few seconds apart, fading in over about 10 seconds, held for about a minute, released over 12 seconds. They are not organisms: no spreading, fighting, pad lights or saving. Strength sets their loudness and how often.
+- Shown on screen: the log and the status line say what was done ("playing back a moment from 14 min ago: moved up a fifth, kept 2 of 5 notes, slowed to 60% speed"), and afterwards "Last replay: ...".
+- Settle, a scene recall, switching Off, switching instrument and a server restart all end any echo.
+- Tests: tests/test_replay.py (10). Not tested: how it sounds and DSP on the mini.
+
 ## 0.12.40a1: Musical memory, stage E1: the silent scrapbook (Roy said go 2026-12-29; waiting for his mini test)
 Plan: /mnt/project-files/ecosystem/musical-memory-plan.md. This build only keeps notes; it plays nothing.
 - New settings **Musical memory** (`memory.on`, Off or On, default **Off**) and **Memory strength** (`memory.strength`, 0 to 1, default 50%; not used until the replay builds) on the System page and the iPad Climate tab. Shared settings, not stored in scenes or presets.
