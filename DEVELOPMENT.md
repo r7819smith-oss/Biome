@@ -2,6 +2,8 @@
 
 ## Current milestone
 
+**0.12.50a1 Musical memory E2: MYCELIUM replay (Roy tested E1 "seemed fine" and said yes 2026-12-30; E1 merged as PR 52; TESTED BY ROY 2026-12-31 on 0.12.52a1: "that worked", replay lines seen in the log; merged to main with the 0.12.51a1 fast switch and 0.12.52a1 wait reasons).** Branches claude/memory-replay-e2-0001, -fast-0001, -why-0001 (the last holds all three builds). E3 (ORBITAL and RESONANCE replay, soak) waits for his OK after this test.
+
 **0.12.40a1 Musical memory, stage E1: silent scrapbook (Roy: "go" 2026-12-29; WAITING FOR ROY'S MINI TEST, TESTING.md "0.12.40a1").** Branch claude/memory-scrapbook-e1-0001, off main 0.12.30a2; not merged, not deployed. Plays nothing. Stage E2 (MYCELIUM replay) waits for his OK after this test. Defaults taken with his go: MYCELIUM replay first, scrapbook does not survive a restart. Plan: /mnt/project-files/ecosystem/musical-memory-plan.md.
 
 **0.12.30a2 (a1 + recordings folder ~/Music/BIOME/recordings) Combined test build (Roy asked 2026-12-29): 0.12.0a5 + 0.12.20a1 + 0.12.1a1 merged on claude/project-thread-b3688f; WAITING FOR ROY'S MINI TEST, TESTING.md "0.12.30a2". Not merged to main; the three source branches stay open.**

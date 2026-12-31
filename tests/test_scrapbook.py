@@ -89,7 +89,7 @@ class Through(test_weather.Live):
         self.assertIn(f"remembering {n} moments", self.s.memory_status())
         m = self.s.scrapbook.moments[-1]
         self.assertTrue(m.players)
-        self.assertEqual(m.notes, {})
+        self.assertFalse(any(m.notes.values()))      # no organisms were planted here, so no notes
         after = {pid: self.s.params[pid].value for pid in before}
         self.assertEqual(before, after)
 

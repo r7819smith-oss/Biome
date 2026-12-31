@@ -1,5 +1,21 @@
 # CHANGELOG
 
+## 0.12.52a1: a replay that is due but cannot play now says why (Roy 2026-12-30: no replay seen in 20 minutes)
+Log line "Memory: a replay is due but waiting: <reason>." when the first or next replay is due and a gate stops it, said when the reason changes and again at most every 2 minutes, plus the same text on the status line. Gates are unchanged. Reasons: MYCELIUM not playing or muted, empty field, a replay still sounding, scene change, DSP at 40% or more (shows the value), weather running, lively climate, or no old enough moment with MYCELIUM notes (shows counts).
+
+## 0.12.51a1: TEST ONLY fast memory switch (Roy 2026-12-30: "is there any way so it doesn't need to wait so long")
+New setting **TEST ONLY: fast memory** (`memory.fast`, Off by default, System page and iPad Climate tab). On: a moment is kept every 6 to 10 s, the first replay comes 30 to 50 s after Musical memory is switched On, replays are 1 to 2 minutes apart, and a memory only 45 s old can be used. Every safety rule is unchanged. Not stored in scenes or presets.
+
+## 0.12.50a1: Musical memory, stage E2: MYCELIUM replay (Roy said yes 2026-12-30 after testing E1; waiting for his listening test)
+E1 (0.12.40a1) is merged to main as PR 52. Now the scrapbook can bring a memory back, on MYCELIUM only, when Musical memory is On.
+- The scrapbook now also writes down MYCELIUM's up to 8 strongest grown organisms (square and energy) in each moment.
+- Rare: first replay 5 to 10 minutes after switching On, then 5 to 10 minutes apart (7 to 13 at Strength 0, 3.5 to 7 at full). Only when MYCELIUM is playing and not muted, no weather is running, no scene change is going on, DSP is under 40% and the climate is calm (Energy, Density, Rate not high). Otherwise it tries again soon.
+- It picks a moment at least 5 minutes old (10 to 40 minutes old and calm ones favoured), moves it by a fifth, an octave or a third (up or down) in steps of the current Scale, so it is in your current Key and Scale, thins it to 30 to 60% of the notes (at most 3), and slows it to half to two thirds speed.
+- The notes play as quiet slow Bloom voices (the ordinary lite or warm Bloom synth, no new synth), a few seconds apart, fading in over about 10 seconds, held for about a minute, released over 12 seconds. They are not organisms: no spreading, fighting, pad lights or saving. Strength sets their loudness and how often.
+- Shown on screen: the log and the status line say what was done ("playing back a moment from 14 min ago: moved up a fifth, kept 2 of 5 notes, slowed to 60% speed"), and afterwards "Last replay: ...".
+- Settle, a scene recall, switching Off, switching instrument and a server restart all end any echo.
+- Tests: tests/test_replay.py (10). Not tested: how it sounds and DSP on the mini.
+
 ## 0.12.40a1: Musical memory, stage E1: the silent scrapbook (Roy said go 2026-12-29; waiting for his mini test)
 Plan: /mnt/project-files/ecosystem/musical-memory-plan.md. This build only keeps notes; it plays nothing.
 - New settings **Musical memory** (`memory.on`, Off or On, default **Off**) and **Memory strength** (`memory.strength`, 0 to 1, default 50%; not used until the replay builds) on the System page and the iPad Climate tab. Shared settings, not stored in scenes or presets.
