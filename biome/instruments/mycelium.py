@@ -974,6 +974,16 @@ class Mycelium(Instrument):
         grown.sort(key=lambda o: -o.energy)
         return [(o.cell[0], o.cell[1], round(o.energy, 2)) for o in grown[:8]]
 
+    def memory_playable(self) -> str:
+        return "" if self.eco.organisms else "the MYCELIUM field is empty (the Test voice is not part of it: plant some organisms)"
+
+    @property
+    def memory_active(self) -> bool:
+        return self.echoes.active
+
+    def memory_stop(self, seconds: float = 2.0) -> None:
+        self.echoes.release_all(max(2.0, seconds), self.clock())
+
     def memory_echo(self, notes, slow: float, strength: float) -> int:
         """Play a changed memory softly; returns how many notes were scheduled."""
         return self.echoes.play(notes, slow, strength, self.clock())

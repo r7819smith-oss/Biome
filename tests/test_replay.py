@@ -93,12 +93,18 @@ class Through(test_weather.Live):
             self.m.eco.plant(c, 4, 0.7, 5000.0)
         self.on = lambda: [c for c in self.engine.calls if c[0] == "synth_on" and "bloom" in c[2]]
 
+    def force_due(self):
+        """A natural replay may already have happened during the long run: end it and make the next one due."""
+        self.m.memory_stop(0.0)
+        self.s.replayer.playing_until = 0.0
+        self.s.replayer.due = self.s.clock()
+
     def test_memory_replays_softly_and_ends(self):
         self.s.params["memory.on"].set(1)
         self.run_for(400)
         self.assertGreaterEqual(len(self.s.scrapbook.moments), 10)
         self.assertTrue(any(mm.notes.get("mycelium") for mm in self.s.scrapbook.moments))
-        self.s.replayer.due = self.s.clock()
+        self.force_due()
         base = len(self.on())
         self.run_for(3)
         self.assertTrue(self.m.echoes.active)
@@ -125,7 +131,7 @@ class Through(test_weather.Live):
     def test_settle_and_off_end_an_echo(self):
         self.s.params["memory.on"].set(1)
         self.run_for(400)
-        self.s.replayer.due = self.s.clock()
+        self.force_due()
         self.run_for(3)
         self.assertTrue(self.m.echoes.active)
         self.s._settle()
@@ -136,12 +142,12 @@ class Through(test_weather.Live):
         self.s.params["memory.on"].set(1)
         self.run_for(400)
         self.s.params["memory.on"].set(0)
-        self.s.replayer.due = self.s.clock()
+        self.force_due()
         self.run_for(10)
         self.assertFalse(self.m.echoes.active)
         self.s.params["memory.on"].set(1)
         self.run_for(1)
-        self.s.replayer.due = self.s.clock()
+        self.force_due()
         self.s.note_scene_change(8.0)
         self.run_for(5)
         self.assertFalse(self.m.echoes.active)
@@ -150,7 +156,7 @@ class Through(test_weather.Live):
         self.s.params["memory.on"].set(1)
         self.run_for(400)
         before = len(self.m.eco.organisms)
-        self.s.replayer.due = self.s.clock()
+        self.force_due()
         self.run_for(5)
         self.assertTrue(self.m.echoes.active)
         self.assertEqual(sorted(o.cell for o in self.m.eco.organisms.values())[:0], [])

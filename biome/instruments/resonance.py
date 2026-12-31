@@ -215,6 +215,9 @@ class Resonance(Instrument):
         self.muted: set = set()                          # materials muted (upper buttons)
         self._last: float | None = None
         self._strikes: collections.deque = collections.deque()
+        self._memory_log: collections.deque = collections.deque(maxlen=32)   # 0.12.60a1 (E3): (time, object, velocity, place) of strikes
+        self._memory_pending: list = []               # memory echoes waiting to sound: [at, object, velocity, place]
+        self._memory_until = 0.0
         # RS-B
         self.frozen = False                              # Freeze: everything rings until unfrozen
         self._queue: list = []                           # (time, object, velocity, hops) waiting
@@ -373,6 +376,7 @@ class Resonance(Instrument):
         self.pulses.clear()
 
     def release_all(self) -> None:
+        self._memory_pending.clear()
         for obj in range(OBJECTS):
             self._stop(obj, 0.4)
             self.energy[obj] = 0.0
@@ -412,6 +416,7 @@ class Resonance(Instrument):
         self._run_loop(dt)
         self._run_rain(dt)
         self._run_queue(now)
+        self._memory_update(now)
         self._input_strike(now)
         self._screen_bow(now)
         if self.sound.old:
@@ -427,6 +432,50 @@ class Resonance(Instrument):
                 if self.energy[obj] < 0.005:
                     self.energy[obj] = 0.0
                     self.nodes[obj] = None
+
+    # Musical memory (0.12.60a1, Stage E3) ---------------------------------------------
+
+    def memory_notes(self) -> list:
+        """What the scrapbook writes down: the distinct objects struck in the last 40 s, up to 8,
+        [(object, velocity, place)]. Read only."""
+        now, seen, out = self.clock(), set(), []
+        for t, obj, velocity, place in reversed(self._memory_log):
+            if now - t > 40.0 or obj in seen:
+                continue
+            seen.add(obj)
+            out.append((obj, round(velocity, 2), round(place, 2)))
+            if len(out) >= 8:
+                break
+        return out
+
+    def memory_playable(self) -> str:
+        return ""
+
+    @property
+    def memory_active(self) -> bool:
+        return bool(self._memory_pending) or self.clock() < self._memory_until
+
+    def memory_echo(self, notes, slow: float, strength: float) -> int:
+        """Play a changed memory: up to three soft strikes, seconds apart (an object may be a different
+        material from the remembered one, since the rows are registers)."""
+        at, n = self.clock(), 0
+        for obj, velocity, place in notes[:3]:
+            soft = min(0.5, (0.12 + 0.3 * float(velocity)) * (0.5 + max(0.0, min(1.0, strength))))
+            self._memory_pending.append([at, int(obj), soft, float(place)])
+            at += random.uniform(2.0, 5.0) / slow
+            n += 1
+        if n:
+            self._memory_until = max(self._memory_until, at + 1.0)
+        return n
+
+    def memory_stop(self, seconds: float = 0.0) -> None:
+        self._memory_pending.clear()
+        self._memory_until = 0.0
+
+    def _memory_update(self, now: float) -> None:
+        while self._memory_pending and self._memory_pending[0][0] <= now:
+            _, obj, velocity, place = self._memory_pending.pop(0)
+            self.strike(obj, place, velocity, replay=True, memory=True)
 
     # Rhythm mode (RS-D) ---------------------------------------------------------------
 
@@ -875,7 +924,7 @@ class Resonance(Instrument):
         return "biome_res_modal", args
 
     def strike(self, obj: int, place: float, velocity: float, pad: tuple | None = None,
-               hops: int = 0, replay: bool = False, record: bool = True) -> bool:
+               hops: int = 0, replay: bool = False, record: bool = True, memory: bool = False) -> bool:
         """Strike an object (velocity 0-1). `hops` > 0: a sympathetic strike passed on from
         a neighbour (RS-B). Returns False if it made no sound (muted, or too many a
         second)."""
@@ -904,6 +953,8 @@ class Resonance(Instrument):
         if pad is not None:
             self.flashes[pad] = now
         self._sounded[obj] = now
+        if hops == 0 and not memory:                           # 0.12.60a1 (E3): the scrapbook listens (loop hits too)
+            self._memory_log.append((now, obj, velocity, place))
         if hops == 0 and not replay and record and self.loop.recording:     # RS-D: remembered for the loop
             self.loop.record(obj, velocity, place, QUANTISE_BEATS[int(self.params.value("resonance.loop_quantise"))])
         ring = MATERIAL_RING_S[material] * args["decay"] * (1 - 0.85 * args["damping"])

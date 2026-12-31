@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 0.12.60a1: Musical memory, stage E3: ORBITAL and RESONANCE replay (Roy said go 2026-12-31; waiting for his listening test)
+- The scrapbook now also writes down ORBITAL's recent notes (family, scale step, octave, pan) and RESONANCE's recent strikes (object, velocity, place), from the last 40 s of each moment. Strikes from loops and Rain count; memory replays and sympathetic strikes do not.
+- A replay picks one instrument at random from those that are playing, not muted, have remembered notes and pass their own check (MYCELIUM: field not empty; ORBITAL: has objects), then changes the memory as before (moved by a fifth, octave or third in the current Scale, thinned to 30 to 60%, at most 3 notes, slowed). Only one replay at a time. All the other gates are as in E2 (calm climate, no weather, DSP under 40%, no scene change, Settle ends it).
+- ORBITAL: up to three soft notes in the families' own voices, with longer decay (1.5x, slower), 3 to 7 s apart, kept within the note-voice budget (it leaves 4 voices free for the real notes).
+- RESONANCE: up to three soft strikes (never above half velocity), 2 to 5 s apart, through the instrument's own strike path (so Rhythm-mode kits are used when Rhythm is on). Marked as replay: no Struck or Remembering signal, not recorded into a loop.
+- Log and status line name the instrument and what was changed; when it waits, the reason covers all three instruments.
+- Tests: tests/test_replay_e3.py (11) and the E2 tests adapted. Not tested: how it sounds and DSP on the mini (a 45 to 60 minute soak is step 7 of the test).
+
 ## 0.12.52a1: a replay that is due but cannot play now says why (Roy 2026-12-30: no replay seen in 20 minutes)
 Log line "Memory: a replay is due but waiting: <reason>." when the first or next replay is due and a gate stops it, said when the reason changes and again at most every 2 minutes, plus the same text on the status line. Gates are unchanged. Reasons: MYCELIUM not playing or muted, empty field, a replay still sounding, scene change, DSP at 40% or more (shows the value), weather running, lively climate, or no old enough moment with MYCELIUM notes (shows counts).
 
