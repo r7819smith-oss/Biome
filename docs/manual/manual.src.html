@@ -11,7 +11,7 @@
   <div class="cover-mark">BIOME</div>
   <div class="cover-sub">Player's manual and development log</div>
   <div class="cover-meta">
-    <p>Covers BIOME <b>0.12.0</b> (28 December 2026)</p>
+    <p>Covers BIOME <b>0.12.70</b> (1 January 2027)</p>
     <p>Five instruments, the mixer, sound depth, the visualiser and gig features, all approved</p>
   </div>
   <img class="cover-img" src="images/mycelium-field.png" alt="">
@@ -43,7 +43,7 @@
   <li>Playing live: recording, scenes and the iPad</li>
   <li>What each instrument gained since 0.10.0</li>
   <li>The visualiser</li>
-  <li>Living ecosystems: climate, connections and weather</li>
+  <li>Living ecosystems: climate, connections, weather and memory</li>
   <li>Gig readiness: keeping BIOME playing</li>
   <li>The test voice</li>
   <li>What comes next</li>
@@ -88,6 +88,10 @@ test; a Raspberry Pi 5 with a Pisound was an earlier plan and is kept only as hi
 
 <h2>What is new in this version</h2>
 <ul>
+<li><b>0.12.1 to 0.12.70, weather of its own, stems and musical memory</b> <span class="tag ok">approved</span>:
+autonomous weather (off by default), one recorded file per instrument, Warmth 50% everywhere, and musical memory:
+BIOME keeps a scrapbook of short summaries and now and then brings back a changed echo of an earlier moment on
+MYCELIUM, ORBITAL or RESONANCE, which scenes can also keep. Chapters 18 and 21.</li>
 <li><b>0.11.0 to 0.12.0, living ecosystems</b> <span class="tag ok">approved</span>: four climate dials that lean every
 instrument, a Climate page on the Launchpad, three relationships between instruments (Struck, Shelter, Remembering),
 slow weather (Bloom, Stillness, Frost, Storm) and a Climate reach setting. Chapter 21.</li>
@@ -875,10 +879,18 @@ busy the computer is.</p>
 <h2>Recording what you hear</h2>
 <p>The <b>REC</b> button beside MUTE, on the screen and on the phone and iPad page, records what BIOME sends to
 the speakers as a 24-bit stereo WAV, with the running time on the button. Press again to stop. Files go to
-<code>~/Music/BIOME Recordings</code>, named like <code>BIOME 2026-12-10 21-04-42.wav</code>, apart from your sample
-library. The take includes the master volume and Mute, so it is exactly what is heard. It stops by itself after
+<code>~/Music/BIOME/recordings</code> (since 0.12.30; earlier takes stay in <code>~/Music/BIOME Recordings</code>), named like
+<code>BIOME 2026-12-10 21-04-42.wav</code>, apart from your sample library. The take includes the master volume and Mute, so it is exactly what is heard. It stops by itself after
 2 hours or when the disk is nearly full, and refuses to start below 500 MB free. (The line-in recorder on the
 Samples page is a different thing and is unchanged.)</p>
+<h2>Stems: one file per instrument <span class="tag ok">approved 0.12.20</span></h2>
+<p>The System page switch <b>Record stems</b> (off by default) makes the next take a folder,
+<code>BIOME &lt;date&gt; &lt;time&gt;/</code>, holding <code>Master.wav</code> (as before) plus one 24-bit stereo WAV for each
+instrument that sounded, all started on the same sample so they line up in a DAW. Stems are taken before the mixer
+level, mute and solo, before the shared reverb and delay, and before the safety limiter, so you can rebalance
+afterwards; the master file is what you heard. A small <code>take.txt</code> lists each stem's highest level. A stem that never
+sounded is deleted. Stems start only with 8 GB free and stop below 2 GB. On the <b>Launch Control XL 3 the Record
+button</b> starts and stops a take (red while recording).</p>
 <h2>Scenes</h2>
 <p>Eight scenes, each a whole-rig snapshot: the front instrument, the background instrument (or none), every
 setting of both, their chosen sounds and the background level. Master volume and Mute are never in a scene.
@@ -898,6 +910,8 @@ ORBITAL's objects back with a scene. With it on, a recall <b>blends</b>: the old
 new ones fade in over the Swap fade, on a fourth audio lane. If the audio load is above about 68%, no lane is
 free, or SEDIMENT or the test voice is involved, it falls back to a short quiet dip instead.</p>
 <p><b>Since 0.10.0</b> a scene also remembers the extra instruments and the mixer; see chapter 17.</p>
+<p><b>Since 0.12.70</b> a scene also keeps a copy of the musical-memory scrapbook (chapter 21); it is brought back
+only with the System-page switch <b>Scenes keep the memory</b>, which is off by default.</p>
 <h2>The iPad as a second player</h2>
 <p>The phone and iPad page (chapter 10) now also draws and plays ORBITAL: tap to place or select, drag from an
 object to throw it, and use the Attractor, Clear, Freeze, Lock orbit and Duplicate buttons. It also plays
@@ -988,7 +1002,7 @@ that; otherwise it opens as a window.</p>
 <tr><td>Look</td><td>Tide, Characters, or Light</td></tr>
 <tr><td>Busy, Intensity</td><td>How much is drawn, and how strongly</td></tr>
 <tr><td>Squiggles</td><td>On or off for the fine wavy lines</td></tr>
-<tr><td>Brightness</td><td>Normal, Bright or Brighter: lifts the finished picture for a projector. Not part of the Gig preset</td></tr>
+<tr><td>Brightness</td><td>Normal, Bright or Brighter: lifts the finished picture for a projector. Since 0.12.0a5 the Gig preset also sets Bright (and tapping it again puts back what you had)</td></tr>
 <tr><td><b>Gig preset</b></td><td>One tap: Tide, Busy Normal, Intensity Strong, Squiggles On. It remembers what you had; tap again ("Gig preset: On (tap to undo)") to put it back</td></tr>
 </table>
 <h2>Reverb and Delay are visible</h2>
@@ -1006,10 +1020,11 @@ a 35-minute heavy session; on your mini the Tide and Light looks ran clean (no p
 
 <!-- =============================================================== -->
 <section>
-<h1><span class="n">21</span>Living ecosystems: climate, connections and weather <span class="tag ok">approved 0.12.0</span></h1>
-<p>Until 0.11 every instrument was played on its own. Now the whole rig can have a mood. Nothing here makes a sound by
+<h1><span class="n">21</span>Living ecosystems: climate, connections, weather and memory <span class="tag ok">approved 0.12.70</span></h1>
+<p>Until 0.11 every instrument was played on its own. Now the whole rig can have a mood. Nothing in the climate makes a sound by
 itself and nothing changes the settings you made: it only leans them a little, slowly, the way weather leans a
-landscape. Everything starts neutral and off. Tone rule: warm and gentle, never shrill, slow and never erratic.</p>
+landscape. Everything starts neutral and off. Tone rule: warm and gentle, never shrill, slow and never erratic. (Weather
+and memory can, when you switch them on, bring things in by themselves, but only rarely, softly and in calm moments.)</p>
 <h2>Climate: four dials</h2>
 <table class="data">
 <tr><th>Dial</th><th>Down</th><th>Up</th></tr>
@@ -1058,13 +1073,43 @@ computer is busy (DSP 55% or more).</p>
 <p><b>Climate reach</b> (0.5x to 2x, default 2x since 0.12.0a4) says how far the climate and weather lean every instrument.
 Turn it down for subtler, up for easier to hear. It is not stored in scenes. A line under the status shows what the
 climate is doing to the instrument in front, for example "Climate is leaning MYCELIUM: Population +12%, Spread +9%".
-In 0.12.0a4 MYCELIUM's <b>Warmth</b> also began defaulting to full.</p>
+Since 0.12.0a5 MYCELIUM's <b>Warmth</b> starts at 50% everywhere (all factory presets say 50%).</p>
 <h2>The visualiser knows</h2>
 <p>The Tide brightens with Energy and flows quicker with Rate, eased over about twelve seconds (chapter 20).</p>
+<h2>Autonomous weather <span class="tag ok">approved 0.12.1</span></h2>
+<p>The System-page switch <b>Autonomous weather</b> (off by default) lets BIOME start a weather by itself, now and then:
+the first 10 to 20 minutes after you switch it on, then 15 to 30 minutes after each one ends. Only Bloom, Stillness or Frost,
+never Storm, at 70% of the Weather intensity. It never starts during or just after a scene change, while the computer is busy
+(DSP 55% or more), or while you have a weather running of your own. Settle or a scene recall ends it and starts the quiet
+time again. It is the ordinary weather (same swell, hold and recede); the log says "Weather: it begins by itself".</p>
+<h2>Musical memory <span class="tag ok">approved 0.12.70</span></h2>
+<p>BIOME can remember your session and, rarely, bring back a changed echo of an earlier moment. It keeps short
+summaries (not audio), so it costs almost nothing. A fuller guide is <code>docs/MEMORY-player-guide.md</code>.</p>
+<table class="data">
+<tr><th>Setting (System page and iPad Climate tab)</th><th>What it does</th></tr>
+<tr><td><b>Musical memory</b></td><td>Off by default. On: a scrapbook fills, and echoes may come back</td></tr>
+<tr><td><b>Memory strength</b></td><td>How loud echoes are and how often (about 7 to 13 minutes apart at 0, 5 to 10 at 50%, 3.5 to 7 at full)</td></tr>
+<tr><td><b>Scenes keep the memory</b></td><td>Off by default. On: recalling a scene brings back the scrapbook it saved, in place of the current one</td></tr>
+<tr><td><b>TEST ONLY: fast memory</b></td><td>For trying it out: a moment every 6 to 10 seconds, a replay every 1 to 2 minutes, memories 45 seconds old allowed. Leave it off to play. Not saved</td></tr>
+</table>
+<p><b>What is kept.</b> Every 20 to 30 seconds, while something plays: the four climate dials, Tempo, Key, Scale, which instruments
+are playing, and the recent notes of MYCELIUM (its strongest organisms), ORBITAL (its last notes) and RESONANCE (its last
+strikes). Up to 200 moments, older ones thinning out, gone when BIOME restarts. The status line says
+"Memory: remembering 37 moments."</p>
+<p><b>How one comes back.</b> Only in a calm moment: the climate not lively, no weather, no scene change, DSP under 40%,
+nothing already echoing. One at a time, on one instrument that is playing and not muted (MYCELIUM needs organisms in its
+field, ORBITAL needs objects). It picks a moment at least 5 minutes old (10 to 40 minutes favoured) and changes it so it is
+not a repeat: moved by a fifth, an octave or a third within your current Key and Scale, thinned to 30 to 60% of the notes
+(at most three), and slowed to half to two thirds. MYCELIUM plays quiet Bloom voices, ORBITAL soft long notes in the objects'
+own voices, RESONANCE soft strikes (with the kit's sounds in Rhythm mode). No new synths; an echo does not change your
+field, objects or loops, and is not recorded. The log and status line say exactly what was done ("playing back a moment from 14
+min ago on ORBITAL: moved up a fifth, kept 2 of 5 notes, slowed to 60% speed"), and if a replay is due but cannot play, why
+("due but waiting: the computer is busy (DSP 47%)"). Settle, a scene recall, switching memory Off or switching instrument ends
+an echo.</p>
+<p><b>Remember:</b> the Test voice is not part of the MYCELIUM field; plant organisms for MYCELIUM to remember.</p>
 <h2>What is still to come</h2>
-<p><span class="tag plan">planned</span> Autonomous weather (off by default, rare, never during a scene change, Settle ends
-it) and musical memory (remembering the session and bringing material back transposed, thinned or slower). Plans are in
-the project files and wait for your test and OK.</p>
+<p><span class="tag plan">planned</span> Living Ecosystems Stage F (performance) and SEDIMENT and PRISM taking part in
+musical memory. Each waits for your test and OK.</p>
 </section>
 
 <!-- =============================================================== -->
@@ -1106,8 +1151,7 @@ sound-depth stages, the Launch Control sparse layout, gig readiness and the visu
 stopping for your test.</p>
 <table class="data">
 <tr><th>Order</th><th>Step</th><th>What it brings</th></tr>
-<tr><td>Open</td><td>Visualiser ideas</td><td>Whether the Gig preset should also set Brightness to Bright (you said you are fine either way)</td></tr>
-<tr><td>Next</td><td>Autonomous weather, then musical memory</td><td>Rare weather of its own (off by default), then the session remembered and brought back transposed, thinned or slower; each waits for your OK</td></tr>
+<tr><td>Next</td><td>Your choice</td><td>Living Ecosystems Stage F (performance), SEDIMENT and PRISM taking part in musical memory, more stem options (an effects-return stem, a line-in stem); each waits for your OK</td></tr>
 <tr><td>Later</td><td>Shared features</td><td>TERRAIN, ENTANGLE and WEATHER become features every instrument can use; GHOST and RELAY wait</td></tr>
 <tr><td>Much later</td><td>FRAMED visuals, refinement</td><td>The visualiser as a recorded or filmed output, long improvisation sessions</td></tr>
 </table>
@@ -1217,6 +1261,8 @@ playing by itself. <b>Go back</b> returns to the previous version at any time.</
 <tr><td>Gig watch</td><td>Gig watch, optional start at login, stuck-stop fix, Rain follows Tempo</td><td>0.10.13 to 0.10.35</td><td>19 to 20 Dec</td></tr>
 <tr><td>9 Visualiser</td><td>Experiment, characters, the Living tide, Light look, Reverb and Delay on every instrument, Gig preset, projector Brightness</td><td>0.10.30 to 0.10.89</td><td>20 to 25 Dec</td></tr>
 <tr><td>10 Living ecosystems</td><td>Climate dials and Launchpad Climate page, Struck, Shelter, Remembering and replay, Weather, Climate reach</td><td>0.11.0 to 0.12.0</td><td>25 to 28 Dec</td></tr>
+<tr><td>11 Weather of its own, stems</td><td>Autonomous weather, stem recording (and the Launch Control Record button), Warmth 50%, Gig preset Bright, recordings folder</td><td>0.12.0a5 to 0.12.30</td><td>28 to 29 Dec</td></tr>
+<tr><td>12 Musical memory</td><td>E1 silent scrapbook, E2 MYCELIUM replay (with a test-only fast switch and reasons when a replay waits), E3 ORBITAL and RESONANCE replay, E4 scenes keep the scrapbook</td><td>0.12.40 to 0.12.70</td><td>29 Dec to 1 Jan</td></tr>
 </table>
 
 <h2>Every version</h2>

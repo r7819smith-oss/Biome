@@ -65,9 +65,11 @@ def version_log() -> str:
         m2 = re.match(r"(\d[^\s:]*): (.*)$", head.strip())             # newer headings: "version: title (notes)"
         if m2:
             version, title = m2.group(1), re.sub(r"\s*\((not tested|includes|on main)[^)]*\)\s*$", "", m2.group(2))
+        title = re.sub(r"\s*\([^()]*\b(Roy|waiting|tested)\b[^()]*\)\s*$", "", title)     # a trailing note about who asked or what is pending
         title = re.sub(r",? ?\d{4}-\d{2}-\d{2}$", "", title)
         date = re.search(r"(\d{4})-(\d{2})-(\d{2})", head)
-        when = f" · {int(date.group(3))} Dec" if date else ""
+        months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+        when = f" · {int(date.group(3))} {months[int(date.group(2)) - 1]}" if date else ""
         bullets = re.findall(r"^- (.*?)(?=^- |\Z)", body, flags=re.M | re.S)
         text = bullets[0] if bullets else body
         if len(first_sentence(text)) < 40 and len(bullets) > 1:
