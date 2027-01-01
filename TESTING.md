@@ -6,6 +6,16 @@ Roy's test of 0.12.51a1 showed no replay in the log. This build names the reason
 2. After about a minute the log says either "Memory: playing back a moment from ..." or "Memory: a replay is due but waiting: <reason>." (once, repeated at most every 2 minutes). The same text is on the status line (System page, iPad Climate tab). [ ]
 3. Reasons you may see: MYCELIUM not playing, muted, the field is empty, DSP over 40%, a weather running, a scene change, the climate is lively, or "no moment old enough with MYCELIUM notes yet (N kept, N old enough, N with notes)". Send me the line you see. [ ]
 
+## 0.12.60a1: Musical memory E3, ORBITAL and RESONANCE replay (WAITING FOR ROY'S LISTENING TEST)
+Branch claude/memory-replay-e3-0001, off main 0.12.52a1. Deploy: one command per line, `stop --force` between deploy and restart; release name ends 0.12.60a1. Use "TEST ONLY: fast memory" for a short test, Off for the real feel (5 to 10 minutes apart). [ ]
+1. Musical memory On (and fast On for a quick test). Play ORBITAL (several objects, with notes sounding) as front or background, or RESONANCE (strike or loop some objects). The status line counts moments as before. [ ]
+2. A replay may now come back on MYCELIUM, ORBITAL or RESONANCE: the log and status line name the instrument ("playing back a moment from N min ago on ORBITAL: moved up a fifth, kept 2 of 5 notes, slowed to 60% speed."). Only one replay at a time, one instrument; it picks among those playing with remembered notes. [ ]
+3. ORBITAL: one to three soft, long notes in the objects' own voices, 3 to 7 seconds apart, never loud. [ ]
+4. RESONANCE: one to three soft strikes of objects in your current Key and Scale, 2 to 5 seconds apart. In Rhythm mode they use the kit's sounds, so tell me if that sounds wrong (I can make it use the sculpture's tones). Memory strikes do not trigger Struck or Remembering, and are not recorded into a loop. [ ]
+5. If it does not play, the log says why ("due but waiting: ..." including each instrument's own reason). [ ]
+6. Settle, a scene recall, switching Off, or switching instrument stop any waiting memory notes (a note already ringing finishes). [ ]
+7. Soak (this is E3's soak test): leave Musical memory On (fast Off) with all three instruments playing for 45 to 60 minutes. Then `macmini.sh diagnostics`: tell me worst DSP, internal errors and any crackle. [ ]
+
 ## 0.12.51a1: E2 plus a TEST ONLY fast switch (WAITING FOR ROY'S LISTENING TEST)
 Same as 0.12.50a1 (below) with one extra setting, **TEST ONLY: fast memory** (System page and iPad Climate tab, Off by default, never in scenes or presets, back to Off after a restart). Branch claude/memory-replay-e2-fast-0001. Deploy: one command per line, `stop --force` between deploy and restart; the release name ends 0.12.51a1. [ ]
 1. Turn Musical memory On, then TEST ONLY: fast memory On, with a gentle MYCELIUM field playing. Moments are kept every 6 to 10 seconds. [ ]

@@ -50,8 +50,15 @@ def cell_of(degree: int, prefer_x: int = 3) -> tuple[int, int]:
     return x, 7 - (degree - x) // ROW_DEGREES
 
 
+INSTRUMENTS = ("mycelium", "orbital", "resonance")
+NAMES = {"mycelium": "MYCELIUM", "orbital": "ORBITAL", "resonance": "RESONANCE"}
+ORBITAL_FAMILY_START = (7, 5, 9, 5)       # as instruments/orbital.py FAMILY_START (a note's lowest scale step)
+RESONANCE_OBJECTS = 16                    # objects 0-15, degree = column + 4 * (3 - row)
+
+
 @dataclass
 class Plan:
+    instrument: str
     age_s: float                   # how old the memory was
     source: int                    # notes it held
     shift_words: str
@@ -76,6 +83,33 @@ def pick_moment(moments, now: float, rng: random.Random, instrument: str = "myce
     return rng.choices(best, weights)[0] if best else None
 
 
+def _fold(d: int, step: int, top: int) -> int:
+    """Move degree d by step; off the top or bottom, go the other way (an octave-ish fold), else clamp."""
+    out = d + step
+    if not 0 <= out <= top:
+        other = d - step
+        out = other if 0 <= other <= top else max(0, min(top, out))
+    return out
+
+
+def move_note(instrument: str, note: tuple, step: int, n: int) -> tuple:
+    """One remembered note, moved `step` scale steps. Notes: MYCELIUM (x, y, energy), ORBITAL (family, degree,
+    octave, pan, energy), RESONANCE (object, velocity, place)."""
+    if instrument == "mycelium":
+        x, y, energy = note
+        cx, cy = cell_of(_fold(degree_of(int(x), int(y)), step, TOP_DEGREE), int(x))
+        return (cx, cy, float(energy))
+    if instrument == "orbital":
+        family, degree, octave, pan, energy = note
+        d = int(degree) + step
+        if ORBITAL_FAMILY_START[int(family) % 4] + d < 0:
+            d += n                                      # below the bottom: up an octave's worth of steps
+        return (int(family), d, int(octave), float(pan), float(energy))
+    obj, vel, place = note                              # resonance
+    d = _fold((int(obj) % 4) + 4 * (3 - int(obj) // 4), step, RESONANCE_OBJECTS - 1)
+    return ((3 - d // 4) * 4 + d % 4, float(vel), float(place))
+
+
 def make_plan(moment, now: float, steps, rng: random.Random, instrument: str = "mycelium") -> Plan | None:
     notes = [tuple(n) for n in moment.notes.get(instrument, ())]
     if not notes:
@@ -85,18 +119,12 @@ def make_plan(moment, now: float, steps, rng: random.Random, instrument: str = "
     words, step = choice[0], choice[1]
     keep = max(1, min(MAX_NOTES, round(len(notes) * rng.uniform(*KEEP))))
     kept = rng.sample(notes, keep)
-    moved = []
-    for x, y, energy in kept:
-        d = degree_of(int(x), int(y)) + step
-        if not 0 <= d <= TOP_DEGREE:                # off the top or bottom: fold an octave the other way
-            d = d - step * 2 if 0 <= d - step * 2 <= TOP_DEGREE else max(0, min(TOP_DEGREE, d))
-        cx, cy = cell_of(d, int(x))
-        moved.append((cx, cy, float(energy)))
+    moved = [move_note(instrument, note, step, n) for note in kept]
     slow = rng.uniform(*SLOW)
     age = now - moment.t
-    text = (f"playing back a moment from {age / 60:.0f} min ago: moved {words}, kept {keep} of {len(notes)} "
-            f"note{'s' if len(notes) != 1 else ''}, slowed to {slow * 100:.0f}% speed.")
-    return Plan(age, len(notes), words, slow, moved, text)
+    text = (f"playing back a moment from {age / 60:.0f} min ago on {NAMES.get(instrument, instrument)}: moved {words}, "
+            f"kept {keep} of {len(notes)} note{'s' if len(notes) != 1 else ''}, slowed to {slow * 100:.0f}% speed.")
+    return Plan(instrument, age, len(notes), words, slow, moved, text)
 
 
 class Replayer:
@@ -125,7 +153,7 @@ class Replayer:
         self.playing_until = 0.0
         self._wait(now, strength)
 
-    def step(self, now: float, on: bool, strength: float, ready: bool, moments, steps, fast: bool = False) -> Plan | None:
+    def step(self, now: float, on: bool, strength: float, ready, moments, steps, fast: bool = False) -> Plan | None:
         """`fast` is the TEST ONLY switch: first replay in under a minute, then 1 to 2 minutes apart, memories 45 s old
         allowed. Every other rule is unchanged."""
         if not on:
@@ -139,18 +167,25 @@ class Replayer:
             self._wait(now, strength, FAST_GAP_S if fast else GAP_S, fast)
         if now < self.due or now < self.playing_until:
             return None
-        if not ready:
+        targets = ["mycelium"] if ready is True else [] if ready is False else list(ready)   # instruments ready now
+        if not targets:
             self.due = now + 20.0
             return None
-        moment = pick_moment(moments, now, self.rng, min_age=FAST_MIN_AGE_S if fast else MIN_AGE_S)
+        self.rng.shuffle(targets)
+        min_age = FAST_MIN_AGE_S if fast else MIN_AGE_S
+        moment, instrument = None, None
+        for instrument in targets:
+            moment = pick_moment(moments, now, self.rng, instrument, min_age)
+            if moment is not None:
+                break
         if moment is None:
             self.due = now + 30.0           # nothing old enough to remember yet
-            old = [m for m in moments if now - m.t >= (FAST_MIN_AGE_S if fast else MIN_AGE_S)]
-            self.block = (f"no moment old enough with MYCELIUM notes yet ({len(moments)} kept, {len(old)} old enough, "
-                          f"{sum(1 for m in moments if m.notes.get('mycelium'))} with MYCELIUM notes; notes are only kept "
-                          f"for grown organisms with energy 20%+ in the MYCELIUM field)")
+            old = [m for m in moments if now - m.t >= min_age]
+            named = "/".join(NAMES[i] for i in targets)
+            self.block = (f"no moment old enough with {named} notes yet ({len(moments)} kept, {len(old)} old enough, "
+                          f"{sum(1 for m in moments if any(m.notes.get(i) for i in targets))} with notes for it)")
             return None
-        plan = make_plan(moment, now, steps, self.rng)
+        plan = make_plan(moment, now, steps, self.rng, instrument)
         if plan is None:
             self.due = now + 30.0
             return None

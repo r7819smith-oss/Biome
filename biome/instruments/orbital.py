@@ -269,6 +269,9 @@ class Orbital(Instrument):
         self._tokens = 8.0                            # the notes-per-second budget
         self._token_at: float | None = None
         self._ringing: list = []                      # end times of notes still sounding
+        self._memory_log: collections.deque = collections.deque(maxlen=24)   # 0.12.60a1 (E3): (time, family, degree, octave, pan) of notes sounded
+        self._memory_pending: list = []               # memory echoes waiting to sound: [at, family, degree, octave, pan, amp, decay]
+        self._memory_until = 0.0
         self.flashes: dict = {}                       # pad -> time it flashed
         self.shift = False
         self.notes_played = 0
@@ -397,6 +400,7 @@ class Orbital(Instrument):
         self._shift_down = None
 
     def release_all(self) -> None:
+        self._memory_pending.clear()
         self._chains.clear()
         for slot in list(self.bodies):
             self._remove(slot)
@@ -421,6 +425,62 @@ class Orbital(Instrument):
     def sounding(self) -> int:
         return len(self.bodies)
 
+    # Musical memory (0.12.60a1, Stage E3) ---------------------------------------------
+
+    def memory_notes(self) -> list:
+        """What the scrapbook writes down: the distinct notes sounded in the last 40 s, up to 8,
+        [(family, degree, octave, pan, energy)]. Read only."""
+        now, seen, out = self.clock(), set(), []
+        for t, family, degree, octave, pan in reversed(self._memory_log):
+            if now - t > 40.0 or (family, degree, octave) in seen:
+                continue
+            seen.add((family, degree, octave))
+            out.append((family, degree, octave, round(pan, 2), 0.5))
+            if len(out) >= 8:
+                break
+        return out
+
+    def memory_playable(self) -> str:
+        return "" if self.bodies else "ORBITAL has no objects"
+
+    @property
+    def memory_active(self) -> bool:
+        return bool(self._memory_pending) or self.clock() < self._memory_until
+
+    def memory_echo(self, notes, slow: float, strength: float) -> int:
+        """Play a changed memory: a few soft, long notes in the families' own voices, seconds apart."""
+        now, at, n = self.clock(), self.clock(), 0
+        k = 0.35 * (0.4 + 1.2 * max(0.0, min(1.0, strength)))
+        for family, degree, octave, pan, _ in notes[:3]:
+            if family in self.muted:
+                continue
+            amp = min(0.12, NOTE_AMP[family] * self.params.value(f"orbital.level_{family + 1}") * k)
+            decay = FAMILY_DECAY[family] * 1.5 / slow
+            self._memory_pending.append([at, family, degree, octave, pan * 0.8, amp, decay])
+            at += random.uniform(3.0, 7.0) / slow
+            n += 1
+        if self._memory_pending:
+            self._memory_until = max(self._memory_until, at + 1.0)
+        return n
+
+    def memory_stop(self, seconds: float = 0.0) -> None:
+        self._memory_pending.clear()
+        self._memory_until = 0.0
+
+    def _memory_update(self, now: float) -> None:
+        while self._memory_pending and self._memory_pending[0][0] <= now:
+            _, family, degree, octave, pan, amp, decay = self._memory_pending.pop(0)
+            self._ringing = [t for t in self._ringing if t > now]
+            e = self.engine
+            if e is None or not hasattr(e, "synth_on") or len(self._ringing) >= MAX_NOTE_VOICES - 4:
+                continue
+            v = self.params.value
+            freq = scale_hz(family, degree, int(v("orbital.key")), int(v("orbital.scale")), octave)
+            self._ringing.append(now + decay)
+            self._memory_until = max(self._memory_until, now + decay)
+            e.synth_on(FAMILY_VOICE[family], {"freq": freq, "amp": amp, "pan": max(-1.0, min(1.0, pan)),
+                                              "bright": 0.3, "decay": decay})
+
     # The physics --------------------------------------------------------------
 
     def update(self, now: float) -> None:
@@ -439,6 +499,7 @@ class Orbital(Instrument):
                 for body in self.bodies.values():
                     body.trail.append((body.x, body.y, now))
         self._notes(now)
+        self._memory_update(now)
         self._send(now)
         for sound in self.sounds:
             if sound.old:
@@ -846,6 +907,7 @@ class Orbital(Instrument):
         else:                                                # closer to the sun: higher (pass, collision, chain)
             span = 1 + 12 * v("orbital.range")             # OR-D: Pitch range (7 at the start)
             degree = round(max(0.0, min(1.0, (5.0 - body.distance()) / 4.4)) * span)
+        self._meta = (degree, octave)                        # for the scrapbook (E3)
         freq = scale_hz(body.family, degree, int(v("orbital.key")), int(v("orbital.scale")), octave)
         speed = min(1.0, body.speed() / 3.0)
         gain = KIND_GAIN[kind] * (v("orbital.collision") if kind == "collision" else 1.0)
@@ -874,6 +936,9 @@ class Orbital(Instrument):
         if args["amp"] <= 0 or body.family in self.muted:
             return
         self.notes_played += 1
+        meta = getattr(self, "_meta", None)
+        if meta is not None:
+            self._memory_log.append((now, body.family, meta[0], meta[1], args["pan"]))
         self.flashes[body.pad] = now
         self._ringing.append(now + args["decay"])
         e = self.engine
