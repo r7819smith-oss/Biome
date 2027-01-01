@@ -6,6 +6,14 @@ Roy's test of 0.12.51a1 showed no replay in the log. This build names the reason
 2. After about a minute the log says either "Memory: playing back a moment from ..." or "Memory: a replay is due but waiting: <reason>." (once, repeated at most every 2 minutes). The same text is on the status line (System page, iPad Climate tab). [ ]
 3. Reasons you may see: MYCELIUM not playing, muted, the field is empty, DSP over 40%, a weather running, a scene change, the climate is lively, or "no moment old enough with MYCELIUM notes yet (N kept, N old enough, N with notes)". Send me the line you see. [ ]
 
+## 0.12.70a1: Musical memory E4, scenes keep the scrapbook (WAITING FOR ROY'S MINI TEST)
+Branch claude/memory-scenes-e4-0001, off main 0.12.60a1. Deploy: one command per line, `stop --force` between deploy and restart; release name ends 0.12.70a1. A new setting "Scenes keep the memory" (System page, iPad Climate tab), Off by default. [ ]
+1. Musical memory On with "TEST ONLY: fast memory" On, play for 3 minutes so the status line counts about 20 moments. Save a scene (it quietly keeps a copy of the scrapbook). [ ]
+2. Restart BIOME (the scrapbook starts at 0), then recall that scene with "Scenes keep the memory" Off: the count stays at 0 and nothing changes. [ ]
+3. Turn "Scenes keep the memory" On and recall it again: the log says "Memory: the scene's scrapbook is back (N moments)" and the status line counts them. With memory On, a replay can come from those old moments (it needs no waiting for 5-minute-old ones). [ ]
+4. Recall a scene saved before this build: the scrapbook is left alone. [ ]
+5. Scenes still recall as before (timing, sound), and the scene file does not grow much (about 20 KB per scene with a full scrapbook). [ ]
+
 ## 0.12.60a1: Musical memory E3, ORBITAL and RESONANCE replay (WAITING FOR ROY'S LISTENING TEST)
 Branch claude/memory-replay-e3-0001, off main 0.12.52a1. Deploy: one command per line, `stop --force` between deploy and restart; release name ends 0.12.60a1. Use "TEST ONLY: fast memory" for a short test, Off for the real feel (5 to 10 minutes apart). [ ]
 1. Musical memory On (and fast On for a quick test). Play ORBITAL (several objects, with notes sounding) as front or background, or RESONANCE (strike or loop some objects). The status line counts moments as before. [ ]

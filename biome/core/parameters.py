@@ -163,7 +163,7 @@ CLIMATE_IDS = ("climate.energy", "climate.density", "climate.stability", "climat
 CONNECT_IDS = ("connect.master", "connect.struck", "connect.shelter", "connect.remember", "connect.replay")
 #: 0.12.0a1 (Stage D): weather.now picks the weather (0 none, 1 Bloom, 2 Stillness, 3 Frost, 4 Storm); Intensity is how strong
 WEATHER_IDS = ("weather.now", "weather.intensity", "climate.reach", "weather.auto",
-               "memory.on", "memory.strength", "memory.fast")   # 0.12.40a1 (Stage E1): musical memory, silent scrapbook. 0.12.0a3: climate.reach, how far the climate leans every instrument (0.5x to 2x)
+               "memory.on", "memory.strength", "memory.fast", "memory.scenes")   # 0.12.40a1 (Stage E1): musical memory, silent scrapbook. 0.12.0a3: climate.reach, how far the climate leans every instrument (0.5x to 2x)
 SHARED_PARAMETER_IDS = ("master.volume", "input.gain", "input.dry", "bed.level", "bed.fade") + MUSIC_IDS + CLIMATE_IDS + CONNECT_IDS \
     + WEATHER_IDS \
     + tuple(FOLLOWED_IDS)
@@ -199,7 +199,8 @@ def global_parameters(initial_master_db: float = -18.0) -> list[Parameter]:
             Parameter("weather.auto", "Autonomous weather", 0, 1, 0, step=1, labels=("Off", "On")),
             Parameter("memory.on", "Musical memory", 0, 1, 0, step=1, labels=("Off", "On")),
             Parameter("memory.strength", "Memory strength", 0.0, 1.0, 0.5),
-            Parameter("memory.fast", "TEST ONLY: fast memory", 0, 1, 0, step=1, labels=("Off", "On"))]
+            Parameter("memory.fast", "TEST ONLY: fast memory", 0, 1, 0, step=1, labels=("Off", "On")),
+            Parameter("memory.scenes", "Scenes keep the memory", 0, 1, 0, step=1, labels=("Off", "On"))]
 
 
 #: Shared effects (2E): framework parameters an instrument gets when it sets

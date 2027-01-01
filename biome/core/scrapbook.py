@@ -16,6 +16,7 @@ import random
 from dataclasses import dataclass, field
 
 MAX_MOMENTS = 200
+SCENE_MOMENTS = 60              # a scene keeps at most this many (spread over the whole past), to keep the file small
 GAP_S = (20.0, 30.0)            # time between two moments
 FAST_GAP_S = (6.0, 10.0)        # TEST ONLY (memory.fast): moments close together
 BUSY_DSP = 55.0                 # no moment is taken while the computer is busy (same rule as Weather)
@@ -39,6 +40,22 @@ def calm_score(dials) -> float:
     return max(0.0, min(1.0, 0.5 - 0.25 * e - 0.15 * d + 0.1 * s - 0.1 * r))
 
 
+def clean_moment(d, now: float) -> Moment | None:
+    """A moment from a scene file, or None if it is not usable (never fatal)."""
+    def num(v, default=0.0):
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else default
+    if not isinstance(d, dict) or not isinstance(d.get("dials"), list) or len(d["dials"]) != 4:
+        return None
+    notes = {}
+    for k, v in (d.get("notes") or {}).items() if isinstance(d.get("notes"), dict) else []:
+        if k in ("mycelium", "orbital", "resonance") and isinstance(v, list):
+            notes[k] = [tuple(num(x) for x in n) for n in v[:8] if isinstance(n, (list, tuple)) and 2 <= len(n) <= 5]
+    return Moment(now - max(0.0, num(d.get("age"))), tuple(max(-1.0, min(1.0, num(x))) for x in d["dials"]),
+                  num(d.get("tempo"), 90.0), int(num(d.get("key"), 9)), int(num(d.get("scale"))),
+                  tuple(str(x) for x in (d.get("players") or []) if isinstance(x, str))[:5],
+                  max(0.0, min(1.0, num(d.get("calm"), 0.5))), notes)
+
+
 class Scrapbook:
     def __init__(self, rng: random.Random | None = None):
         self.rng = rng or random.Random()
@@ -51,6 +68,31 @@ class Scrapbook:
     def clear(self) -> None:
         self.moments.clear()
         self.due = None
+
+    def export(self, now: float, limit: int = SCENE_MOMENTS) -> list:
+        """0.12.70a1 (E4): the scrapbook as plain data for a scene: at most `limit` moments, spread over the whole
+        past (the newest always kept), each with its age instead of the session clock."""
+        items = self.moments
+        if len(items) > limit:
+            stride = (len(items) - 1) / (limit - 1)
+            items = [items[round(i * stride)] for i in range(limit)]
+        return [{"age": round(max(0.0, now - m.t), 1), "dials": [round(v, 3) for v in m.dials], "tempo": m.tempo,
+                 "key": m.key, "scale": m.scale, "players": list(m.players), "calm": round(m.calm, 3),
+                 "notes": {k: [list(n) for n in v] for k, v in m.notes.items()}} for m in items]
+
+    def restore(self, items, now: float) -> int:
+        """Replace the scrapbook with a scene's (each moment as old as it was when the scene was saved, plus
+        the time since: its age is kept relative to now). Returns how many came back."""
+        out = []
+        for d in items if isinstance(items, list) else []:
+            m = clean_moment(d, now)
+            if m is not None:
+                out.append(m)
+        out.sort(key=lambda m: m.t)
+        self.moments = out[-MAX_MOMENTS:]
+        self.due = None
+        self.was_on = False               # the next step starts a fresh 20 to 30 s wait
+        return len(self.moments)
 
     def _thin(self) -> None:
         """Full: drop every other moment of the older half (the newest are all kept)."""

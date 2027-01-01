@@ -202,13 +202,13 @@ class ControlThreadInstrumentTests(unittest.TestCase):
             self.assertTrue(wait_for(lambda: c.snapshot().instrument == "Test voice"))
             c.command("screen_note", True)
             self.assertTrue(wait_for(lambda: c.snapshot().visual.get("screen_note") is True))
-            self.assertEqual([p.id for p in c.snapshot().params][-24:],
+            self.assertEqual([p.id for p in c.snapshot().params][-25:],
                              ["master.volume", "input.gain", "input.dry", "bed.level", "bed.fade",
                               "music.tempo", "music.key", "music.scale",
                               "climate.energy", "climate.density", "climate.stability", "climate.rate",
                               "connect.master", "connect.struck", "connect.shelter", "connect.remember", "connect.replay",
                               "weather.now", "weather.intensity", "climate.reach", "weather.auto",
-                              "memory.on", "memory.strength", "memory.fast"],
+                              "memory.on", "memory.strength", "memory.fast", "memory.scenes"],
                              "shared ones last")
         finally:
             c.stop()

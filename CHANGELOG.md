@@ -1,5 +1,10 @@
 # CHANGELOG
 
+## 0.12.70a1: Musical memory, stage E4: scenes may keep the scrapbook, player guide (Roy said yes 2027-01-01; waiting for his mini test)
+- A scene now saves a copy of the scrapbook (up to 60 moments spread over the whole past, about 20 KB). New setting **Scenes keep the memory** (`memory.scenes`, Off by default; System page and iPad Climate tab; not stored in scenes). On, a scene recall replaces the scrapbook with the scene's (old moments keep their age); a scene with no memory leaves it alone. Damaged entries in a scene file are skipped. Scenes saved before this have none.
+- New docs/MEMORY-player-guide.md describing the whole of musical memory (switches, what is kept, how a memory comes back, scenes, test-only fast switch). The manual PDF is not rebuilt for 0.12.70 yet.
+- Tests: tests/test_memory_scenes.py (7 new).
+
 ## 0.12.60a1: Musical memory, stage E3: ORBITAL and RESONANCE replay (Roy said go 2026-12-31; waiting for his listening test)
 - The scrapbook now also writes down ORBITAL's recent notes (family, scale step, octave, pan) and RESONANCE's recent strikes (object, velocity, place), from the last 40 s of each moment. Strikes from loops and Rain count; memory replays and sympathetic strikes do not.
 - A replay picks one instrument at random from those that are playing, not muted, have remembered notes and pass their own check (MYCELIUM: field not empty; ORBITAL: has objects), then changes the memory as before (moved by a fifth, octave or third in the current Scale, thinned to 30 to 60%, at most 3 notes, slowed). Only one replay at a time. All the other gates are as in E2 (calm climate, no weather, DSP under 40%, no scene change, Settle ends it).
