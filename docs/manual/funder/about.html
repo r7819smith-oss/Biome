@@ -1,0 +1,58 @@
+<section class="about">
+<h1>About BIOME and how it was made</h1>
+
+<p class="lead">BIOME is a standalone instrument for ambient music, electroacoustic composition and improvisation.
+It is played on pad and knob controllers, with a screen that shows each sound world as a living picture. Its
+guiding idea is that it should feel like an instrument you explore, not software you operate.</p>
+
+<h2>Five sound environments</h2>
+<table class="data">
+<tr><th>Instrument</th><th>The idea</th></tr>
+<tr><td><b>MYCELIUM</b></td><td>A living ecosystem of sounding organisms that the player plants, feeds and prunes</td></tr>
+<tr><td><b>SEDIMENT</b></td><td>A two-minute memory of what is played in, which the player digs through, loops and erodes</td></tr>
+<tr><td><b>ORBITAL</b></td><td>Objects in orbit around a sun; their paths and near misses make the music</td></tr>
+<tr><td><b>RESONANCE</b></td><td>A virtual sculpture of resonating objects that are struck, bowed and coupled</td></tr>
+<tr><td><b>PRISM</b></td><td>A lens that splits sound into bands and transforms each one</td></tr>
+</table>
+<p>Up to five can play at once through a mixer. They share one set of controllers, one sample library, one safety
+stage on the output and a set of slow "climate" and "weather" controls that lean the whole rig gently in one
+direction, the way weather leans a landscape.</p>
+
+<h2>How BIOME was developed, and the part Claude played</h2>
+<p>BIOME was designed and directed by its maker, an experienced musician rather than a professional software
+developer. The software itself was written with <b>Claude</b>, Anthropic's AI model, working as a coding assistant
+(through Claude Code). This is how the project's own documents describe the arrangement:</p>
+<ul>
+<li><b>The designer decided what BIOME is.</b> The five instruments, their musical ideas, the controls and the
+tone (warm, gentle, slow-moving sound rather than shrill or erratic sound) came from the designer's briefs and
+from a steady stream of requests and corrections while playing.</li>
+<li><b>Claude wrote the implementation.</b> The program (about 28,000 lines of Python plus the SuperCollider
+sound definitions), the automatic test suite (more than 1,300 tests by version 0.10.50) and the documentation,
+including this guide, were written by Claude in working sessions, in small steps.</li>
+<li><b>Work went one milestone at a time.</b> A written set of project rules told Claude to work only on the
+milestone that had been authorised and to stop at its end; to ask before changing the architecture, the musical
+identity or the hardware; not to invent MIDI messages or hardware features, but to cite the manual for them;
+and to keep audio safe (every sound passes a final safety stage, with conservative levels, smoothed settings and
+bounded voices).</li>
+<li><b>Listening and testing were done by a person.</b> Claude cannot hear. Automatic tests check that the
+software behaves (including against a real SuperCollider server), but whether something <i>sounds</i> right, feels right
+to play, or behaves on the real controllers was judged by the designer on the performance computer. The project's rules forbid
+reporting audio, MIDI or touch behaviour as tested unless the designer has confirmed it, and a version counts as
+approved only after that.</li>
+<li><b>Pace.</b> The recorded history runs from the first technical tests on 1 December 2026 to the version
+described here on 1 January 2027, about a month, in more than 250 numbered versions (most of them small working builds).</li>
+</ul>
+
+<div class="key"><p><b>In short:</b> the musical ideas, the decisions and the listening are human; the code, tests
+and documentation were produced by an AI assistant under a human's direction and approval. BIOME is an experiment in
+that way of working as well as an instrument.</p></div>
+
+<h2>Where BIOME is now</h2>
+<ul>
+<li>All five instruments, the mixer, recording, scenes and the visualiser have been played and approved on the
+performance computer (a Mac with a USB audio interface, a Launchpad and a Launch Control XL 3).</li>
+<li>It has been run for long unattended sessions with no audio peaks over 100%; an optional watch mode restarts it
+automatically if it ever stops.</li>
+<li>It has not yet been used in a public performance, and a touch screen has not yet been tried.</li>
+</ul>
+</section>

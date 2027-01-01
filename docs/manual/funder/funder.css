@@ -1,0 +1,8 @@
+.cover-sub { max-width: 150mm; }
+section.about h2 { margin-top: 12pt; }
+section.about .cols { display: flex; gap: 12pt; }
+section.about .cols > div { flex: 1; }
+.key { background: var(--soft); border-left: 3px solid var(--accent); padding: 5pt 9pt; margin: 8pt 0; }
+section.about { font-size: 9.2pt; line-height: 1.38; }
+section.about h1 { font-size: 18pt; }
+li.about-item { list-style: none; margin-left: -18pt; }
