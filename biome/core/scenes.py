@@ -63,6 +63,7 @@ class Scene:
     mix: dict = field(default_factory=dict)
     climate: dict = field(default_factory=dict)  # 0.11.1a1: the four climate dials ({"energy": 0.3, ...}); an old scene has none (neutral)
     connect: dict | None = None                 # 0.11.3a1: the relationships' Strengths ({"struck": 0.5}) and master; None in a scene saved before them (0.11.3a2: left as they are)
+    memory: list = field(default_factory=list)  # 0.12.70a1 (E4): the musical-memory scrapbook at save time (up to 60 moments); brought back only with "Scenes keep the memory"
     music: dict = field(default_factory=dict)   # 0.10.6a4: the global Tempo, Key and Scale ({"tempo": 90, ...}); empty in old scenes
 
     def to_json(self) -> dict:
@@ -72,7 +73,7 @@ class Scene:
                 "bed_level": self.bed_level, "saved": self.saved,
                 "keep_alive": self.keep_alive, "front_state": self.front_state,
                 "bed_state": self.bed_state, "extras": self.extras, "mix": self.mix, "music": self.music,
-                "climate": self.climate, "connect": self.connect}
+                "climate": self.climate, "connect": self.connect, "memory": self.memory}
 
     @staticmethod
     def from_json(data) -> "Scene | None":
@@ -103,11 +104,21 @@ class Scene:
                      front_state=data["front_state"] if isinstance(data.get("front_state"), dict) else {},
                      bed_state=data["bed_state"] if isinstance(data.get("bed_state"), dict) else {},
                      extras=_clean_extras(data.get("extras")), mix=_clean_mix(data.get("mix")),
-                     music=numbers(data.get("music")),
+                     music=numbers(data.get("music")), memory=_clean_memory(data.get("memory")),
                      climate={k: max(-1.0, min(1.0, v)) for k, v in numbers(data.get("climate")).items()
                               if k in ("energy", "density", "stability", "rate", "weather")},
                      connect=({k: max(-1.0, min(1.0, v)) for k, v in numbers(data.get("connect")).items()
                                if k in ("master", "struck", "shelter", "remember", "replay")} if isinstance(data.get("connect"), dict) else None))
+
+
+def _clean_memory(raw) -> list:
+    """The saved scrapbook: only well-formed moments, at most 60 (checked again when it is brought back)."""
+    from .scrapbook import SCENE_MOMENTS, clean_moment
+    out = []
+    for d in raw[:SCENE_MOMENTS] if isinstance(raw, list) else []:
+        if clean_moment(d, 0.0) is not None:
+            out.append(d)
+    return out
 
 
 def _clean_extras(raw) -> list:
@@ -273,6 +284,8 @@ def capture(session, name: str) -> Scene:
         scene.climate["weather"] = float(session.params["weather.intensity"].value)
     scene.connect = {k: float(session.params[f"connect.{k}"].value) for k in ("master", "struck", "shelter", "remember", "replay")
                      if f"connect.{k}" in session.params}
+    if getattr(session, "scrapbook", None) is not None and session.scrapbook.moments:     # 0.12.70a1 (E4)
+        scene.memory = session.scrapbook.export(session.clock())
     for inst in session.players():
         m = session.mix_of(type(inst).id)
         scene.mix[type(inst).id] = {"db": float(m["db"]), "mute": bool(m["mute"]), "solo": bool(m["solo"])}
@@ -473,6 +486,9 @@ class ScenePlayer:
                     s.params[f"connect.{kind}"].set(float(scene.connect.get(kind, 0.0)))
             if "connect.master" in s.params:
                 s.params["connect.master"].set(float(scene.connect.get("master", 1.0)))
+        if scene.memory and "memory.scenes" in s.params and int(s.params["memory.scenes"].value):
+            n = s.scrapbook.restore(scene.memory, s.clock())     # 0.12.70a1 (E4): the scene's own memory replaces the scrapbook
+            s.log(f"Memory: the scene's scrapbook is back ({n} moments).")
         s.climate.glide_s = max(GLIDE_S_MIN, self.fade)          # the dials follow over the Swap fade
         s._scene_roles = True
         kept_ids = {type(o).id for o, _ in self.kept_extras}
