@@ -62,6 +62,9 @@ def version_log() -> str:
         head, _, body = block.partition("\n")
         m = re.match(r"(\S+) \((.*)\)\s*$", head.strip())
         version, title = (m.group(1), m.group(2)) if m else (head.strip(), "")
+        m2 = re.match(r"(\d[^\s:]*): (.*)$", head.strip())             # newer headings: "version: title (notes)"
+        if m2:
+            version, title = m2.group(1), re.sub(r"\s*\((not tested|includes|on main)[^)]*\)\s*$", "", m2.group(2))
         title = re.sub(r",? ?\d{4}-\d{2}-\d{2}$", "", title)
         date = re.search(r"(\d{4})-(\d{2})-(\d{2})", head)
         when = f" · {int(date.group(3))} Dec" if date else ""
