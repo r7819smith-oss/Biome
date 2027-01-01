@@ -2,7 +2,7 @@
 
 ## Current milestone
 
-**0.12.70a1 Musical memory E4: scenes keep the scrapbook, player guide (Roy: "yes" 2027-01-01; WAITING FOR ROY'S MINI TEST, TESTING.md "0.12.70a1").** Branch claude/memory-scenes-e4-0001, off main 0.12.60a1 (E3, PR 54); not merged, not deployed. This finishes the musical memory plan (E1 to E4). Manual PDF rebuild still outstanding.
+**0.12.70a1 Musical memory E4: scenes keep the scrapbook, player guide (Roy: "yes" 2027-01-01; TESTED BY ROY 2027-01-01: scrapbook came back with 60 moments; merged to main).** Branch claude/memory-scenes-e4-0001, off main 0.12.60a1 (E3, PR 54). This finishes the musical memory plan (E1 to E4). Manual PDF rebuild still outstanding.
 
 **0.12.60a1 Musical memory E3: ORBITAL and RESONANCE replay (Roy: "gp" read as go, 2026-12-31; TESTED BY ROY 2027-01-01: "sounded great"; merged to main).** Branch claude/memory-replay-e3-0001, off main 0.12.52a1. E4 (scenes may keep the scrapbook, manual) waits for his OK after this test.
 
