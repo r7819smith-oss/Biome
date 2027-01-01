@@ -104,6 +104,13 @@ class AudioEngine:
         # 0.10.1a3: PRISM's band buses, 32 channels a copy: eight stereo bands to its band synths,
         # then eight stereo results back
         self.prism_bus_base = self.lane_buses[-1] + 2
+        # 0.12.20a1 (stem recording): one stereo stem bus per instrument, after PRISM's buses, then a
+        # spare one that nothing reads (where a lane's copy goes while stems are not recorded)
+        self.stem_bus_base = self.prism_bus_base + 32 * self.PRISM_SLOTS
+        self.stem_trash_bus = self.stem_bus_base + 2 * len(self.STEM_IDS)
+        self.lane_stems: list = [None] * self.LANES      # the instrument id playing on each lane
+        self.stems_active = False
+        self.stem_peaks: dict[int, float] = {}           # stem number -> highest level seen this take
         self._prism_free_at = [0.0] * self.PRISM_SLOTS
         self._prism_taken = [False] * self.PRISM_SLOTS
         self._prism_nodes: set = set()
@@ -126,6 +133,7 @@ class AudioEngine:
         self.client.add_handler("/n_end", self._on_node_end)
         self.client.add_handler("/biome/sed", self._on_memory)
         self.client.add_handler("/biome/prism", self._on_prism)
+        self.client.add_handler("/biome/stem", self._on_stem)
         if self.client.request("/notify", (1,), "/done", 2.0,
                                match=lambda p: p and p[0] == "/notify") is None:
             raise RuntimeError("The audio server did not accept BIOME as a client.")
@@ -148,7 +156,8 @@ class AudioEngine:
         for i, bus in enumerate(self.lane_buses):   # BG-A: at the head, before the effects
             self.lane_nodes[i] = next(self._node_ids)
             self.client.send("/s_new", "biome_lane", self.lane_nodes[i], 0, OUTPUT_GROUP,
-                             "in_bus", bus, "out", self.mix_bus, "amp", self.lane_amps[i])
+                             "in_bus", bus, "out", self.mix_bus, "amp", self.lane_amps[i],
+                             "stem_out", self._stem_out_for(i))
         self.master_node = next(self._node_ids)
         audio = self.config["audio"]
         self.client.send("/s_new", "biome_master", self.master_node, 1, OUTPUT_GROUP,
@@ -692,6 +701,67 @@ class AudioEngine:
             self.client.send_bundle(self.latency, [("/n_set", node, "amp", 0.0)])
             self.client.send_bundle(self.latency + fade_s, [("/n_free", node)])
 
+    # Stems (0.12.20a1) --------------------------------------------------------------
+    # Each lane synth also writes its signal, before the level, mute and solo, to the stem bus of
+    # the instrument playing on it, so one instrument's stem stays whole when a scene moves it to
+    # another lane or two copies of it overlap during a blend. A stem recorder reads that bus.
+
+    STEM_IDS = ("mycelium", "sediment", "orbital", "resonance", "prism")
+    STEM_FRAMES = 131072            # DiskOut buffer for a stem: a power of two, about 2.7 s of cushion
+    STEM_BUFFERS = (900, 901, 902, 903, 904)   # above the sample bank's 100-899, below the default 1024
+
+    def stem_bus(self, stem_id: str) -> int:
+        return self.stem_bus_base + 2 * self.STEM_IDS.index(stem_id)
+
+    def _stem_out_for(self, lane: int) -> int:
+        stem_id = self.lane_stems[lane]
+        if self.stems_active and stem_id in self.STEM_IDS:
+            return self.stem_bus(stem_id)
+        return self.stem_trash_bus
+
+    def _send_lane_stem(self, lane: int) -> None:
+        if self.client and self.lane_nodes[lane] is not None:
+            self.client.send("/n_set", self.lane_nodes[lane], "stem_out", self._stem_out_for(lane))
+
+    def set_lane_stem(self, lane: int, stem_id: str | None) -> None:
+        """Say which instrument is playing on a lane (None: nothing)."""
+        if self.lane_stems[lane] == stem_id:
+            return
+        self.lane_stems[lane] = stem_id
+        if self.stems_active:
+            self._send_lane_stem(lane)
+
+    def stems_begin(self) -> None:
+        """Start filling the stem buses (and forget the last take's peaks)."""
+        self.stem_peaks = {}
+        self.stems_active = True
+        for lane in range(self.LANES):
+            self._send_lane_stem(lane)
+
+    def stems_end(self) -> None:
+        self.stems_active = False
+        for lane in range(self.LANES):
+            self._send_lane_stem(lane)
+
+    def _on_stem(self, _address: str, params: list) -> None:
+        # /biome/stem: node, reply id (the stem's number), peak left, peak right
+        if len(params) >= 4:
+            try:
+                number = int(params[1])
+                self.stem_peaks[number] = max(self.stem_peaks.get(number, 0.0),
+                                              abs(float(params[2])), abs(float(params[3])))
+            except (TypeError, ValueError):
+                pass
+
+    def _stem_record_start(self, stem_id: str, buf: int, path: str, sample_format: str) -> int:
+        node = next(self._node_ids)
+        start = build_message("/s_new", "biome_stem_rec", node, 3, int(self.fx_node),
+                              "in_bus", self.stem_bus(stem_id), "buf", int(buf),
+                              "id", self.STEM_IDS.index(stem_id))
+        self.client.send("/b_alloc", int(buf), self.STEM_FRAMES, 2)
+        self.client.send("/b_write", int(buf), str(path), "wav", sample_format, 0, 0, 1, start)
+        return node
+
     # Recording (SL-D) ------------------------------------------------------------
     # DiskOut help: allocate a power-of-two buffer, open the file with /b_write and
     # "leave file open", run the DiskOut synth, then stop it, /b_close (writes the
@@ -708,6 +778,8 @@ class AudioEngine:
         GIG-A). Returns the recorder's node id."""
         if sample_format not in ("int16", "int24", "float"):
             raise ValueError(sample_format)
+        if source.startswith("stem:"):                  # 0.12.20a1: one instrument's stem
+            return self._stem_record_start(source[5:], buf, path, sample_format)
         if source not in ("input", "mix", "master"):
             raise ValueError(source)
         node = next(self._node_ids)

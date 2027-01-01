@@ -32,7 +32,7 @@ from .parameters import build_parameters
 from .presets import PresetError, PresetStore, user_preset_dir
 from .sample_grid import SampleGrid, grid_path
 from .trim import Trimmer
-from .recorder import FileEditor, Importer, Recorder
+from .recorder import StemTake, FileEditor, Importer, Recorder
 from .scenes import SLOTS as SCENE_SLOTS, SceneError, ScenePlayer, SceneStore, capture
 from .sample_bank import Audition, SampleBank
 from .samples import SampleLibrary, SamplesView
@@ -169,6 +169,7 @@ class Snapshot:
     scene_now: int = -1                  # the scene last recalled (0-7), or -1
     scene_busy: bool = False             # a scene is still changing the rig
     scene_keep_alive: bool = False       # recalls bring back what was alive (System page)
+    record_stems: bool = False           # 0.12.20a1: recordings also save one stem per instrument (System page)
     input_mode: int = 4                  # 0.10.0: 0 stereo (1+2), 1 input 1 both sides, 2 input 2, 3 mixed, 4 automatic
     importing: bool = False              # files are being copied into the library (SL-D)
     outputs: tuple = ()                  # (AO-A) the computer's output devices, by name
@@ -294,6 +295,10 @@ class ControlThread:
             self._recordings_folder(config), log=self.log, source="master", buffer=MASTER_BUFFER,
             subfolder="", prefix="BIOME", what="BIOME's output", max_minutes=MASTER_MAX_MINUTES)
         self.bank.listeners.append(self.master_recorder.on_event)
+        # 0.12.20a1: one stem per instrument beside the master, if the System-page switch is on
+        self.record_stems = bool(config.get("recordings", {}).get("stems", False))
+        self.stem_take = StemTake(self.master_recorder, log=self.log)
+        self.bank.listeners.append(self.stem_take.on_event)
         self.importer = Importer(self.samples.user_folder, log=self.log,
                                  on_saved=self._imported)
         self.files = FileEditor(log=self.log, on_done=self.samples.rescan)   # rename, delete
@@ -377,9 +382,9 @@ class ControlThread:
     @staticmethod
     def _recordings_folder(config) -> Path:
         """Where master recordings go (GIG-A): config recordings.folder, default
-        ~/Music/BIOME Recordings. Not the sample library, so a take is never mistaken for
+        ~/Music/BIOME/recordings. Not the sample library, so a take is never mistaken for
         a sound."""
-        return Path(config.get("recordings", {}).get("folder") or "~/Music/BIOME Recordings")
+        return Path(config.get("recordings", {}).get("folder") or "~/Music/BIOME/recordings")
 
     def log(self, text: str) -> None:
         diag = getattr(self, "diag", None)
@@ -789,6 +794,7 @@ class ControlThread:
         self.trimmer.reset()
         self.bank.attach(engine)
         self.master_recorder.attach(engine)
+        self.stem_take.attach(engine)
         self.recorder.attach(engine)              # sounds loaded before went with the old server
         # Old notes died with the old server (or there is no server): the instrument
         # forgets them.
@@ -844,6 +850,8 @@ class ControlThread:
         session.preset_pad = lambda index, save=False: self._preset_pad(session, index, save)
         session.preset_slots = lambda: self._preset_slots(session)
         session.record_toggle = self.recorder.toggle              # Launch Control Record (SL-D)
+        session.master_record_toggle = self._master_record_toggle  # 0.12.20a1: Launch Control Record
+        session.master_recording = lambda: self.master_recorder.recording
         self.scene_player = ScenePlayer(session, log=self.log)    # GIG-B
         session.scene_tap = self._scene_tap
         session.scene_clear_tap = self._scene_clear_tap
@@ -914,6 +922,8 @@ class ControlThread:
         self.trimmer.tick()
         self.recorder.tick()
         self.master_recorder.tick()
+        self.stem_take.tick()
+        self.stem_take.tidy()
         self.importer.poll()
         self.files.poll()
         line = self.samples.poll()
@@ -1195,7 +1205,12 @@ class ControlThread:
                 elif name == "record_stop":
                     self.recorder.stop()
                 elif name == "master_record":            # GIG-A: start or stop recording BIOME's output
-                    self.master_recorder.toggle()
+                    self._master_record_toggle()
+                elif name == "record_stems":             # 0.12.20a1: the System-page switch (next take)
+                    self.record_stems = bool(args[0])
+                    self._save_settings({"recordings": {"stems": self.record_stems}})
+                    self.log("Recordings will also save one stem per instrument." if self.record_stems
+                             else "Recordings save the master only.")
                 elif name == "samples_import":          # list of file or folder paths
                     # SP-B: into the slot selected on the Samples page, then the next empty
                     self._import_slot = session.nav.sample
@@ -1335,6 +1350,25 @@ class ControlThread:
             return
         self._audition_index = (self._audition_index + step) % len(sounds)
         self.audition.play(sounds[self._audition_index])
+
+    def _master_record_toggle(self) -> None:
+        """The REC button, the iPad and the Launch Control Record button. With stems on, a take is
+        a folder holding Master.wav and one WAV per instrument (0.12.20a1)."""
+        if self.master_recorder.recording:
+            self.master_recorder.stop()
+            self.stem_take.stop()
+            return
+        folder = self.stem_take.folder_for() if self.record_stems else None
+        if folder is None:
+            self.master_recorder.start()
+            return
+        if self.master_recorder.start(folder / "Master.wav"):
+            self.stem_take.start()
+        else:
+            try:
+                folder.rmdir()
+            except OSError:
+                pass
 
     def _save_settings(self, updates: dict) -> None:
         """Remember a screen choice in the user settings file (1E)."""
@@ -1599,7 +1633,7 @@ class ControlThread:
             messages=tuple(self._messages),
             connect_status=((session.relationships.status_text() + " " + session.weather.status_text(
                 float(session.params["weather.intensity"].value) if "weather.intensity" in session.params else 0.5)
-                + " " + session.climate_readout()).strip()) if session else "",
+                + " " + session.climate_readout() + " " + session.memory_status()).strip()) if session else "",
             dsp_avg=float(getattr(engine, "dsp_avg", 0.0)) if engine else 0.0,
             dsp_limit=PLAYERS_MAX_DSP,
             dsp_peak=float(getattr(engine, "dsp_peak", 0.0)) if engine else 0.0,
@@ -1620,6 +1654,7 @@ class ControlThread:
             scenes=self._scene_view(), scene_now=self._scene_now,
             scene_busy=bool(self.scene_player and self.scene_player.busy),
             scene_keep_alive=self.scene_keep_alive,
+            record_stems=self.record_stems,
             input_mode=self.input_mode,
             importing=self.importer.busy,
             inputs=self._inputs, input_choice=self.input_choice,

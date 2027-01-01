@@ -39,6 +39,7 @@ from ..core.parameters import Parameter
 from .base import Instrument
 from .ecosystem import MAX_ORGANISMS, NEIGHBOURS, SPECIES, SPECIES_NAMES, Ecosystem
 from .mycelium_grains import FREE_AFTER_S, MAX_S, GrainSound
+from .mycelium_memory import Echoes
 from .mycelium_sound import CHARACTER, KEY_NAMES, SCALE_NAMES, SWITCH_RELEASE_S, SpeciesVoices
 
 ON_OFF = ("Off", "On")
@@ -222,7 +223,7 @@ class Mycelium(Instrument):
                       labels=SCALE_NAMES),
             # Warmth (0.10.4 MY-T1, Roy's tone principle): softens Bloom, Drone and Mist;
             # 0 is exactly the earlier sound.
-            Parameter("mycelium.warmth", "Warmth", 0.0, 1.0, 1.0),
+            Parameter("mycelium.warmth", "Warmth", 0.0, 1.0, 0.5),
             # Layers (0.10.5 MY-T2): all 0 = the earlier sound.
             Parameter("mycelium.hum", "Hum", 0.0, 1.0, 0.0),
             Parameter("mycelium.mist_body", "Mist body", 0.0, 1.0, 0.0),
@@ -308,6 +309,7 @@ class Mycelium(Instrument):
         self._held: dict[tuple, tuple] = {}     # (device, x, y) -> (press time, organism id, removable)
         self._last_step: float | None = None
         self.voices = SpeciesVoices(self)
+        self.echoes = Echoes(self)              # 0.12.50a1 (E2): musical memory comes back as quiet Bloom voices
         self._resend = False
         self.gain = [1.0] * len(SPECIES)       # each species' fade (2G), 0-1
         self.gain_target = [1.0] * len(SPECIES)
@@ -529,6 +531,7 @@ class Mycelium(Instrument):
         self.eco.clear()
         self.selected = None
         self._held.clear()
+        self.echoes.release_all(2.0, self.clock())
         self.voices.sync(self.clock())
 
     def reset(self) -> None:
@@ -538,12 +541,14 @@ class Mycelium(Instrument):
         self.gain = [1.0] * len(SPECIES)
         self.gain_target = [1.0] * len(SPECIES)
         self.paused = False
+        self.echoes.release_all(SWITCH_RELEASE_S, self.clock())
         self.voices.release_all(SWITCH_RELEASE_S, self.clock())
 
     def deactivate(self) -> None:
         """Switching away: fade every organism out over the switch fade. The field itself
         is not kept (AD-25), so it is emptied here: the framework keeps calling update()
         during the fade, and living organisms would otherwise get new synths."""
+        self.echoes.release_all(SWITCH_RELEASE_S, self.clock())
         self.voices.release_all(SWITCH_RELEASE_S, self.clock())
         self.eco.clear(residue=False)
         self.selected = None
@@ -551,6 +556,7 @@ class Mycelium(Instrument):
 
     def release_resources(self) -> None:
         now = self.clock()
+        self.echoes.release_all(0.1, now)
         self.voices.release_all(0.1, now)          # nothing should be left; be sure
         self.voices.end_tails(now)
         for sound in self.sounds:
@@ -664,6 +670,7 @@ class Mycelium(Instrument):
     def engine_replaced(self) -> None:
         # The organisms live on; their synths are started again on the new server.
         self.voices.forget()
+        self.echoes.forget()
         for sound in self.sounds:                   # the bank forgot them with the server
             sound.forget()
 
@@ -785,6 +792,7 @@ class Mycelium(Instrument):
                 self.eco.remove(oid)
                 self._held[key] = (since, oid, False)
         self._free_old_sounds(now)
+        self.echoes.update(now)
         if self._last_step is None:
             self._last_step = now
             return
@@ -958,6 +966,27 @@ class Mycelium(Instrument):
                 "limit": int(self.params.value("mycelium.population"))}
 
     # State ------------------------------------------------------------------------
+
+    def memory_notes(self) -> list:
+        """0.12.50a1 (E2): what the scrapbook writes down for MYCELIUM: up to 8 of the strongest grown organisms'
+        squares and energies, [(x, y, energy)]. Read only."""
+        grown = [o for o in self.eco.organisms.values() if not o.seedling and o.energy >= 0.2]
+        grown.sort(key=lambda o: -o.energy)
+        return [(o.cell[0], o.cell[1], round(o.energy, 2)) for o in grown[:8]]
+
+    def memory_playable(self) -> str:
+        return "" if self.eco.organisms else "the MYCELIUM field is empty (the Test voice is not part of it: plant some organisms)"
+
+    @property
+    def memory_active(self) -> bool:
+        return self.echoes.active
+
+    def memory_stop(self, seconds: float = 2.0) -> None:
+        self.echoes.release_all(max(2.0, seconds), self.clock())
+
+    def memory_echo(self, notes, slow: float, strength: float) -> int:
+        """Play a changed memory softly; returns how many notes were scheduled."""
+        return self.echoes.play(notes, slow, strength, self.clock())
 
     def save_state(self) -> dict:
         return self.eco.save()

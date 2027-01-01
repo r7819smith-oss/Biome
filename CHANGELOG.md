@@ -1,5 +1,67 @@
 # CHANGELOG
 
+## 0.12.70a1: Musical memory, stage E4: scenes may keep the scrapbook, player guide (Roy said yes 2027-01-01; waiting for his mini test)
+- A scene now saves a copy of the scrapbook (up to 60 moments spread over the whole past, about 20 KB). New setting **Scenes keep the memory** (`memory.scenes`, Off by default; System page and iPad Climate tab; not stored in scenes). On, a scene recall replaces the scrapbook with the scene's (old moments keep their age); a scene with no memory leaves it alone. Damaged entries in a scene file are skipped. Scenes saved before this have none.
+- New docs/MEMORY-player-guide.md describing the whole of musical memory (switches, what is kept, how a memory comes back, scenes, test-only fast switch). The manual PDF is not rebuilt for 0.12.70 yet.
+- Tests: tests/test_memory_scenes.py (7 new).
+
+## 0.12.60a1: Musical memory, stage E3: ORBITAL and RESONANCE replay (Roy said go 2026-12-31; waiting for his listening test)
+- The scrapbook now also writes down ORBITAL's recent notes (family, scale step, octave, pan) and RESONANCE's recent strikes (object, velocity, place), from the last 40 s of each moment. Strikes from loops and Rain count; memory replays and sympathetic strikes do not.
+- A replay picks one instrument at random from those that are playing, not muted, have remembered notes and pass their own check (MYCELIUM: field not empty; ORBITAL: has objects), then changes the memory as before (moved by a fifth, octave or third in the current Scale, thinned to 30 to 60%, at most 3 notes, slowed). Only one replay at a time. All the other gates are as in E2 (calm climate, no weather, DSP under 40%, no scene change, Settle ends it).
+- ORBITAL: up to three soft notes in the families' own voices, with longer decay (1.5x, slower), 3 to 7 s apart, kept within the note-voice budget (it leaves 4 voices free for the real notes).
+- RESONANCE: up to three soft strikes (never above half velocity), 2 to 5 s apart, through the instrument's own strike path (so Rhythm-mode kits are used when Rhythm is on). Marked as replay: no Struck or Remembering signal, not recorded into a loop.
+- Log and status line name the instrument and what was changed; when it waits, the reason covers all three instruments.
+- Tests: tests/test_replay_e3.py (11) and the E2 tests adapted. Not tested: how it sounds and DSP on the mini (a 45 to 60 minute soak is step 7 of the test).
+
+## 0.12.52a1: a replay that is due but cannot play now says why (Roy 2026-12-30: no replay seen in 20 minutes)
+Log line "Memory: a replay is due but waiting: <reason>." when the first or next replay is due and a gate stops it, said when the reason changes and again at most every 2 minutes, plus the same text on the status line. Gates are unchanged. Reasons: MYCELIUM not playing or muted, empty field, a replay still sounding, scene change, DSP at 40% or more (shows the value), weather running, lively climate, or no old enough moment with MYCELIUM notes (shows counts).
+
+## 0.12.51a1: TEST ONLY fast memory switch (Roy 2026-12-30: "is there any way so it doesn't need to wait so long")
+New setting **TEST ONLY: fast memory** (`memory.fast`, Off by default, System page and iPad Climate tab). On: a moment is kept every 6 to 10 s, the first replay comes 30 to 50 s after Musical memory is switched On, replays are 1 to 2 minutes apart, and a memory only 45 s old can be used. Every safety rule is unchanged. Not stored in scenes or presets.
+
+## 0.12.50a1: Musical memory, stage E2: MYCELIUM replay (Roy said yes 2026-12-30 after testing E1; waiting for his listening test)
+E1 (0.12.40a1) is merged to main as PR 52. Now the scrapbook can bring a memory back, on MYCELIUM only, when Musical memory is On.
+- The scrapbook now also writes down MYCELIUM's up to 8 strongest grown organisms (square and energy) in each moment.
+- Rare: first replay 5 to 10 minutes after switching On, then 5 to 10 minutes apart (7 to 13 at Strength 0, 3.5 to 7 at full). Only when MYCELIUM is playing and not muted, no weather is running, no scene change is going on, DSP is under 40% and the climate is calm (Energy, Density, Rate not high). Otherwise it tries again soon.
+- It picks a moment at least 5 minutes old (10 to 40 minutes old and calm ones favoured), moves it by a fifth, an octave or a third (up or down) in steps of the current Scale, so it is in your current Key and Scale, thins it to 30 to 60% of the notes (at most 3), and slows it to half to two thirds speed.
+- The notes play as quiet slow Bloom voices (the ordinary lite or warm Bloom synth, no new synth), a few seconds apart, fading in over about 10 seconds, held for about a minute, released over 12 seconds. They are not organisms: no spreading, fighting, pad lights or saving. Strength sets their loudness and how often.
+- Shown on screen: the log and the status line say what was done ("playing back a moment from 14 min ago: moved up a fifth, kept 2 of 5 notes, slowed to 60% speed"), and afterwards "Last replay: ...".
+- Settle, a scene recall, switching Off, switching instrument and a server restart all end any echo.
+- Tests: tests/test_replay.py (10). Not tested: how it sounds and DSP on the mini.
+
+## 0.12.40a1: Musical memory, stage E1: the silent scrapbook (Roy said go 2026-12-29; waiting for his mini test)
+Plan: /mnt/project-files/ecosystem/musical-memory-plan.md. This build only keeps notes; it plays nothing.
+- New settings **Musical memory** (`memory.on`, Off or On, default **Off**) and **Memory strength** (`memory.strength`, 0 to 1, default 50%; not used until the replay builds) on the System page and the iPad Climate tab. Shared settings, not stored in scenes or presets.
+- When On, every 20 to 30 seconds BIOME writes down one small "moment" if something is playing: the four climate dials, Tempo, Key, Scale, which instruments were playing and a calm score (for later replays to favour calm moments). No audio, no notes yet (note summaries come with E2).
+- Never during or just after a scene change, nor while the computer is busy (DSP 55% or more). Bounded at 200 moments: when full, every other one of the older half is dropped, so older times get sparser. Kept in memory for this run only, gone after a restart (Roy's default). Settle and scenes leave it alone; switching Off stops adding but keeps what is there.
+- Status line: "Memory: remembering 37 moments." (System page and iPad Climate tab). It sends nothing to the sound engine and adds no synths.
+- Tests: tests/test_scrapbook.py (9). Not measured: the mini.
+
+## 0.12.30a2: Combined test build; recordings now default to ~/Music/BIOME/recordings (Roy 2026-12-29; old takes not moved)
+(a1 was the same merge with the old folder.) (not tested on the mini)
+Merges 0.12.0a5 (Warmth 50%, Gig Bright), 0.12.20a1 (stems, LCXL Record) and 0.12.1a1 (autonomous weather) on one branch for a single mini test. No new features. Architecture note numbers: stems AD-59, autonomous weather renumbered AD-60.
+
+## 0.12.1a1: Autonomous weather (D2) (waiting for Roy's mini test)
+Roy asked for the outstanding Living Ecosystems tasks overnight. New setting **Autonomous weather** (`weather.auto`, Off or On, default **Off**; System page and iPad Climate tab). On, BIOME now and then starts a weather by itself, always the ordinary Weather (same swell, hold and recede):
+- Rare: first one 10 to 20 minutes after switching on, then 15 to 30 minutes after each ends. Only Bloom, Stillness or Frost; never Storm. Its Intensity is 70% of the Weather intensity setting.
+- Never during or within a minute of a scene change or an instrument swap, never while the computer is busy (DSP 55% or more; it waits 30 s and tries again), never while you have a weather running (it keeps out of your way).
+- Settle or a scene recall ends it and restarts the quiet time. Switching it Off lets the running weather finish. It does not set any dial of yours and adds no synths. Not stored in scenes.
+
+## 0.12.20a1: Stem recording, stage 1 (Roy approved 2026-12-28; not tested on the mini)
+Roy asked for one recorded file per instrument instead of one combined file. Proposal: /mnt/project-files/stems/stem-recording-proposal.md. Roy chose pre-fader, 24-bit, off by default behind a System-page switch; the FX return stem (stage 2) waits.
+- New System-page switch **Record stems** (setting `recordings.stems`, off by default). When on, the next REC take is a folder, `~/Music/BIOME Recordings/BIOME <date> <time>/`, holding `Master.wav` (as before) plus one 24-bit stereo WAV per instrument (MYCELIUM, SEDIMENT, ORBITAL, RESONANCE, PRISM), all started on the same sample so they line up in a DAW. A stem that never sounded is deleted at the end; `take.txt` lists each stem's highest level. A stem that reached full scale is reported in the log.
+- Stems are taken before the mixer level, mute and solo (so you can rebalance in the DAW), before the shared reverb and delay, and before the safety limiter. The master file is what you heard.
+- Background and extra instruments get their own stem like the front one. A scene recall that moves an instrument to another lane, or two copies of one instrument overlapping while a scene blends, still land in one stem (the stem is per instrument, not per lane).
+- Launch Control XL 3: the Record button now starts and stops the master recording (and stems), lit red while recording. (Roy 2026-12-28; the Launchpad has no free button, so none is mapped.) Its MIDI number comes from the device file and has not been confirmed on Roy's unit.
+- Safety: stems start only with 8 GB free; the take (master and stems together) stops below 2 GB free, at the 2-hour limit, or if the master ends for any reason. A server restart ends the take as before.
+- Engine: `biome_lane` also writes to a stem bus (`stem_out`; the spare bus nothing reads while stems are not recorded, so the sound is unchanged with the switch off); new `biome_stem_rec` (DiskOut and a running peak report). Five stem buffers (900 to 904), 1 MB each, not in scsynth's real-time memory.
+- Tests: tests/test_stems.py (9, including one against a real scsynth). Not measured: DSP and disk behaviour on the mini.
+
+## 0.12.0a5: Warmth 50% everywhere, Gig preset also Bright (not tested on the mini)
+Roy, after trying 0.12.0a4: "lets have warmth at 50% everywhere as a starting point", and yes to the Gig preset also setting the projector Brightness.
+- MYCELIUM Warmth now defaults to **50%** (a4 made it 100%), and all seven factory MYCELIUM presets name Warmth 50% (they said 0%). Saved scenes and your own saved presets keep what they stored. Any preset you load gives Warmth 50% if it is a factory one.
+- The **Gig preset** (System page and iPad) now also sets the visuals **Brightness to Bright**, and tapping it again puts back the Brightness you had, along with the other visuals settings.
+
 ## 0.12.0a4: Climate reach defaults to 2x
 Roy tested 0.12.0a3 and chose 2x. The default of `climate.reach` is now 2x (it was 1x), so the climate and weather lean the instruments twice as far as in 0.12.0a2 unless you turn it down; 1x gives the old strength. Scenes still do not store it. **MYCELIUM Warmth now defaults to 100%** (it was 0%). Saved scenes and presets keep their own value (every factory preset names Warmth 0, so loading one still sets it to 0): only a fresh start, and a MYCELIUM with no scene or preset loaded, begins at full Warmth. Full Warmth uses MYCELIUM's fuller drone, mist and bloom voices, which cost a little more DSP than the plain ones.
 

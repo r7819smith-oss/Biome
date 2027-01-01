@@ -81,18 +81,21 @@ class Launcher(unittest.TestCase):
         self.assertTrue(self.l.gig)
         self.assertEqual(self.l.settings(), GIG)
         self.assertEqual((saved["look"], saved["busy"], saved["intensity"], saved["threads"]), GIG)
-        self.assertEqual(saved["before"], "characters|low|soft|off")
+        self.assertEqual(saved["before"], "characters|low|soft|off|normal")
+        self.assertEqual(self.l.brightness, "bright")                  # 0.12.0a5: the preset lifts the picture too
         self.l.toggle_gig()                                   # tap again: back to what it was
         self.assertEqual(self.l.settings(), ("characters", "low", "soft", "off"))
+        self.assertEqual(self.l.brightness, "normal")                   # and puts it back
         self.assertFalse(self.l.gig)
 
     def test_gig_undo_after_restart_uses_the_remembered_settings(self):
         l2 = VisualiserLauncher(dsp=lambda: 10.0, log_path=Path(self.tmp.name) / "v.log", log=lambda t: None,
                                 look="tide", busy="normal", intensity="strong", threads="on",
-                                before="light|high|soft|off")
+                                before="light|high|soft|off|brighter", brightness="bright")
         self.assertTrue(l2.gig)
         l2.toggle_gig()
         self.assertEqual(l2.settings(), ("light", "high", "soft", "off"))
+        self.assertEqual(l2.brightness, "brighter")
 
     def test_gig_undo_without_a_memory_goes_to_the_defaults(self):
         self.l.toggle_gig()

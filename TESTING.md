@@ -1,5 +1,107 @@
 # TESTING
 
+## 0.12.52a1: replay says why it is waiting (WAITING FOR ROY'S TEST)
+Roy's test of 0.12.51a1 showed no replay in the log. This build names the reason. Branch claude/memory-replay-e2-why-0001; deploy one command per line, `stop --force` between deploy and restart; release name ends 0.12.52a1. [ ]
+1. Musical memory On and TEST ONLY: fast memory On. Plant a few organisms in the MYCELIUM field itself (the Test voice is not part of the field). [ ]
+2. After about a minute the log says either "Memory: playing back a moment from ..." or "Memory: a replay is due but waiting: <reason>." (once, repeated at most every 2 minutes). The same text is on the status line (System page, iPad Climate tab). [ ]
+3. Reasons you may see: MYCELIUM not playing, muted, the field is empty, DSP over 40%, a weather running, a scene change, the climate is lively, or "no moment old enough with MYCELIUM notes yet (N kept, N old enough, N with notes)". Send me the line you see. [ ]
+
+## 0.12.70a1: Musical memory E4, scenes keep the scrapbook (WAITING FOR ROY'S MINI TEST)
+Branch claude/memory-scenes-e4-0001, off main 0.12.60a1. Deploy: one command per line, `stop --force` between deploy and restart; release name ends 0.12.70a1. A new setting "Scenes keep the memory" (System page, iPad Climate tab), Off by default. [ ]
+1. Musical memory On with "TEST ONLY: fast memory" On, play for 3 minutes so the status line counts about 20 moments. Save a scene (it quietly keeps a copy of the scrapbook). [ ]
+2. Restart BIOME (the scrapbook starts at 0), then recall that scene with "Scenes keep the memory" Off: the count stays at 0 and nothing changes. [ ]
+3. Turn "Scenes keep the memory" On and recall it again: the log says "Memory: the scene's scrapbook is back (N moments)" and the status line counts them. With memory On, a replay can come from those old moments (it needs no waiting for 5-minute-old ones). [ ]
+4. Recall a scene saved before this build: the scrapbook is left alone. [ ]
+5. Scenes still recall as before (timing, sound), and the scene file does not grow much (about 20 KB per scene with a full scrapbook). [ ]
+
+## 0.12.60a1: Musical memory E3, ORBITAL and RESONANCE replay (WAITING FOR ROY'S LISTENING TEST)
+Branch claude/memory-replay-e3-0001, off main 0.12.52a1. Deploy: one command per line, `stop --force` between deploy and restart; release name ends 0.12.60a1. Use "TEST ONLY: fast memory" for a short test, Off for the real feel (5 to 10 minutes apart). [ ]
+1. Musical memory On (and fast On for a quick test). Play ORBITAL (several objects, with notes sounding) as front or background, or RESONANCE (strike or loop some objects). The status line counts moments as before. [ ]
+2. A replay may now come back on MYCELIUM, ORBITAL or RESONANCE: the log and status line name the instrument ("playing back a moment from N min ago on ORBITAL: moved up a fifth, kept 2 of 5 notes, slowed to 60% speed."). Only one replay at a time, one instrument; it picks among those playing with remembered notes. [ ]
+3. ORBITAL: one to three soft, long notes in the objects' own voices, 3 to 7 seconds apart, never loud. [ ]
+4. RESONANCE: one to three soft strikes of objects in your current Key and Scale, 2 to 5 seconds apart. In Rhythm mode they use the kit's sounds, so tell me if that sounds wrong (I can make it use the sculpture's tones). Memory strikes do not trigger Struck or Remembering, and are not recorded into a loop. [ ]
+5. If it does not play, the log says why ("due but waiting: ..." including each instrument's own reason). [ ]
+6. Settle, a scene recall, switching Off, or switching instrument stop any waiting memory notes (a note already ringing finishes). [ ]
+7. Soak (this is E3's soak test): leave Musical memory On (fast Off) with all three instruments playing for 45 to 60 minutes. Then `macmini.sh diagnostics`: tell me worst DSP, internal errors and any crackle. [ ]
+
+## 0.12.51a1: E2 plus a TEST ONLY fast switch (WAITING FOR ROY'S LISTENING TEST)
+Same as 0.12.50a1 (below) with one extra setting, **TEST ONLY: fast memory** (System page and iPad Climate tab, Off by default, never in scenes or presets, back to Off after a restart). Branch claude/memory-replay-e2-fast-0001. Deploy: one command per line, `stop --force` between deploy and restart; the release name ends 0.12.51a1. [ ]
+1. Turn Musical memory On, then TEST ONLY: fast memory On, with a gentle MYCELIUM field playing. Moments are kept every 6 to 10 seconds. [ ]
+2. The first replay comes within about 1 to 1.5 minutes, then every 1 to 2 minutes. Memories only 45 seconds old can be used, so expect them to sound close to the present. [ ]
+3. All the safety rules still apply: no replay during a weather, a scene change, high Energy/Density/Rate or DSP of 40% or more; Settle ends it. [ ]
+4. Turn fast Off again before judging how it feels in real use (5 to 10 minutes apart). In fast mode the scrapbook fills quickly, so it reaches its 200 limit in about 25 minutes. [ ]
+
+## 0.12.50a1: Musical memory E2, MYCELIUM replay (WAITING FOR ROY'S LISTENING TEST)
+Branch claude/memory-replay-e2-0001, off main 0.12.40a1 (E1 merged as PR 52). Deploy from ~/Biome on the MacBook, one command per line, `stop --force` between deploy and restart. Pass: the release name ends 0.12.50a1. This is a listening test: about 45 to 60 minutes with MYCELIUM playing a gentle field. [ ]
+1. Musical memory is Off by default. With it Off, MYCELIUM sounds exactly as in 0.12.40a1. [ ]
+2. Start MYCELIUM with a gentle field of a few organisms (Bloom, Drone, Mist, Pluck; no Storm weather). Turn Musical memory On at the start, Strength 50%. The status line counts moments as before. [ ]
+3. The first memory can come after 5 to 10 minutes (it needs a moment at least 5 minutes old). The log says "Memory: playing back a moment from N min ago: moved up a fifth, kept 2 of 5 notes, slowed to 60% speed." and the status line (System page, iPad Climate tab) says "Now playing back ..." while it sounds. [ ]
+4. Listen: one to three soft, slow Bloom notes, a few seconds apart, fading in over about 10 seconds, held for about a minute, fading out. They should sit gently under the field, in your current Key and Scale, never shrill or busy, and not obviously a repeat of what you played. Tell me if they are too quiet, too loud, too long or the wrong colour. [ ]
+5. The next one comes 5 to 10 minutes later (a little sooner at high Strength, later at low). Strength 0 is quieter and rarer, 100% louder and a bit more often. [ ]
+6. Settle (hold a Climate page bottom pad 1.5 s): any playing memory fades within seconds, and the quiet time restarts. A scene recall does the same. [ ]
+7. Turn Musical memory Off while one sounds: it fades out (about 12 s). [ ]
+8. No replay while a weather runs, during a scene change, or when DSP is 40% or more. With Climate Energy, Density and Rate turned up high it should not replay. [ ]
+9. After the test run `macmini.sh diagnostics` and tell me the worst DSP. Echoes add at most three Bloom voices at a time. Not tested in the cloud: how it sounds, and DSP on the mini. [ ]
+
+## 0.12.40a1: Musical memory E1, the silent scrapbook (WAITING FOR ROY'S MINI TEST)
+Branch claude/memory-scrapbook-e1-0001, off main 0.12.30a2 (one command per line, `stop --force` between deploy and restart). Pass: the release name ends 0.12.40a1. Nothing is played in this build: it only keeps notes about the session. [ ]
+1. System page (or iPad Climate tab): "Musical memory" reads Off and "Memory strength" reads 50%. The status line (System page, iPad Climate tab) says "Memory: off." Play 5 minutes: nothing different from 0.12.30a2. [ ]
+2. Set Musical memory to On with something playing. The status line says "Memory: on, nothing kept yet". Within 20 to 30 seconds it says "Memory: remembering 1 moment", then the count grows by one about every 20 to 30 seconds (about 2 to 3 a minute). [ ]
+3. Play a different instrument or two, move Energy, Density, Key. Nothing changes in the sound; the count keeps growing. [ ]
+4. Recall a scene: the count pauses during the fade and for a minute after, then carries on. Settle does not clear it. [ ]
+5. Set it Off: the count stays ("Memory: off (still keeping N moments)") and stops growing. On again carries on from N. [ ]
+6. Leave it On for 70 minutes or more (a long play or overnight with a drone): the count rises to about 200 and then stays at or under 200 (older moments thin out, never above 200). [ ]
+7. Restart BIOME: the count starts again at 0 (by design, it does not survive a restart). [ ]
+8. Memory strength does nothing yet (the line says so). Not tested in the cloud: the mini's DSP (it adds no synths and sends nothing to the sound engine). Tell me if the count behaves differently, and the DSP in `macmini.sh diagnostics`. [ ]
+
+## 0.12.30a2: Combined test (warmth/Gig Bright 0.12.0a5 + stems 0.12.20a1 + autonomous weather 0.12.1a1) (not tested on the mini)
+One branch, claude/project-thread-b3688f, holds all three builds so they can be tested together. Deploy from ~/Biome on the MacBook, one command per line, `stop --force` between deploy and restart. Pass: the release name ends 0.12.30a2. [ ]
+1. Warmth: start MYCELIUM fresh; Warmth reads 50%. Load a factory MYCELIUM preset: Warmth is 50%. [ ]
+2. Gig preset (visuals on): tap it, Brightness goes to Bright with Tide, strong, squiggles on; tap again and your earlier Brightness returns. [ ]
+3. System page shows both "Record stems" and "Autonomous weather" (both Off by default). With both off, play five minutes: nothing different from 0.12.0a4 apart from Warmth 50%. [ ]
+4. Press REC with stems off: one BIOME .wav as before. Launch Control XL 3 Record button starts and stops it, red while recording; tell me if it does nothing. [ ]
+5. Turn Record stems on, play MYCELIUM front and ORBITAL background about 5 minutes, REC, stop. The folder in ~/Music/BIOME/recordings has Master.wav, MYCELIUM.wav, ORBITAL.wav and take.txt only. They line up in a DAW. [ ]
+6. Recall a scene during a stem take: each stem stays one instrument, no gaps. [ ]
+7. Turn Autonomous weather On, leave a gentle sound playing. After 10 to 20 minutes the log says "Weather: it begins by itself (Bloom / Stillness / Frost)", it eases in, never Storm, ends by itself after about 3.5 minutes. [ ]
+8. Settle, a scene recall, or picking a weather yourself behave as in the 0.12.1a1 section below. [ ]
+9. Together: with Record stems on AND Autonomous weather On, run a take of 30 minutes or more. Then `macmini.sh diagnostics`: tell me worst DSP and any crackle. [ ]
+
+Where recordings go (Roy asked 2026-12-29): the default folder is now `~/Music/BIOME/recordings` (setting `recordings.folder`). Each stem take is one folder there, `BIOME <date> <time>/`, with Master.wav and the stems. Takes already in `~/Music/BIOME Recordings` stay where they are and are not moved.
+
+The three sections below are the detail for each build. This combined branch is only for testing; the three originals stay open.
+
+## 0.12.1a1: Autonomous weather (D2) (WAITING FOR ROY'S MINI TEST)
+Deploy from ~/Biome on the MacBook (branch claude/weather-auto-0001, one command per line, `stop --force` between deploy and restart). Pass: the release name ends 0.12.1a1. [ ]
+1. System page (or iPad Climate tab): "Autonomous weather" reads Off. Play MYCELIUM for a few minutes: nothing different from 0.12.0a4, and the log has no "begins by itself" line. [ ]
+2. Set it to On. Nothing happens straight away (quiet time of 10 to 20 minutes first). Leave a gentle sound playing. [ ]
+3. When it comes (10 to 20 minutes), the log says "Weather: it begins by itself (Bloom / Stillness / Frost)" and the Weather setting shows that weather; the status line says it is easing in. It never picks Storm. It should feel gentler than a weather you pick (70% of Weather intensity). [ ]
+4. It ends by itself (about 3.5 minutes in all) and Weather returns to Clear. The next one is 15 to 30 minutes later. [ ]
+5. Settle (hold a Climate page bottom pad 1.5 s, or Shift on the dials as before): any weather lets go within seconds and the quiet time starts again. [ ]
+6. Recall a scene while it is On: no autonomous weather starts during the scene's fade or for a minute after; the weather stops as before. [ ]
+7. Pick a weather yourself while it is On: yours runs as before and nothing is added or replaced. [ ]
+8. Switch it Off mid-weather: that weather finishes by itself (use Settle to end it at once). [ ]
+9. Not tested in the cloud: how it sounds and the DSP (it adds no synths, only the same slow dial offsets as Weather). Tell me if 10 to 20 minutes is too long a wait, and whether you want Storm allowed.
+
+## 0.12.20a1: Stem recording, stage 1 (not tested on the mini)
+Deploy from the branch named in my message, one command per line. Pass: the release name ends 0.12.20a1. [ ]
+1. System page: "Record stems: off" is there. Press REC (or the Launch Control Record button) for a few seconds with it off: one BIOME .wav file as before. [ ]
+2. Launch Control XL 3 Record button: starts and stops the master recording, red while recording. Tell me if it does nothing (the MIDI number is unconfirmed). [ ]
+3. Turn Record stems on. Play MYCELIUM in front and ORBITAL in the background for about 5 minutes. Start with REC. [ ]
+4. Stop. In ~/Music/BIOME Recordings there is a folder "BIOME <date> <time>" with Master.wav, MYCELIUM.wav, ORBITAL.wav and take.txt. The other three stems are not there (never played). [ ]
+5. Drop all the files into a DAW at the same start: they line up, and MYCELIUM + ORBITAL stems sound like the master without the reverb and delay. [ ]
+6. Change an instrument's mixer level or mute it during a take: its stem is unchanged (pre-fader). [ ]
+7. Recall a scene during a take that moves instruments around: each stem stays one instrument, no gaps at the recall. [ ]
+8. Run `macmini.sh diagnostics` after a longer take (about 30 minutes, five instruments if you can): DSP peaks no higher than without stems. The file sizes are about 17 MB a minute each. Tell me the DSP numbers and whether anything crackled. [ ]
+9. A take with a stem at full scale logs "<NAME> stem reached full scale": tell me if you see it. [ ]
+
+## 0.12.0a5: Warmth 50% and Gig brightness (not tested on the mini)
+Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a5. [ ]
+1. Start MYCELIUM fresh (no scene or preset): Warmth reads 50%. [ ]
+2. Load each factory MYCELIUM preset: Warmth is 50% in all of them and they still sound like themselves. Is half Warmth right as a starting point? [ ]
+3. Visuals on, Brightness at Normal. Tap Gig preset: Tide, normal busy, strong, squiggles on and Brightness Bright; the button says "Gig preset: On". [ ]
+4. Tap it again: your previous look, busyness, intensity, squiggles and Brightness come back. [ ]
+5. Set Brightness to Brighter yourself before the Gig preset, then tap it twice: Brighter returns. [ ]
+
 ## 0.12.0a3: Climate reach and readout (tested by Roy on the mini, 2026-12-28; the default is now 2x, 0.12.0a4)
 Deploy as before (new branch name in my message), one command per line. Pass: the release name ends 0.12.0a3. [ ]
 1. System page: Climate reach reads 1x. Everything sounds as in 0.12.0a2. [ ]

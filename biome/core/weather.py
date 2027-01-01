@@ -11,6 +11,7 @@ Remembering) are untouched: they only see what the instruments then do."""
 from __future__ import annotations
 
 import math
+import random
 
 from .signals import BUSY_DSP
 
@@ -118,3 +119,60 @@ class Weather:
         how = {"swell": "easing in", "hold": "at its height", "recede": "easing away"}[layer.phase]
         rest = " (resting: the computer is busy)" if self.rest < 0.5 else ""
         return f"Weather: {name}, {layer.level * 100:.0f}% of Intensity {intensity * 100:.0f}%, {how}{rest}."
+
+
+#: 0.12.1a1 (D2): autonomous weather. Off by default (`weather.auto`). Rare, gentle, one at a time.
+AUTO_KINDS = (1, 2, 3)          # Bloom, Stillness, Frost; never Storm on its own
+AUTO_FIRST_GAP_S = (10 * 60.0, 20 * 60.0)    # quiet time after switching on, after Settle, a scene change or a weather ending
+AUTO_GAP_S = (15 * 60.0, 30 * 60.0)
+AUTO_SCALE = 0.7                # its Intensity is this much of the Weather intensity setting
+AUTO_SCENE_QUIET_S = 60.0       # no autonomous weather this long after a scene change
+
+
+class AutoWeather:
+    """Now and then asks for a weather by itself, only when everything is calm. It never changes the weather
+    you picked, never starts during a scene change or while the computer is busy, and Settle (or a scene recall)
+    ends it and restarts its quiet time. It only ever sets `weather.now`, so everything else (swell, hold,
+    recede, resting when busy) is the ordinary Weather."""
+
+    def __init__(self, rng: random.Random | None = None):
+        self.rng = rng or random.Random()
+        self.due: float | None = None       # when it may next begin
+        self.mine = False                   # the weather now running was begun by it
+        self.begun = 0
+        self.was_on = False
+
+    def _wait(self, now: float, span=AUTO_GAP_S) -> None:
+        self.due = now + self.rng.uniform(*span)
+
+    def reset(self, now: float, span=AUTO_FIRST_GAP_S) -> None:
+        """Settle, a scene recall, or a weather ending: a fresh quiet time."""
+        self.mine = False
+        self._wait(now, span)
+
+    def step(self, now: float, on: bool, requested: int, active: bool, busy: bool, load: float) -> int | None:
+        """Return a weather.now value to ask for, or None. `requested` is the setting now, `active` whether
+        any weather is still in progress, `busy` whether a scene or role change is going on."""
+        if not on:
+            self.was_on, self.mine, self.due = False, False, None
+            return None
+        if not self.was_on:
+            self.was_on = True
+            self.reset(now)
+            return None
+        if requested == 0 and not active:
+            if self.mine:                   # ours has passed
+                self.mine = False
+                self._wait(now)
+            if self.due is None:
+                self.reset(now)
+            if now >= self.due:
+                if busy or load >= BUSY_DSP:
+                    self.due = now + 30.0   # try again soon, never during a change
+                    return None
+                self.mine = True
+                self.begun += 1
+                return self.rng.choice(AUTO_KINDS)
+        elif requested != 0 and not self.mine:
+            self._wait(now)                 # you are driving the weather: stay out of the way
+        return None

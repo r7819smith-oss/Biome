@@ -38,7 +38,9 @@ from ..hal.events import ControlEvent
 from .navigation import Navigation
 from .climate import LEAN_CAP, UP_ONLY, WHEN_ON, Climate
 from .signals import Relationships
-from .weather import WEATHER_BOOST, WEATHER_CAP_EXTRA, Weather
+from .replay import MAX_DSP as REPLAY_MAX_DSP, MIN_CALM as REPLAY_MIN_CALM, Replayer
+from .scrapbook import Scrapbook, calm_score
+from .weather import AUTO_SCALE, LABELS, AUTO_SCENE_QUIET_S, WEATHER_BOOST, WEATHER_CAP_EXTRA, AutoWeather, Weather
 from .parameters import CLIMATE_IDS, CONNECT_IDS, EFFECT_IDS, FOLLOWED_IDS, MUSIC_IDS, SHARED_PARAMETER_IDS, ParameterRegistry, effect_parameters
 
 MAPPING_DIR = Path(__file__).resolve().parent.parent.parent / "config" / "controllers" / "mappings"
@@ -163,7 +165,7 @@ class SoftTakeover:
 #: Button actions handled by the framework; any other action in a mapping file belongs
 #: to the instrument (Instrument.handle_button).
 SCENE_ACTIONS = tuple(f"scene_{n}" for n in range(1, 7))     # GIG-B: Launchpad Pro right_1-6
-SHARED_ACTIONS = SCENE_ACTIONS + ("mute", "all_off", "selector", "preset_next", "preset_previous", "record",
+SHARED_ACTIONS = SCENE_ACTIONS + ("mute", "all_off", "selector", "preset_next", "preset_previous", "record", "master_record",
                   "nav_left", "nav_right", "nav_up", "nav_down", "ok", "back",
                   "page_instruments", "page_samples", "page_presets", "page_controls")
 NAV_ACTIONS = ("nav_left", "nav_right", "nav_up", "nav_down", "ok", "back", "page_controls")
@@ -204,6 +206,11 @@ class PlaySession:
         self.relationships = Relationships(self)   # 0.11.3a1: Stage C, what instruments tell each other
         self.signals = self.relationships.signals
         self.climate = Climate()
+        self._memory_wait, self._memory_wait_logged, self._memory_wait_at = "", "", -1e9
+        self.replayer = Replayer()                 # 0.12.50a1 (E2): brings a changed memory back on MYCELIUM, rarely
+        self.scrapbook = Scrapbook()               # 0.12.40a1 (Stage E1): silent musical-memory scrapbook, off by default
+        self.auto_weather = AutoWeather()          # 0.12.1a1 (D2): rare weather of its own, off by default
+        self._scene_change_until = 0.0
         self.weather = Weather()                   # 0.12.0a1: slow excursions on top of the climate (Stage D)             # 0.11.0a1: Living Ecosystems climate (neutral = no effect)
         self._leaving = None                 # (old instrument, time its fade ends)
         self._pending = None                 # instrument class waiting for the fade to end
@@ -228,6 +235,8 @@ class PlaySession:
         self.preset_slots = lambda: ((), -1, -1)   # set by the control thread: (kinds of the usable presets, current index, index waiting for a second Shift-tap)
         self.preset_step = None                # set by the control thread: step(+1 / -1) (2G)
         self.record_toggle = None              # set by the control thread (SL-D)
+        self.master_record_toggle = None       # 0.12.20a1: Launch Control Record starts the master recording
+        self.master_recording = lambda: False
         self._panic_since = None               # when All off was pressed, while it is held (0.10.1a16)
         self.panic_audio = None                # the control thread reopens the audio (0.10.1a16)
         self.line_in_on = None                 # (): Line in was switched on (0.10.1a25)
@@ -523,6 +532,23 @@ class PlaySession:
                         share = min(share, other.direct_share(inst))
                 amp = 0.0 if id(inst) in quiet else self.player_amp(inst) * share
                 e.set_lane_amp(inst.host.lane, amp, lag=lag)
+        self._apply_stems()
+
+    def _apply_stems(self) -> None:
+        """0.12.20a1: tell the engine which instrument is playing on each lane (for stem recording),
+        counting every instrument still sounding: the front, the background, extras, and any
+        fading out or blending out."""
+        e = self.engine
+        if not hasattr(e, "set_lane_stem"):
+            return
+        every = [self.instrument, self.bed, *self.extras, *(i for i, _ in self._fading_out),
+                 *(i for i, _ in self._blend_out)]
+        if self._leaving:
+            every.append(self._leaving[0])
+        on_lane = {i.host.lane: type(i).id for i in every
+                   if i is not None and isinstance(i.host, Seat)}
+        for lane in range(len(e.lane_stems)):
+            e.set_lane_stem(lane, on_lane.get(lane))
 
     def other_bus(self, seat) -> int | None:
         """BG-B: the lane bus of the other instrument playing (the background one for
@@ -1658,6 +1684,8 @@ class PlaySession:
             self._grid_record()
         elif action == "record" and self.record_toggle:
             self.record_toggle()
+        elif action == "master_record" and self.master_record_toggle:
+            self.master_record_toggle()
         elif action in SCENE_ACTIONS and self.scene_clear_tap and self._clear_held:
             self._clear_used = True              # 0.10.1a22 (Roy): Clear held + a scene button clears that scene
             self.scene_clear_tap(SCENE_ACTIONS.index(action))
@@ -1829,6 +1857,18 @@ class PlaySession:
         if "weather.now" in self.params:
             self.params["weather.now"].set(0)
         self.weather.cancel(seconds)
+        self.auto_weather.reset(self.clock())
+        self.replayer.reset(self.clock(), float(self.params["memory.strength"].value) if "memory.strength" in self.params else 0.5)
+        for inst in self._memory_players().values():              # 0.12.50a1: Settle or a scene recall ends any echo
+            inst.memory_stop(seconds)
+
+    def note_scene_change(self, fade: float) -> None:
+        """0.12.1a1: a scene recall is going on (autonomous weather keeps out of it)."""
+        self._scene_change_until = self.clock() + max(0.0, float(fade)) + AUTO_SCENE_QUIET_S
+
+    def scene_changing(self) -> bool:
+        return bool(self.clock() < self._scene_change_until or self._leaving or self._pending or self._fading_out
+                    or self._blend_out or self._role_fade)
 
     def _climate_pad(self, e: ControlEvent) -> None:
         """A pad on the Climate page. Columns 1, 3, 5, 7 set Energy, Density, Stability, Rate (a press at a
@@ -1937,7 +1977,16 @@ class PlaySession:
         load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
         if "weather.now" in self.params:                # 0.12.0a1: the weather adds a slow offset to the four dials
             req = int(self.params["weather.now"].value)
+            if "weather.auto" in self.params:           # 0.12.1a1 (D2): it may ask for a weather now and then, never during a change
+                ask = self.auto_weather.step(now, bool(int(self.params["weather.auto"].value)), req, self.weather.active,
+                                             self.scene_changing(), load)
+                if ask:
+                    self.params["weather.now"].set(ask)
+                    req = ask
+                    self.log(f"Weather: it begins by itself ({LABELS[ask]}).")
             inten = float(self.params["weather.intensity"].value) if "weather.intensity" in self.params else 0.5
+            if self.auto_weather.mine:
+                inten *= AUTO_SCALE
             offset = self.weather.step(now, req, inten, load)
             if self.weather.finished:                   # it ran its course: the selector goes back to Clear
                 self.weather.finished = False
@@ -1961,6 +2010,92 @@ class PlaySession:
             if not getattr(inst, "climate_silent", False):      # PRISM reads its settings every pass
                 for pid in told:
                     inst.parameter_changed(pid)
+
+    MEMORY_IDS = ("mycelium", "orbital", "resonance")      # instruments that can bring a memory back (E2, E3)
+
+    def _memory_players(self) -> dict:
+        return {iid: inst for iid in self.MEMORY_IDS
+                if (inst := self.player(iid)) is not None and hasattr(inst, "memory_notes")}
+
+    def _tick_scrapbook(self, now: float) -> None:
+        """0.12.40a1 (E1): now and then write down a summary of the moment. 0.12.50a1 (E2) and 0.12.60a1 (E3): and
+        rarely bring a changed one back on MYCELIUM, ORBITAL or RESONANCE. Reads settings; sounds only through the
+        instrument's own path."""
+        if "memory.on" not in self.params:
+            return
+        mine = self._memory_players()
+
+        def snap() -> dict:
+            g = lambda pid, d: float(self.params[pid].value) if pid in self.params else d
+            return {"dials": [g(f"climate.{k}", 0.0) for k in ("energy", "density", "stability", "rate")],
+                    "tempo": g("music.tempo", 90.0), "key": int(g("music.key", 9)), "scale": int(g("music.scale", 0)),
+                    "players": [type(i).id for i in self.players()],
+                    "notes": {iid: inst.memory_notes() for iid, inst in mine.items()}}
+        load = float(getattr(self.engine, "dsp_avg", 0.0) or 0.0)
+        on = bool(int(self.params["memory.on"].value))
+        fast = "memory.fast" in self.params and bool(int(self.params["memory.fast"].value))   # TEST ONLY
+        self.scrapbook.step(now, on, snap, self.scene_changing(), load, fast)
+        strength = float(self.params["memory.strength"].value)
+        if not on:
+            for inst in mine.values():                           # switched Off: let any echo fade out
+                if inst.memory_active:
+                    inst.memory_stop(12.0)
+        calm = calm_score([float(self.params[f"climate.{k}"].value) if f"climate.{k}" in self.params else 0.0
+                           for k in ("energy", "density", "stability", "rate")]) if on else 1.0
+        why = ""                                                  # 0.12.52a1: why a replay that is due is waiting
+        ready = []
+        if any(inst.memory_active for inst in mine.values()):
+            why = "a replay is still sounding"
+        elif self.scene_changing():
+            why = "a scene or instrument change is going on"
+        elif load >= REPLAY_MAX_DSP:
+            why = f"the computer is busy (DSP {load:.0f}%, limit {REPLAY_MAX_DSP:.0f}%)"
+        elif self.weather.active:
+            why = "a weather is running"
+        elif calm < REPLAY_MIN_CALM:
+            why = f"the climate is lively (calm {calm:.2f}, needs {REPLAY_MIN_CALM})"
+        else:
+            reasons = []
+            for iid in self.MEMORY_IDS:
+                name = iid.upper()
+                inst = mine.get(iid)
+                if inst is None:
+                    reasons.append(f"{name} is not playing")
+                elif self.mix_of(iid).get("mute"):
+                    reasons.append(f"{name} is muted in the mixer")
+                elif inst.memory_playable():
+                    reasons.append(inst.memory_playable())
+                else:
+                    ready.append(iid)
+            if not ready:
+                why = "; ".join(reasons)
+        from ..instruments.mycelium_sound import SCALES as SCALE_STEPS
+        steps = SCALE_STEPS[int(self.params["music.scale"].value)] if "music.scale" in self.params else None
+        was_due = on and self.replayer.is_due(now)
+        plan = self.replayer.step(now, on, strength, ready, self.scrapbook.moments, steps, fast)
+        target = mine.get(plan.instrument) if plan is not None else None
+        if plan is not None and target is not None:
+            target.memory_echo(plan.notes, plan.slow, strength)
+            self.replayer.playing_until = now + 60.0
+            self.log(f"Memory: {plan.text}")
+            self._memory_wait = ""
+        else:
+            reason = (why or self.replayer.block) if was_due else (self._memory_wait if on and self.replayer.due and now < self.replayer.due and self._memory_wait else "")
+            self._memory_wait = reason
+            if reason and (reason != self._memory_wait_logged or now - self._memory_wait_at >= 120.0):
+                self._memory_wait_logged, self._memory_wait_at = reason, now      # said once, again at most every 2 minutes
+                self.log(f"Memory: a replay is due but waiting: {reason}.")
+
+    def memory_status(self) -> str:
+        if "memory.on" not in self.params:
+            return ""
+        echoing = any(inst.memory_active for inst in self._memory_players().values())
+        text = self.replayer.last_text
+        replay = ("Now " + text) if echoing and text else (("Last replay: " + text) if text else "")
+        if self._memory_wait and not echoing:
+            replay = (replay + " " if replay else "") + f"A replay is due but waiting: {self._memory_wait}."
+        return self.scrapbook.status_text(bool(int(self.params["memory.on"].value)),
+                                          float(self.params["memory.strength"].value), replay)
 
     def music_changed(self, kind: str | None = None) -> None:
         """0.10.6a4: the global Tempo, Key or Scale changed (kind "tempo", "key", "scale"; None: all):
@@ -2038,6 +2173,7 @@ class PlaySession:
         if self.bed is not None or self._fading_out or self._blend_out:
             self._tick_bed(now)
         self._tick_climate(now)
+        self._tick_scrapbook(now)
         self.relationships.step(now)
         self.update_nav()
         self._update_preview()
@@ -2126,6 +2262,7 @@ class PlaySession:
                     if (a["action"] == "mute" and not self.engine.muted) or \
                             (a["action"] == "selector" and not self.selector_open) or \
                             (a["action"] == "record" and not (self.recording() or self.slot_arm is not None)) or \
+                            (a["action"] == "master_record" and not self.master_recording()) or \
                             not self._nav_button_lit(a["action"]):
                         colour = tuple(c // 6 for c in colour)    # dim until active
                     elif a["action"] not in SHARED_ACTIONS:

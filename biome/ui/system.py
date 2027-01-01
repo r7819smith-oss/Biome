@@ -32,7 +32,8 @@ INPUT_IDS = ("input.gain", "input.dry", "bed.level", "bed.fade",
              "music.tempo", "music.key", "music.scale",
              "climate.energy", "climate.density", "climate.stability", "climate.rate",
              "connect.master", "connect.struck", "connect.shelter", "connect.remember", "connect.replay",
-             "weather.now", "weather.intensity", "climate.reach")   # 0.11.0a1: climate dials; 0.11.3a1: Connections
+             "weather.now", "weather.intensity", "climate.reach", "weather.auto",
+             "memory.on", "memory.strength", "memory.fast", "memory.scenes")   # 0.11.0a1: climate dials; 0.11.3a1: Connections
 
 
 class SystemPage(QWidget):
@@ -65,6 +66,10 @@ class SystemPage(QWidget):
         self.keep_alive = TouchButton("Scenes keep what's alive: off", theme.ACCENT,
                                       checkable=True, on_text="Scenes keep what's alive: on")
         self.keep_alive.toggled.connect(lambda on: self.control.command("scene_keep_alive", on))
+        # 0.12.20a1 (Roy 2026-12-28): recordings also save one stem per instrument, in a folder
+        self.record_stems = TouchButton("Record stems: off", theme.ACCENT, checkable=True,
+                                        on_text="Record stems: on")
+        self.record_stems.toggled.connect(lambda on: self.control.command("record_stems", on))
         # 0.10.0 (Roy: the UMC22 with one source sounded mono): how the two inputs become stereo
         self.input_mode = TouchButton("Line in: automatic", theme.ACCENT)
         self.input_mode.clicked.connect(self._next_input_mode)
@@ -171,6 +176,8 @@ class SystemPage(QWidget):
         left.addWidget(self.connect_note, row, 0, 1, 2)
         row += 1
         left.addWidget(self.keep_alive, row, 0, 1, 2)
+        row += 1
+        left.addWidget(self.record_stems, row, 0, 1, 2)
         row += 1
         left.addWidget(self.screen, row, 0, 1, 2)
         # 0.10.1a13 (Roy: Everyday and Advanced): the rarely used settings hide until asked for.
@@ -367,6 +374,7 @@ class SystemPage(QWidget):
         self.intensity_button.set_scale(scale)
         self.buffer.set_scale(scale)
         self.keep_alive.set_scale(scale)
+        self.record_stems.set_scale(scale)
         self.input_mode.set_scale(scale)
         self.reopen.set_scale(scale)
         self.screen.set_scale(scale)
@@ -583,6 +591,7 @@ class SystemPage(QWidget):
         self.show_update()
         self.connect_note.setText(getattr(snap, "connect_status", ""))
         self.keep_alive.set_checked(bool(getattr(snap, "scene_keep_alive", False)))
+        self.record_stems.set_checked(bool(getattr(snap, "record_stems", False)))
         self._input_mode_now = int(getattr(snap, "input_mode", 4))
         text = self.INPUT_MODE_TEXT[self._input_mode_now]
         if self.input_mode.text != text:
